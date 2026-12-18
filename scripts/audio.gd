@@ -97,7 +97,7 @@ const HOOKS := {
 	"shield": ["smite"], "guided": ["magic_pull"], "silenced": ["receive"],
 	"rebuff": ["check"], "blast_arm": ["magic_pull"], "blast_hit": ["check", "boards", "knockdown"],
 	"penguin": ["roots"], "penguin_end": ["roots"],
-	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"],
+	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"], "whiff": ["deke"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -566,6 +566,10 @@ func event(e: Dictionary) -> void:
 						lerpf(0.95, 1.06, f2) * _pitch(who) ** 0.3 * (0.82 if perfect else 1.0))
 				if perfect:
 					play_at("ice_shatter", who.pos, -3.0, randf_range(1.5, 1.6))
+		"whiff":
+			# #348: a one-timer's swing at nothing: the stick through the air (the dekes' swish, low and slow: no crack)
+			if who != null:
+				play_at("deke", who.pos, 1.0, 0.82 * _pitch(who))
 		"pass":
 			if who != null:
 				play_at("pass", who.pos, 0.0, randf_range(0.96, 1.06))

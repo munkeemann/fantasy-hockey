@@ -14,10 +14,16 @@ extends SceneTree
 ##   --part=guided  the Cleric's guided shot by distance and by where the crosshair points (at the net, 70 degrees to
 ##                  the side, behind her and up): goals, the flight time, and how far from the puck's way in the
 ##                  goalie stood when it crossed the goal line (about 1 min)
+##   --part=curve   the same shot from 4 to 55 m, the crosshair 0, 45, 90 and 180 degrees off the net, from in front and up
+##                  to 2.5 m to the side, snaps and wrist shots, armed at once or 0.75 s before: goals at a set goalie
+##                  and one sliding across (about 5 min; --dists= for some)
 ##   --part=stuck   a dead puck on a grid of spots round the net: does the goalie go, what does it do there, is it home
 ##                  10 s after the puck has gone (about 2 min)
 ##   --part=dump    dump-ins from the red line with six bots playing: rimmed round the boards, into the corner, at the
 ##                  net, hard and soft; who gets the puck, what the goalie did (about 3 min at --n=10)
+##   --part=post    the puck down low: a carrier standing in the corner and near the goal line (where the goalie stands, how
+##                  much of the net he sees), a carrier walking out, jams at the post, sharp-angle shots, the pass from the
+##                  corner to the slot, the Rogue's wrap-around (about 2 min)
 ##   --part=games   bot matches: how long each goalie spends out of its net, beside it, behind its goal line, skating
 ##                  back, outside its posts in its stance, and goals against meanwhile (--games=6, about 2 min)
 ##   --part=across  a carrier skating across in front of the net (#356), with real stick and brakes: standing still, shooting
@@ -32,6 +38,7 @@ extends SceneTree
 ##   --screen=M     long shots through a screen: a teammate of the shooter's stands M m in front of the goalie, on the
 ##                  line from the puck to it      --types=snap,wrist,slap,rocket,pwrist,pslap   --dists=16,20,25   --corners: not the one beside the body
 ##   --csv=DIR      also write long.csv, stuck.csv, dump.csv there (the folder needs a .gdignore: Godot imports .csv)
+##   --dumps=rim    only the dump-ins whose name begins so
 ##   --say          print every staged case of stuck and dump, not only the tables
 
 const GZ := Rink.GOAL_Z
@@ -67,6 +74,8 @@ func _init() -> void:
 		_net()
 	if part in ["guided", "all"]:
 		_guided()
+	if part in ["curve", "all"]:
+		_curve()
 	if part in ["across", "all"]:
 		_across()
 	if part in ["stuck", "all"]:
@@ -75,6 +84,8 @@ func _init() -> void:
 		if not args.has("n"):
 			n = 10
 		_dump()
+	if part in ["post", "all"]:
+		_post_part()
 	if part in ["games", "all"]:
 		_games(int(args.get("games", "6")))
 	print("goalie_probe done in %.0f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
@@ -543,7 +554,7 @@ func _net() -> void:
 						slid.append(float(res["disp"]))
 			print(" A's pass at the far corner, %2.0f m/s        %4.0f   %3d / %-3d    %.2f     (the same puck as a shot: %d / %d)" % [
 				speed, dist, goals, tot, _med(slid), sgoals, tot])
-	# The Cleric's guided shot, aimed wide of the net: it curves in; the goalie reads the corner it is bound for.
+	# The Cleric's guided shot, aimed wide of the net: it curves in; the goalie reads the way it will go (#347).
 	for dist in [10.0, 16.0, 22.0]:
 		for wide in [0.0, 3.0, 6.0]:
 			var goals := 0
@@ -696,6 +707,73 @@ func _guided() -> void:
 			print(" %4.0f m  %-36s  %3d / %-3d    %5.2f    %4.2f" % [dist, aim[0], goals, tot, _med(fl), _med(off)])
 
 
+## Goals by distance and by how far off the net the crosshair is (#347).
+func _curve() -> void:
+	print("\n=== HOW CURVED, HOW FAR (--part=curve): goals / shots in or stopped, %d a cell ===" % (n * 4))
+	print(" from      set:     0 deg      45       90      180       sliding:     0 deg      45       90      180")
+	var ds: Array = [4.0, 6.0, 8.0, 12.0, 18.0, 25.0, 40.0, 55.0]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dists="):
+			ds = Array(a.trim_prefix("--dists=").split(",")).map(func(x): return float(x))
+	var r := RandomNumberGenerator.new()
+	for dist: float in ds:
+		var row := " %4.0f m        " % dist
+		for slide in [false, true]:
+			for off in 4:
+				var goals := 0
+				var tot := 0
+				for tr in n * 4:
+					r.seed = hash([seed0, dist, tr])    # the same shots for every angle, set and sliding
+					var res := _curve_shot(dist, [0.0, 45.0, 90.0, 180.0][off], [0.03, 0.1, 0.2, 0.35][off], slide, tr, r)
+					tot += int(res != "")
+					goals += int(res == "goal")
+				row += "%3d / %-3d " % [goals, tot]
+			row += "           "
+		print(row)
+
+
+func _curve_shot(dist: float, yaw: float, up: float, slide: bool, tr: int, r: RandomNumberGenerator) -> String:
+	var m := _stage(r.randi(), [["heavy", "cleric", "rogue"], Match.USUAL])
+	var sh := m.skaters[1]
+	var side := -1.0 if tr % 2 == 0 else 1.0
+	sh.pos = Vector3(side * r.randf_range(0.0, 2.5), 0.0, GZ - dist)
+	m.give_puck(sh)
+	var g := m.goalie(1)
+	var lead := 45 if tr % 8 < 4 else 0
+	var its := _none(m)
+	for i in 90:
+		sh.guide_armed = i >= 90 - lead
+		sh.facing = 0.0
+		m.step(its)
+	sh.guide_armed = true
+	var from := Vector3(sh.pos.x, 2.4, sh.pos.z)
+	var way := (Vector3(side * 1.1, 0.0, GZ) - Vector3(from.x, 0.0, from.z)).normalized().rotated(Vector3.UP,
+			deg_to_rad(yaw + (r.randf_range(-10.0, 10.0) if yaw > 0.0 else 0.0)) * side)
+	var it: Intent = its[sh.id]
+	it.aim_from = from
+	it.aim = (way + Vector3(0.0, up + (r.randf_range(-0.1, 0.1) if yaw > 0.0 else (0.9 - 2.4) / dist), 0.0)).normalized()
+	var hold := 6 if tr % 4 < 2 else 40
+	for i in hold + 8:
+		it.shoot = i < hold
+		if slide and i >= hold - 8:
+			g.vel = g.right() * (4.0 if tr % 8 < 2 or tr % 8 > 5 else -4.0)
+			g.set_t = 0.0
+		m.step(its)
+		if m.puck.loose():
+			break
+	if not m.puck.loose() or m.puck.guide_t < 0.0:
+		return ""
+	its[sh.id] = Intent.new()
+	for i in 360:
+		for e in m.events:
+			if e["kind"] in ["goal", "save", "cover"]:
+				return e["kind"]
+		if m.phase != Match.Phase.PLAY:
+			break
+		m.step(its)
+	return ""
+
+
 # --- stuck -----------------------------------------------------------------------------------------------------------
 
 ## Where is the goalie, in words: "home" (in front of its goal line, within 2.6 m of its middle, inside the posts' width
@@ -836,12 +914,15 @@ func _dump() -> void:
 	print("out: the goalie skated out for it. plays: what it did there. saves / frozen: pucks it stopped, and whistles.")
 	print("round: the puck went all the way round behind the net untouched. first: who had the puck first (G goalie, D a")
 	print("defender, A an attacker), median s. stuck: the goalie skating back for 4 s or more, or not home at the end.\n")
-	print(" dump                  chase    n   out  pass leave cover  saves frozen  round   first G / D / A   at s   goals  away s  stuck")
-	var lines := ["dump,chase,n,out,pass,leave,cover_out,saves,frozen,round_behind,first_goalie,first_def,first_att,first_s,goals,away_s,stuck"]
+	print(" dump                  chase    n   out  pass leave cover  saves frozen  round   first G / D / A   at s   goals  away s  stuck  clear")
+	var sums := {}
+	var lines := ["dump,chase,n,out,pass,leave,cover_out,saves,frozen,round_behind,first_goalie,first_def,first_att,first_s,goals,away_s,stuck,clear"]
 	var k := 0
 	for d in DUMPS:
+		if not d.begins_with(str(args.get("dumps", ""))):
+			continue
 		for ch in CHASES:
-			var c := {"out": 0, "pass": 0, "leave": 0, "cover": 0, "wh": 0, "G": 0, "D": 0, "A": 0, "goals": 0, "saves": 0, "round": 0, "stuck": 0}
+			var c := {"out": 0, "pass": 0, "leave": 0, "cover": 0, "clear": 0, "wh": 0, "G": 0, "D": 0, "A": 0, "goals": 0, "saves": 0, "round": 0, "stuck": 0}
 			var ft: Array = []
 			var away := 0.0
 			for tr in n:
@@ -861,10 +942,19 @@ func _dump() -> void:
 				away += float(r["away"])
 				if say:
 					print("   %s / %s: %s" % [d, ch, r])
-			print(" %-21s %-7s %2d   %2d    %2d    %2d    %2d     %2d     %2d     %2d       %2d / %2d / %2d     %5.1f    %2d    %4.1f    %2d" % [d, ch, n, c["out"],
-				c["pass"], c["leave"], c["cover"], c["saves"], c["wh"], c["round"], c["G"], c["D"], c["A"], _med(ft), c["goals"], away / n, c["stuck"]])
-			lines.append("%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.2f,%d,%.2f,%d" % [d, ch, n, c["out"], c["pass"], c["leave"], c["cover"], c["saves"],
-				c["wh"], c["round"], c["G"], c["D"], c["A"], _med(ft), c["goals"], away / n, c["stuck"]])
+			print(" %-21s %-7s %2d   %2d    %2d    %2d    %2d     %2d     %2d     %2d       %2d / %2d / %2d     %5.1f    %2d    %4.1f    %2d     %2d" % [d, ch, n, c["out"],
+				c["pass"], c["leave"], c["cover"], c["saves"], c["wh"], c["round"], c["G"], c["D"], c["A"], _med(ft), c["goals"], away / n, c["stuck"], c["clear"]])
+			if not sums.has(ch):
+				sums[ch] = {"n": 0}
+			sums[ch]["n"] += n
+			for key in c:
+				sums[ch][key] = int(sums[ch].get(key, 0)) + int(c[key])
+			lines.append("%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.2f,%d,%.2f,%d,%d" % [d, ch, n, c["out"], c["pass"], c["leave"], c["cover"], c["saves"],
+				c["wh"], c["round"], c["G"], c["D"], c["A"], _med(ft), c["goals"], away / n, c["stuck"], c["clear"]])
+	for ch in sums:
+		var t: Dictionary = sums[ch]
+		print(" all %-7s of %d: out %d, pass %d, leave %d, cover %d, clear %d, whistles %d, round %d, first G / D / A %d / %d / %d, goals %d" % [ch,
+			t["n"], t["out"], t["pass"], t["leave"], t["cover"], t["clear"], t["wh"], t["round"], t["G"], t["D"], t["A"], t["goals"]])
 	_write("dump.csv", lines)
 
 
@@ -966,6 +1056,199 @@ func _dump_case(d: String, ch: String, seed_value: int, tr: int) -> Dictionary:
 	if m.phase == Match.Phase.PLAY and _where(g) != "home" and m.goalie_roam[1] != 1:
 		r["stuck"] = true
 	return r
+
+# --- the post --------------------------------------------------------------------------------------------------------
+
+const LOW_AHEAD := [0.1, 0.5, 1.0, 2.0, 3.5]      # m out in front of the goal line
+const LOW_X := [2.5, 4.0, 6.0, 9.0]
+
+
+## Team 0's `who` stands at (x, ahead) with the puck for `ticks`, the goalie settling.
+func _low(seed_value: int, x: float, ahead: float, ticks := 90, who := 1, lineup := [Match.USUAL, Match.USUAL]) -> Match:
+	var m := _stage(seed_value, lineup)
+	var s := m.skaters[who]
+	m.give_puck(s)
+	for i in ticks:
+		s.pos = Vector3(x, 0.0, GZ - ahead)
+		s.vel = Vector3.ZERO
+		s.facing = atan2(-x, ahead)
+		m.step(_none(m))
+	return m
+
+
+## How much of the net the puck at `from` sees past the goalie as it stands: {"all": share of what it could see, "near":
+## share of the strip 0.5 m inside the near post}. Straight lines to a grid of spots on the goal line, along the ice to
+## 1.4 m up. A puck on or behind the goal line has no straight line in: {} (the table says "behind").
+func _open(g: Skater, from: Vector3) -> Dictionary:
+	if _ahead(from) <= 0.0:
+		return {}
+	var side := signf(from.x)
+	var seen := 0
+	var open := 0
+	var nseen := 0
+	var nopen := 0
+	var pk := Puck.new()
+	pk.shot_by = 0
+	for ix in 29:
+		var x := -1.4 + ix * 0.1
+		for y in [0.03, 0.4, 0.8, 1.2, 1.4]:
+			var to := Vector3(x, y, GZ)
+			var d := to - from
+			var hit := false
+			var l := d.length()
+			var steps := int(l / 0.05)
+			for k in steps + 1:
+				pk.pos = from + d * (float(k) / steps)
+				if not Goalie.covers(g, pk).is_empty():
+					hit = true
+					break
+			seen += 1
+			open += int(not hit)
+			if x * side > 1.0 - 0.001:
+				nseen += 1
+				nopen += int(not hit)
+	return {"all": 100.0 * open / seen, "near": 100.0 * nopen / nseen}
+
+
+## Steps `m` with nobody pressing till a goal, a save, a whistle or `ticks`: "goal", "save", "none".
+func _ends(m: Match, ticks: int) -> String:
+	var res := "none"
+	for i in ticks:
+		m.step(_none(m))
+		for e in m.events:
+			if e["kind"] == "goal" and int(e["team"]) == 0:
+				return "goal"
+			elif e["kind"] in ["save", "cover"]:
+				res = "save"
+		if m.phase != Match.Phase.PLAY:
+			break
+	return res
+
+
+func _post_part() -> void:
+	print("\n=== THE POST (--part=post): the puck down low ===")
+	print("A carrier stands there 1.5 s. Off: how far outside the post (m, negative: inside it) the goalie's middle is, and m out in")
+	print("front of the goal line; net: % of the net the puck sees past it; near: the same for the 0.5 m inside the near post\n")
+	print("   ahead    x: " + "".join(LOW_X.map(func(x: float) -> String: return "        %4.1f m           " % x)))
+	var k := 0
+	for ah in LOW_AHEAD:
+		var row := "   %4.1f m   " % ah
+		for x in LOW_X:
+			var m := _low(seed0 * 71, x, ah)
+			var g := m.goalie(1)
+			var o := _open(g, m.puck.pos)
+			if o.is_empty():
+				row += "  %+.2f %.2f puck behind     " % [g.pos.x - Rink.NET_W * 0.5, _ahead(g.pos)]
+			else:
+				row += "  %+.2f %.2f net %2.0f near %2.0f " % [g.pos.x - Rink.NET_W * 0.5, _ahead(g.pos), o["all"], o["near"]]
+		print(row)
+	# Walking out: from the corner along the goal line to the front of the net, then a low shot back at the near or the far side
+	for sp in [5.0, 8.0]:
+		for far in [false, true]:
+			var goals := 0
+			var tot := n * 8
+			for tr in tot:
+				k += 1
+				var side := -1.0 if tr % 2 == 0 else 1.0
+				var jr := RandomNumberGenerator.new()
+				jr.seed = seed0 * 331 + k
+				var m := _low(seed0 * 331 + k, side * 7.0, 1.2)
+				var s := m.skaters[1]
+				var to := Vector3(side * jr.randf_range(0.0, 1.5), 0.0, GZ - jr.randf_range(3.0, 4.5))
+				for i in 180:
+					var d := to - s.pos
+					d.y = 0.0
+					if d.length() < 0.3:
+						break
+					s.vel = d.normalized() * sp
+					s.facing = atan2(d.x, d.z)
+					m.step(_none(m))
+				if not s.has_puck:
+					continue
+				s.facing = atan2(-s.pos.x, GZ - s.pos.z)
+				m.release(s, Vector3(side * (-1.3 if far else 1.3), 0.05 if tr % 4 < 2 else 1.2, GZ), 26.0, true)
+				goals += int(_ends(m, 60) == "goal")
+			print(" walks out at %.0f m/s, shoots at the %s side:    %3d / %d goals" % [sp, "far " if far else "near", goals, tot])
+	# Jams: at the post with the puck, pushed at the near corner, low
+	for ah in [0.15, 0.4, 0.8]:
+		var goals := 0
+		var tot := 0
+		for tr in n * 8:
+			k += 1
+			var side := -1.0 if tr % 2 == 0 else 1.0
+			var jr := RandomNumberGenerator.new()
+			jr.seed = seed0 * 17 + k
+			var m := _low(seed0 * 17 + k, side * jr.randf_range(2.3, 3.2), ah, 60)
+			m.release(m.skaters[1], Vector3(side * jr.randf_range(0.9, 1.4), jr.randf_range(0.0, 0.3), GZ + 0.1), jr.randf_range(10.0, 20.0), true)
+			goals += int(_ends(m, 60) == "goal")
+			tot += 1
+		print(" jam at the near post from %.2f m in front of the goal line:  %3d / %d goals" % [ah, goals, tot])
+	# Sharp-angle shots: the puck 8-25 degrees off the goal line
+	for aim in [["near low", 1.35, 0.05], ["near high", 1.35, 1.3], ["far low", -1.3, 0.05], ["far high", -1.3, 1.3]]:
+		for sp in [26.0, 36.0]:
+			var goals := 0
+			var tot := 0
+			for tr in n * 8:
+				k += 1
+				var side := -1.0 if tr % 2 == 0 else 1.0
+				var jr := RandomNumberGenerator.new()
+				jr.seed = seed0 * 53 + k
+				var a := deg_to_rad(jr.randf_range(8.0, 25.0))
+				var d := jr.randf_range(4.0, 10.0)
+				var m := _low(seed0 * 53 + k, side * (cos(a) * d + 0.5), sin(a) * d)
+				m.release(m.skaters[1], Vector3(side * float(aim[1]), float(aim[2]), GZ), sp, true)
+				var r := _ends(m, 90)
+				goals += int(r == "goal")
+				tot += 1
+			print(" sharp angle (8-25 degrees), %-9s at %.0f m/s:   %3d / %d goals" % [aim[0], sp, goals, tot])
+	# The pass from the corner to the slot and a shot at once (0.12 s)
+	for spot in [[7.0, 1.0], [5.0, 2.0], [9.0, 4.0], [3.5, -1.0]]:
+		var goals := 0
+		var tot := 0
+		for tr in n * 12:
+			k += 1
+			var side := -1.0 if tr % 2 == 0 else 1.0
+			var jr := RandomNumberGenerator.new()
+			jr.seed = seed0 * 91 + k
+			var m := _low(seed0 * 91 + k, side * float(spot[0]), float(spot[1]))
+			var mate := m.skaters[0]
+			mate.pos = Vector3(-side * jr.randf_range(-0.5, 2.5), 0.0, GZ - jr.randf_range(4.5, 7.5))
+			mate.facing = atan2(-mate.pos.x, GZ - mate.pos.z)
+			m.release(m.skaters[1], m.blade_spot(mate), 18.0, false, 0)
+			for i in 90:
+				m.step(_none(m))
+				if mate.has_puck:
+					break
+			if not mate.has_puck:
+				continue
+			for i in 7:
+				m.step(_none(m))
+			m.release(mate, Vector3((1.0 if tr % 4 < 2 else -1.0) * 1.3, 0.05 if tr % 8 < 4 else 1.2, GZ), 26.0, true)
+			goals += int(_ends(m, 60) == "goal")
+			tot += 1
+		print(" pass to the slot from (%.1f, %4.1f), shot at once:  %3d / %d goals" % [spot[0], spot[1], goals, tot])
+	# The Rogue's wrap-around (#283)
+	for u in [-3.0, -0.3, 1.3]:
+		var goals := 0
+		for tr in n * 20:
+			var m := _low(seed0 * 700 + tr, 0.0, -2.2, 0, 2, [["heavy", "ranger", "rogue"], Match.USUAL])
+			var r := m.skaters[2]
+			var side := 1.0 if tr % 4 < 2 else -1.0
+			r.stick_side = 1.0 if tr % 8 < 4 else -1.0
+			for i in 30:
+				r.pos = Vector3(u * side, 0.0, GZ + 2.2)
+				r.vel = Vector3.ZERO
+				r.facing = atan2(side, 0.0)
+				m.step(_none(m))
+			r.vel = Vector3(side * 8.0, 0.0, 0.0)
+			for i in 75:
+				var its := _none(m)
+				(its[2] as Intent).ability = i == 0
+				m.step(its)
+				if m.phase != Match.Phase.PLAY:
+					break
+			goals += int(m.phase == Match.Phase.GOAL)
+		print(" the Rogue's wrap-around from %+.1f m:   %3d / %d goals" % [u, goals, n * 20])
 
 # --- bot matches -----------------------------------------------------------------------------------------------------
 

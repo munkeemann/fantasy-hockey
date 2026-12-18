@@ -100,7 +100,8 @@ class Drill extends "res://tools/balance/kit.gd":
 	func _hold(m: Match, s: Skater, it: Intent, lt: bool, goal: Vector3, corner: bool) -> void:
 		if lt:
 			if not s.has_puck:
-				it.shoot = true
+				it.shoot = not Match.let_go_now(s, m.puck)   # (#348: let go in time)
+				it.swing = not it.shoot
 				it.power = 1.0
 				it.target = Bot._shot_spot(m, s)
 			return

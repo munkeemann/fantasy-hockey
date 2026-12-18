@@ -15,8 +15,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   Crosshair on open air = a real lifted shot along the crosshair at the held power. The power meter fills in 0.75 s
   then falls (bottom = fake), as in Slampipe. Since #86 LT only shoots; passes are A's (below, "Pass on A").
 - A / Space with the puck passes along the ice the way the left stick points relative to the skater (#86); held
-  without it, the skater drops to one knee to block shots (#154, "The block" below). A pass arriving while LT is held
-  is a one-timer (shot on arrival).
+  without it, the skater drops to one knee to block shots (#154, "The block" below). LT held without it and let go
+  as a pass arrives is a one-timer (#348, "The one-timer's timing").
 - Classes of three weights with real differences (the user's Slampipe lesson: heavy slow + hard to knock over + hits hard,
   light fast + fragile, medium between with the best shot):
   - **heavy** (the Barbarian, called the Bruiser until #242; the Paladin): slow to get going, heavy momentum, hardest checks, hard to knock down.
@@ -245,7 +245,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   It catches high or soft shots and covers a slow loose puck in front of its net (#7, the owner: "the goalie should
   try to cover the puck if they stop it and it is slow enough to be within reach"): under 2.5 m/s, within about 3 m
   of the goal line's middle, it goes for one up to 1.9 m away and drops on it within 1.1 m. Numbers chosen by Claude.
-  A catch or a cover blows the whistle and leads to a faceoff in its zone (#28, below); it never passes the puck out.
+  A catch or a cover blows the whistle and leads to a faceoff in its zone (#28, below). Since #352 it covers only with an
+  opponent close; alone with the puck it plays it ("Playing the puck", below).
   Cutting the angle (#105, the owner: "goalies can move further out of the paint towards the shooter to cut off the
   angle where beneficial"; `Goalie.cut_angle`, pure, so a person's goalie can ask it later): with an opponent skater
   carrying the puck 4-16 m from the middle of its goal line and at least 1.5 m out in front of it, the goalie stands
@@ -262,7 +263,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   Since #356 the line it steps out along is the one to where the carrier's skating will have the puck ("The goalie reads
   the skater", below).
   Out for a loose puck (#106, the owner: "goalies can exit the paint briefly to collect a puck that was shot down the
-  ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_roam_play`;
+  ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_play`;
   `Match.goalie_roam` per team: 0 home, 1 out, 2 skating back). The puck's path is projected 3 s ahead in 0.1 s steps
   (ice friction and drag; it stops at the boards; asked again every tick). Where it can be met: on the ice, at most
   `ROAM_PUCK` 10 m/s there, within `ROAM_R` 12 m of the goal line's middle, outside the crease (`COVER_ZONE`: there #7's
@@ -272,13 +273,51 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   after 0.25 s (0.8 s more when down or pinned); the time to a point is the later of the puck's and the skater's. It
   goes when it would be there before any teammate and `ROAM_SAFE` 0.7 s before any opponent, and turns back when that
   margin falls under `ROAM_KEEP` 0.35 s or a teammate would now be first. Within `ROAM_REACH` 1 m of the puck it plays
-  it: an opponent within `ROAM_PRESS` 0.9 s of the puck: it covers it (the whistle, #28); a teammate within 6 m who
-  gets there 0.3 s before any opponent: it stops the puck dead for him (a goalie never carries the puck: `_pickups`
-  leaves goalies out); a teammate 5-28 m away with no opponent within 1.4 m of the pass's line (the one furthest up
-  the ice, less 0.2 a metre away): a pass along the ice led to him (6 + 0.6 m/s a metre, 9-18 m/s); else it covers it.
+  it, whoever is coming by then ("Playing the puck", next).
   Events `goalie_out` and `goalie_play` (`docs/CONTRACTS.md`). Out and back it is in the SKATE state with stride and
   push set, so the views skate it with the skaters' clips (both goalie looks have them) and the play log records
   "skate" for it; back within 2.4 m of its net, in front, it is home and in its stance again. All numbers Claude's.
+  Playing the puck (#352, the owner: "they don't handle the puck realistically on dump ins", then "do the dump-in and
+  post fixes too"; `Goalie.easy`, `_at_puck`, `_play`). An easy puck (along the ice, under 7 m/s, or under 28 m/s and on
+  its way 0.8 s: a dump, not a shot) that meets its pads stops dead in front of it instead of bouncing out like a shot's
+  rebound (the `save` event's `dead`); with an opponent within `FREEZE_T` 1 s of it, it holds it (the whistle), but only
+  in front of its net, where #7's cover is allowed (`in_cover_zone`); anywhere else, out of its crease or behind its net, it
+  stops it dead and plays it at once as below. A teammate who then takes a puck it stopped dead hasn't received a pass
+  (`Match.dead_by`). A loose
+  puck at its feet it has dead for `SETTLE` 0.3 s and then plays, in this order: an opponent within 1 s and the puck in
+  front of its net (where #7's cover is allowed): frozen; a teammate within 6 m who gets there 0.3 s before any opponent:
+  left for him; a teammate 5-28 m away: a pass along the ice (8 + 0.6 m/s a metre, at most 22), but only where no
+  opponent could skate into its line before the puck is past him, at every metre of it (`safe_lane`; before, one
+  standing 1.4 m off the line counted as out of the way); nobody to give it to: it waits up to 1.5 s while no opponent
+  is within 2 s; then it clears it, hard and lifted up one side, the way no opponent can reach (`clear_way`; never
+  straight up the middle, which slides into the other net; its path checked every 0.25 m and never into its own cage;
+  from close behind its net, where every way up the ice runs into the cage, round the end boards, and with no way at all
+  it leaves the puck there). One exception in front of its net: when an opponent could reach every way it might clear
+  and one is within 2 s, it covers rather than clear into him. No cover out of its crease any more: there it clears. One
+  rule for the crease and for a trip out (#106). Measured (17 Dec, `goalie_probe.gd -- --part=dump --n=24`, 216 dumps a
+  row, before in brackets; the final build, post and review fixes in): goals against with the attackers first in 15 (34),
+  in a race 5 (9), alone 0 (0); a hard dump at the net with the attackers first in: they get to the puck first in 1 of 24
+  (24), no goals (6). Whistles there 61 (45) and 54 (32): pressed, it holds more, nearly all in front of its net. In bot
+  matches they rise too, by less than one a game, all catches (below).
+  Not in: going behind its net to stop a puck rimmed round the boards. Built and measured: with attackers chasing it went out
+  43 times in 48, the puck still got round untouched in 45, and 11 goals came of it against 5 staying home.
+  On the post (#352, the owner: "do the dump-in and post fixes too"; `Goalie.low_spot`). With the puck low (under
+  `POST_LOW` 0.4 rad, 23 degrees, off the goal line seen from the net's middle, and wider than the post) it stands on that
+  post: its middle 0.3 m inside it and 0.35 m or a little more out, on its feet, facing the puck. Higher up it is drawn in
+  along its line to the puck so that it is never outside the post there, up to 0.3 m outside from 46 degrees; between 23
+  and 46 degrees it goes over from the post to that spot step by step (the first build jumped 0.45 m off the post at 23
+  degrees and opened the near post there: a review's finding); before, the
+  step out to cut the angle (#105) took it 0.3 to 0.8 m outside the post. It drops to the butterfly only when the puck is
+  past the goal line, no longer when it is 0.2 m in front of it out wide. A shot on its way it squares up to as before. The
+  puck gone to the slot, it is off the post within 0.45 s. `goalie_probe.gd -- --part=post` (17 Dec, before in brackets):
+  jams at the near post from 0.15 / 0.4 / 0.8 m in front of the line 0 / 0 / 0 goals of 48 (5 / 5 / 9); sharp-angle shots
+  3 of 384 (3); passes from the corner to the slot shot at once 206 of 280 (212 of 285); the Rogue's wrap-around 79 / 52 /
+  0 of 120 from its three starts (79 / 53 / 0); walking out to the front and shooting as before (94 of 192 both). Not
+  changed: from about 40 degrees up, 2-3 m out, it stands squared to the puck on its line to the net's middle, as before,
+  and the near post is open there (the probe's 3.5 m row at 2.5 m wide: 76% of the near strip). Both halves of #352 in
+  bot matches, 20 games each on seeds 100 / 200: goals a game 4.8 / 4.3 (4.7 / 4.8), save % 72.3 / 76.1 (72.7 / 73.7;
+  pooled 74.2, 73.2), goalies' whistles 5.5 / 5.8 a game (4.4 / 5.5; catches 100 / 110, 79 / 98; covers 10 / 6, 9 / 11),
+  wrap-arounds 12 goals of 23 shots (13 of 25), goals within 5 s of a goalie's play 0, problems 0.
   Straight home (#328, Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a puck on or behind the
   goal line `_waypoint` sent it to one side of its post, then the other, then the first again, for good. Now outside the
   post it only ever heads for the far side; a skate back ends after `ROAM_BACK_MAX` 6 s whatever happens; and a dead puck
@@ -826,7 +865,7 @@ post, at a set goalie): 2 of 80 from 10 m, 1 of 80 from 20 m.
 What changed (Claude's numbers):
 - **A shot it hasn't read, it doesn't see** (`Goalie.unread`): until REACT (REACT_SET when set) plus the shot's
   `read_late`, the goalie carries on as it was, no tracking, its facing kept. A shot read on time it follows as before.
-  This one rule covers every late read: from range, the Ranger's deadeye, smoke, a guided shot, a
+  This one rule covers every late read: from range, the Ranger's deadeye, smoke, a
   sold fake.
 - **The late read from the hash marks to the blue line** (`Goalie.late_read`): none inside `LATE_FAR.x` 6 m, all of it
   from 10 m (8-20 m before), fading out again from `LATE_FADE` 16 m to none from 24 m (centre ice is the Ranger's
@@ -867,6 +906,57 @@ score. `_deadeye` (a set goalie, 25-30 m) 32% of armed rockets (32%). Shot simul
 6.9 / 18.1% (25.0 / 94.4%), 26 m 2.8 / 16.7% (41.7 / 72.2%), 20 m 38.9 / 25.0% (27.8 / 38.9%). Bots (20 games, seeds
 100 / 200): save % 76.7 / 72.9 (70.4 / 68.9), goals a game 5.9 / 7.0 (7.7 / 8.3), rockets scored 21% / 26% (36% / 41%);
 problems 0. The plain shots' range table from 12 m out against a moving goalie is a few points under #270's (the plant).
+
+### The goalie reads the puck's real way (#347)
+
+The owner, about the Cleric's guided shot aimed away from the net: "I'd rather improve the goalie so it can stop this. A real
+nhl goalie would stop a shot on a 3 second fixed path about 100% of the time". Then: "have the goalie track curving shots but less accurately ... I want a very curvy shot close to the net to be hard to stop.
+But a shot from the opposite goal should be stoppable".
+
+Before, the goalie read a guided puck as flying straight at its corner and stood on that line; the puck came in round it and
+scored 24 of 24 from any distance when aimed behind her. It had the time (0.5-1.7 s) and spent it in the wrong place. The shot
+is as it was; only the AI goalie changed (Claude's numbers):
+- **He knows the way it will go** (`Goalie.guided_path`): as it leaves, a copy is flown on once with the puck's own steering
+  and physics (`Puck.fly_ahead`, what `would_score` costs) and kept on the puck (`Puck.flown`). He stands in that way
+  `PATH_STAND` 0.5 m short of where it crosses the goal line (nearer for one dropping in from above: where it has come down
+  to `PATH_TOP` 1.4 m, in reach of his hands; by the height he judges, so close in he is out too far), faces back along it (up the ice for one dropping in from above)
+  and times and picks his save move from where it meets his front (`_path_cross`). It is good while the puck is where it
+  says, tick by tick, so a touch or a freeze drops it by itself; a copied match flies the same one; online only the host's
+  goalies use it, and it isn't sent.
+- **But misjudges the bend** (`Goalie.curve_off`): he takes the puck to have come round further than it has. The error is a
+  share (one across, one up, 0 to 1, drawn once as it leaves: `Puck.curve_miss`) of `CURVE_MISS` 8 m for each radian its way
+  still has to turn to its corner, times e^(-t / `CURVE_WATCH` 0.8 s) for the t he has watched it. Asked again every tick, so
+  his guess closes in on the puck smoothly. From close in he has to commit while it still bends hard; from far out the
+  little bend that is left and the long look make it next to nothing. One flying straight he reads as any shot. (Its read
+  used to come 0.04 s late for the curve, `GUIDE_LATE`: gone, this is instead of it.)
+- **No step out against an armed Cleric** (`cut_angle`): the gold glow is on her blade, and there is no angle to cut on a
+  puck that bends round.
+- **Any loose puck going in is read like a shot** (`_spot`, `going_in`): at `IN_SPEED` 6 m/s or more toward the goal line,
+  bound between the posts and under the bar (give or take `IN_WIDE` 0.1 m), `IN_LATE` 0.05 s later than a shot, from when it
+  left or from when its way turned in (a bounce, past the man it was for). A pass at a corner was never read before. Not a
+  pass going anywhere else, nor one a skater will take first (`_taken_first`: within `IN_TAKE` 1 m of him as it goes by), nor
+  a frozen puck. A teammate's pass at its own net he stops too. A pass starts with no late read or misread left from the
+  last shot.
+
+`tools/goalie_probe.gd -- --part=curve --n=12`: goals of the shots that went in or were stopped (from in front up to 2.5 m to
+the side, half snaps, half wrist shots, half armed 0.75 s before), by how far off the net the crosshair was:
+
+| from | set: 0 deg | 45 | 90 | 180 | sliding: 0 deg | 45 | 90 | 180 |
+|---|---|---|---|---|---|---|---|---|
+| 4 m | 0 of 48 | 33 of 48 (69%) | 33 of 48 (69%) | 37 of 48 (77%) | 24 of 48 (50%) | 29 of 48 (60%) | 29 of 48 (60%) | 31 of 48 (65%) |
+| 6 m | 0 of 48 | 36 of 48 (75%) | 35 of 48 (73%) | 36 of 48 (75%) | 24 of 48 (50%) | 38 of 48 (79%) | 43 of 48 (90%) | 39 of 48 (81%) |
+| 8 m | 2 of 48 (4%) | 21 of 48 (44%) | 20 of 48 (42%) | 19 of 48 (40%) | 19 of 48 (40%) | 36 of 48 (75%) | 39 of 48 (81%) | 32 of 48 (67%) |
+| 12 m | 6 of 48 (12%) | 20 of 48 (42%) | 21 of 48 (44%) | 8 of 48 (17%) | 1 of 48 (2%) | 15 of 48 (31%) | 14 of 48 (29%) | 9 of 48 (19%) |
+| 18 m | 1 of 48 (2%) | 3 of 48 (6%) | 4 of 48 (8%) | 1 of 48 (2%) | 2 of 48 (4%) | 3 of 48 (6%) | 2 of 48 (4%) | 1 of 48 (2%) |
+| 25 m | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 |
+| 40 m | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 |
+| 55 m | 0 of 43 | 0 of 38 | 0 of 25 | 0 of 25 | 0 of 43 | 0 of 38 | 0 of 25 | 0 of 25 |
+
+A's pass at the far corner, 8 to 29 m (`--part=net`): 0 of 384 (336 of 384 before); the same puck as a shot 7 of 384 (as
+before).
+
+Bots aim the guided shot at the net and don't pass at corners, so matches don't move: 20 games on seed 100, 4.8 goals a game (4.8),
+save % 73.5 (72.8), problems 0. Tests: `_goalie_347` in sim_tests.
 
 ### The goalie reads the skater (#356)
 
@@ -916,7 +1006,7 @@ both ways together, 192 shots each):
 From 5 m, stopping dead and shooting back at the side it left (94%) is still close to a sure thing: the goalie, planted
 0.2 m past his line, is set at the shot about one time in five (half the time before). A question for the owner, with
 how sure the mind game should be from 5 m at all.
-The whole table, high corners and 12 m too: `docs/goalies/README.md`, "Skating across". Bots: 20 games on seed 100, master in brackets: save % 75.7 (72.6), goals a game 4.7 (5.1), problems 0.
+The whole table, high corners and 12 m too: `docs/goalies/README.md`, "Skating across". Bots: 20 games on seed 100, master in brackets: save % 75.7 (72.6), goals a game 4.7 (5.1), problems 0. Merged with #347, #348 and #352: save % 79.3 (master about 73), goals a game 4.0.
 sim_tests: `_goalie_reads`.
 
 ## Controls (first build)
@@ -1036,7 +1126,7 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   faces it (up-ice, `Skater.back_way`, #344; until then it kept the facing it had) instead of toward the stick, so a defender backing off a carrier with the stick pulled back kneels still facing him, not
   turning its back. Up again with RB still held, it skates backwards once more (sim test `_block_backwards`).
 - **In practice's skill drills** (#199): A without the puck is the block there too, and none of them asks for it: the
-  One-timers and Tip-ins drills want LT held without the puck ("One-timer (hold, no puck)"), the Passing drill A with
+  One-timers and Tip-ins drills want LT held without the puck, let go in time ("One-timer (hold, time it)"), the Passing drill A with
   it (a press made with the puck never kneels, even held on after the pass). Kneeling while waiting for a pass (the
   Passing drill's return or the One-timers' feed, about 15 m/s) bounces it off like any puck over `BLOCK_KEEP`.
 - **What it stops** (`Match._kneel_blocks`): once down, its body and the stick laid flat across the ice stop a loose puck
@@ -1060,8 +1150,8 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   a person's call.
 - **LT only shoots**: wherever the crosshair is (the net, a teammate, an opponent, the ice, the boards, open air), the
   puck goes exactly there at shot speed, a `shot` event; the left stick has no say. On a skater the point is where the
-  ray meets his body (not his blade, as when it passed). The meter, the fake and the one-timer (LT held without the
-  puck, a pass arriving is shot on arrival, at the crosshair) are as before. Claude's choice from the owner's "only to
+  ray meets his body (not his blade, as when it passed). The meter and the fake are as before; the one-timer (LT held
+  without the puck, let go as a pass arrives) goes at the crosshair too ("The one-timer's timing", #348). Claude's choice from the owner's "only to
   shoot": a release at a teammate is a shot-speed puck, not a pass.
 - **Bots** pass on A: they press it with a target (a teammate's stick, led by where he's going) and the puck goes
   through it at once, the way they chose (`Match._bot_pass`); their LT is always a shot.
@@ -1115,11 +1205,11 @@ times to the second): goals within 2 s of a save by the same team's earlier shot
 - **The goalie** (AI or a person's): a shot it read goes further to the corner, and one it read and met with its body, at any
   height, it holds for the whistle (`Goalie.SMOTHER`). Both teams', so a person's own rebounds get rarer too. A reflex save
   still leaves one in front.
-- **One-timers** (`BotMind.can_one_time`, asked by `Match._pickups` as the puck gets there): a bot must have had the puck's way,
+- **One-timers** (`BotMind.can_one_time`, asked by `BotMind.swing` as he lets go, #348): a bot must have had the puck's way,
   since it was last shot, passed or bounced, in view (100 degrees either side, `SEES`) for his reaction plus 0.08 s, and
   his body within 60 degrees of the shot (`FACE_NET`) for 0.15 s. Else he only takes it, and shoots with his usual wind-up. While he
   waits he stands open, between the puck and the net (`open_up`, `Intent.face`). With under 0.32 s to see it, a snap; a rebound
-  half power at most (`PUT_BACK`). Practice and people: as before (a person has to turn the camera to the net anyway).
+  half power at most (`PUT_BACK`). Practice and people: no such rule (a person has to turn the camera to the net, and time it: #348, below).
 - **The Monk** (`HABITS["monk"]`): reads it in 0.4 of the time, sees nearly all round, shoots from further side on, at full
   power, with under half the stray; and a Monk bot always tips a mate's shot instead of one-timing it.
 
@@ -1130,7 +1220,60 @@ shot from the point with the Monk in front: 68 goals of 150 (47).
 Matches, 20 bot games on seed 100 (14 before, in brackets): rebounds 3% of goals (40), the shooter's own 1% (30), one-timers 8% (31);
 with two more sets of 14 on the way to these numbers rebounds were about 5%. Goals a game 4.8 (6.9), save % 72.8 (70.5); breakaways are
 now 69% of the goals (30). With a Monk for the Ranger a side: 6.4 goals a game, the Monk 1.33 each, the Barbarian 0.45. `PUT-BACKS`
-in selfplay counts all this.
+in selfplay counts all this. (All before #348: below.)
+
+### The one-timer's timing (#348)
+
+The owner (17 Dec): "for one timers, make it so you have to actually time the arrival of the puck instead of making it automatic. If
+the puck is too far away you whiff." Before, LT held without the puck shot whatever reached the skater by itself. Now nothing goes
+unless LT is let go. The rules are `Match._swing_tick`, `_swing_hit`, `_whiff` and `_pickups`; the numbers are Claude's, constants
+by `SWING_T` in `match.gd`.
+
+- **Hold LT without the puck**: the stick is drawn back (as before). **Let go**: he swings.
+- **Perfect** is the tick the puck comes within the reach at which any skater takes it (0.6 m from the blade, 0.7 from the body, the same
+  height limits). Off it by up to `SWING_T` 0.1 s either way it is still the one-timer, leaving at once from where he met it:
+  - *early*: the swing is on its way and meets the puck as it comes in;
+  - *late*: LT was still held, so he took the puck; let go now and it goes as a one-timer all the same.
+- **The window** is 0.1 s either side for anything up to 24 m/s (13 ticks of 60). Past that it is the time the puck takes over
+  `SWING_FAR` 2.4 m: 0.08 s for a 30 m/s shot (9 ticks). A one-timer off a teammate's shot or a hot rebound is harder for that reason alone.
+- **Timing is the power**, never the aim: full within `SWING_SWEET` 2 ticks of perfect, then down to `SWING_EDGE` 0.4 of the meter at the edge.
+  A person's goes exactly at the crosshair, whatever the timing. Only the full ones have a slap's 15% on top.
+- **A whiff** (nothing within the window): the stick goes round through the air, the puck goes by or lies where it is, and for `SWING_MISS` 0.4 s
+  he can't take a puck, shoot or check; he skates on with the speed he had. The `whiff` event says early, late or too far.
+- **Still holding** past the window: he has the pass on his stick, and the hold is an ordinary shot's meter, from zero as he took it.
+- **A tap** (under `SWING_HOLD` 0.1 s) is no swing: nothing happens. Nor is letting go of a hold that began with the puck (stolen, or
+  faked): press again for a new one.
+- **The Monk** is the best at it: `Skater.ROLES` "swing" 1.5 times the window (0.15 s either side, 19 ticks), "whiff" 0.6 of the recovery
+  (0.24 s). His reach is everyone's, and his tip without LT stays automatic.
+- **Bots** (`BotMind.swing`) let go like people, off by a normally spread error in seconds drawn once for each way the puck goes:
+  `LEVELS` "timing", 0.075 / 0.092 / 0.12 / 0.157 s for Expert / Hard / Normal / Easy, the Monk's 0.7 of it (`HABITS` "time"). What they must
+  have seen and faced (#343) is asked first; one who can't keeps the stick back or lowers it, which is no swing.
+- **Seen and heard**: the `shot` clip comes down over the window and goes on round at nothing (the same clip, no new one), a rock of
+  the body, and the dekes' swish pitched down. No timing cue, in matches or the drill: the drill's toasts say how far off it was.
+- **Online** (version 52). A client sees the puck late and its let-go arrives late, so each packet says which host tick that PC had
+  drawn (`Net._rt`). The host judges the let-go that many ticks back (`Net.fair_lag` -> `Intent.lag`): an early swing counts as begun then, and a
+  puck taken meanwhile with LT still held goes as a one-timer. The claim counts for no more than 3 ticks over that PC's
+  usual, the round trip the host measures itself plus 8 ticks of smoothing, and `SWING_LAG` 0.25 s in all. So it is the
+  same window up to about 170 ms of ping, and beyond that he has to lead the puck by the rest. Claiming a longer lag only moves the
+  window, it never widens it. What it can't give back: a puck an opponent took in that time.
+- **Logged**: every swing (`shot` with `timing`, `window`, `timed`, `d`; `whiff`; `swing_held`), in the session report as hit / early / late /
+  too far / held too long.
+
+The power (%) by the tick LT is let go, from the puck's arrival (`tools/one_timer_sim.gd -- --window`; e: whiffed early, s: too late, an
+ordinary shot). The same from the side, from behind the net and from behind him, and for every pass speed up to 24 m/s:
+
+| ticks | -10 | -9 | -8 | -7 | -6 | -5 | -4 | -3 | -2 to +2 | +3 | +4 | +5 | +6 | +7 | +8 | +9 | +10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| anyone, 5 to 24 m/s | e | e | e | e | 40 | 55 | 70 | 85 | 100 | 85 | 70 | 55 | 40 | s | s | s | s |
+| anyone, 30 m/s | e | e | e | e | e | e | 56 | 75 | 94-100 | 75 | 56 | s | s | s | s | s | s |
+| Monk, 5 to 24 m/s | e | 40 | 50 | 60 | 70 | 80 | 91 | 100 | 100 | 100 | 91 | 80 | 70 | 60 | 50 | 40 | s |
+| Monk, 30 m/s | e | e | e | 43 | 56 | 68 | 81 | 94 | 100 | 94 | 81 | 69 | 57 | 44 | s | s | s |
+
+Bots, 300 passes across the slot a level: of all tries (too late among them) the Barbarian one-times 83 / 72 / 60 / 48% from Expert to
+Easy, the Monk 99 / 98 / 93 / 87%; of the swings alone 89 / 81 / 72 / 63% and 100 / 98 / 96 / 94%.
+
+Matches, 40 bot games (20 each on seeds 100 and 300, before in brackets): 5.3 goals a game (4.6), save % 72.9 (74.6), one-timers 7% of
+goals (7), 1.4 one-timers met and 0.25 whiffs a game (85% of the swings met), rebounds 7% of goals. The goals are inside the noise. `ONE-TIMERS TIMED` in selfplay counts them.
 
 ## Pucks and bodies (#338)
 
@@ -1206,6 +1349,31 @@ class; only the Sniper, hidden since #242, shot left). Bots keep `Match.usual_ha
 the usual line-up's bot Ranger shoots left. The pick is kept per device (keyboard + mouse, each gamepad) in the settings file, so it holds between matches and
 between runs, and online a client's pick travels to the host with its join (Claude's choices: X / H, as both are free
 on the join screen and in practice; kept per device; the usual side until a person picks).
+
+**Skins** (#361, the owner: "here's the new skin for goblin rogue. Make it so the player can select other skins, and make
+hers the default for now"). A skin is another model for a class in a faction: the skater plays as before (its `look`,
+`greenskins_rogue`, keeps its abilities, passives, voice and every number), only the model drawn changes (`Skater.skin`,
+drawn through `drawn_skin()` / `drawn_look()`).
+- **The table** (`scripts/sim/skins.gd`, `Skins.TABLE`): for a look with more than one, its skins in order, the first the
+  default, each with the name the menus show. Today only the Greenskins' Rogue has two: the goblin tavern lass
+  (`greenskins_rogue_lass`, the default) and the goblin cutpurse (`greenskins_rogue`, the Rogue of #174). Every other look
+  has one skin, itself. A skin whose model this build hasn't got is skipped (`Skins.of`), so a build without the lass plays
+  the cutpurse, and a pick of a skin that isn't there is the default (`Skins.pick`).
+- **Picking**: on the join screen L (keyboard) or Y (a gamepad) steps the person's class to its next skin, at any step,
+  as X / H switches the hand; their panel shows the skin's name, its button and "Look 1/2" when the class has more than
+  one; the footer lists it. Practice has a Look row under Shoots for the class card in focus, on the practice side's
+  faction (L / Y anywhere on the screen too). Y was free on the join screen: factions moved to the up step in #114.
+- **Kept** per device and per look in the settings file's `[skins]` section (`Settings.skin_picks`, `set_skin`; one key
+  `<device>/<look>` each; runs with user args never write it). Bots, the compendium and the class stage wear the default.
+- **Online** (version 56): a client's device joins with its skins (PRESS "skins", cleaned by `Skins.clean`), the host
+  keeps them in the person's joined entry (LOBBY carries them, so every PC's join screen stands the same model), and
+  START's people carry each person's `skin`; `Skins.dress` puts them on as the match is made. The snapshots carry
+  `Skater.skin` too.
+- **Recordings**: a recorded match (`.fbmatch`) keeps `skin` as one of the skater's fields; a file from before has none,
+  and its skaters wear the defaults (`MatchFile` keeps a field the file hasn't got at the match's own value).
+- **Claude's choices**: L ("look") and Y, free on both screens; the pick kept per look, so the Realm's Rogue never changes
+  with it; a skin a PC hasn't got drawn as that PC's default rather than not at all. A new skin is a `LOOKS` entry in
+  `tools/skaters/build_all.py` and a row in `Skins.TABLE`.
 
 **The join screen at centre ice** (#251, the owner: "let's revamp the "join the match" screen to look more like this
 mockup", "have them in-game at center ice though and load the actual models. let players enter the game, choose a side,
@@ -1982,8 +2150,8 @@ bot's target), `GUIDE_IN` 0.32 m inside the post and the bar, `GUIDE_LOW` 0.2 m 
 `guide_at`, `guide_t`, `guide_by`; each tick before its substeps `_puck` calls `Puck.steer`: the velocity turns toward
 the corner at `2 v sin(a) / d` (a circle's arc from the way it left to the corner), gravity cancelled, so it arrives.
 As it leaves it is never more than `GUIDE_OFF` 0.9 rad off the line to the corner. A holder, the boards, a post, the
-goal line, another shot or `GUIDE_MAX` 2 s ends it (`_guide_end`, a `guide_end` event). Goalies read a guided puck by
-its corner (`Goalie.read_vel`, used by `shot_line` and `cross`), `GUIDE_LATE` 0.04 s late (`read_late`). The shot's
+goal line, another shot or `GUIDE_MAX` 2 s ends it (`_guide_end`, a `guide_end` event). Goalies read a guided puck on
+its real way, misjudging it while it bends (#347, "The goalie reads the puck's real way"). The shot's
 on-target test is done again with the curve (`Puck.would_score`'s `guide`). A `guided` event (who, corner, pos). Her
 passive, silence (`ROLES`' `"silence": 4.0`): `_actions` asks `silencer(s)` before any Y; an opponent Cleric in play and
 on her feet within 4 m makes the press nothing (no cooldown, a `silenced` event with who and by; SILENCED on that
@@ -2017,7 +2185,7 @@ net even if he isn't facing the net"): low inside the post the goalie leaves mor
 `release` from where it met it (`release`'s `at`), exactly toward that point, at `TIP_KEEP` 85% of its speed (at least
 `TIP_SLOW` 18 m/s); it's his shot. A person's crosshair whose line from the puck meets the goalie as it stands
 (`_tip_into_goalie`, `TIP_OFF` 0.1 m) is no aim: `tip_auto` (#276). With LT held (`one_timer`) he leaves the puck to the
-one-timer (`_leaves_to_one_timer`), and tips only one faster than `RECEIVE_MAX` or at its nearest just out of reach. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
+one-timer, which he has to time (#348; `_leaves_to_one_timer`), and tips only one faster than `RECEIVE_MAX` or at its nearest just out of reach. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
 view: the `flurry` clip (`skate_poses.flurry`, baked at 60 fps so its jabs are the sim's: `skater_check` measures the
 drawn blade against `flurry_at`), `scripts/view/monk_fx.gd` (the blade's trail, the half disc, the burst's wind and
 ring, the tip's flash). Bots: "Bots: the Monk (#302)"; before it they flurried a carrier's
@@ -2109,11 +2277,11 @@ crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at
     inside it, x = -8.5, -3, 3 or 8.5) gets the puck, winds up `WINDUP` 0.8 s (its shot wind-up shows, and a SHOT
     COMING toast: it is behind the person's camera) and shoots along the ice at power 0.55 (about 28 m/s, under
     `RECEIVE_MAX`) at the person's blade as it is then, give or take 0.45 m across the line. Only the sim's rules
-    decide: the Monk tips it to his crosshair on the net (`Match._tips`); anyone holding LT one-times it
-    (`_pickups`); a puck too hot bounces off; otherwise it is taken on the stick. HUD `IN n  SAVED n  MISSED n`:
+    decide: the Monk tips it to his crosshair on the net (`Match._tips`); anyone letting go of LT in time one-times it
+    (#348); a puck too hot bounces off; otherwise it is taken on the stick. HUD `IN n  SAVED n  MISSED n`:
     a tip, one-timer or bounce off the person followed to a goal (TIP IN!) or the goalie (SAVED; a shot on target
     that didn't go in counts as saved); MISSED is a touched shot that went wide, a shot taken on the stick (CAUGHT, NO
-    TIP (HOLD LT)) or one that never reached them (NO TOUCH).
+    TIP (HOLD LT, LET GO)), a whiff or one that never reached them (NO TOUCH).
   - **Passing**: the person starts 4 m behind centre ice with the puck. Both teammates stand at two of nine spots
     ahead of them (3-13 m up the ice, up to 12 m across), new ones each rep; one is the target, its name tag TARGET in
     gold (`SplitScreen.set_tag`), the other Dummy, and only the target can take the puck. The person passes with A
@@ -2124,9 +2292,10 @@ crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at
   - **One-timers**: the person starts on the Shooting drill's spot between the dots. A teammate on one of eight spots
     (both half-walls, both low spots by the goal line, both points, both sides of the slot's edge) winds up 0.8 s (the
     pass's wind-up, PASS COMING) and passes along the ice at power 0.4 (about 15 m/s) to where the person's blade
-    will be (led by their skating). LT held as it arrives one-times it (`_pickups`): GOAL!, SAVE or WIDE; taken on the
-    stick without LT (CAUGHT: HOLD LT TO ONE-TIME IT), bounced or missed: a fumble. HUD `GOALS n  SAVES n  WIDE n
-    FUMBLES n`. The practice columns add a "One-timer (hold, no puck)" row in Tip-ins and One-timers (`UiText.DRILL_CONTROLS`).
+    will be (led by their skating). LT let go as it arrives one-times it (#348): GOAL!, SAVE or WIDE and
+    how the timing was (PERFECT, 0.05 S EARLY). A whiff (EARLY 0.15 S, LATE 0.12 S, TOO FAR 3.2 M), LT held too long (LATE: LET GO
+    SOONER), taken on the stick without LT (CAUGHT: HOLD LT, LET GO AS IT COMES), bounced or missed: a fumble. HUD `GOALS n  SAVES n  WIDE n
+    FUMBLES n`. The practice columns add a "One-timer (hold, time it)" row in Tip-ins and One-timers (`UiText.DRILL_CONTROLS`).
   A whistle starts the next rep 0.8 s in, before the sim lines everyone up; if it does line up, everyone is put back.
   Back / G still brings the puck to the person; the drill takes it back at its next rep. The play log writes a
   `drill` line `do: rep` per rep and `skill_drill` on the end line. `--tips`, `--passing`, `--onetimers` start
@@ -2531,43 +2700,105 @@ options and four takes of every sound, picked in Settings; see `docs/sound_board
 
 The owner (ticket #9): "create a simple update function so that the game downloads the latest version when out of date
 with github". Ported from Slampipe's updater; the Steam Deck since #237 (the owner: "make a steam deck build
-similar to how we've done it in the past. include a simple way to update it on the deck").
+similar to how we've done it in the past. include a simple way to update it on the deck"). For friends since #350 (the
+owner: "Let's make a windows executable in GitHub too so that friends can playtest. Make it so it checks for updates
+automatically when we make changes in GitHub. I want a shareable url I can drop in discord and I want this to be as
+friendly as possible to non-technical people.").
 
+- **The link to share:** https://munkeemann.github.io/fantasy-hockey/play/ (`docs/play/index.html`). Its button gets
+  `Frostbreak-Setup.exe` out of the newest release, always at
+  https://github.com/munkeemann/fantasy-hockey/releases/latest/download/Frostbreak-Setup.exe . The installer
+  (`tools/installer/`) puts the game in the person's own programs folder (`%LOCALAPPDATA%\Programs\Frostbreak`), no
+  administrator asked, where the game can replace its own files. It isn't signed, so Windows warns about it.
 - **What the player sees.** A Windows build asks GitHub, 2 s after it starts, which release is the newest. It never
   holds anything up (the request runs on a thread, or through Windows' curl.exe when an antivirus blocks Godot's secure
-  connection, and gives up after 15 s), and if it fails or the build is up to date, nothing shows. When a newer build
-  is out, the front menu shows **UPDATE TO BUILD N** above PLAY (d-pad up from PLAY). A press downloads the release's
-  zip (the progress shows on the button; menus and matches carry on meanwhile), checks its size and SHA-256, puts its
-  files in place of the running ones and restarts into the new build once the front menu shows (a match is never cut
-  short). After the restart the front menu says "Updated to build N". If anything fails, the game is exactly as it was
-  and the button says why and offers to try again. Settings and play logs are untouched.
+  connection, and gives up after 15 s), and if it fails or the build is up to date, nothing shows. When a newer one
+  is out, a gold-framed board on the front menu's open side says **A NEW VERSION IS OUT**, with **UPDATE** on it (up or
+  right from PLAY; it never takes the focus by itself, and it is nowhere but on the front menu). A press downloads the
+  release's zip (a bar and "81 MB of 203 MB"; menus and matches carry on meanwhile), checks its size and SHA-256, puts its
+  files in place of the running ones and starts the new build once the front menu shows (a match is never cut
+  short), where it says "You're on the new version now (build N)". If anything fails, the game is exactly as it was
+  and the board says why, with TRY AGAIN. Settings and play logs are untouched. It stays one press and not silent: it's
+  about 200 MB.
+- **When it looks.** At the start; again when the front menu is up and the last look is 20 minutes old
+  (`Updater.RECHECK`); and when an online join fails because the two games are different versions, on both PCs (at most
+  once in 2 minutes, `ASK_GAP`; sooner than that it waits). Never during a match: a host who is playing asks once the
+  menus are back (`ASK_ON`). GitHub answers 60 questions an hour from one address. UPDATE pressed on an answer older than 5
+  minutes (`FRESH`), and TRY AGAIN, look up the newest release first: releases come often and the old ones are deleted, so
+  the one it knew may be gone. If that look-up fails, it downloads the one it knew anyway. Whether the game's own release
+  still exists makes no difference.
+- **Its words** never say GitHub ("the download site"), zip or checksum: friends read them.
 - **Never from the editor.** A run from the editor or `play.bat` is not an exported build and has no build stamp: the
   updater is off there, asks nothing and touches no file.
-- **Version.** Every exported build carries `build_stamp.txt`: `<N> <commit>[+changes] <YYYY-MM-DD>`, where N, the
-  build number, is the commit count of what was built (`git rev-list --count HEAD`), so every later master build has a
-  higher one. The window title says "Frostbreak (build N)". A release is newer when its N is higher; the same or a
+- **Version.** Every exported build carries `build_stamp.txt`: `<N> <commit>[+changes] <YYYY-MM-DD> <rules>`, where N,
+  the build number, is the commit count of what was built (`git rev-list --count HEAD`), so every later master build has a
+  higher one, and `<rules>` the fingerprint online play compares (below). The window title says "Frostbreak (build N)". A release is newer when its N is higher; the same or a
   lower N is never offered.
 - **Release layout** (what the game reads from `https://api.github.com/repos/munkeemann/fantasy-hockey/releases/latest`,
-  no token: the repo is public): a release tagged `build-<N>`, titled "Frostbreak build N", with two files:
-  `Frostbreak-windows-build-<N>.zip` (a `Frostbreak/` folder with `Frostbreak.exe`, `steady_locale.dll` and
-  `README.txt`) and `frostbreak-build.json` (`{build, commit, date, files: {windows: {name, size, sha256}}}`). Without
-  the JSON the game falls back to the number in the tag. Drafts and pre-releases are never "latest", so a release can
-  be prepared as a draft first.
-- **Building.** `python tools/build_win.py` exports the "Windows" preset (`export_presets.cfg`) into `build/` (ignored
-  by git) and writes the zip and the JSON. It stops if the builder's home folder, user name or git email is in the
-  tracked files, the exe, the zip or the JSON (`tools/privacy_check.py`), and says NOT FOR RELEASE unless it built
-  master as pushed with nothing uncommitted.
+  no token: the repo is public): a release tagged `build-<N>` with four files: `Frostbreak-Setup.exe` (the installer,
+  for people who don't have the game: the updater never takes it), `Frostbreak-windows-build-<N>.zip` (a `Frostbreak/`
+  folder with `Frostbreak.exe`, `steady_locale.dll`, `README.txt` and `build.txt`), `Frostbreak-steamdeck-build-<N>.tar.gz`
+  and `frostbreak-build.json` (`{build, commit, date, rules, files: {windows: {name, size, sha256}, ...}}`). Without
+  the JSON the game falls back to the number in the tag. Drafts and pre-releases are never "latest".
+- **Building and publishing.** GitHub does both: every push to master that changes the game (`paths` in
+  `.github/workflows/release.yml`) runs sim_tests and update_tests, builds both games and the installer, really installs,
+  runs, reinstalls and removes it (`tools/installer/try_build.py`), runs the Deck's game on Linux, and only then publishes
+  (`tools/installer/release.py`): a draft, checked against what was sent, then made public and "latest" in one step.
+  Documents, tools and tests alone make no release; nor does an installer fix: start that one with `gh workflow run
+  release.yml`. That is also how to try again after a failure (not "Re-run", which builds the old commit). On a pull request
+  that changes the workflow, the installer or the build tools the same runs, without publishing. It deletes its own older
+  releases but the newest 5, none younger than a day; a release made by hand stays. GitHub refuses a release from a commit
+  whose workflows aren't master's any more; release.py then starts a fresh run on master by itself.
+- **What's new,** on the release and on the players' page, is what commit messages say in lines starting `For players:`
+  ("For players: The Monk's burst is shorter."). A squashed pull request keeps its commits' messages, so the line can be in
+  any of them. Pull requests' titles are for developers and never shown. No such line since the last release: no such
+  section.
+- **A build here.** To try one: `python tools/build_win.py` exports the "Windows" preset (`export_presets.cfg`) into `build/` (ignored by git) and
+  writes the zip and the JSON. It stops if the builder's home folder, user name or git email is in the tracked files, the
+  exe, the zip or the JSON (`tools/privacy_check.py`).
 - **How it's checked.** `tests/update_tests.gd` (the version compare, GitHub's JSON, unpacking and swapping files in a
-  fake folder, the front menu's button) and `python tools/update_check.py` (two real exported builds against a fake
-  GitHub on 127.0.0.1: the older one finds the newer, downloads it, replaces itself and restarts into it, from the
-  front menu and headless; a silent GitHub doesn't hold up the menu; cut, stalled, damaged and missing downloads and a
-  folder it can't write in all leave the game as it was).
+  fake folder, when it looks, the front menu's board) and `python tools/update_check.py` (two real exported builds against
+  a fake GitHub on 127.0.0.1, installed where the installer puts them: the older one finds the newer, downloads it,
+  replaces itself and restarts into it, from the front menu and headless; a silent GitHub doesn't hold up the menu; cut,
+  stalled, damaged and missing downloads and a folder it can't write in all leave the game as it was; then the exported
+  game and the checkout join each other online).
+
+### Who can play with whom (#350)
+
+Until #350 both PCs needed the same commit. A commit that only changed documents then kept two equal games apart, and an
+exported game could never join one run from the checkout at all: online play read the stamp's build number as the commit.
+
+- **What must match:** the online version (`Net.PROTO`) and the rules' **fingerprint**, one word of 12 hex digits over
+  the sources both ends must agree on (`Net.RULES`): all of `scripts/sim/` and `scripts/net/`; `scripts/game.gd`, which
+  fills and reads the messages and sets the match up from them; `scripts/settings.gd`, whose lists the arena, ice and
+  difficulty numbers point into; `scripts/view/ui_text.gd`, whose classes and factions the tournament and the join screen
+  go by. (Of the last 117 commits that changed the game, the three single files changed in only a few that left sim and net
+  alone.) Looks, sounds, the other screens and the documents can differ. The word can't tell a comment from a rule: a
+  comment changed in those files counts.
+- **Two ways to the same word.** `tools/rules_print.py` (line ends made one, sorted by path, SHA-256) writes it into a
+  build's stamp, because an exported game's scripts are compiled; a game run from the checkout works it out from its files
+  at the start (`Net.rules_print`), so changes nobody committed count by themselves. update_tests compares the two.
+- **Without the word** on either side (a build or a game from before #350) the commits decide, as before. PROTO wasn't bumped for it:
+  HELLO's `build` gained `rules` and `dev`, REFUSE gained `version`, `proto` and `build`, which older games read past.
+- **Turned away, in plain words.** Whose game is older comes from the online version, then the build number (a checkout
+  asks git for its commit count when it goes online). The friend's join screen says "Your game is older than the host's",
+  looks for the update, and has UPDATE beside CONNECT, in focus, once there is one; if theirs is the newest one out, it
+  says the host's isn't out yet. If the host's is the older one it says so, and to ask the host to press UPDATE. The host's
+  join screen says under the address that somebody couldn't join and why, and what to do as the updater knows it (a host with
+  the newest version out, whose friend runs one that isn't out yet, isn't sent to an UPDATE that isn't there); in a match
+  it's a short toast. On the
+  tournament's bracket (INVITE ONLINE) the host isn't told, only the friend.
+- **Checked** by update_tests (the stamp, the fingerprint, the words, the join screen) and net_check (`export in`, `export
+  host`, `older`, `newer`, `version`, `protocol`).
+
+### The Steam Deck, and what is still missing
+
 - **The Steam Deck** (#237, as Slampipe's). `python tools/build_deck.py` exports the "Linux (Steam Deck)" preset (the
   Windows-only `native/` helper left out) into `build/frostbreak-deck/` and packs `Frostbreak-steamdeck-build-<N>.tar.gz`
   (a `Frostbreak/` folder with `Frostbreak.x86_64`, marked runnable, and `README.txt` from
   `tools/build_readme_deck.txt`: installing it in Desktop Mode, adding it to Steam as a non-Steam game, the Gamepad
   controller template, the Deck's button names). It adds `files.linux` to the same `frostbreak-build.json`
-  (`build_win.write_info` keeps the other system's entry for the same commit), so a release carries three files. On the
+  (`build_win.write_info` keeps the other system's entry for the same commit). On the
   Deck the updater picks the `.tar.gz` (`Updater.ASSETS`, `platform`), unpacks it itself (`UpdateInstall.unpack_tar_gz`)
   and renames each new file over the old one (Linux allows that even for the running program: no `.old` files). It
   doesn't restart itself: started from inside the game the new build would run outside Steam's view of it and could

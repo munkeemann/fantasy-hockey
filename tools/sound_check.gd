@@ -438,6 +438,7 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "whistle", "who": -1, "why": "icing", "team": 0, "pos": near, "dot": Vector3.ZERO}, ["whistle"]],   # #107
 		[{"kind": "whistle", "who": 7, "why": "cover", "pos": near, "dot": Vector3.ZERO}, ["whistle"]],
 		[{"kind": "shot", "who": 0, "power": 1.0, "lifted": false, "one_timer": true}, ["shot"]],
+		[{"kind": "whiff", "who": 0, "why": "early", "t": -0.2, "d": 4.0, "pos": near}, ["deke"]],   # #348: a swing at nothing
 		[{"kind": "pass", "who": 0, "to": 1}, ["pass"]],
 		[{"kind": "receive", "who": 0}, ["receive"]],
 		[{"kind": "stop", "who": 0, "power": 0.8}, ["stop"]],

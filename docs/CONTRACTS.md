@@ -52,7 +52,9 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `onside` | `team` | #107: every attacker tagged up (back to the blue line): the delayed offside is waved off |
 | `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
 | `stop` | `who`, `power` | a hockey stop starts (snow spray) |
-| `shot` | `who`, `power`, `lifted`, `one_timer`, `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics), `blast`, `type` (#217: `snap`, `wrist`, `slap`, `one_timer`, or "" for a tip), `warn` (s of wind-up the goalie saw, 0 through a screen), `hidden` (a screen hid the wind-up), `perfect` (#329: let go in a gold band of the meter) | a shot leaves the stick |
+| `shot` | `who`, `power`, `lifted`, `one_timer`, `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics), `blast`, `type` (#217: `snap`, `wrist`, `slap`, `one_timer`, or "" for a tip), `warn` (s of wind-up the goalie saw, 0 through a screen), `hidden` (a screen hid the wind-up), `perfect` (#329: let go in a gold band of the meter); a one-timer's also (#348) `timing` (s LT was let go off perfect, below 0 early), `window` (s it had either side), `timed` (the power that gave), `d` (m from the puck to the blade as it was let go, 0 for a late one) | a shot leaves the stick |
+| `whiff` | `who`, `why`: `early` / `late` / `far`, `t` (s off perfect, below 0 early, 0 for far), `d` (m from the puck to the blade as LT was let go), `pos` (the blade) | a one-timer's swing meets nothing (#348) |
+| `swing_held` | `who` | LT was held past the window with the puck taken: no one-timer, an ordinary shot's meter runs (#348) |
 | `slap_windup` | `who` | #217: a slap shot's wind-up starts (a person's meter at its top, or a bot's slap): `Skater.slap_t` counts from here |
 | `shot_end` | `who` (shooter), `team` (shooter's), `on_target`, `result`: `goal`, `save` (its goalie stopped it, and it didn't go in before anyone else touched it), `block` (a defending skater stopped or took it), `other` (a teammate touched it, the whistle, the next release, the match ended) | a shot ends (#55); the same tick as the `goal` / the touch |
 | `pass` | `who`, `to` (-1 if not at anyone; a person's pass on A: the teammate nearest along its line, a hint), `way` and `stick` (a person's pass on A, #86: the way it was sent on the ice, unit; `stick` true when the left stick steered it, false straight ahead) | a pass leaves the stick |
@@ -63,10 +65,10 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `fetch` | `who` | practice only: Back / G put the puck on `who`'s stick wherever it was (#85, `Match.fetch_puck`) |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |
-| `save` | `who` (goalie), `pos` | a goalie stops it |
+| `save` | `who` (goalie), `pos`, `dead` (only when true, #352) | a goalie stops it (`dead`: an easy puck, stopped dead in front of it, no rebound) |
 | `cover` | `who` (goalie), `pos` | a goalie drops on a slow loose puck in front of its net and holds it (#7) |
 | `goalie_out` | `who` (goalie), `pos` (where it means to meet the puck) | a goalie skates out of its net for a loose puck nobody else will reach first (#106) |
-| `goalie_play` | `who` (goalie), `how` ("leave", "pass", "cover"), `to` (the teammate, -1 for a cover), `pos` (the puck) | the goalie out of its net reaches the puck: leaves it dead for a teammate, passes it (a `pass` event follows) or covers it (`cover`, `whistle` follow) (#106) |
+| `goalie_play` | `who` (goalie), `how` ("leave", "pass", "clear", "cover"), `to` (the teammate, -1 for a clear, a cover, or a "leave" with no way to clear it but through its own net), `pos` (the puck) | the AI goalie plays a loose puck, out of its net or in its crease (#352): leaves it dead for a teammate, passes it (a `pass` event follows), clears it, or covers it (`cover`, `whistle` follow) (#106) |
 | `check` | `who`, `target`, `force` (the score, `Match.hit_score`), `down` (bool: a knockdown or an explode), `tier` ("nothing", "stumble", "back", "down", "explode"; #75; "pin": into the boards, #76, with `pin` (seconds) and `would` (the tier in open ice)), `closing` (m/s, `Match.hit_closing`), `by` ("body", or "hip": the old Dash), `loose` (only when true) | a check lands (`loose`: it jarred the puck off its carrier, #54) |
 | `steal` | `who`, `from`, `by` | a poke check (`by` "poke") or a hit (`by` "hit") takes the puck off its carrier (#54); a stick check (`by` "stick", #77) knocks it loose (`who` didn't take it) |
 | `goal` | `team` (scoring team), `who` (scorer, -1 own goal), `n` (that scorer's goals this match, this one too: 3, 6 ... a hat trick, #300; 0 for an own goal and in practice) | the puck crosses the line |
@@ -89,7 +91,10 @@ func sync(s: Skater, dt: float) -> void                      # every rendered fr
 
 Looks (`Skater.look`): `<faction>_<role>`, factions `realm` and `greenskins`, roles `heavy`, `medium`, `light`,
 `goalie` (and the later classes'). A view draws `Skater.drawn_look()`, which is `look` except while the Druid is
-shifted into his penguin (ticket 164: `realm_penguin`, `greenskins_penguin`; `Skater.PENGUIN_LOOKS`). Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange)
+shifted into his penguin (ticket 164: `realm_penguin`, `greenskins_penguin`; `Skater.PENGUIN_LOOKS`), and for a
+look with skins (#361, `Skins.TABLE`) the skin it wears, `Skater.skin` (`drawn_skin()`; "" draws `look`). Game sets it
+as the match is made (`Skins.dress`); online START's people carry each person's "skin" and LOBBY's people their picks
+("skins", {look: skin}). Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange)
 (`RinkView.TEAM_COLORS`). `setup` shades the uniform only for those two colours (each has its own texture, #50); any
 other colour tints only the ring and the stick tape.
 

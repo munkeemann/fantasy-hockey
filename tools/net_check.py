@@ -1,5 +1,5 @@
 """Online play, end to end on this PC: a host and a client, two headless games talking over 127.0.0.1 (both bound to it,
-so no firewall question comes up), then games of another build and another online version that must be turned away.
+so no firewall question comes up), then games with other rules and another online version that must be turned away.
 Never more than two games at once (three in D). Prints PASS or FAIL for each thing online play has to do and exits 1 when anything
 failed. Adapted from Slampipe's tools/net_check.py.
 
@@ -20,13 +20,22 @@ What runs (about two minutes; the games run at below-normal priority):
                                                                              first puck drop, then holds A 0.1 s (#86),
                                                                              plays the match to the end
                                                                              and stays until the host goes
-  B  host    --host --start-when=1 --net-test --quit-after=48
+  B  host    --host --start-when=1 --net-test --quit-after=75              (runs from the checkout)
+             --factions=greenskins,realm --bot-classes=auto,rogue,auto/auto,auto,auto   (#361) the centre a Greenskins Rogue
      client  --join=127.0.0.1 --humans=1 --net-test --net-draw --leave-after=10   (#299) its stand-in takes team 0's
-                                                                             second spot, the centre, and the draw (the
-                                                                             left stick back, X); leaves 10 s in
-     build   --join=127.0.0.1 --net-build=0000000    (after the client)      a game of another build
-     proto   --join=127.0.0.1 --net-proto=99         (after that one)        a game of another online version
-  C  host    --host --start-when=1 --net-test --quit-after=30
+             --net-skin=greenskins_rogue:greenskins_rogue                    second spot, the centre, and the draw (the
+                                                                             left stick back, X); leaves 10 s in; (#361)
+                                                                             having picked the cutpurse, as if saved.
+             --net-stamp="1 1111... <day> same"                              (#350) it poses as an exported game, of
+                                                                             another commit but with the same rules
+     then, one after the other, games that can't play with this host:
+     older   --net-stamp="1 2222... <day> 000000000000"                      (#350) an exported game, older, other rules
+     newer   --net-stamp="999999 3333... <day> 000000000000"                 ... and a newer one
+     build   --net-build=0000000                                             another commit, from before the fingerprint
+     proto   --net-proto=99                                                  a game of another online version
+  C  host    --host --start-when=1 --net-test --quit-after=30                (#350) poses as an exported game of another
+             --net-stamp="999999 4444... <day> same"                         commit with the same rules; its client runs
+                                                                             from the checkout
      client  --join=127.0.0.1 --humans=1 --net-test --net-goalie --leave-after=8   (#103) its stand-in takes the
                                                                              goal's spot, plays it as a person and
                                                                              starts the glove save; leaves 8 s in
@@ -48,6 +57,10 @@ Checks:
   hand        (#44) the side the client's person picked (left; their card, a Barbarian, usually shoots right) reaches
               the host with its join: the host's match gives that skater it, the client builds its match from the
               host's START with the same sides for all six, and at the final score its mirror has the host's sides
+  skins       (#361) every PC draws the same skins: in A the host's match and the client's (built from START) have the
+              same eight, the Greenskins' bot Rogue in the default (the tavern lass when her model is in the build, else
+              the cutpurse); in B the client's person, on the Greenskins' Rogue (the host: --factions=greenskins,realm,
+              its centre's bot a Rogue), joined having picked the cutpurse (--net-skin) and wears it on both PCs
   arena       (#51) the host plays in the elven galleries (--arena=elven, #203: arena 3; the tavern before it), the
               client was left on the castle: the client's join screen and its match stand in the host's arena
   ice         (#185) the host plays on the frozen lake (--ice=lake), the client was left on Classic: the client's
@@ -72,9 +85,15 @@ Checks:
   box         (#295) the box score on the client's final score is the host's, count for count, and somebody has points
   host quit   the host closing its game sends the client back to its menu, told "The host closed the game."
   leave       (B) the client leaving mid-match hands its skater to a bot on the host for good, and it plays on (moves)
-  version     (B) the other build is turned away with "Update your game: the host has X, you have 0000000", and never
-              gets a skater
-  protocol    (B) the other online version is turned away with "... online version N, yours 99" (N: Net.PROTO)
+  export in   (B, #350) an exported game (its stamp: build number, commit, day, the rules' fingerprint) gets in with a
+              host that runs from the checkout, its commit another one: the rules are the same
+  export host (C, #350) and a game from the checkout with an exported host
+  older       (B, #350) an older game with other rules is turned away, told "Your game is older than the host's. Go back
+              to the front menu and press UPDATE."; the host is told theirs is older; it never gets a skater
+  newer       (B, #350) a newer one is told the host's is older, and the host that its own is
+  version     (B) a game of another commit without a fingerprint (as from before #350) is turned away too: whose is older
+              can't be told
+  protocol    (B) the other online version (99, so a newer one) is turned away, told the host's is older
   goalie      (C, #103) the client's person took team 1's goal on the join screen (#251: the spot, as a click there
               does): the host plays that goalie (skater 7) from the client's input (its glove save, sent from the
               client, starts on the host), and when the client leaves the host's AI takes the goalie back
@@ -86,6 +105,7 @@ Checks:
   errors      no engine or script errors in any of the games
   bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
 """
+import datetime
 import os
 import re
 import shutil
@@ -258,9 +278,15 @@ def main():
     keep = arg("keep", "")
     out = keep or tempfile.mkdtemp(prefix="net_check_")
     os.makedirs(out, exist_ok=True)
-    logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "build", "proto",
+    logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "older", "newer", "build", "proto",
                                                              "host_c", "client_c", "host_d", "client_d", "client_e"))
     common = ["--bind=127.0.0.1", "--port=%d" % port]
+    day = datetime.date.today().isoformat()
+
+    def stamp(number, digit, rules):
+        """The flag to pose as an exported game (#350): its build_stamp.txt. rules "same": the checkout's own."""
+        return "--net-stamp=%d %s %s %s" % (number, digit * 40, day, rules)
+
     t0 = time.time()
     results = []
 
@@ -486,20 +512,20 @@ def main():
           % ("yes" if menu else "no", told.group(1) if told else "-"))
 
     # --- B: leaving mid-match, then other builds ---
-    host_b = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=48"] + common, logs["host_b"])
+    host_b = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=75", "--factions=greenskins,realm",
+                            "--bot-classes=auto,rogue,auto/auto,auto,auto"] + common, logs["host_b"])
     wait_for(logs["host_b"], "hosting on port", 30)
-    client_b = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-draw", "--leave-after=10", "--quit-after=60"]
-                      + common, logs["client_b"])
+    client_b = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-draw", "--leave-after=10", "--quit-after=60",
+                                                    "--net-skin=greenskins_rogue:greenskins_rogue",
+                                                    stamp(1, "1", "same")] + common, logs["client_b"])
     finish(client_b, 70)
-    build = launch(godot, ["--join=127.0.0.1", "--net-build=0000000", "--net-test", "--quit-after=20"] + common,
-                   logs["build"])
-    finish(build, 30)
-    proto = launch(godot, ["--join=127.0.0.1", "--net-proto=99", "--net-test", "--quit-after=20"] + common,
-                   logs["proto"])
-    finish(proto, 30)
+    for name, pose in [("older", stamp(1, "2", "0" * 12)), ("newer", stamp(999999, "3", "0" * 12)),
+                       ("build", "--net-build=0000000"), ("proto", "--net-proto=99")]:
+        finish(launch(godot, ["--join=127.0.0.1", pose, "--net-test", "--quit-after=20"] + common, logs[name]), 30)
     finish(host_b, 90)
     # --- C: a person in goal from the client (#103) ---
-    host_c = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=30"] + common, logs["host_c"])
+    host_c = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=30", stamp(999999, "4", "same")]
+                    + common, logs["host_c"])
     wait_for(logs["host_c"], "hosting on port", 30)
     client_c = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-goalie", "--leave-after=8",
                               "--quit-after=40"] + common, logs["client_c"])
@@ -518,7 +544,6 @@ def main():
     finish(client_e, 30)
     secs = time.time() - t0
     HB, CB = lines(logs["host_b"], "H"), lines(logs["client_b"], "C")
-    BS, PS = lines(logs["build"], "C"), lines(logs["proto"], "C")
 
     # leave
     wb = find(CB, r"welcome, id (\d+)")
@@ -537,6 +562,22 @@ def main():
           "host: the client's skater %s -> bot when it left; afterwards it moved %s over %d host ticks"
           % (botted or bmine, ", ".join("%.1f m" % d for d in moved) or "-", len(after) * 10))
 
+    # skins (#361): A, every PC the same eight; B, the client's pick reaching the host and START
+    hs = find(H, r"match 1 skins (.+)$")
+    cs = find(C, r"match 1 built with skins (.+)$")
+    a_skins = re.split(r",| v | / ", hs.group(1).strip()) if hs else []
+    hsb = find(HB, r"match 1 skins (.+)$")
+    csb = find(CB, r"match 1 built with skins (.+)$")
+    b_skins = re.split(r",| v | / ", hsb.group(1).strip()) if hsb else []
+    default = a_skins[4] if len(a_skins) == 8 else "?"
+    check("skins", hs is not None and cs is not None and hs.group(1).strip() == cs.group(1).strip() and len(a_skins) == 8
+          and default in ("greenskins_rogue_lass", "greenskins_rogue") and hsb is not None and csb is not None
+          and hsb.group(1).strip() == csb.group(1).strip() and len(b_skins) == 8 and b_skins[1] == "greenskins_rogue",
+          "A: host %s, client built %s (the bot Rogue: %s, the default); B: the client's Rogue %s (picked: the cutpurse), "
+          "host %s, client %s" % (hs.group(1).strip() if hs else "-", cs.group(1).strip() if cs else "-", default,
+                                  b_skins[1] if len(b_skins) == 8 else "-", hsb.group(1).strip() if hsb else "-",
+                                  csb.group(1).strip() if csb else "-"))
+
     # draw (#299)
     dh = [m.group(1) for m in find_all(HB, r"event draw at host tick \d+: (.*)")]
     dc = [m.group(1) for m in find_all(CB, r"event draw at host tick \d+: (.*)")]
@@ -548,19 +589,38 @@ def main():
           "the client's skater %s, its stick %s on the host; %d draws on the client, the same as the host's; the first %s: %s" % (
               bmine, sticks[:1], len(dc), "won by it" if mine_won else "lost to the bot", first))
 
-    # version
-    refused = find(BS, r"failed: (Update your game: .*)")
-    h_ref = find(HB, r"refused peer (\d+): Update your game: the host has")
-    stranger = h_ref and find(HB, r"skater \d+ <- net%s:" % h_ref.group(1))
-    check("version", refused is not None and "you have 0000000" in refused.group(1) and h_ref is not None
-          and not stranger, '"%s"' % refused.group(1) if refused else "the other build was not turned away")
+    # export in, export host (#350): an exported game's stamp and the checkout, each way round
+    CC0, HC0 = lines(logs["client_c"], "C"), lines(logs["host_c"], "H")
+    posed = find(CB, r"joining .*, build (1111111 \(build 1, rules (\w{12})\))")
+    let_in = find(HB, r"peer %s ok \(build (.*)\)$" % bid)
+    here = find(HB, r"hosting on port .*, build (\w{7}) \(build \d+, rules (\w{12})\)")
+    check("export in", wb is not None and posed is not None and let_in is not None and let_in.group(1) == posed.group(1)
+          and here is not None and here.group(2) == posed.group(2) and here.group(1) != "1111111",
+          "an exported game, %s, joined the checkout's, %s" % (let_in.group(1) if let_in else "-",
+                                                              " rules ".join(here.groups()) if here else "-"))
+    wc0 = find(CC0, r"welcome, id (\d+)")
+    there = find(HC0, r"hosting on port .*, build (4444444) \(build 999999, rules (\w{12})\)")
+    let_in = wc0 and find(HC0, r"peer %s ok \(build (\w{7}) \(build \d+, rules (\w{12})\)\)" % wc0.group(1))
+    check("export host", there is not None and bool(let_in) and let_in.group(2) == there.group(2)
+          and let_in.group(1) != "4444444", "the checkout's game, %s, joined an exported one, %s"
+          % (" rules ".join(let_in.groups()) if let_in else "-", " rules ".join(there.groups()) if there else "-"))
 
-    # protocol
-    prefused = find(PS, r"failed: (Update your game: .*)")
-    proto_n = re.search(r"const PROTO := (\d+)", open(os.path.join(ROOT, "scripts", "net", "net.gd"),
-                                                      encoding="utf-8").read()).group(1)
-    check("protocol", prefused is not None and "online version %s, yours 99" % proto_n in prefused.group(1),
-          '"%s"' % prefused.group(1) if prefused else "the other online version was not turned away")
+    # older, newer, version, protocol: what each person is told, on both sides, and nobody turned away gets a skater
+    turned = [(m.group(1), m.group(2)) for m in find_all(HB, r"turned away: here .*; there (.*)\. (Somebody couldn't join: .*)")]
+    peers = [m.group(1) for m in find_all(HB, r"refused peer (\d+)")]
+    for i, (name, log, says, host_says, there) in enumerate([
+            ("older", "older", "Your game is older than the host's. Go back to the front menu and press UPDATE.",
+             "their game is older than yours", "2222222"),
+            ("newer", "newer", "The host's game is older than yours. Ask the host to", "your game is older than theirs", "3333333"),
+            ("version", "build", "Your game and the host's are different versions.", "different versions", "0000000"),
+            ("protocol", "proto", "The host's game is older than yours. Ask the host to", "your game is older than theirs",
+             "online version 99")]):
+        told = find(lines(logs[log], "C"), r"failed: (.*)")
+        h = turned[i] if i < len(turned) else ("-", "-")
+        got_in = i < len(peers) and find(HB, r"skater \d+ <- net%s:|peer %s ok" % (peers[i], peers[i]))
+        check(name, told is not None and told.group(1).startswith(says) and host_says in h[1] and there in h[0]
+              and i < len(peers) and not got_in,
+              'it was told "%s", the host "%s"' % (told.group(1) if told else "nothing: not turned away", h[1]))
 
     # goalie (#103)
     HC, CC = lines(logs["host_c"], "H"), lines(logs["client_c"], "C")

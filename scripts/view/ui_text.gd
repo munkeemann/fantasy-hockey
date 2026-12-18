@@ -122,9 +122,10 @@ const GOALIE_SIDES := [
 	["Slide", "Cover / freeze", "Pass (hold)", "Clear", "Pause"],
 	["Glove (top left)", "Blocker (top right)", "Left pad (low left)", "Right pad (low right)", "Five-hole"],
 ]
-## Rows a practice drill adds to the left column (#199: LT without the puck in the Tip-ins and One-timers drills).
+## Rows a practice drill adds to the left column (#199: LT without the puck in the Tip-ins and One-timers drills: hold it,
+## let go as the puck gets to you, #348).
 const DRILL_CONTROLS := [
-	["One-timer (hold, no puck)", "LMB|Q", "LT"],
+	["One-timer (hold, time it)", "LMB|Q", "LT"],
 ]
 ## Practice's own controls (#85), shown in its columns but not on the pause card (a match has none of them): the
 ## owner, "in practice tool, pressing select brings the puck back to you" (Select is the pad's Back).
@@ -258,7 +259,10 @@ static func faction_name(f: String) -> String:
 	return String(FACTIONS.get(f, {"name": f.to_upper()})["name"])
 
 
-## What a class looks like in a faction: "Orc warlord".
+## What a class looks like in a faction: "Orc warlord"; a class with skins (#361) by its default one's name.
 static func look_name(f: String, role: String) -> String:
+	var skin := Skins.name_of(Skins.default_of("%s_%s" % [f, role]))
+	if skin != "":
+		return skin
 	var d: Dictionary = FACTIONS.get(f, {})
 	return String(d.get("looks", {}).get(role, role.capitalize()))

@@ -84,6 +84,9 @@ UNIFORM = {
     "realm_rogue": {"bands": [(195, 245, 0.30, 0.06, 1.0)], "strength": 0.85, "edge": 10.0},
     # the goblin cutpurse's patched orange tunic (his green skin starts past 60 degrees, his brown boots are darker)
     "greenskins_rogue": {"bands": [(12, 42, 0.45, 0.30, 1.0)], "strength": 0.85, "edge": 6.0},
+    # #361, the goblin lass: her ragged rust skirt (hue 10-17, saturation 0.55-0.75; her brown corset, belts and boots are
+    # greyer and darker, her tan pouch a yellower brown, her skin green: left alone)
+    "greenskins_rogue_lass": {"bands": [(2, 19, 0.48, 0.38, 1.0)], "strength": 0.85, "edge": 5.0},
     # the Druid's penguins (ticket 164): the Realm's bright blue scarf and cuffs (his navy feathers are darker and
     # greyer: value and saturation keep them out), the Greenskins' orange tabard and shoulder cloth
     "realm_penguin": {"bands": [(188, 218, 0.45, 0.42, 1.0)], "strength": 0.85, "edge": 8.0},

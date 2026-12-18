@@ -91,8 +91,10 @@ func _init() -> void:
 	var play_t := 0.0
 	var out_goals := 0
 	var plays := {}                # the goalie's plays of a loose puck (#106): "how" -> count
-	var play_goals := 0            # goals against the goalie's team within 5 s of one
+	var play_goals: Array = []     # goals against the goalie's team within 5 s of one, by what it had done
+	var last_how := ["", ""]
 	var last_play := [-1000, -1000]
+	var frozen := {}               # why a goalie's whistle went (#352): "catch", "cover"
 	var roams := 0                 # skated out for a loose puck (#106: goalie_out events)
 	var roam_far: Array = []       # ... how far from the middle of its goal line it met the puck
 	var last_release := ""         # #107: the last pass or shot ("pass"/"shot" and from where), for what iced
@@ -196,6 +198,8 @@ func _init() -> void:
 					outings.append(deep[gt])
 					deep[gt] = 0.0
 			for e in m.events:
+				if e["kind"] == "whistle" and e.get("why", "") in ["catch", "cover"]:
+					frozen[e["why"]] = int(frozen.get(e["why"], 0)) + 1
 				if e["kind"] == "goalie_out":
 					roams += 1
 				if e["kind"] == "goalie_play":
@@ -203,12 +207,13 @@ func _init() -> void:
 					var gp: Vector3 = e["pos"]
 					roam_far.append(Vector3(gp.x, 0.0, gp.z).distance_to(Rink.own_goal(m.skaters[int(e["who"])].team)))
 					last_play[m.skaters[int(e["who"])].team] = ticks
+					last_how[m.skaters[int(e["who"])].team] = e["how"]
 				if e["kind"] == "goal":
 					var net := 1 - int(e["team"])
 					if deep[net] > 0.0:
 						out_goals += 1
 					if ticks - int(last_play[net]) <= 300:
-						play_goals += 1
+						play_goals.append(last_how[net])
 				if e["kind"] == "check" and e.get("by", "") == "body":
 					var pair := "%s>%s" % [m.skaters[int(e["who"])].role, m.skaters[int(e["target"])].role]
 					if not body.has(pair):
@@ -405,14 +410,21 @@ func _init() -> void:
 			total["kneels"][0] + total["kneels"][1], (total["kneels"][0] + total["kneels"][1]) / gm,
 			total["kneel_blocks"][0] + total["kneel_blocks"][1], (total["kneel_blocks"][0] + total["kneel_blocks"][1]) / gm,
 			total["ot_blocked"][0] + total["ot_blocked"][1]])
+	var hit: int = total["swings_hit"][0] + total["swings_hit"][1]
+	var air: int = total["whiffs"][0] + total["whiffs"][1]
+	var kept: int = total["swings_held"][0] + total["swings_held"][1]
+	print("ONE-TIMERS TIMED (#348): met %d (%.1f a game), whiffs %d (%.1f a game), let go too late %d (%.1f a game); met %.0f%% of the swings, %.0f%% of all tries" % [
+			hit, hit / gm, air, air / gm, kept, kept / gm, 100.0 * hit / maxf(hit + air, 1), 100.0 * hit / maxf(hit + air + kept, 1)])
 	print("BODIES (#338): pucks off a body %d (%.1f a game), other team's shots among them %d (%.1f a game)" % [
 			total["body_hits"][0] + total["body_hits"][1], (total["body_hits"][0] + total["body_hits"][1]) / gm,
 			total["body_blocks"][0] + total["body_blocks"][1], (total["body_blocks"][0] + total["body_blocks"][1]) / gm])
 	print("goalies out (more than %.1f m in front of the goal line, #105): %d times (%.1f a game), %.1f%% of play time, deepest %s, goals against while out %d" % [
 			OUT_AT, outings.size(), outings.size() / float(maxi(games, 1)), 100.0 * out_t / maxf(play_t * 2.0, 1.0),
 			_spread(outings), out_goals])
-	print("goalies skate out for a loose puck (#106): %d times, played it %s (met it %s m out), goals against within 5 s of a play %d" % [
-			roams, str(plays), _spread(roam_far), play_goals])
+	print("goalies' whistles (#352): %d (%.1f a game) %s" % [int(frozen.get("catch", 0)) + int(frozen.get("cover", 0)),
+			(int(frozen.get("catch", 0)) + int(frozen.get("cover", 0))) / float(maxi(games, 1)), str(frozen)])
+	print("goalies skate out for a loose puck (#106): %d times, played it %s (met it %s m out), goals against within 5 s of a play %d %s" % [
+			roams, str(plays), _spread(roam_far), play_goals.size(), str(play_goals)])
 	if args.has("misses"):
 		for line in misses:
 			print("  off-target shot: " + line)

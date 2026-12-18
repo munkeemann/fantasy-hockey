@@ -920,11 +920,11 @@ func _practice_dpad(menus: Menus) -> void:
 	# (eight cards in rows of four since #151, #242: Barbarian, Ranger, Paladin, Sorcerer / Druid, Cleric, Rogue, Monk;
 	# right from the Sorcerer goes on to the Druid, down from the Ranger to the Cleric)
 	var want: Array[String] = ["practice_paladin", "practice_sorcerer", "practice_druid", "practice_sorcerer",
-			"practice_paladin", "practice_ranger", "practice_heavy", "set_hand", "practice_ranger", "practice_cleric",
+			"practice_paladin", "practice_ranger", "practice_heavy", "set_skin", "practice_ranger", "practice_cleric",
 			"practice_ranger"]
 	_ok("practice: no card for the Sniper or the Dangler, hidden (#242)", not menus._buttons.has("practice_" + "medium")
 			and not menus._buttons.has("practice_" + "light") and menus._buttons.has("practice_rogue"))
-	_ok("practice: D-pad left / right walk the class cards, up to Shoots and back", walk == want
+	_ok("practice: D-pad left / right walk the class cards, up to Look (#361) and back", walk == want
 			and Settings.text_of("drill") == drill_was and str(menus.state().practice_hand) == hand_was,
 			"%s, drill %s, hand %s" % [", ".join(walk), Settings.text_of("drill"), menus.state().practice_hand])
 
@@ -1000,7 +1000,7 @@ func _compendium_checks(menus: Menus) -> void:
 			game.step_tick(DT)
 			game.step_frame(DT)
 			await process_frame
-			var look := "%s_%s" % [UiText.faction_ids()[side], r]
+			var look := Skins.default_of("%s_%s" % [UiText.faction_ids()[side], r])   # (#361: its default skin)
 			var up: Array = st.spots.filter(func(s: Dictionary) -> bool: return s.view != null and s.view.visible)
 			if comp.role != r or comp.side != side or up.size() != 1 or String(up[0].shown) != look:
 				bad.append("%s: %s" % [look, up.map(func(s: Dictionary) -> String: return String(s.shown))])
@@ -1447,8 +1447,8 @@ func _tag_on_view(me: int, id: int) -> Array:
 ## tune those parts of the game." From the practice screen, as a person: the Drill row steps on to each; Tip-ins (the
 ## Monk in the slot, the crosshair on the net: the point shots get tipped, the HUD counts, a toast a rep, SHOT COMING
 ## before each), Passing (Space / A with the skater turned to the dummy marked TARGET in gold: caught, the pass's speed,
-## the puck back each time; then one at the other dummy, missed), One-timers (Q / LT held: the feeds one-timed, a
-## toast a rep; let go: a fumble); Back / G still brings the puck back.
+## the puck back each time; then one at the other dummy, missed), One-timers (Q / LT let go as they come, #348: the feeds
+## one-timed, a toast a rep; never held: a fumble); Back / G still brings the puck back.
 func _skill_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("practice")
 	while Settings.text_of("drill") != "Tip-ins":
@@ -1469,7 +1469,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 			sd != null and sd.mode == SkillDrill.Mode.TIPS and s.role == "monk" and s.pos.distance_to(sd.start_spot()) < 0.5
 			and game.skater_views[shooter].visible and m.skaters[shooter].team == s.team
 			and _tag_on_view(me, shooter)[0] == "Shooter" and hud.match_state().clock.begins_with("IN 0")
-			and "One-timer (hold, no puck)" in hud.match_state().strip_words,
+			and "One-timer (hold, time it)" in hud.match_state().strip_words,
 			"HUD %s, tag %s" % [hud.match_state().clock, str(_tag_on_view(me, shooter)[0])])
 	var aimed := _aim_at_net(m, s, pc, -1.0)
 	var toasts := _run_toasts(12.0, hud)
@@ -1495,7 +1495,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 	var tag: Array = _tag_on_view(me, tgt)
 	_ok("passing: two teammates on their spots, the target's tag says TARGET in gold, the other Dummy; the puck on the stick",
 			sd.ids.size() == 2 and tgt >= 0 and tag[0] == "TARGET" and tag[1] == UiTheme.GOLD
-			and _tag_on_view(me, other)[0] == "Dummy" and s.has_puck and not "One-timer (hold, no puck)" in
+			and _tag_on_view(me, other)[0] == "Dummy" and s.has_puck and not "One-timer (hold, time it)" in
 			hud.match_state().strip_words, "tags %s / %s, puck %s" % [str(tag), _tag_on_view(me, other)[0], s.has_puck])
 	var spots_seen := {}
 	toasts = []
@@ -1545,15 +1545,23 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 	pc = game.split.cams[me]
 	_run(0.2)
 	aimed = _aim_at_net(m, s, pc, 0.9)
-	_key(KEY_Q, true)
-	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
-	toasts = _run_toasts(14.0, hud)
+	toasts = []
+	var held := false
+	for k in int(14.0 / DT):            # #348: Q / LT held, let go in the tick the feed gets to them
+		var want := not Match.let_go_now(s, m.puck) and s.swing_t < 0.0 and not s.has_puck
+		if want != held:
+			held = want
+			_key(KEY_Q, held)
+			_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0 if held else 0.0)
+		for x: String in _run_toasts(DT * 1.1, hud):
+			if toasts.is_empty() or toasts[-1] != x:
+				toasts.append(x)
 	_key(KEY_Q, false)
 	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	var shots := sd.good + sd.saved + sd.wide
-	_ok("one-timers: the feeds come across from different spots (PASS COMING), Q / LT held one-times them, a toast a rep",
+	_ok("one-timers: the feeds come across from different spots (PASS COMING), Q / LT let go in time one-times them, a toast a rep",
 			aimed and shots >= 2 and "PASS COMING" in toasts and hud.match_state().clock.begins_with("GOALS")
-			and toasts.any(func(x: String) -> bool: return x in ["GOAL!", "SAVE", "WIDE", "WHISTLE"]),   # (WHISTLE: he caught it)
+			and toasts.any(func(x: String) -> bool: return x.get_slice("  ", 0) in ["GOAL!", "SAVE", "WIDE", "WHISTLE"]),   # (WHISTLE: he caught it)
 			"%s; toasts %s" % [sd.text(), str(toasts)])
 	var fum := sd.missed
 	toasts = _run_toasts(6.0, hud)
@@ -2274,6 +2282,105 @@ func _practice_hand_checks(menus: Menus) -> void:
 			Settings.hand("kb1")])
 
 
+## #361 (the owner: "Make it so the player can select other skins, and make hers the default for now"): on the join
+## screen the keyboard's person on a Greenskins side plays the Rogue: their panel and the stage have the tavern lass (the
+## default) with L beside her; L for real steps to the cutpurse, kept for next time (this run writes no file); the
+## gamepad's person, on a class with one skin, steps nothing with Y; the match gives the person's Rogue the cutpurse and
+## a bot Rogue the lass, the views drawing each. Then practice's Look row: the Rogue card's skin, L and the row stepping it,
+## a class with one look left alone, and the practice skater wearing it. A branch without her model fakes it (the views
+## stand a capsule for a model they can't find).
+func _skin_checks(menus: Menus) -> void:
+	var there := Skins.exists("greenskins_rogue_lass")
+	Skins._there["greenskins_rogue_lass"] = true
+	var picks_was: Dictionary = Settings.skin_picks.duplicate(true)
+	var bots_was: Array = (game.bot_picks as Array).duplicate(true)
+	var factions_was: Array = (game.factions as Array).duplicate()
+	var saves_was := Settings.saves
+	Settings.skin_picks = {}
+	game.enter_menu()
+	game.factions = ["greenskins", "realm"]
+	game.bot_picks = [["", "", "rogue"], ["", "", ""]]   # team 0's third place: a bot Rogue
+	var now_was: bool = game.stage_now
+	game.stage_now = true
+	menus.press("play")
+	_press("kb1", ["join"])
+	_press("pad0", ["join"])
+	var me: Dictionary = game._person("kb1")
+	me["role"] = "rogue"
+	me["picked"] = "rogue"
+	game.refresh_lobby()
+	var cell: Dictionary = {}
+	for c in menus.state().cells:
+		if String(c.tag) == String(me.tag):
+			cell = c
+	var first := [cell.get("skin", ""), cell.get("skin_text", ""), _stage_look(0), _stage_look(2), int(me.team)]
+	game.step_tick(DT)   # (nothing held: the Play button's press is spent)
+	_tap_key(KEY_L)
+	_tap_pad(JOY_BUTTON_Y)
+	game.refresh_lobby()
+	for c in menus.state().cells:
+		if String(c.tag) == String(me.tag):
+			cell = c
+	var after := [cell.get("skin", ""), cell.get("skin_text", ""), _stage_look(0), _stage_look(2)]
+	_ok("join screen: a Greenskins Rogue's panel and the stage show the tavern lass, L / Y beside her; L steps to the "
+			+ "cutpurse, kept for next time; Y on a class with one look does nothing (#361)",
+			first == ["greenskins_rogue_lass", "Look 1/2", "greenskins_rogue_lass", "greenskins_rogue_lass", 0]
+			and after == ["greenskins_rogue", "Look 2/2", "greenskins_rogue", "greenskins_rogue_lass"]
+			and Settings.skins_of("kb1") == {"greenskins_rogue": "greenskins_rogue"} and Settings.skins_of("pad0").is_empty()
+			and Settings.saves == saves_was and game.mode == game.Mode.LOBBY,
+			"before %s; after L and Y %s; picks %s" % [first, after, Settings.skin_picks])
+	_press("kb1", ["start"])
+	var m: Match = game.m
+	var views: Array = game.skater_views
+	var drawn := [m.skaters[0].drawn_skin(), m.skaters[2].drawn_skin(), m.skaters[3].drawn_skin(),
+			String(views[0].get("base_look")) if views.size() > 2 else "-", String(views[2].get("base_look")) if views.size() > 2 else "-"]
+	_ok("join screen -> match: the person's Rogue wears the cutpurse they picked, the bot Rogue the lass, and the views draw "
+			+ "them; both play the Rogue (#361)", game.mode == game.Mode.MATCH and drawn == ["greenskins_rogue",
+			"greenskins_rogue_lass", "realm_heavy", "greenskins_rogue", "greenskins_rogue_lass"] and m.skaters[0].look == "greenskins_rogue"
+			and m.skaters[2].look == "greenskins_rogue", "%s" % str(drawn))
+	# Practice (team 0: the Greenskins here): the Look row
+	game.enter_menu()
+	menus.last_dev = "kb1"
+	menus.press("practice")
+	(menus._buttons["practice_rogue"] as Button).grab_focus()
+	var row := [menus.state().practice_skin]
+	game.step_tick(DT)
+	_tap_key(KEY_L)
+	row.append(menus.state().practice_skin)
+	var picked_l: Dictionary = Settings.skins_of("kb1")
+	(menus._skin_row as UiOption).stepped.emit(1)
+	row.append(menus.state().practice_skin)
+	(menus._skin_row as UiOption).stepped.emit(1)
+	row.append(menus.state().practice_skin)
+	(menus._buttons["practice_heavy"] as Button).grab_focus()
+	_tap_key(KEY_L)
+	row.append(menus.state().practice_skin)
+	var heavy_left := Settings.skins_of("kb1")
+	_ok("practice: the Look row shows the Rogue card's skin (the cutpurse, picked), L and the row step it, a class with one "
+			+ "look keeps it (#361)", row == ["Goblin cutpurse", "Goblin tavern lass", "Goblin cutpurse", "Goblin tavern lass",
+			"Orc warlord"] and picked_l == {"greenskins_rogue": "greenskins_rogue_lass"}
+			and heavy_left == {"greenskins_rogue": "greenskins_rogue_lass"}, "%s; picks after L %s, after the Barbarian's L %s"
+			% [row, picked_l, heavy_left])
+	(menus._buttons["practice_rogue"] as Button).grab_focus()
+	(menus._skin_row as UiOption).stepped.emit(1)   # back to the cutpurse
+	menus.press("practice_rogue")
+	var pm: Match = game.m
+	var pid: int = game.humans.keys()[0] if game.humans.size() == 1 else -1
+	_ok("practice: the Rogue wears the skin picked on the Look row (#361)", game.practice and pid >= 0
+			and pm.skaters[pid].drawn_skin() == "greenskins_rogue" and pm.skaters[pid].look == "greenskins_rogue",
+			"skater %d: %s" % [pid, pm.skaters[pid].drawn_skin() if pid >= 0 else "-"])
+	game.enter_menu()
+	game.stage_now = now_was
+	game.factions = factions_was
+	game.bot_picks = bots_was
+	Settings.skin_picks = picks_was
+	Skins._there["greenskins_rogue_lass"] = there
+
+
+func _stage_look(i: int) -> String:
+	return String(game.stage.spots[i].look) if game.stage != null else ""
+
+
 ## #200 (the owner: "I want to be able to change the classes of bots on each team in addition to my own."): on the join
 ## screen with P1 (keyboard) on team 0 and P2 (gamepad) on team 1, each on their side's first spot: a click on a bot's >,
 ## P2's cursor up from the buttons onto the bots (the one nearest the camera first), left / right stepping their classes,
@@ -2294,7 +2401,7 @@ func _bot_class_checks(menus: Menus) -> void:
 	var want_click: String = after.call("rogue", 1)
 	var clicked: bool = game.bot_picks[1][2] == want_click and menus.state().slots[6].name \
 			== UiText.class_name_of(want_click) and menus.state().slots[6].who == "BOT" \
-			and _look_at(6) == "%s_%s" % [game.factions[1], want_click]
+			and _look_at(6) == Skins.default_of("%s_%s" % [game.factions[1], want_click])
 	_ok("a click on a bot's > steps its class: its plank and its model change (#200, #251)", fresh and arrows_on and clicked,
 			"%s; arrows %s; fresh %s; %s" % [str(game.bot_picks), arrows_on, fresh, _look_at(6)])
 	# The pad: P2 ready, down to START, up onto their side's nearest bot (place 1: they have 0 themselves); left steps it;
@@ -2412,7 +2519,7 @@ func _stage_checks(menus: Menus) -> void:
 		ready = true
 		for role in UiText.classes():
 			for t in 2:
-				var look := "%s_%s" % [game.factions[t], role]
+				var look := Skins.default_of("%s_%s" % [game.factions[t], role])   # (#361: a bot's skin)
 				ready = ready and st._files.has(JoinStage.DIR + look + ".glb") and SkaterView.has_uniform(look, t)
 	_ok("stage: every class is read in the background once the eight stand", ready, "%d frames" % frames)
 	# Leaving while models are still being read and pictures prepared: never a hang (the threads can't wait for the main
@@ -2473,7 +2580,7 @@ func _stage_checks(menus: Menus) -> void:
 	menus.press("spot01")
 	_ok("the mouse: a click on a skater takes its spot, > on their own plank the class, kept through the goal and across "
 			+ "sides (#251)", by_click and picked != "ranger" and in_goal and p1.team == 0 and p1.spot == 1 and p1.role == picked
-			and _look_at(1) == "%s_%s" % [game.factions[0], picked] and _card_names(menus)[5] == "RANGER",
+			and _look_at(1) == Skins.default_of("%s_%s" % [game.factions[0], picked]) and _card_names(menus)[5] == "RANGER",
 			"click %s, then %s, goal %s, back on %d/%d as %s" % [by_click, picked, in_goal, p1.team, p1.spot, p1.role])
 	# Three pads join: each a step of its own; a spot somebody has is stepped over, and a click on one does nothing.
 	for k in 3:
@@ -2783,7 +2890,7 @@ func _camera_checks(m: Match) -> void:
 		if c3.held()[k]:
 			held.append(String(k))
 	var it := Intent.new()
-	c3.fill(it, ["ability", "factions"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
+	c3.fill(it, ["ability", "factions", "skin"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)   # (#361: skin, the join screen's)
 	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.body or it.pass_held or it.shoot or it.sprint
 			or it.stop)
 	game.step_tick(DT)
@@ -2794,7 +2901,7 @@ func _camera_checks(m: Match) -> void:
 	_ok("Y on a gamepad no longer turns the puck cam on (#62)", not on and not toast.contains("PUCK CAM ON"),
 			"puck cam %s, toast \"%s\"" % [on, toast])
 	_ok("Y in a match is the class ability press and nothing else (P2, the %s: %s)" % [p2s.name, p2s.look],
-			held == ["ability", "factions"] and only and p2s.ability() == "arrow" and game.factions == f0
+			held == ["ability", "factions", "skin"] and only and p2s.ability() == "arrow" and game.factions == f0
 			and game.mode == game.Mode.MATCH and not pc.puck_cam,
 			"held %s, intent: ability only %s, factions %s" % [held, only, game.factions])
 	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Settings' "Puck cam on L3",
@@ -3364,7 +3471,7 @@ func _main() -> void:
 		walk.append(c.name)
 		shown_ok = (shown_ok and p2.role == role and c.name == UiText.class_name_of(role) and String(c.step).contains("CLASS")
 				and menus.state().cells[1].name == c.name and menus.state().cells[1].bars == UiText.bars(role)
-				and _look_at(5) == "%s_%s" % [game.factions[1], role] and game.stage.spots[5].shown == _look_at(5))
+				and _look_at(5) == Skins.default_of("%s_%s" % [game.factions[1], role]) and game.stage.spots[5].shown == _look_at(5))
 	_press("pad0", ["left"])
 	var wrapped: bool = p2.role == classes[wrapi(from - 1, 0, classes.size())]
 	_press("pad0", ["right"])
@@ -3764,6 +3871,7 @@ func _main() -> void:
 			gone, _card_text(again[0]), _card_text(again[4]), text.strip_edges().replace("\n", "  "), Settings.saves])
 	_bot_class_checks(menus)
 	await _stage_checks(menus)
+	_skin_checks(menus)
 	# Practice, the keyboard's person (left, from the join screen): the Shoots row, H, and the skater it gives.
 	game.enter_menu()
 	menus.last_dev = "kb1"

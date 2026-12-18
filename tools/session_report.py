@@ -42,7 +42,8 @@ CLASS = {"heavy": "Barbarian", "medium": "Sniper", "light": "Dangler", "ranger":
          "sorcerer": "Sorcerer", "druid": "Druid", "rogue": "Rogue", "cleric": "Cleric", "monk": "Monk",
          "goalie": "Goalie"}
 SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst", "pin", "stick", "stick_hit",
-              "goal", "over", "block", "goal_line", "shot_end", "offside_delayed", "onside", "goalie_out", "goalie_play"}
+              "goal", "over", "block", "goal_line", "shot_end", "offside_delayed", "onside", "goalie_out", "goalie_play",
+              "whiff", "swing_held"}
 GAIN = ("receive", "cover")
 
 
@@ -192,6 +193,7 @@ class Player:
         self.carries = []
         self.passes = []        # {t, outcome, dist, dir, to}
         self.shots = []         # {t, outcome, dist, power, lifted, one_timer}
+        self.swings = []        # #348: (result, s off perfect) of each one-timer swung at: hit / early / late / far / held
         self.fakes = 0
         self.checks = []        # outcome of each check thrown: landed / floored / whiff
         self.hit = []           # check events landed on it
@@ -504,6 +506,14 @@ class Match:
                 p.dashes += 1
             if p and d.get("k") == "pass" and d.get("down") and d.get("did") in ("call", "block"):
                 p.calls += 1   # (#154: a block on one knee; older logs: a call for a pass)
+        for e in self.ev:         # #348: the one-timers swung at
+            p = self.players.get(e.get("who"))
+            if p and e.get("kind") == "shot" and e.get("one_timer") and "timing" in e:
+                p.swings.append(("hit", e["timing"]))
+            elif p and e.get("kind") == "whiff":
+                p.swings.append((e.get("why"), e.get("t", 0.0)))
+            elif p and e.get("kind") == "swing_held":
+                p.swings.append(("held", 0.0))
         for d in self.fake_lines:
             p = self.players.get(d.get("who"))
             if p and d.get("puck"):
@@ -762,6 +772,11 @@ class Match:
             ("  power avg, lifted, one-timers", "%s, %d, %d" % (avg([x["power"] for x in shots if x["power"] is not None], 2),
                                                                sum(1 for x in shots if x["lifted"]),
                                                                sum(1 for x in shots if x["one_timer"]))),
+            ("  one-timers timed: hit / early / late / too far / held too long (#348)", " / ".join(
+                "%d" % sum(1 for p in ps for x in p.swings if x[0] == k) for k in ("hit", "early", "late", "far", "held"))),
+            ("  s off perfect, avg: hit / whiffed", "%s / %s" % (
+                avg([abs(x[1]) for p in ps for x in p.swings if x[0] == "hit"], 3),
+                avg([abs(x[1]) for p in ps for x in p.swings if x[0] in ("early", "late")], 3))),
             ("goals", cnt(lambda p: p.goals)),
             ("fakes (with the puck)", cnt(lambda p: p.fakes)),
             ("checks thrown", cnt(lambda p: len(p.checks))),

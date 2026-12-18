@@ -13,12 +13,24 @@ situations bot matches hardly ever produce), from 20-game bot runs, and from the
 **Since then** (17 Dec): change 1 is in the game (#328: `--part=stuck` never home 0 and stood over it 0 in all three
 cases, 36 and 2 before). Change 2 is in too (#329): no plain shot is read late by a roll (`LATE_MAX` is the rocket's
 and the guided shot's only), and a perfect shot, let go in a gold band on the meter, fools the goalie into moving the wrong way instead of
-freezing it. The tables after it: `docs/DESIGN.md`, "Perfect shots (#329)". The rest of this page is as it was before.
+freezing it. The tables after it: `docs/DESIGN.md`, "Perfect shots (#329)". Change 4, steps (a) and (b), is in too (#352): an easy dump stops dead, it freezes only with an
+opponent within 1 s and only in front of its net, passes only where nobody can step in front, else clears (never into its
+own cage). `--part=dump --n=24`, goals of 216 dumps with the attackers first in 15 (34 before), in a race 5 (9); whistles
+there 61 (45) and 54 (32). Step (c), stopping rims behind the net, was built and left out: 11 goals in 48 rims with
+attackers chasing against 5 staying home. Change 5, the post, is in (#352): with the puck in the corner or by the goal
+line it stands on its post, never outside it, and comes off it step by step up to 46 degrees (`--part=post`: jams 0 / 0 /
+0 of 48, 5 / 5 / 9 before). Bot matches, 20 games on seeds 100 / 200: whistles 5.5 / 5.8 a game (4.4 / 5.5 before).
+The rest of this page is as it was before.
 
 The goalie reads the skater since #356: "Skating across", below.
 
 Tables are in `docs/goalies/data/`, the four prototypes in
 `docs/goalies/prototypes/` (evidence only, not merged).
+
+**Since then:** changes 3 and 3b below are built (ticket 347, 17 Dec): the goalie follows the Cleric's guided shot on its real path,
+misjudging it while it bends hard (the owner: "a very curvy shot close to the net to be hard to stop"), and reads any loose
+puck going in. Numbers: `docs/DESIGN.md`, "The goalie reads the puck's real way (#347)"; `--part=curve` of the probe is its
+table. The text below is the goalie before it.
 
 ## The one-page version
 
@@ -499,8 +511,8 @@ from). 2 with Sean, since 329 is his.
 
 ## The probe
 
-`tools/goalie_probe.gd`, usage in its header. `--part=long | speed | net | stuck | dump | games | across | all`, `--n=`,
-`--part=guided`, `--seed=`, `--screen=3`, `--csv=docs/goalies/data`. A report, no pass mark: compare with the tables here. About 37 min
+`tools/goalie_probe.gd`, usage in its header. `--part=long | speed | net | curve | stuck | dump | post | games | across | all`, `--n=`,
+`--part=guided`, `--seed=`, `--screen=3`, `--csv=docs/goalies/data`. A report, no pass mark: compare with the tables here. About 38 min
 for everything.
 
 ## What I could not verify
