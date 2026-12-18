@@ -163,6 +163,9 @@ const OVER := 90               # ticks the defending side has had the puck: the 
 const USES := 300              # an ability and band "fair"; "far" plays every fourth of them
 const MORE := {"swing": 4, "flurry": 4, "smite": 2, "freeze": 2, "arrow": 2, "roots": 2}      # x USES: the moment comes in some only
 const BOTS_OWN := ["swing", "flurry"]
+# The flurry's "far" press: the carrier's puck no more than this off the way he faces (the jabs sweep the half circle in
+# front, Match.FLURRY_SWEEPS; the bots themselves have no cone since #333: Bot.flurry_meets).
+const FLURRY_CONE := PI * 0.5
 const SIZES := ["dangler", "sniper", "orc"]
 const SIZE_NAMES := ["light", "medium", "heavy"]
 const BANDS := {
@@ -455,7 +458,7 @@ func _moment(m: Match, ab: String, b: Array, far: bool) -> Intent:
 	var turn := absf(s.forward().signed_angle_to(now, Vector3.UP))
 	if ab == "swing" and (now.length() > Match.SWING_REACH + 1.5 or gap.dot(s.forward()) < 0.0):
 		return null
-	if (ab == "flurry" and turn > Bot.FLURRY_CONE) or (ab == "arrow" and turn > Bot.ARROW_CONE):
+	if (ab == "flurry" and turn > FLURRY_CONE) or (ab == "arrow" and turn > Bot.ARROW_CONE):
 		return null
 	var it := Intent.new()
 	it.move = gap.normalized()
