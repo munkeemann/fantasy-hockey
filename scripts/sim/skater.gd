@@ -158,6 +158,7 @@ var boon := {}                 # #312: what else its cards do: "wait" (ability_c
 var _waits := {}               # the waits as quicken() left them
 var role := "medium"           # VIEW: heavy, medium, light or goalie
 var look := ""                 # VIEW: the model, e.g. "realm_medium", "greenskins_goalie" (Looks in docs/CONTRACTS.md)
+var skin := ""                 # VIEW (#361): the model drawn, one of Skins.of(look) ("" = look itself); Game dresses it
 var name := ""                 # VIEW: shown over the head
 var human := -1                # which person plays it (Controls' player index), -1 for a bot
 
@@ -407,9 +408,14 @@ func weight() -> float:
 	return float(stats()["weight"])
 
 
-## The look drawn now: the penguin while the Druid is shifted (ticket 164), else his own.
+## The look drawn now: the penguin while the Druid is shifted (ticket 164), else his own skin (#361).
 func drawn_look() -> String:
-	return String(PENGUIN_LOOKS.get(look, look)) if penguin_t > 0.0 else look
+	return String(PENGUIN_LOOKS.get(look, drawn_skin())) if penguin_t > 0.0 else drawn_skin()
+
+
+## The skater's own model (#361): its skin (Skins), or its look when it has none set.
+func drawn_skin() -> String:
+	return skin if skin != "" else look
 
 
 ## The body check's size class (#75): heavy 2, medium 1, light 0.

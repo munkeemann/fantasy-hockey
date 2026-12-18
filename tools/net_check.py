@@ -21,9 +21,11 @@ What runs (about two minutes; the games run at below-normal priority):
                                                                              plays the match to the end
                                                                              and stays until the host goes
   B  host    --host --start-when=1 --net-test --quit-after=75              (runs from the checkout)
+             --factions=greenskins,realm --bot-classes=auto,rogue,auto/auto,auto,auto   (#361) the centre a Greenskins Rogue
      client  --join=127.0.0.1 --humans=1 --net-test --net-draw --leave-after=10   (#299) its stand-in takes team 0's
-                                                                             second spot, the centre, and the draw (the
-                                                                             left stick back, X); leaves 10 s in.
+             --net-skin=greenskins_rogue:greenskins_rogue                    second spot, the centre, and the draw (the
+                                                                             left stick back, X); leaves 10 s in; (#361)
+                                                                             having picked the cutpurse, as if saved.
              --net-stamp="1 1111... <day> same"                              (#350) it poses as an exported game, of
                                                                              another commit but with the same rules
      then, one after the other, games that can't play with this host:
@@ -55,6 +57,10 @@ Checks:
   hand        (#44) the side the client's person picked (left; their card, a Barbarian, usually shoots right) reaches
               the host with its join: the host's match gives that skater it, the client builds its match from the
               host's START with the same sides for all six, and at the final score its mirror has the host's sides
+  skins       (#361) every PC draws the same skins: in A the host's match and the client's (built from START) have the
+              same eight, the Greenskins' bot Rogue in the default (the tavern lass when her model is in the build, else
+              the cutpurse); in B the client's person, on the Greenskins' Rogue (the host: --factions=greenskins,realm,
+              its centre's bot a Rogue), joined having picked the cutpurse (--net-skin) and wears it on both PCs
   arena       (#51) the host plays in the elven galleries (--arena=elven, #203: arena 3; the tavern before it), the
               client was left on the castle: the client's join screen and its match stand in the host's arena
   ice         (#185) the host plays on the frozen lake (--ice=lake), the client was left on Classic: the client's
@@ -506,9 +512,11 @@ def main():
           % ("yes" if menu else "no", told.group(1) if told else "-"))
 
     # --- B: leaving mid-match, then other builds ---
-    host_b = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=75"] + common, logs["host_b"])
+    host_b = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=75", "--factions=greenskins,realm",
+                            "--bot-classes=auto,rogue,auto/auto,auto,auto"] + common, logs["host_b"])
     wait_for(logs["host_b"], "hosting on port", 30)
     client_b = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-draw", "--leave-after=10", "--quit-after=60",
+                                                    "--net-skin=greenskins_rogue:greenskins_rogue",
                                                     stamp(1, "1", "same")] + common, logs["client_b"])
     finish(client_b, 70)
     for name, pose in [("older", stamp(1, "2", "0" * 12)), ("newer", stamp(999999, "3", "0" * 12)),
@@ -553,6 +561,22 @@ def main():
           and back is None,
           "host: the client's skater %s -> bot when it left; afterwards it moved %s over %d host ticks"
           % (botted or bmine, ", ".join("%.1f m" % d for d in moved) or "-", len(after) * 10))
+
+    # skins (#361): A, every PC the same eight; B, the client's pick reaching the host and START
+    hs = find(H, r"match 1 skins (.+)$")
+    cs = find(C, r"match 1 built with skins (.+)$")
+    a_skins = re.split(r",| v | / ", hs.group(1).strip()) if hs else []
+    hsb = find(HB, r"match 1 skins (.+)$")
+    csb = find(CB, r"match 1 built with skins (.+)$")
+    b_skins = re.split(r",| v | / ", hsb.group(1).strip()) if hsb else []
+    default = a_skins[4] if len(a_skins) == 8 else "?"
+    check("skins", hs is not None and cs is not None and hs.group(1).strip() == cs.group(1).strip() and len(a_skins) == 8
+          and default in ("greenskins_rogue_lass", "greenskins_rogue") and hsb is not None and csb is not None
+          and hsb.group(1).strip() == csb.group(1).strip() and len(b_skins) == 8 and b_skins[1] == "greenskins_rogue",
+          "A: host %s, client built %s (the bot Rogue: %s, the default); B: the client's Rogue %s (picked: the cutpurse), "
+          "host %s, client %s" % (hs.group(1).strip() if hs else "-", cs.group(1).strip() if cs else "-", default,
+                                  b_skins[1] if len(b_skins) == 8 else "-", hsb.group(1).strip() if hsb else "-",
+                                  csb.group(1).strip() if csb else "-"))
 
     # draw (#299)
     dh = [m.group(1) for m in find_all(HB, r"event draw at host tick \d+: (.*)")]

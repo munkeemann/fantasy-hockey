@@ -17,6 +17,7 @@ func _init() -> void:
 	_meter_speeds()
 	_heavy_turns()
 	_hands()
+	_skins()
 	_hidden_classes()
 	_exact_shot()
 	_exact_pass()
@@ -665,6 +666,75 @@ func _hands() -> void:
 	ok(absf(far[0] - Match.DEKE_BACK) < 0.02 and absf(far[1] + 0.35 + Match.DEKE_REACH) < 0.02,
 			"a left shot's deke: right, the puck across to the backhand, %+.2f m; left, out wide on the forehand, %+.2f m"
 			% far)
+
+
+## #361: the skins table, who wears what, the settings file's [skins] and the snapshots.
+func _skins() -> void:
+	var lass_there := Skins.exists("greenskins_rogue_lass")
+	ok(Skins.listed("greenskins_rogue") == ["greenskins_rogue_lass", "greenskins_rogue"]
+			and Skins.name_of("greenskins_rogue_lass") == "Goblin tavern lass" and Skins.name_of("greenskins_rogue") == "Goblin cutpurse",
+			"skins: the Greenskins' Rogue has two, the tavern lass first, the cutpurse second (%s)" % str(Skins.listed("greenskins_rogue")))
+	var one := true
+	for f in UiText.faction_ids():
+		for r in UiText.all_classes() + ["goalie"]:
+			var look := "%s_%s" % [f, r]
+			if look != "greenskins_rogue" and (Skins.of(look) != [look] or Skins.default_of(look) != look or Skins.has_choice(look)):
+				one = false
+	ok(one, "skins: every other look has one skin, itself, so nothing changes for it")
+	# the default is the first whose model this build has (the lass's may not be merged yet)
+	Skins._there["greenskins_rogue_lass"] = true
+	var with := [Skins.of("greenskins_rogue"), Skins.default_of("greenskins_rogue"),
+			Skins.pick("greenskins_rogue", ""), Skins.pick("greenskins_rogue", "greenskins_rogue"),
+			Skins.pick("greenskins_rogue", "realm_rogue"), Skins.step("greenskins_rogue", "greenskins_rogue_lass", 1),
+			Skins.step("greenskins_rogue", "greenskins_rogue", 1), Skins.step("greenskins_rogue", "", -1)]
+	ok(with == [["greenskins_rogue_lass", "greenskins_rogue"], "greenskins_rogue_lass", "greenskins_rogue_lass", "greenskins_rogue",
+			"greenskins_rogue_lass", "greenskins_rogue", "greenskins_rogue_lass", "greenskins_rogue"],
+			"skins, the lass's model there: she is the default, a pick of the cutpurse holds, another look's skin is the default, steps go round (%s)" % str(with))
+	Skins._there["greenskins_rogue_lass"] = false
+	var without := [Skins.of("greenskins_rogue"), Skins.pick("greenskins_rogue", "greenskins_rogue_lass"), Skins.has_choice("greenskins_rogue")]
+	ok(without == [["greenskins_rogue"], "greenskins_rogue", false],
+			"skins, no model for the lass in this build: the cutpurse is the default and her pick falls back to him (%s)" % str(without))
+	Skins._there["greenskins_rogue_lass"] = true
+	# Who wears what: Skins.dress, a person's pick, anyone else's (bots) the default; the sim plays by the look
+	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["realm", "greenskins"], {5: 0})
+	Skins.dress(m, {})
+	var bots := [m.skaters[2].drawn_skin(), m.skaters[5].drawn_skin(), m.skaters[3].drawn_skin(), m.skaters[7].drawn_skin()]
+	var p := Match.new([["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["realm", "greenskins"], {5: 0})
+	Skins.dress(p, {5: {"skin": "greenskins_rogue"}, 2: {"skin": "greenskins_rogue_lass"}})
+	ok(bots == ["realm_rogue", "greenskins_rogue_lass", "greenskins_heavy", "greenskins_goalie"]
+			and p.skaters[5].drawn_skin() == "greenskins_rogue" and p.skaters[2].drawn_skin() == "realm_rogue"
+			and m.skaters[5].look == "greenskins_rogue" and m.skaters[5].ability() == "smoke" and m.skaters[5].puck_ability() == "sneak",
+			"skins: bots wear the default (%s); a person their pick, a skin of another look not (%s, %s); her look and abilities stay the Rogue's"
+			% [str(bots), p.skaters[5].drawn_skin(), p.skaters[2].drawn_skin()])
+	var pd := Match.new([["druid", "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["realm", "greenskins"])
+	Skins.dress(pd, {})
+	pd.skaters[0].penguin_t = 1.0
+	ok(pd.skaters[0].drawn_look() == "realm_penguin" and m.skaters[5].drawn_look() == "greenskins_rogue_lass",
+			"skins: the drawn look is the skin, the Druid's penguin still his shift (%s, %s)" % [pd.skaters[0].drawn_look(), m.skaters[5].drawn_look()])
+	# The settings file's [skins]: by device and look; a bad entry is left out
+	var was := Settings.skin_picks.duplicate(true)
+	Settings.skin_picks = {"pad0": {"greenskins_rogue": "greenskins_rogue"}, "kb1": {"greenskins_rogue": "greenskins_rogue_lass"}}
+	var cf := ConfigFile.new()
+	Settings.write_skins(cf)
+	cf.set_value(Settings.SKINS, "pad1/greenskins_rogue", "realm_heavy")
+	cf.set_value(Settings.SKINS, "pad1/realm_heavy", "realm_heavy")
+	cf.set_value(Settings.SKINS, "pad2/greenskins_rogue", 3)
+	Settings.skin_picks = {}
+	Settings.read_skins(cf)
+	var back := Settings.skin_picks.duplicate(true)
+	ok(back == {"pad0": {"greenskins_rogue": "greenskins_rogue"}, "kb1": {"greenskins_rogue": "greenskins_rogue_lass"}},
+			"skins: the settings file's [skins] round trip, bad entries dropped (%s)" % str(back))
+	ok(Skins.clean({"greenskins_rogue": "greenskins_rogue", "realm_rogue": "realm_rogue", "x": 1}) == {"greenskins_rogue": "greenskins_rogue"}
+			and Skins.clean("greenskins_rogue").is_empty(),
+			"skins: what another PC sends is cleaned to the table's looks and skins")
+	Settings.skin_picks = was
+	# The snapshots (and recorded matches) carry the skin; a skater who has none set draws his look
+	ok(&"skin" in (NetSnap.fields()["skater"] as Array) and Skater.new().drawn_skin() == "",
+			"skins: Skater.skin is a snapshot field (START, the snapshots and .fbmatch carry it)")
+	var q := Match.new()
+	q.skaters[5].look = "greenskins_rogue"
+	ok(q.skaters[5].drawn_look() == "greenskins_rogue", "skins: no skin set (tools, selfplay) draws the look as before")
+	Skins._there["greenskins_rogue_lass"] = lass_there
 
 
 func _exact_shot() -> void:
