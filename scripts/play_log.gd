@@ -214,7 +214,7 @@ func tick(m: Match, intents: Array) -> void:
 		if s.state != _state[s.id]:
 			var d := {"kind": "act", "t": t, "who": s.id, "s": _sname(s.state), "was": _sname(_state[s.id]),
 					"for": t - float(_state_t[s.id]), "puck": s.has_puck}
-			if s.state == Skater.State.DEKE or s.state == Skater.State.SPIN:
+			if s.state == Skater.State.DEKE:
 				d["side"] = s.deke_dir
 			_write(d)
 			_state[s.id] = s.state

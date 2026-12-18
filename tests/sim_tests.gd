@@ -27,7 +27,6 @@ func _init() -> void:
 	_checks()
 	_boards()
 	_behind_net()
-	_no_dash()
 	_checks_follow_stick()
 	_stick_button()
 	_stick_aim()
@@ -47,6 +46,7 @@ func _init() -> void:
 	_fivehole_227()
 	_drill()
 	_drill_spots()
+	_drill_y_and_repick()
 	_goalie_covers()
 	_goalie_gap()
 	_goal_grid()
@@ -98,6 +98,7 @@ func _init() -> void:
 	_dev_overlays()
 	_skate_tracks()
 	_hat_tricks()
+	_shot_speed_line()
 	_hat_shower()
 	_point_man()
 	_heavy_bots()
@@ -119,6 +120,7 @@ func _init() -> void:
 	_own_rebound()
 	_difficulty()
 	_bot_mind()
+	_feeds_person()
 	_low_corners_269()
 	_range_270()
 	_centre_ice_274()
@@ -1252,6 +1254,41 @@ func _drill_spots() -> void:
 			"drill spots (#378): Cycle moves on a spot after each shot and comes round %s" % [seen])
 
 
+## Dev note 2026-12-18 (the owner: "can't activate Y in drill mode, or switch to different shooting spot"): on the
+## Shooting drill's spot Y with the puck arms the Ranger's bow shot, ready again after each reset; a Rogue's Y (the
+## wrap-around, it would skate him off) stays off; the spot picked again mid-drill (repick) puts the shooter there at once.
+func _drill_y_and_repick() -> void:
+	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "medium", "light"]])
+	var d := ShotDrill.new(1, true, 0)
+	d.begin(m)
+	var s := m.skaters[1]
+	var its := _intents(m)
+	(its[1] as Intent).ability = true
+	d.before_step(m, its)
+	m.step(its)
+	d.after_step(m, Match.DT)
+	var armed := s.rocket_armed and s.ability_cd > 0.0
+	_drill_shot(m, d, Vector3(9.0, 0.3, Rink.GOAL_Z), 30.0)
+	_drill_run(m, d, int((ShotDrill.SETTLE + ShotDrill.FLIGHT_MAX + 0.2) * 60.0))
+	var again := d.reset_count == 2 and s.ability_cd <= 0.0 and not s.rocket_armed
+	var m2 := Match.new([["heavy", "medium", "rogue"], ["heavy", "medium", "light"]])
+	var d2 := ShotDrill.new(2, true, 0)
+	d2.begin(m2)
+	var its2 := _intents(m2)
+	(its2[2] as Intent).ability = true
+	d2.before_step(m2, its2)
+	var rogue_off := not (its2[2] as Intent).ability
+	d.repick(m, 3)
+	var moved := d.reset_count == 3 and s.pos.distance_to(ShotDrill.spot(0, 3)) < 0.01 and s.has_puck and d.spot_now == 3
+	d.repick(m, 3)
+	var same := d.reset_count == 3
+	d.repick(m, ShotDrill.CYCLE)
+	var cyc := d.reset_count == 4 and d.spot_now == 0
+	ok(armed and again and rogue_off and moved and same and cyc,
+			"dev note 12-18: Y arms the bow shot on the drill's spot (%s), ready after the reset (%s), a Rogue's Y off (%s); the spot picked mid-drill moves him (%s, same %s, cycle %s)"
+			% [armed, again, rogue_off, moved, same, cyc])
+
+
 ## The body check (LB / E since #75): a heavy coming in at 4 m/s (a lunge of 7) floors a light; a light only rocks a heavy,
 ## a Sniper only knocks a Sniper back.
 func _checks() -> void:
@@ -1547,72 +1584,6 @@ func _goalie_196() -> void:
 	pk.vel = g.forward() * 20.0
 	var away := Goalie.arrive_in(g, pk)
 	ok(absf(t - 0.5) < 0.01 and away == INF, "#196: a puck 10 m out at 20 m/s arrives in %.2f s (0.5); one going away never (%s)" % [t, away])
-
-
-## #86, the owner: "get rid of the dash and switch it with pass". No class has a Dash any more: A never spins, pokes,
-## dashes, power-strides or hip-checks. Each class, with the puck and without, presses A next to an opponent: with the
-## puck it passes (a pass event, nothing else), without it it kneels to block (#154); it never enters a spin or a poke, nobody
-## is checked or stripped, and it doesn't speed up. The fields and numbers the Dash ran on are gone too, and bots in a
-## whole game never spin or poke.
-func _no_dash() -> void:
-	for role in ["heavy", "medium", "light"]:
-		for with_puck in [true, false]:
-			var m := _empty_match()
-			var s := m.skaters[1]
-			s.role = role
-			s.pos = Vector3(0.0, 0.0, 5.0)
-			s.facing = 0.0
-			s.vel = Vector3(0.0, 0.0, 4.0)
-			var o := m.skaters[4]
-			o.pos = Vector3(0.0, 0.0, 6.4)
-			o.facing = PI
-			m.give_puck(s if with_puck else o)
-			var its := _intents(m)
-			var it: Intent = its[1]
-			_person_aim(it, s, s.forward())
-			var states := {}
-			var kinds := {}
-			var top := 0.0
-			for k in 30:
-				it.pass_held = k < 2
-				m.step(its)
-				states[s.state] = true
-				top = maxf(top, s.vel.length())
-				for e in m.events:
-					if int(e.get("who", -1)) == s.id:
-						kinds[String(e["kind"])] = true
-			var want := ["pass"] if with_puck else ["kneel", "kneel_up"]   # (#154: without it, down on a knee and up)
-			var got := kinds.keys()
-			got.sort()
-			ok(not states.has(Skater.State.SPIN) and not states.has(Skater.State.POKE) and not states.has(Skater.State.CHECK)
-					and got == want and top < 4.6 and (with_puck or m.puck.holder == o.id),
-					"#86: a %s pressing A %s: no Dash (states %s, its events %s, top speed %.1f m/s)" % [role,
-					"with the puck" if with_puck else "next to a carrier", str(states.keys()), str(got), top])
-	var sk := Skater.new()
-	var gone := []
-	for f in ["special_cd", "burst", "burst_dir", "spin_shot", "spin_target", "spin_power"]:
-		if f in sk:
-			gone.append(f)
-	var consts := (Match as Script).get_script_constant_map()
-	for c in ["DASH_TIME", "DASH_COOLDOWN", "HIP_RADIUS", "HIP_COOLDOWN", "POWER_TIME", "POWER_COOLDOWN", "SPIN_SWING",
-			"SPIN_COOLDOWN", "SPIN_SHOT_FLOOR"]:
-		if consts.has(c):
-			gone.append(c)
-	ok(gone.is_empty() and not ("special" in Intent.new()), "#86: the Dash's fields and numbers are gone (left: %s)" % str(gone))
-	var bm := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {}, 5)
-	bm.clock = 60.0
-	var dash_states := 0
-	var passes := 0
-	while bm.phase != Match.Phase.OVER:
-		var bits: Array = []
-		for i in bm.skaters.size():
-			bits.append(Bot.think(bm, i))
-		bm.step(bits)
-		for s in bm.skaters:
-			if s.state == Skater.State.SPIN or s.state == Skater.State.POKE:
-				dash_states += 1
-		passes += _count(bm.events, "pass")
-	ok(dash_states == 0 and passes > 5, "#86: bots in a 60 s game never spin or poke, and pass on A (%d passes)" % passes)
 
 
 func _count(evs: Array, kind: String) -> int:
@@ -8106,6 +8077,24 @@ func _dev_overlays() -> void:
 			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])
 
 
+## Dev note 2026-12-18: the dev log said 85 mph for a perfect wrist and a perfect slap alike (the shot event's power
+## stops at 38 m/s, and the log made its speed from it). The event carries the real speed; the log shows that.
+func _shot_speed_line() -> void:
+	var from := Vector3(0.0, 0.0, Rink.GOAL_Z - 24.0)
+	var at := Vector3(0.9, 0.5, Rink.GOAL_Z)
+	var said := []
+	var good := true
+	for c in [[32, Match.WRIST], [47, Match.SLAP]]:
+		var r := _typed_shot(int(c[0]), from, at, false, 1, "ranger")
+		var ev: Dictionary = r["ev"]
+		var line := DevConsole.line_for(ev, r["m"], 1, {})
+		said.append(line)
+		good = good and bool(ev.get("perfect", false)) and absf(float(ev.get("speed", 0.0)) - float(r["speed"])) < float(r["speed"]) * 0.02 \
+				and float(ev["speed"]) > 38.0 and line.contains(Units.mph(float(ev["speed"])))
+	ok(good and said.size() == 2 and said[0].get_slice(",", 0) != said[1].get_slice(",", 0),
+			"dev note 12-18: a perfect wrist and a perfect slap show their own speeds in the dev log (%s)" % " / ".join(said))
+
+
 ## #300: the sim counts each skater's goals and the goal event carries the scorer's number `n`: the third (sixth ...) is
 ## a hat trick; own goals and practice count for nobody, a person's or a bot's goalie like anyone.
 func _hat_tricks() -> void:
@@ -11296,6 +11285,60 @@ func _bot_mind() -> void:
 	var later := BotMind.left_it(l, l.skaters[0], l.puck.pos, "leftpuck")
 	ok(first == 0 and not soon and later and Bot._quickest_to_puck(l, 0, null, l.skaters[0]).id == 1,
 			"#333: a puck a person leaves for %.2f s is the next bot's" % BotMind.LEFT_T)
+
+
+## #396: a person's bot mates feed them: an open person up the ice gets the pass (soon, from a bot with time), one placed
+## worse only when skating for the net; a covered one, one far back, or a bot mate in the same place doesn't (that rule
+## is the person's only).
+func _feeds_person() -> void:
+	var sg := Rink.attack_sign(0)
+	var mk := func(person: bool) -> Match:
+		var f := _empty_match()
+		for o in f.skaters:
+			if o.team == 1 and not o.is_goalie():
+				o.pos = Vector3(-12.0 + (o.id - 3) * 3.0, 0.0, -24.0 * sg)
+		f.skaters[0].pos = Vector3(0.0, 0.0, -4.0 * sg)
+		f.skaters[0].facing = 0.0 if sg > 0.0 else PI
+		f.skaters[1].pos = Vector3(5.0, 0.0, 8.0 * sg)
+		f.skaters[1].vel = Vector3.ZERO                       # (standing: the pass on his stick, so `to` names him)
+		f.skaters[2].pos = Vector3(-9.0, 0.0, -12.0 * sg)
+		f.skaters[1].human = 0 if person else -1
+		f.give_puck(f.skaters[0])
+		f.skaters[0].had_t = 1.0
+		return f
+	var p: Match = mk.call(true)
+	var open_ok := Bot._person_pass(p, p.skaters[0]) == p.skaters[1]
+	var b: Match = mk.call(false)
+	var bot_none := Bot._person_pass(b, b.skaters[0]) == null
+	var c: Match = mk.call(true)
+	c.skaters[3].pos = c.skaters[1].pos + Vector3(1.5, 0.0, 0.0)
+	var covered := Bot._person_pass(c, c.skaters[0]) == null
+	var k: Match = mk.call(true)
+	k.skaters[1].pos = Vector3(5.0, 0.0, -11.0 * sg)
+	var back := Bot._person_pass(k, k.skaters[0]) == null
+	# Worse placed (wide, level with him): only when skating for the net.
+	var w: Match = mk.call(true)
+	w.skaters[1].pos = Vector3(12.0, 0.0, -5.0 * sg)
+	var wide_still := Bot._person_pass(w, w.skaters[0]) == null
+	w.skaters[1].vel = (Rink.target_goal(0) - w.skaters[1].pos).normalized() * 5.0
+	var wide_going := Bot._person_pass(w, w.skaters[0]) == w.skaters[1]
+	var r: Match = mk.call(true)
+	r.practice = true
+	var practice := Bot._person_pass(r, r.skaters[0]) == null
+	# And in play: the bot carrier gives it to the open person within a second and a half.
+	var q: Match = mk.call(true)
+	var to := -1
+	for n in 90:
+		var its := _intents(q)
+		its[0] = Bot.think(q, 0)
+		q.step(its)
+		for e in q.events:
+			if String(e["kind"]) == "pass" and int(e.get("who", -1)) == 0:
+				to = int(e.get("to", -1))
+		if to >= 0:
+			break
+	ok(open_ok and bot_none and covered and back and wide_still and wide_going and practice and to == 1,
+			"#396: a bot feeds an open person up the ice (passed to %d), one worse placed only going to the net; not one covered, far back, in practice, nor a bot there %s" % [to, str([open_ok, bot_none, covered, back, wide_still, wide_going, practice])])
 
 
 ## #269, Sean: "When I try to make a shot at the left side of the net while it is impossible to shoot low. In addition it

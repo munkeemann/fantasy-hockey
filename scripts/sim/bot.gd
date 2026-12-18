@@ -3,7 +3,7 @@ extends RefCounted
 ## Bots: an Intent for any skater from the match as it stands. Simple hockey sense:
 ## - with the puck: skate up the ice round the defenders, shoot from the slot at the side of the net the goalie leaves
 ##   open, pass (on A, #86: along the ice the way it chose, through the teammate's stick, led) when pressured, when a
-##   teammate is clearly better placed, deke a defender in the way. (The Dash went with #86: no spin-o-ramas, dashes, power strides, hip checks or A pokes.)
+##   teammate is clearly better placed, deke a defender in the way.
 ## - a teammate has it: get open (a wing spot and a back-door spot by the far post); a pass coming in the slot is
 ##   one-timed.
 ## - they have it: the nearest presses the carrier (a stick check aimed at his puck when it's in reach, #77; a body check
@@ -147,6 +147,15 @@ const DROP_CHANCE := 0.25
 const PASS_PRESSED := 2.7      # m (#333): an opponent ahead this close makes a carrier look for a pass now ...
 const PASS_LOOK := 0.7         # ... else he has had it this long ...
 const PASS_BETTER := 0.08      # ... and gives it to a better placed mate this often a tick
+# #396: a person's bot mates feed them (_person_pass): after PERSON_LOOK s with the puck (times his "hold" habit), this
+# often a tick, when the person is open (no opponent within PERSON_OPEN m), the lane has time to spare (BotMind.pass_ok,
+# not forced), no more than PERSON_BACK m back toward our end, and placed as well as he is (with BotMind.PASS_PERSON) or
+# skating for their net at PERSON_RUN m/s or more. Matches without a person: none of it.
+const PERSON_LOOK := 0.4
+const PERSON_CHANCE := 0.15
+const PERSON_OPEN := 3.0
+const PERSON_BACK := 4.0
+const PERSON_RUN := 3.0
 const CARRY_EASE := 0.35       # #333: how much of the way to where he wants to go a carrier's stick comes round a tick
 const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
 const HIT_CLOSING := 3.0       # m/s: coming at the carrier at least this fast, a bot hits him rather than pokes (#54)
@@ -693,6 +702,12 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 		if fed != null:
 			_pass_to(s, fed, it)
 			return
+	# #396: a person on the team, open and placed or going to the net, gets it.
+	if s.had_t > PERSON_LOOK * (1.0 if m.practice else BotMind.habit(s, "hold", 1.0)):
+		var pp := _person_pass(m, s)
+		if pp != null and m.rng.randf() < PERSON_CHANCE:
+			_pass_to(s, pp, it)
+			return
 	# Pass when pressed, or when someone is clearly better placed.
 	var mate := _best_pass(m, s)
 	if mate and s.had_t > 0.4:
@@ -947,6 +962,35 @@ static func _best_pass(m: Match, s: Skater) -> Skater:
 			best = o
 	if to_pm and (best == null or _spot_value(m, pm) + _to_person(m, pm) > best_v):
 		return pm                      # (no other pass on, or he is better placed anyway)
+	return best
+
+
+## #396: the person mate `s` would feed now (PERSON_LOOK's rule), or null: none on the team, in practice, or none open.
+## (Draws nothing from m.rng: bot-only matches play exactly as before.)
+static func _person_pass(m: Match, s: Skater) -> Skater:
+	if m.practice:
+		return null
+	var sg := Rink.attack_sign(s.team)
+	var g := Rink.target_goal(s.team)
+	var best: Skater = null
+	var best_v := -INF
+	for o in m.team_skaters(s.team):
+		if o == s or o.human < 0 or o.tied_up() or o.out_of_play():
+			continue
+		var d := o.pos.distance_to(s.pos)
+		if d < PASS_NEAR or d > 28.0 * Rink.SCALE or (o.pos.z - s.pos.z) * sg < -PERSON_BACK:
+			continue
+		if m.icing and s.pos.z * sg < 0.0 and o.pos.z * sg > 0.0:
+			continue                                  # (#107: it would ice)
+		if _open_by(m, o) < PERSON_OPEN or not BotMind.pass_ok(m, s, o, false):
+			continue
+		var to_g := Vector3(g.x - o.pos.x, 0.0, g.z - o.pos.z).normalized()
+		var v := _spot_value(m, o) + _to_person(m, o)
+		if v <= _spot_value(m, s) and o.vel.dot(to_g) < PERSON_RUN:
+			continue
+		if v > best_v:
+			best_v = v
+			best = o
 	return best
 
 

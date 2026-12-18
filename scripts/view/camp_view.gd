@@ -31,7 +31,6 @@ var menus: Menus
 var _page: Control
 var _fades: Array[TextureRect] = []   # the painting's sides into the dark, on a wider screen
 var _leaf: Control             # the cards and what is written tonight
-var _strip: Control
 var _cards: Array[Button] = []    # yours, then the teammates'
 var _foot: Array[Button] = []
 var _glow: TextureRect

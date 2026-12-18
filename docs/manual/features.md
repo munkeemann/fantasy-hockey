@@ -419,7 +419,9 @@ drawn then). See "The compendium" in `docs/DESIGN.md`; pictures `docs/ui/compend
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink), Shooting (from between the faceoff
 dots in front of the net, put back there with the puck after every shot; the HUD counts the shots; #378: a Spot row
 under Drill, on Shooting only, picks the spot: between the dots, the goal-line corners, the dots, the slot, the points
-or Cycle, `ShotDrill.SPOTS` / `pick`, this run only; `--shooting --spot=left-dot`) or Checking (#87,
+or Cycle, `ShotDrill.SPOTS` / `pick`, this run only; `--shooting --spot=left-dot`; dev note 12-18: the pause menu has the
+Spot row too, `ShotDrill.repick` on resuming, and Y with the puck arms the shot there, `ShotDrill.ARMS`: the Ranger's bow
+shot, the Cleric's guided shot, the Barbarian's blast, ready again after each reset) or Checking (#87,
 the owner: "Put one enemy dummy against the boards so I can practice checking against the boards. have one skating top
 speed back and forth, up and down the rink in a line. have one dummy stationary near center ice."): the other team's
 three skaters stay on as dummies (`scripts/sim/dummy_drill.gd`, `DummyDrill`; Game runs it round `Match.step` like the

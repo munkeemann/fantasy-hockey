@@ -14,7 +14,6 @@ extends RefCounted
 ## fine (a bigger one), royal (another class's passive). Every number here is Claude's first guess.
 
 enum { COMMON, FINE, ROYAL }
-const RANKS := ["common", "fine", "royal"]
 const PRICE := [60, 100, 160]
 const DRAW := 25               # gold for three new cards on every page with none bought
 const WEIGHTS := [5.0, 3.5, 1.7]    # how often each rank is dealt (a common one is always among the three)
