@@ -505,7 +505,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1158 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1159 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -739,11 +739,12 @@ The goalie reads the skater (#356, the owner: "match or predict the skater like 
 mind game, slow down, and shoot the other direction"): it plays where the carrier's skating, as it saw it 0.2 s ago, will
 have the puck (`Goalie.read_carrier`, `read_lead`), so it keeps up with steady skating and slides on past one who brakes or
 cuts back, open at the side it left (`bitten`, `read_release`; state in `Match.goalie_read`, the host's alone, nothing
-sent). One who stops dead it sees after 0.1 s and plants (`held`); one who speeds up it plays as before; fooled twice in
+sent). One who stops dead it sees after 0.1-0.22 s, plants and is back on his line 0.2 s later, set (`held`; shooting back
+from 5 m 60%, 94% before the owner's "tone it down"); one who speeds up it plays as before; fooled twice in
 1.5 s it goes with him, no guessing. 17 Dec, 20 games on seed 100, before in brackets: save % 75.7 (72.6), goals a game
 4.7 (5.1), problems 0. What each move scores: `goalie_probe --part=across`, `docs/DESIGN.md`, "The goalie reads the
 skater (#356)". `READ_WITH` / `READ_CLOSE` are the knobs for shots on the move, `READ_BITE` / `READ_BITE_NEAR` for the
-mind game, `READ_STOP` / `READ_SETTLE` for a stop. Merged with #347, #348 and #352 (20 games on seed 100): save % 79.3 (master about 73), goals a game 4.0, problems 0.
+mind game, `READ_STOP` / `READ_SETTLE` / `READ_SET_V` for a stop. Merged with #347, #348 and #352 (20 games on seed 100): save % 79.3 (master about 73), goals a game 4.0, problems 0.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

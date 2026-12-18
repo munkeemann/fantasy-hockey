@@ -2568,11 +2568,14 @@ func _read_past(m: Match, g: Skater) -> float:
 
 
 ## The same run, then a wrist shot, low, at the corner `side` of his way (+1 where he was going): how many of 24 go in.
-func _read_shots(then: String, last: float, side: float, out := 5.85) -> int:
+## `spread`: from 5 to 6.5 m out and at 5.4 to 6.6 m/s, as goalie_probe's --part=across varies them.
+func _read_shots(then: String, last: float, side: float, out := 5.85, spread := false) -> int:
 	var goals := 0
 	for k in 24:
 		var way := 1.0 if k % 2 == 0 else -1.0
-		var r := _read_run(way, then, last, out, 6.0, 55 + k / 2, INF, way * side * 1.25)
+		var at := out if not spread else 5.0 + 1.5 * float(k % 6) / 5.0
+		var v := 6.0 if not spread else 5.4 + 1.2 * float(k / 6) / 3.0
+		var r := _read_run(way, then, last, at, v, 55 + k / 2, INF, way * side * 1.25)
 		var m: Match = r["m"]
 		m.rng.seed = 9000 + k
 		var its := _intents(m)
@@ -2668,6 +2671,19 @@ func _goalie_reads() -> void:
 	var gt := (stop["m"] as Match).goalie(1)
 	ok((stop["m"] as Match).goalie_read[1].has("held") and gt.set_t > 0.15 and Goalie.bitten(stop["m"], gt) == 0.0 and stop["past"] > 0.0,
 			"#356: he stops dead: it plants, set %.2f s, %.2f m past his line" % [gt.set_t, stop["past"]])
+	# ... and stopping dead, standing 0.25 s and shooting back at the side it left is a mind game, not a sure thing (the owner:
+	# "tone it down"; from 5 m it went in 94% of the time, more than braking, the goalie 0.2 m past his line and rarely set).
+	# It sees he has stopped after 0.1-0.22 s and is back on his line 0.2 s later, set on the way. goalie_probe --part=across
+	# measures the cell (about 58% from 5 m); this Sniper, from standing, scores more at everything.
+	var stop_back := _read_shots("stop", 0.65, -1.0, 5.85, true)
+	var brake_back := _read_shots("brake", 0.3, -1.0, 5.85, true)
+	var stop_set := 0
+	for k in 24:
+		var way := 1.0 if k % 2 == 0 else -1.0
+		var sr := _read_run(way, "stop", 0.65, 5.0 + 1.5 * float(k % 6) / 5.0, 5.4 + 1.2 * float(k / 6) / 3.0, 55 + k / 2, INF, -way * 1.25)
+		stop_set += int((sr["m"] as Match).goalie(1).set_t >= Goalie.SET_TIME)
+	ok(stop_back <= brake_back and stop_set >= 3, "#356: stop dead, stand 0.25 s, shoot back low: %d of 24 in (braking: %d), set at the shot %d of 24" % [
+			stop_back, brake_back, stop_set])
 	# he speeds up across from standing: it plays the puck as before #356, not where he was a moment ago, and doesn't read him early
 	var burst := _read_run(1.0, "", 0.0, 5.0, 6.0, 27, -1.0)
 	var mb: Match = burst["m"]

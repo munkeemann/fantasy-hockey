@@ -31,7 +31,7 @@ extends SceneTree
 ##                  high, both hands, both ways (and a stop dead, standing 0.25 s; a burst across from standing, 0.45 s):
 ##                  goals, and where the goalie stood against the puck's line (about 21 min at
 ##                  --n=48; --dists=5,8,12  --speed=6  --low: the low corners only  --pool: both hands and ways together
-##                  --noread: the goalie as before #356, not reading him)
+##                  --noread: the goalie as before #356, not reading him  --hows=stop+.25,steady: only those rows)
 ##   --part=all     every part
 ##   --n=N          trials a cell (6; dump 10)      --seed=S (1)      --games=N (6)
 ##   --class=ranger the long shots' shooter (any Skater.ROLES key)
@@ -437,8 +437,12 @@ func _across() -> void:
 	print(" dist hand  going  then        ahead low  back low  ahead high  back high   past m  most m  set%  his speed")
 	var lines := ["dist,hand,going,then,n,ahead_low,back_low,ahead_high,back_high,past_m,most_m,set_pct,speed"]
 	var k := 0
+	var hows: Array = ACROSS.keys() if not args.has("hows") else Array(str(args["hows"]).split(","))
 	for dist in dists:
 		for how: String in ACROSS:
+			if not how in hows:
+				k += 4 * aims.size() * (ceili(cell / 4.0) if pool else cell)     # (the same seeds as a whole run)
+				continue
 			var all := [[0, 0, 0, 0], 0, 0.0, 0.0, 0, 0.0]      # goals by aim, shots, sums: past, most, set, speed
 			for hand in [1.0, -1.0]:
 				for way in [1.0, -1.0]:

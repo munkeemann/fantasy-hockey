@@ -426,7 +426,7 @@ is skating to; back: the side he left. Past: where the goalie stood against the 
 | 5 m | brakes 0.35 s first | 88 -> **48** | 84 -> **78** | 24 -> 1 | 17 -> 61 | +0.01 -> +0.28 |
 | 5 m | cuts back 0.25 s first | 91 -> **45** | 90 -> **72** | 26 -> 0 | 14 -> 62 | -0.08 -> +0.15 |
 | 5 m | cuts back 0.35 s first | 88 -> **47** | 82 -> **69** | 34 -> 3 | 16 -> 58 | -0.05 -> +0.18 |
-| 5 m | stops dead, stands 0.25 s | 44 -> **46** | 48 -> **94** | 4 -> 4 | 20 -> 48 | +0.07 -> +0.20 |
+| 5 m | stops dead, stands 0.25 s | 44 -> **32** | 48 -> **60** | 4 -> 2 | 20 -> 36 | +0.07 -> +0.20 |
 | 5 m | bursts across | 47 -> **47** | 43 -> **43** | 10 -> 10 | 11 -> 11 | -0.09 -> -0.09 |
 | 8 m | shoots on the move | 1 -> **26** | 0 -> **32** | 0 -> 4 | 0 -> 23 | -0.14 -> +0.04 |
 | 8 m | brakes 0.25 s first | 0 -> **22** | 1 -> **53** | 0 -> 2 | 0 -> 47 | -0.04 -> +0.22 |
@@ -441,8 +441,9 @@ Standing still: no goals from anywhere, before or after; bursting across from 8 
 - Now shooting on the move from 5 m is about a coin toss either way, and braking or cutting back first opens the side
   the goalie left (about 3 in 4; the side it slid to 1 in 3 to 1 in 2). From 8 m a shot on the move goes in about 1 in 4,
   the mind game about every other time.
-- Stopping dead: the side it slid to is as before; the side it left goes in 94% from 5 m (48 before). Planted 0.2 m past
-  his line, the goalie is set at the shot about 1 time in 5 (1 in 2 before): still nearly sure, a question for the owner.
+- Stopping dead: from 5 m the side it left goes in 60% (48 before), the side it slid to 32% (44). It sees he has stopped
+  after 0.1-0.22 s, is back on his line 0.2 s later and set on the way: set at the shot 59% of the time (49 before). Toned
+  down at the owner's word: first it edged back slowly and went in 94%, set 1 time in 5.
 - Bursting across from standing is exactly as before (the goalie plays the puck, no early read).
 
 ## 3. What to change, ranked

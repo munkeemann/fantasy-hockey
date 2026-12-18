@@ -224,9 +224,13 @@ const READ_CLOSE := Vector2(5.5, 8.0)   # ... (m from the net: all of that up to
 const READ_BITE := 0.045       # ... and having bitten, this much later ...
 const READ_BITE_NEAR := Vector2(5.0, 7.0)   # ... (m from the net: READ_BITE_IN of that up to the first, all from the second:
 const READ_BITE_IN := 0.0      # close in, sliding past is enough: with it, braking and shooting back went in 9 times in 10) ...
-const READ_STOP := 0.1         # s: one who has stood still this long (under READ_STILL m/s) it sees has stopped, sooner than a
-const READ_STILL := 0.5        # change of pace: it plants where its read had taken it, set, and edges back to his line ...
-const READ_SETTLE := 0.4       # ... this fast (m/s where it stands: under SET_SPEED)
+const READ_STOP := Vector2(0.1, 0.22)   # s: one who has stood still this long (under READ_STILL m/s; rolled between the two
+                               # for each carrier, at most READ_SEE + READ_OVER) it sees has stopped, sooner than a
+const READ_STILL := 0.5        # change of pace: it plants where it is (no further than its read had taken it) ...
+const READ_SETTLE := 0.2       # ... and is back on his line this long (s) later: he stands still, it knows where he is ...
+const READ_SET_V := 1.5        # ... sliding no faster than this (m/s across), set on the way (SET_SPEED otherwise). Planting
+                               # after 0.1 s always, edging back at 0.4 m/s and set only under SET_SPEED, stop dead and
+                               # shoot back went in 94% from 5 m; always planting this way, 20%
 const READ_NEAR := Vector2(1.0, 0.3)    # with him: he goes across faster than the first (m/s), it is within the second of his line (m)
 const READ_ROLL := 0.1         # ... both give or take this, on top of READ_JITTER
 # Out for a loose puck (#106; Claude's numbers, see docs/DESIGN.md "Goalies"):
@@ -343,6 +347,9 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 	var want := (tgt - g.pos) * 8.0
 	want.y = 0.0
 	var top := SPEED * (float(MOVE_SLIDE[g.save_move]) if g.move_t >= 0.0 else 1.0)
+	var settle: bool = not go and not behind and line.is_empty() and m.goalie_read[g.team].has("held")
+	if settle and want.length() < 8.0 * 0.5:
+		top = minf(top, READ_SET_V)     # #356: he has stopped: back to his line, set on the way
 	if want.length() > top:
 		want = want.normalized() * top
 	var blind := not go and not behind and unread(m, g)
@@ -367,7 +374,8 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 		g.facing = rotate_toward(g.facing, atan2(look.x, look.z), 10.0 * dt)
 	g.stride = fmod(g.stride + dt * 1.6 * g.vel.length() / SPEED, 1.0)
 	var to_p := Vector3(p.x - goal.x, 0.0, p.z - goal.z)
-	g.set_t = g.set_t + dt if not behind and is_set(g, to_p) else 0.0
+	# (#356: he has stopped and it knows where he is: squaring back up to him, it stays set up to READ_SET_V)
+	g.set_t = g.set_t + dt if not behind and is_set(g, to_p, READ_SET_V if settle else SET_SPEED) else 0.0
 	g.tight = g.set_t >= SET_TIME and to_p.length() < TIGHT_DIST
 	if m.phase == Match.Phase.PLAY:
 		ai_move(m, g)
@@ -1037,7 +1045,9 @@ static func read_carrier(m: Match, g: Skater, dt: float) -> void:
 		return
 	if r.get("who", -1) != c.id:
 		r.clear()
-		r.merge({"who": c.id, "v": [], "bites": [], "biting": 0, "doubt": 0.0})
+		r.merge({"who": c.id, "v": [], "bites": [], "biting": 0, "doubt": 0.0,
+				"stop": lerpf(READ_STOP.x, READ_STOP.y, float(posmod(hash([c.id, roundi(c.pos.x * 100.0), roundi(c.pos.z * 100.0)]), 1000)) / 999.0)})
+		# (rolled from where he got it, not m.rng: the match's rolls stay as they were)
 	var v: Array = r["v"]
 	v.append(c.deke_head * c.vel.length() if c.state == Skater.State.DEKE else Vector3(c.vel.x, 0.0, c.vel.z))
 	if v.size() > roundi((READ_SEE + READ_OVER) / dt):
@@ -1061,15 +1071,22 @@ static func read_carrier(m: Match, g: Skater, dt: float) -> void:
 	r["doubt"] = 1.0 if bites.size() >= 2 else move_toward(float(r["doubt"]), 0.0, READ_DOUBT * dt)
 	# he has stopped: it plants (r.held: its lead then), set, and edges back
 	var most := 0.0
-	for i in range(maxi(v.size() - roundi(READ_STOP / dt), 0), v.size()):
+	var still := roundi(float(r["stop"]) / dt)
+	for i in range(maxi(v.size() - still, 0), v.size()):
 		most = maxf(most, (v[i] as Vector3).length())
-	if most >= READ_STILL or v.size() < roundi(READ_STOP / dt):
+	if most >= READ_STILL or v.size() < still:
 		r.erase("held")
-	elif r.has("held"):        # (the lead is at his distance, the goalie's step at its own)
-		var deep := maxf((g.pos - goal).dot(at.normalized()), 0.3)
-		r["held"] = (r["held"] as Vector3).move_toward(Vector3.ZERO, READ_SETTLE * at.length() / deep * dt)
+	elif r.has("held"):        # (the lead is at his distance: all of it back in READ_SETTLE)
+		r["held"] = (r["held"] as Vector3).move_toward(Vector3.ZERO, float(r["held0"]) / READ_SETTLE * dt)
 	else:
-		r["held"] = _lead_raw(m, g)
+		# it plants where it is (no further than its read had taken it): its place off his line, at his distance
+		var raw := _lead_raw(m, g)
+		var dir := at.normalized()
+		var off := g.pos - goal
+		off = (off - dir * off.dot(dir)) * at.length() / maxf(off.dot(dir), 0.3)
+		off.y = 0.0
+		r["held"] = raw if off.dot(raw) <= 0.0 or off.length() >= raw.length() else off
+		r["held0"] = (r["held"] as Vector3).length()
 
 
 ## How far from the puck (m, on the ice) the goalie thinks it will be in a moment (#356): the carrier's way across as it saw
@@ -1255,12 +1272,12 @@ static func _lane_blocked(m: Match, team: int, a: Vector3, b: Vector3) -> bool:
 
 ## Is the goalie set (#130): sliding slower than SET_SPEED across the line from the middle of its net to the puck
 ## (`to_p`, that line), and facing within SET_FACE of it?
-static func is_set(g: Skater, to_p: Vector3) -> bool:
+static func is_set(g: Skater, to_p: Vector3, most := SET_SPEED) -> bool:
 	if to_p.length() < 0.2:
 		return false
 	var d := to_p.normalized()
 	var v := Vector3(g.vel.x, 0.0, g.vel.z)
-	if (v - d * v.dot(d)).length() >= SET_SPEED:
+	if (v - d * v.dot(d)).length() >= most:
 		return false
 	return absf(angle_difference(g.facing, atan2(d.x, d.z))) < SET_FACE
 

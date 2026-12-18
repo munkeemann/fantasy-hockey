@@ -976,9 +976,11 @@ scored at either low corner 8 or 9 times in 10, from 8 m next to never. The numb
   about 0.045 s later, less closer in and none from 5 m (`READ_BITE_NEAR`: with it from 5 m too, braking and shooting
   back went in 9 times in 10, low and high). A shot to the side it is sliding to is read as by one going with him. Both
   reads vary by up to 0.1 s either way, a fresh roll a shot.
-- **Stop dead and it plants** (`held`): once he has stood still for 0.1 s it sees he has stopped, stays where its read had
-  taken it, can be set there, and edges back to his line at 0.4 m/s. The side it slid to is covered as before; the side
-  it left stays open a while.
+- **Stop dead and it plants** (`held`): once he has stood still for 0.1-0.22 s (rolled for each carrier, from where he got
+  the puck: not the match's dice) it sees he has stopped, plants where it is (no further than its read had taken it) and
+  is back on his line 0.2 s later, sliding no faster than 1.5 m/s and set on the way (`READ_STOP`, `READ_SETTLE`,
+  `READ_SET_V`). Before the owner's "tone it down" it edged back at 0.4 m/s and was set only under 1 m/s: stopping dead
+  and shooting back went in 94% from 5 m (48 before #356), the goalie set one time in five.
 - **His skating, not his hands.** A dangle moves the puck and not him; a deke (X) is read as the way he was going before it.
   The goalie follows the puck through both, as it did.
 - **It bites once.** Fooled a second time within 1.5 s (short of where it thought again, or now the other way), it stops
@@ -1000,12 +1002,12 @@ both ways together, 192 shots each):
 | brakes 0.35 s first | 48 / 22 (88 / 0) | 78 / 57 (84 / 1) |
 | cuts back 0.25 s first | 45 / 23 (91 / 1) | 72 / 56 (90 / 1) |
 | cuts back 0.35 s first | 47 / 22 (88 / 0) | 69 / 45 (82 / 0) |
-| stops dead (0.4 s), stands 0.25 s | 46 / 1 (44 / 1) | 94 / 0 (48 / 0) |
+| stops dead (0.4 s), stands 0.25 s | 32 / 1 (44 / 1) | 60 / 0 (48 / 0) |
 | from standing, bursts across 0.45 s | 47 / 0 (47 / 0) | 43 / 0 (43 / 0) |
 
-From 5 m, stopping dead and shooting back at the side it left (94%) is still close to a sure thing: the goalie, planted
-0.2 m past his line, is set at the shot about one time in five (half the time before). A question for the owner, with
-how sure the mind game should be from 5 m at all.
+From 5 m, stopping dead and shooting back at the side it left goes in 60% (94% before the owner's "tone it down", 48
+before #356): the goalie is set at the shot 59% of the time (21% before, 49 before #356), 0.2 m past his line. The side
+it slid to went from 46 to 32 (44 before #356). Every other row is as it was.
 The whole table, high corners and 12 m too: `docs/goalies/README.md`, "Skating across". Bots: 20 games on seed 100, master in brackets: save % 75.7 (72.6), goals a game 4.7 (5.1), problems 0. Merged with #347, #348 and #352: save % 79.3 (master about 73), goals a game 4.0.
 sim_tests: `_goalie_reads`.
 
