@@ -121,7 +121,12 @@ const SLAP_BRAKE := 8.0        # ... braking this hard (m/s/s)
 # faster, and the goalie may misread it (Goalie.fool_by). Between and round them the shots are the plain ones. The wrist's
 # (4 ticks: 0.50 to 0.55 s) is two thirds up the meter, where 4% of people's let-goes in the play logs already fell; the
 # slap's (5 ticks: 1.10 to 1.17 s) on its way down, once the wind-up is past SLAP_WINDUP (under 1%). Claude's numbers.
-const PERFECT := {WRIST: Vector2(0.495, 0.565), SLAP: Vector2(1.095, 1.175)}
+# #364 (Sean: "The perfect shot should be at the very end of the wind up timer. This should be the fastest shot (outside of
+# abilities boosting it)"): the slap's band is the wind-up's last 5 ticks (1.42 to 1.48 s), the tick before the fake at
+# FILL * 2. "A perfect shot should also boost the speed of abilities": an armed shot let go in a band (the Ranger's rocket,
+# the Cleric's guided shot, the Barbarian's blast) leaves at PERFECT_BOOST times what that shot would at the meter's top
+# (shot_speed_of; the rocket's by its own speed, the others' are the plain ones).
+const PERFECT := {WRIST: Vector2(0.495, 0.565), SLAP: Vector2(1.415, 1.495)}
 const PERFECT_BOOST := {WRIST: 1.05, SLAP: 1.25}   # times the class's slap speed: the Ranger 51 and 60 m/s (her slap 48)
 const PERFECT_CLOSE := 0.12    # s the goalie sees a perfect wrist shot drawn back inside PERFECT_NEAR.x m, WRIST_WARN from
 const PERFECT_NEAR := Vector2(8.0, 12.0)   # ... PERFECT_NEAR.y out: close in, where speed alone beats it, it is no sure goal
@@ -921,7 +926,12 @@ static func held_perfect(t: float) -> String:
 
 ## How fast a perfect shot of `type` leaves (#329).
 static func perfect_speed(st: Dictionary, type: String) -> float:
-	return shot_speed_for(st, 1.0) * float(PERFECT_BOOST[type])
+	return boosted(shot_speed_for(st, 1.0), type)
+
+
+## A shot that would leave at `top` (m/s) at the meter's top, let go in `type`'s gold band (#364).
+static func boosted(top: float, type: String) -> float:
+	return top * float(PERFECT_BOOST[type])
 
 
 ## How long the goalie sees a wrist shot of `s`'s coming (#217), a `perfect` one (#329) longer close in.
@@ -932,11 +942,9 @@ func wrist_warn(s: Skater, perfect: bool) -> float:
 
 
 ## The perfect shot (#329) this person letting go of LT now makes ("" none). Online the meter they let go by is drawn late,
-## so their own PC's count of it decides (Intent.held), when it is one the host can believe. A guided shot has none: the magic
-## steers that one.
+## so their own PC's count of it decides (Intent.held), when it is one the host can believe. A guided shot has one too since
+## #364 (it had none before: the magic steers that one).
 func perfect_of(s: Skater, it: Intent) -> String:
-	if s.guide_armed:
-		return ""
 	var t := s.charge_t
 	if it.held >= 0.0 and it.held <= t + 0.05 and it.held >= t - HELD_LAG:
 		t = it.held
@@ -982,7 +990,9 @@ func _slap_tick(s: Skater, it: Intent, free: bool, dt: float) -> void:
 		s.slap_go = false
 		return
 	s.slap_t += dt
-	if not s.slap_go or s.slap_t < SLAP_WINDUP - 0.0001 or in_legs(s):   # (#218: a puck between the legs waits)
+	# a bot's perfect slap (#364) is held to the wind-up's end, as a person's has to be: its gold band's start
+	var need: float = (PERFECT[SLAP] as Vector2).x - FILL if s.slap_perfect and it.aim == Vector3.ZERO else SLAP_WINDUP
+	if not s.slap_go or s.slap_t < need - 0.0001 or in_legs(s):   # (#218: a puck between the legs waits)
 		return
 	var warn := minf(s.slap_t, SLAP_WARN_MAX)
 	s.slap_t = -1.0
@@ -2348,12 +2358,17 @@ static func rocket_shot_speed(st: Dictionary, type: String, power: float, dist: 
 
 
 ## The speed `s`'s shot leaves at for the meter's `power`: shot_speed_for, or armed with the rocket (#198, #278)
-## rocket_shot_speed from where the puck is; let go in a gold band, at least the perfect shot's (#329).
+## rocket_shot_speed from where the puck is; let go in a gold band, the perfect shot's (#329), armed with the rocket the
+## rocket's own at the meter's top boosted as much (#364: boosted).
 func shot_speed_of(s: Skater, power: float) -> float:
 	var type := _next_type if _next_perfect else ""
-	if _next_type == "" and s.has_puck and not s.guide_armed:
+	if _next_type == "" and s.has_puck:
 		type = held_perfect(s.charge_t)       # (LT still held: the Developer overlay's arc)
-	return _plain_speed_of(s, power) if type == "" else maxf(_plain_speed_of(s, power), perfect_speed(s.stats(), type))
+	if type == "":
+		return _plain_speed_of(s, power)
+	if s.rocket_armed:
+		return maxf(_plain_speed_of(s, power), boosted(rocket_shot_speed(s.stats(), type, 1.0, _goal_dist(s.team, blade_spot(s))), type))
+	return maxf(_plain_speed_of(s, power), perfect_speed(s.stats(), type))
 
 
 func _plain_speed_of(s: Skater, power: float) -> float:

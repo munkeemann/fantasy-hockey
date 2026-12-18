@@ -121,6 +121,7 @@ func _init() -> void:
 	_camp()
 	_bots_324()
 	_tour_330()
+	_shots_364()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -9126,7 +9127,7 @@ func _drop_bots() -> void:
 ## in front of the goalie. Returns the shot event, how many ticks after the let-go the puck left (0: on it), its speed,
 ## the goalie's read_at / react_at as it left, the puck's read_late, the skater's slap_t at the let-go, and the match.
 func _typed_shot(hold: int, from := Vector3(0.0, 0.0, Rink.GOAL_Z - 10.0), at := Vector3(0.9, 0.3, Rink.GOAL_Z),
-		screen := false, seed_value := 1, cls := "medium") -> Dictionary:
+		screen := false, seed_value := 1, cls := "medium", arm := "") -> Dictionary:
 	var m := Match.new([["heavy", cls, "light"], ["heavy", "medium", "light"]])
 	m.phase = Match.Phase.PLAY
 	m.puck = Puck.new()
@@ -9153,6 +9154,9 @@ func _typed_shot(hold: int, from := Vector3(0.0, 0.0, Rink.GOAL_Z - 10.0), at :=
 	it.aim = (at - it.aim_from).normalized()
 	var out := {"m": m, "ev": {}, "after": -1, "speed": 0.0, "read": -1.0, "react": -1.0, "late": -1.0, "slap_t": -1.0,
 		"windups": 0, "point": Vector3.INF}
+	s.rocket_armed = arm == "rocket"     # (#364: `arm`, the shot armed by the class's ability)
+	s.guide_armed = arm == "guide"
+	s.blast = arm == "blast"
 	for k in hold:
 		it.shoot = true
 		m.step(its)
@@ -9203,22 +9207,23 @@ func _flown_329(hold: int, dist: float, x: float, y: float, seed_value: int, cls
 ## #329: the perfect shots, the wrist's and the slap's gold bands on the meter.
 func _perfect_shots_329() -> void:
 	# The bands: along the whole meter, a tick at a time, exactly the wrist's 4 ticks on the way up, then the slap's 5 on
-	# the way down, with plain shots before, between and after; never within a tap, nor near the top where the two meet
+	# the way down, with plain shots before, between and after; never within a tap, nor near the top where the two meet.
+	# #364: the slap's is the wind-up's very end, its last 5 ticks before the fake
 	var runs := []
 	for k in int(Match.FILL * 2.0 / Match.DT):
 		var p := Match.held_perfect(k * Match.DT)
 		if runs.is_empty() or runs[-1][0] != p:
 			runs.append([p, k, 0])
 		runs[-1][2] += 1
-	ok(runs.size() == 5 and runs[1] == [Match.WRIST, 30, 4] and runs[3] == [Match.SLAP, 66, 5] and runs[0][0] == "" and runs[2][0] == ""
-			and 66 * Match.DT - Match.FILL >= Match.SLAP_WINDUP and 33 * Match.DT < Match.FILL - 0.15,
+	ok(runs.size() == 4 and runs[1] == [Match.WRIST, 30, 4] and runs[3] == [Match.SLAP, 85, 5] and runs[0][0] == "" and runs[2][0] == ""
+			and 85 * Match.DT - Match.FILL >= Match.SLAP_WINDUP and 33 * Match.DT < Match.FILL - 0.15 and int(Match.FILL * 2.0 / Match.DT) == 90,
 			"#329: the meter has two gold bands, the wrist shot's on the way up and the slap's on the way down, past its wind-up ([band, first tick, ticks]: %s)" % [runs])
 	var sn: Dictionary = Skater.ROLES["medium"]
 	var slap := Match.shot_speed_for(sn, 1.0)
 	var seen := []
 	var good := true
 	for c in [[30, Match.WRIST, false], [31, Match.WRIST, true], [34, Match.WRIST, true], [35, Match.WRIST, false], [60, Match.SLAP, false],
-			[66, Match.SLAP, false], [67, Match.SLAP, true], [71, Match.SLAP, true], [72, Match.SLAP, false]]:
+			[67, Match.SLAP, false], [85, Match.SLAP, false], [86, Match.SLAP, true], [90, Match.SLAP, true]]:   # (#364: the slap's band moved)
 		var r := _typed_shot(int(c[0]))
 		var ev: Dictionary = r["ev"]
 		var perfect: bool = ev.get("perfect", false)
@@ -9239,8 +9244,9 @@ func _perfect_shots_329() -> void:
 		var st: Dictionary = Skater.ROLES[r]
 		if st.has("shot") and r != "goalie":
 			order = order and Match.perfect_speed(st, Match.WRIST) >= Match.shot_speed_for(st, 1.0) \
-					and Match.perfect_speed(st, Match.SLAP) >= Match.shot_speed_for(st, 1.0) * 1.2
-	ok(order, "#329: every class's perfect wrist shot is as fast as its slap or faster, its perfect slap a fifth faster still")
+					and Match.perfect_speed(st, Match.SLAP) >= Match.shot_speed_for(st, 1.0) * 1.2 \
+					and Match.perfect_speed(st, Match.SLAP) > Match.perfect_speed(st, Match.WRIST)
+	ok(order, "#329, #364: every class's perfect wrist shot is as fast as its slap or faster, its perfect slap a fifth faster still, the fastest")
 	# LT mashed: no perfect shot
 	var m := _empty_match()
 	var s := m.skaters[1]
@@ -9260,8 +9266,8 @@ func _perfect_shots_329() -> void:
 	s.charge_t = 0.65
 	it.held = 0.52
 	var client := m.perfect_of(s, it)
-	s.charge_t = 1.2
-	it.held = 1.12
+	s.charge_t = 1.49
+	it.held = 1.45
 	var client2 := m.perfect_of(s, it)
 	s.charge_t = 0.3
 	var liar := m.perfect_of(s, it)
@@ -9298,7 +9304,7 @@ func _perfect_shots_329() -> void:
 	var still := 0
 	var fooled := {}
 	var goals := {}
-	for hold in [32, 69, 44, 52]:
+	for hold in [32, 88, 44, 52]:   # (#364: a perfect slap held 88 ticks, the wind-up's end)
 		goals[hold] = 0
 		fooled[hold] = 0
 		for k in 48:
@@ -9309,13 +9315,13 @@ func _perfect_shots_329() -> void:
 			if float(r["slid"]) < 0.15 and not r["limb"]:
 				still += 1
 	ok(still == 0, "#329: the goalie moves for every one of 192 shots from 14-20 m (%d it stood still for)" % still)
-	ok(goals[32] >= 8 and goals[32] <= 26 and goals[69] >= 12 and goals[69] <= 31 and fooled[32] > 0 and fooled[69] > 0,
+	ok(goals[32] >= 8 and goals[32] <= 26 and goals[88] >= 12 and goals[88] <= 31 and fooled[32] > 0 and fooled[88] > 0,
 			"#329: perfect shots at the corners from 14-20 m beat a set goalie now and then: wrist %d of 48, slap %d (fooled %d, %d times)" % [
-			goals[32], goals[69], fooled[32], fooled[69]])
+			goals[32], goals[88], fooled[32], fooled[88]])
 	ok(goals[44] + goals[52] <= 5 and fooled[44] + fooled[52] == 0, "#329: plain ones hardly ever: wrist %d of 48, slap %d" % [goals[44], goals[52]])
 	var body := 0
 	for k in 24:
-		body += int(_flown_329([32, 69][k % 2], 16.0, 0.0, 0.7, 500 + k)["goal"])
+		body += int(_flown_329([32, 88][k % 2], 16.0, 0.0, 0.7, 500 + k)["goal"])
 	ok(body == 0, "#329: a perfect shot at the goalie's body is saved (%d of 24 in)" % body)
 
 
@@ -11558,3 +11564,58 @@ func _tour_330() -> void:
 			"#330: a teammate's class changes between matches, nothing else does (%s)" % str(t.my_roles))
 	back = Tournament.from_dict(t.to_dict())
 	ok(back != null and back.my_roles == t.my_roles and back.teams[0].roles == t.my_roles, "#330: the new class is in the save")
+
+
+## #364, Sean: "The perfect shot should be at the very end of the wind up timer. This should be the fastest shot (outside of
+## abilities boosting it)" and "A perfect shot should also boost the speed of abilities". The slap's gold band is the
+## wind-up's last ticks before the fake; every class's perfect slap is its fastest shot; let go in a band, the Ranger's rocket
+## leaves at PERFECT_BOOST times its own top speed (faster than her plain perfect shot), the Cleric's guided shot and the
+## Barbarian's blast at their class's perfect speed, all three marked perfect (the gold burst on the meter); bots' guided
+## shots can be perfect too.
+func _shots_364() -> void:
+	var band: Vector2 = Match.PERFECT[Match.SLAP]
+	var last := int(Match.FILL * 2.0 / Match.DT) - 1      # the last tick of the wind-up before the fake
+	ok(Match.held_perfect(last * Match.DT) == Match.SLAP and Match.held_perfect((last - 4) * Match.DT) == Match.SLAP
+			and Match.held_perfect((last - 5) * Match.DT) == "" and band.y <= Match.FILL * 2.0 and band.y > Match.FILL * 2.0 - Match.DT,
+			"#364: the perfect slap's band is the wind-up's last 5 ticks (%.3f to %.3f s, the fake at %.2f)" % [band.x, band.y, Match.FILL * 2.0])
+	var bad := []
+	for r in Skater.ROLES:
+		var st: Dictionary = Skater.ROLES[r]
+		if r == "goalie":
+			continue
+		var ps := Match.perfect_speed(st, Match.SLAP)
+		if not (ps > Match.perfect_speed(st, Match.WRIST) and ps > Match.shot_speed_for(st, 1.0) and ps > Match.shot_speed_for(st, Match.WRIST_TOP)):
+			bad.append(r)
+	ok(bad.is_empty(), "#364: every class's perfect slap is its fastest shot (not: %s)" % [bad])
+	var from := Vector3(0.0, 0.0, Rink.GOAL_Z - 24.0)
+	var at := Vector3(0.9, 0.5, Rink.GOAL_Z)
+	var rs: Dictionary = Skater.ROLES["ranger"]
+	var seen := []
+	var good := true
+	for c in [[88, Match.SLAP], [32, Match.WRIST]]:
+		var r := _typed_shot(int(c[0]), from, at, false, 1, "ranger", "rocket")
+		var ev: Dictionary = r["ev"]
+		var want := Match.boosted(Match.rocket_shot_speed(rs, String(c[1]), 1.0, 24.0), String(c[1]))
+		var v := float(r["speed"])
+		good = good and bool(ev.get("perfect", false)) and ev.get("type", "") == c[1] and (r["m"] as Match).puck.rocket \
+				and absf(v - want) < want * 0.01 and v > Match.perfect_speed(rs, String(c[1]))
+		seen.append("rocket %s %.1f (want %.1f, plain perfect %.1f)" % [c[1], v, want, Match.perfect_speed(rs, String(c[1]))])
+	for c in [["cleric", "guide"], ["heavy", "blast"]]:
+		var r := _typed_shot(88, from, at, false, 1, String(c[0]), String(c[1]))
+		var ev: Dictionary = r["ev"]
+		var want := Match.perfect_speed(Skater.ROLES[c[0]], Match.SLAP)
+		var v := float(r["speed"])
+		good = good and bool(ev.get("perfect", false)) and absf(v - want) < want * 0.02
+		seen.append("%s %.1f (want %.1f)" % [c[1], v, want])
+	ok(good, "#364: let go in the slap's band, armed shots are perfect and faster: %s" % ", ".join(seen))
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.guide_armed = true
+	s.pos = Rink.target_goal(s.team) - Vector3(0.0, 0.0, 14.0) * Rink.attack_sign(s.team)
+	var it := Intent.new()
+	it.shot_type = Match.WRIST
+	var hits := 0
+	for k in 600:
+		hits += int(BotMind.perfect(m, s, it))
+	ok(hits > 0, "#364: a bot's guided shot can be a perfect one (%d of 600 from 14 m)" % hits)
+
