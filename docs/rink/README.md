@@ -50,6 +50,9 @@ picture, the Frostbreak crest (centre ice, the banners, the puck).
   gatehouse behind +z (`bld_gatehouse`, orange roofs), a dusk sky with stylised peaks.
 - **Lights**: one high key light (only the boards and the nets cast shadows from the arena), four warm omni lights by
   the corner braziers, ambient; flames are emission. A WorldEnvironment (sky, fog, filmic, glow) is part of build().
+  The skater fill (#327): two soft directional lights, one from each end 35 degrees up, that light only the skaters
+  (`RinkView.skater_fill`, `SkaterView.LIGHT_LAYER`); every arena adds them in its own colour. See `docs/DESIGN.md`,
+  "The skater fill".
 - **Puck**: drawn 1.6x real size (6 cm radius, 4 cm thick: a true puck is 2-3 pixels from centre ice), its bottom on
   the ice; the crest pressed into both faces so the spin shows; a soft shadow blob straight under it that widens and
   fades as it rises (the body casts no shadow of its own, so there's exactly one); a faint dark streak behind it from

@@ -52,8 +52,10 @@ const NET_GREW := 3.0 / 2.35   # the net's width against #11's
 const OUT_MORE := 1.45         # how much further out than before it plays in front of its net (Claude's tuning, #102)
 const SPEED := 5.55 * NET_GREW # m/s across the crease (5.2 before #11's net; x1.07 with its width, then x NET_GREW)
 const ACCEL := 32.0
-const REACT := 0.165           # s before it slides to a shot (#99), unless set (#130: 0.17 before) ...
-const REACT_SET := 0.08        # ... and when it was set as the shot left (#130)
+# #363, Sean: "Give the goalie a reaction time of 0.2 seconds on all shots": REACT, REACT_SET, MOVE_REACT and
+# MOVE_REACT_SET all 0.2 s (0.165, 0.08, 0.17, 0.08 before: a set goalie no longer reads quicker), READ_JITTER 0 (0.04).
+const REACT := 0.2           # s before it slides to a shot (#99), unless set (#130: 0.17 before) ...
+const REACT_SET := 0.2        # ... and when it was set as the shot left (#130)
 # Set (#130, the owner: "reduce reaction time of goalies slightly ... we want to reward players for putting goalies in a
 # position with little time to react"): a goalie that has been still across the puck's line (sliding slower than
 # SET_SPEED across the line from the middle of its net to the puck; stepping out or back along it is fine) and squared
@@ -106,13 +108,13 @@ const MOVE_SLIDE := [1.0, 0.6, 0.6, 0.35, 0.35, 0.3]   # of SPEED it can still s
 const RECOVER := 0.3           # s into a move after which a new one can start (#130: for a rebound; before, only once
                                # the whole move, MOVE_HOLD + MOVE_BACK, was over. Shortening those instead let more
                                # rebounds in: the held limb covers many of them)
-const MOVE_REACT := 0.17       # s after a shot before the AI starts its save move (#104's tuning to save % 75; #130:
+const MOVE_REACT := 0.2       # s after a shot before the AI starts its save move (#104's tuning to save % 75; #130:
                                # 0.175 before) ...
-const MOVE_REACT_SET := 0.08   # ... when it was set as the shot left (#130) ...
+const MOVE_REACT_SET := 0.2   # ... when it was set as the shot left (#130) ...
 const SCREEN_W := 0.45         # m: #196, a skater this close to the shot's line screens it (`screen`) ...
 const SCREEN_NEAR := 6.0       # ... standing no further out than this from the goalie ...
 const SCREEN_LATE := 0.05      # ... and the goalie, reading it as if moving, is this much later on top
-const READ_JITTER := 0.04      # ... give or take this, a fresh roll each shot
+const READ_JITTER := 0.0      # ... give or take this, a fresh roll each shot
 const READ_ERR := 0.12         # m: how far off the AI reads where the shot will cross it (the spread of a normal roll) ...
 const READ_ERR_MOVING := 0.2   # ... when it wasn't set as the shot left (#130: still sliding or turning, it misreads more)
 # A puck it can see coming that isn't a shot straight at it (#347, the owner: "A real nhl goalie would stop a shot on a 3

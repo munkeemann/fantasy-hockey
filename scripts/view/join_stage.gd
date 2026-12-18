@@ -286,6 +286,7 @@ func _show(i: int) -> void:
 	var v: SkaterView
 	if pool.is_empty():
 		v = SkaterView.new()
+		v.name = "SkaterView"     # (#327: the picture tools light it with the skater fill by its name)
 		add_child(v)
 		v.setup(s.look, team, UiTheme.team_3d(team))
 		builds += 1

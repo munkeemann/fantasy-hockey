@@ -7,7 +7,9 @@ Rebuilds the game's lights from the json (sun, floodlight spots, little omnis; a
 shadows) and the night: with an "env" (ArenaView.shot_info) the camera sees the arena's sky panorama while the scene
 is lit by the old flat night fill, every material gets the game's fog (Godot's formula: exponential with distance,
 plus height fog below env.fog.height, mixed toward the fog colour), the far plane is the game's, and the meshes the game
-draws without a shadow cast none here either. Emissive materials come through glTF. Not reproduced: glow/bloom, decals
+draws without a shadow cast none here either. Lights marked "skaters" (the skater fill, #327: in the game only what is on
+SkaterView.LIGHT_LAYER) light only the meshes under a node whose name has "Skater" in it (Blender's light linking).
+Emissive materials come through glTF. Not reproduced: glow/bloom, decals
 (the ball's shadow), labels, particles. The ice's shader looks (#185, RinkView.ICE_LOOKS) come through ice_bake.py.
 """
 import bpy, json, math, os, re, sys
@@ -81,9 +83,19 @@ for L in info["lights"]:
         ob = bpy.data.objects.new("omni", lt)
         ob.location = conv(L["pos"])
     lt.color = lin(L["color"])
-    if kind != "sun":
+    if kind != "sun" or L.get("skaters"):
         lt.use_shadow = False   # as in the game, where only the sun casts shadows
     scene.collection.objects.link(ob)
+    if L.get("skaters"):
+        if "skater_fill" not in bpy.data.collections:
+            skc = bpy.data.collections.new("skater_fill")
+            for o in bpy.data.objects:
+                p = o
+                while p is not None and "Skater" not in p.name:
+                    p = p.parent
+                if o.type == "MESH" and p is not None:
+                    skc.objects.link(o)
+        ob.light_linking.receiver_collection = bpy.data.collections["skater_fill"]
 
 # Night sky and a little fill, like the game's ambient light. With the arena's sky picture the camera sees that
 # (turned to match Godot's panorama: Godot's u = atan2(x, z), Blender's mirrored and a quarter turn round) while the

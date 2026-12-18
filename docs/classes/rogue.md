@@ -65,7 +65,7 @@ sneak attack (a shot the goalie read late if it had just slid).
   is heading for. He can start up to 4.5 m outside the other post. Anywhere else nothing happens and no cooldown is
   spent; the HUD says GET BEHIND THE NET or SKATE ACROSS BEHIND THE NET.
 - **What happens:** it runs by itself. He skates along the back of the net and round the post he was heading for, lets go
-  with his bottom hand, reaches the stick round the post and tucks the puck in low, just inside that post. About half a
+  with his bottom hand, reaches the stick round the post and tucks the puck in low, just inside that post (20.47 m/s; 16 before ticket 365). About half a
   second to a second from Y to the shot. Where the crosshair or the left stick points has no say.
 - **The goalie** slides to that post too, but through its own net it follows the puck 0.16-0.56 s late. So the further he
   comes from, and the faster, the better it works.

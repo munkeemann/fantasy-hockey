@@ -18,6 +18,8 @@ extends RefCounted
 ##   Y, and how long they go on with what they were doing after the puck changes hands (dull).
 ## - teamwork: the three classes themselves; nothing is added.
 ## 3 stars is the plain game: Expert bots (#271) on the class's own numbers. The person and the teammates play at that.
+## The run's bot difficulty (#330, `difficulty`, picked on the start screen) comes on top, as in any match: every bot's
+## aim, both sides' (Bot.aim_error), while the stars still say how one rival differs from the next.
 ## Games nobody plays are drawn from the same stars by chance(), whose weights were measured with bot matches
 ## (tools/tournament_sim.gd): a star is worth the same in both.
 
@@ -86,7 +88,8 @@ const WORTH := {"strength": 0.4, "skill": 0.22, "teamwork": 0.05}
 var seed_ := 1
 var my_lord := 0
 var faction := "realm"         # the person's bodies; every rival wears the other faction's
-var my_roles: Array = ["ranger", "heavy", "rogue"]   # the person's class, then the two teammates'
+var my_roles: Array = ["ranger", "heavy", "rogue"]   # the person's class, then the two teammates' (#330: set_role between matches)
+var difficulty := 1            # #330: the bots' level for every match of the run (Settings "difficulty": 1 Expert ... 4 Easy)
 var teams: Array = []          # 32 of them; team 0 is the person's
 var draw: Array = []           # the 32 places of the first round, top to bottom: a team each (places 2k and 2k + 1 meet)
 var results: Array = []        # a round each, its games from the top: {a, b (teams), score [a's, b's], ot, w (the winner)}
@@ -100,9 +103,10 @@ var night := {}                # the camp after the last win: {round (the one to
                                # of the three, -1)}; {} before the first win
 
 
-static func begin(p_seed: int, p_roles: Array, p_lord: int, p_faction: String = "realm") -> Tournament:
+static func begin(p_seed: int, p_roles: Array, p_lord: int, p_faction: String = "realm", p_difficulty: int = 1) -> Tournament:
 	var t := Tournament.new()
 	t.seed_ = p_seed
+	t.difficulty = clampi(p_difficulty, 1, Bot.LEVEL_NAMES.size())
 	t.my_roles = p_roles.duplicate()
 	t.my_lord = clampi(p_lord, 0, TEAMS - 1)
 	t.faction = p_faction
@@ -115,6 +119,18 @@ func _rng(what: String, a: int = 0, b: int = 0) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%d %s %d %d" % [seed_, what, a, b])
 	return r
+
+
+## #330 (Sean: "everyone should be able to select characters when in hosted tournament mode"): skater `k` (0 the
+## person's, 1 and 2 the teammates) plays `role` from the next match on; the team's teamwork follows its classes. Its
+## cards stay with it. False: not a class shown, or no change.
+func set_role(k: int, role: String) -> bool:
+	if k < 0 or k > 2 or not role in UiText.classes() or my_roles[k] == role:
+		return false
+	my_roles[k] = role
+	teams[0].roles = my_roles.duplicate()
+	teams[0].teamwork = teamwork(my_roles)
+	return true
 
 
 func _make_teams() -> void:
@@ -427,7 +443,8 @@ static func scaled(stats: Dictionary, f: float) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "seed": seed_, "lord": my_lord, "faction": faction, "roles": my_roles.duplicate(),
 			"teams": teams.duplicate(true), "draw": draw.duplicate(), "results": results.duplicate(true),
-			"out_by": out_by, "out_round": out_round, "gold": gold, "cards": cards.duplicate(true), "night": night.duplicate(true)}
+			"out_by": out_by, "out_round": out_round, "gold": gold, "cards": cards.duplicate(true), "night": night.duplicate(true),
+			"difficulty": difficulty}
 
 
 ## A run back from to_dict's Dictionary (JSON's floats and all), null when it isn't one this version can play.
@@ -439,6 +456,7 @@ static func from_dict(d: Variant) -> Tournament:
 	t.my_lord = int(d.get("lord", -1))
 	t.faction = String(d.get("faction", ""))
 	t.my_roles = d.get("roles", [])
+	t.difficulty = clampi(int(d.get("difficulty", 1)), 1, Bot.LEVEL_NAMES.size())   # (#330; a run from before it: Expert)
 	t.out_by = int(d.get("out_by", -1))
 	t.out_round = int(d.get("out_round", -1))
 	for x in d.get("teams", []):

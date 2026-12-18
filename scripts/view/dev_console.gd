@@ -126,7 +126,7 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 			if not mine:
 				return ""
 			var speed := float(e.get("power", 0.0)) * 38.0
-			var bits := ["%s %d m/s" % ["Perfect %s" % String(e.get("type", "shot")) if bool(e.get("perfect", false)) else "Shot", roundi(speed)]]
+			var bits := ["%s %d m/s" % [("Perfect %s" if String(e.get("type", "")) == Match.SLAP else "Great %s") % String(e.get("type", "shot")) if bool(e.get("perfect", false)) else "Shot", roundi(speed)]]
 			if ctx.has("meter"):
 				bits.append("meter %d%%" % roundi(float(ctx["meter"]) * 100.0))
 			if ctx.has("aim"):
