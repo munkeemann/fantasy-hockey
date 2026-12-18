@@ -304,10 +304,13 @@ func sync(s: Skater, dt: float) -> void:
 		return
 	_drive(s, dt, lean_x, sim_x)
 	if _deke_hands != null:
-		_deke_hands.apply(s, dt)   # #390: the blade on the deke's puck, the chest and head turned with it
+		# #390, #414: the blade on a deke's or a dangle's puck, the body moving with it (legs, chest, head)
+		_deke_hands.apply(s, dt, _last_action == "")
 	if _hands != null:
 		# stickhandling (ticket 245): the stick laid on the drawn puck and the hands on the stick, fading with the actions
-		puck_shift = _hands.apply(s, dt, 1.0 - _w.act)
+		# (and with a dangle's body, #414)
+		var dh := _deke_hands.weight if _deke_hands != null else 0.0
+		puck_shift = _hands.apply(s, dt, (1.0 - _w.act) * (1.0 - dh))
 	if s.has_puck:
 		PuckView.carry_shift = puck_shift
 	_head(s)
@@ -429,9 +432,11 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			elif s.one_timer or (s.charge >= 0.0 and not s.has_puck):
 				action = "one_timer_ready"
 				at = fmod(loop_t, _clip_len("one_timer_ready"))
-			elif s.has_puck and (absf(s.hand_f - Skater.HAND_F) > 0.02 or absf(s.hand_z - Skater.HAND_Z) > 0.02):
-				# a dangle moved the puck across the body (#218): the deke's clip held where its blade is as far over
-				# (Skater.deke_out's way out: the stick follows the puck to the arms' reach; the puck is drawn where it is)
+			elif s.has_puck and s.dangle == Skater.DANGLE_LEGS \
+					and (absf(s.hand_f - Skater.HAND_F) > 0.02 or absf(s.hand_z - Skater.HAND_Z) > 0.02):
+				# between the legs (#218): the deke's clip held where its blade is as far over (Skater.deke_out's way out:
+				# the stick follows the puck to the arms' reach; the puck is drawn where it is). The other dangles (#414)
+				# skate on underneath and DekeHands moves the body for them.
 				var back := s.hand_f < Skater.HAND_F
 				var k := (Skater.HAND_F - s.hand_f) / (Skater.HAND_F + DekeHands.CLIP_BACK) if back \
 						else (s.hand_f - Skater.HAND_F) / DekeHands.CLIP_REACH

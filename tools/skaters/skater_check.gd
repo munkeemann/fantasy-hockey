@@ -5,7 +5,8 @@ extends SceneTree
 ## state (both stick sides, both carve and deke directions) with finite bone poses; while skating, the stick's blade
 ## heel lies on the ice within reach of Skater.blade() (the puck sits on the blade 0.14 m from its heel), and through a
 ## deke both ways the drawn blade stays on the puck as it goes out and back (its DEKE line; #44), and on a dangle's
-## puck across on the backhand (#218, the DEKE line's "across"). A missing look must
+## puck across on the backhand (#218, the DEKE line's "across"), pulled in by the toe drag and out beside the skates
+## in the shield (#414: "toe", "shield"). A missing look must
 ## fall back to the capsule without errors. Every skater (not the goalies) has the block on one knee (#154): held down,
 ## the stick's blade heel lies on the ice and no bone goes through it (its BLOCK line).
 
@@ -334,6 +335,10 @@ func _check_look(root: Node3D, look: String) -> void:
 			# a dangle's puck across to the backhand (#218: a light skater's spot, Match.BACKHAND*), held
 			["across", Skater.State.SKATE, {"has_puck": true, "hand_f": -(Match.BACKHAND + Match.BACKHAND_REACH),
 					"hand_z": Match.BACKHAND_Z}],
+			# #414: the toe drag pulled in close and the shield beside the skates, held (DekeHands moves the body for them)
+			["toe", Skater.State.SKATE, {"has_puck": true, "hand_f": Match.TOE_F, "hand_z": Skater.HAND_Z - Match.TOE_BACK}],
+			["shield", Skater.State.SKATE, {"has_puck": true, "hand_f": -(Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH),
+					"hand_z": Match.PUCK_SHIELD_Z}],
 			["stick", Skater.State.STICK, {}],
 			["down", Skater.State.DOWN, {"down_dir": Vector3(1, 0, 0)}],
 			["getup", Skater.State.GETUP, {}],
@@ -420,13 +425,13 @@ func _check_look(root: Node3D, look: String) -> void:
 					var dk := "%s side %+d" % [run[0], int(side)]
 					if dd > float(deke_worst.get(dk, [0.0])[0]):
 						deke_worst[dk] = [snappedf(dd, 0.01), i]
-				if run[0] == "across" and not goalie and i >= 30:
+				if run[0] in ["across", "toe", "shield"] and not goalie and i >= 30:
 					# the drawn blade follows a dangle's puck across to the backhand (#218: the deke's clip held)
 					var bpa := skel.get_bone_global_pose(stick)
 					var gta := skel.global_transform
 					var heel_a := gta * (bpa * Vector3(0.0, stick_len / gta.basis.y.length(), 0.0))
 					var da := Vector2(heel_a.x - s.blade().x, heel_a.z - s.blade().z).length()
-					var ak := "across side %+d" % int(side)
+					var ak := "%s side %+d" % [run[0], int(side)]
 					if da > float(deke_worst.get(ak, [0.0])[0]):
 						deke_worst[ak] = [snappedf(da, 0.01), i]
 				if run[0] == "flurry" and s.state_t >= Match.FLURRY_FROM + 0.02 and s.state_t <= Match.FLURRY_TO:

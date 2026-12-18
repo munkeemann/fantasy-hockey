@@ -194,7 +194,12 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   (`scripts/view/deke_hands.gd`, every look: the stick turns about the top hand, which goes out after a far forehand;
   both hands go with the shaft and the arms are solved onto them; the chest turns toward the puck, up to 38 degrees, and
   tips into the reach, the head turns on with it). The clip underneath still moves the legs and the hips (baked for the
-  old reach, `DekeHands.CLIP_REACH` / `CLIP_BACK`). The deke sells itself as a fake does (`Match._deke_beat`): every
+  old reach, `DekeHands.CLIP_REACH` / `CLIP_BACK`). Each move its own body (#414, the owner: "Current ones only": the
+  dekes and dangles the game has, no new moves; `DekeHands.MOVES`, numbers Claude's, read off reference footage of each
+  move): the deke both ways is a forehand-backhand deke's sweep with a shoulder fake's push: the hips go over the knee
+  on the puck's side and drop, the legs are solved back onto the clip's skates (that knee deeper, the other leg long,
+  the push), the lead shoulder dips, the head stays up reading the defender (it used to turn on with the chest), and to
+  the backhand the top hand pushes across the chest and up. The sim is untouched: the view only draws it. The deke sells itself as a fake does (`Match._deke_beat`): every
   opponent skater ahead within 3.2 m (`DEKE_BEAT_R`) and not over on the side the puck goes (`DEKE_SIDE` 0.4 m) can't
   stick or body check for 0.7 s, is sluggish for 0.5 s and keeps 35% of his speed: a step behind. One the deke goes
   toward isn't (#294 stands: his stick reaches that puck all the more easily). The same for people and bots; bots
@@ -1696,10 +1701,15 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   out on its side) meets the body (`shield_block`, nothing happens; `Match.shield_blocks`); from the puck's side it
   takes it as before. A check along the line of a toe drag from straight in front of the old spot still misses (the
   puck goes 0.45 m across too); one from the forehand front corner can still catch it.
-- **The look** (`skater_view.gd`): the puck is drawn where the sim has it; while a dangle has it off its usual spot the
-  stick follows it with the deke's clip held as far over (to the arms' reach). The toe drag's pull in close and a shield
-  on the backhand side go further than the arms carry the stick, so there the puck is a little off the blade. Not looked
-  at in a moving picture: the owner should judge it in play. skater_check's DEKE line checks the across.
+- **The look** (`skater_view.gd`, `deke_hands.gd`): the puck is drawn where the sim has it. Since #414 (the owner:
+  "Current ones only") the toe drag, the puck across and the shield skate on underneath and `DekeHands` lays the blade
+  on the puck and moves the body for each (`DekeHands.MOVES`, Claude's numbers from reference footage): the **toe drag**
+  rolls the blade toe down and snaps the puck in, the body starting bent over it with the weight on the forehand leg
+  and coming up centred as it arrives, the head down on the puck; the **puck across** turns the shoulders to the
+  backhand, brings the top hand across and up (the shaft steeper), tilts the torso and puts the weight over that knee,
+  the head down at the blade, and unwinds the same way back; the **shield** (no reference: Claude's) is low and wide,
+  the weight over the puck's side, the other shoulder dipped toward the checker. Between the legs still holds the
+  deke's clip as far over (to the arms' reach), as before. skater_check's DEKE line checks the across.
 - **Bots** (`Bot._dangle_at`, `_shield_hold`; modest): a carrier with an opponent's stick check sweeping at his puck
   taps RB now and then (15% a tick in the check's first 60%): against a check from ahead between the legs (a
   Rogue, half the time) or the toe drag (half the rest), else the puck across away from the checker. A heavy carrier

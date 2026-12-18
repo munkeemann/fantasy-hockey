@@ -7,6 +7,7 @@ extends SceneTree
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
 ##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
 ##       [--cells=deke@0.06,deke@0.18,dekel@0.18]   (any moment of a deke with the puck, #390: deke@ deke_dir -1, dekel@ +1)
+##       [--cells=toe@0.06,across@0.1,shield@0.3,shieldb@0.3]   (any moment of a dangle, #218, #414)
 ##       [--cells=burst_start,burst,burst_end]   (the Monk's burst, #173)
 ##       [--cells=flurry@0.1,flurry@0.2]   (any moment of the Monk's flurry, #173: a puck where the sim's blade is)
 ##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
@@ -153,6 +154,14 @@ func _cell(what: String) -> Array:
 		var dt2 := float(what.get_slice("@", 1))
 		var dd := 1.0 if what.begins_with("dekel") else -1.0
 		return ["deke %+d %.2f s" % [int(dd), dt2], Skater.State.DEKE, {"deke_dir": dd, "state_t": dt2, "has_puck": true}]
+	# any moment of a dangle (#218, #414): toe@0.06 the toe drag, across@0.1 the puck across to the backhand (and back after
+	# Match.BACKHAND_KEEP), shield@0.3 / shieldb@0.3 the shield held on the forehand / backhand; skating at 5 m/s, gliding
+	for dk in [["toe@", Skater.DANGLE_TOE, 1.0], ["across@", Skater.DANGLE_ACROSS, -1.0], ["shield@", Skater.DANGLE_SHIELD, 1.0],
+			["shieldb@", Skater.DANGLE_SHIELD, -1.0]]:
+		if what.begins_with(dk[0]):
+			var gt := float(what.get_slice("@", 1))
+			return ["%s %.2f s" % [String(dk[0]).trim_suffix("@"), gt], Skater.State.SKATE, {"has_puck": true,
+					"vel": Vector3(0, 0, 5), "push": 0.0, "dangle_kind": dk[1], "dangle_side": dk[2], "state_t": gt}]
 	# any moment of the smite (#143): smite@0.25 is 0.25 s into it
 	if what.begins_with("smite@"):
 		var at := float(what.get_slice("@", 1))
@@ -165,6 +174,8 @@ func _pose(v: SkaterView, s: Skater, state: int, fields: Dictionary) -> void:
 	s.set_state(state)
 	var end_t: float = fields.get("state_t", 1.0)
 	for k in fields:
+		if k in ["dangle_kind", "dangle_side"]:
+			continue
 		if k == "wrap_fore":
 			s.wrap_side = -Rink.attack_sign(s.team) * s.stick_side * (1.0 if fields[k] else -1.0)
 		elif k != "state_t":
@@ -178,7 +189,49 @@ func _pose(v: SkaterView, s: Skater, state: int, fields: Dictionary) -> void:
 			s.wrap_t = end_t - back if end_t - back >= 0.0 else -1.0
 		if fields.has("stride"):
 			s.stride = fposmod(stride_at - back * 1.4, 1.0)
+		if fields.has("dangle_kind"):
+			_dangle_at(s, int(fields.dangle_kind), end_t - back, float(fields.dangle_side))
 		v.sync(s, DT)
+
+
+## A dangle `t` s in (none yet below 0), the puck where Match._dangle_tick has it then (its numbers; the shield held, no
+## opponent near, on `side`).
+func _dangle_at(s: Skater, kind: int, t: float, side: float) -> void:
+	s.hand_f = Skater.HAND_F
+	s.hand_z = Skater.HAND_Z
+	s.dangle = 0 if t < 0.0 else kind
+	s.dangle_t = t if t >= 0.0 else -1.0
+	if t < 0.0:
+		return
+	var r := Match.dangle_reach(s)
+	var to := Vector2(Skater.HAND_F, Skater.HAND_Z)
+	var move_t := Match.TOE_TIME
+	var keep := Match.TOE_KEEP
+	match kind:
+		Skater.DANGLE_TOE:
+			to = Vector2(Match.TOE_F, Skater.HAND_Z - Match.TOE_BACK * r)
+		Skater.DANGLE_ACROSS:
+			to = Vector2(-(Match.BACKHAND + Match.BACKHAND_REACH * r), Match.BACKHAND_Z)
+			move_t = Match.ACROSS_TIME
+			keep = Match.BACKHAND_KEEP
+		Skater.DANGLE_SHIELD:
+			to = Vector2(side * (Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH * r), Match.PUCK_SHIELD_Z)
+			var at := Vector2(Skater.HAND_F, Skater.HAND_Z).move_toward(to, Match.PUCK_SHIELD_RATE * t)
+			s.hand_f = at.x
+			s.hand_z = at.y
+			return
+	var p := to
+	if t < move_t:
+		var u := t / move_t
+		p = Vector2(Skater.HAND_F, Skater.HAND_Z).lerp(to, u * u * (3.0 - 2.0 * u))
+	elif t >= keep:
+		var b := clampf((t - keep) / Match.DANGLE_BACK, 0.0, 1.0)
+		p = to.lerp(Vector2(Skater.HAND_F, Skater.HAND_Z), b * b * (3.0 - 2.0 * b))
+		if b >= 1.0:
+			s.dangle = 0
+			s.dangle_t = -1.0
+	s.hand_f = p.x
+	s.hand_z = p.y
 
 
 func _run() -> void:
