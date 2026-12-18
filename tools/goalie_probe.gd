@@ -842,8 +842,10 @@ func _low(seed_value: int, x: float, ahead: float, ticks := 90, who := 1, lineup
 
 ## How much of the net the puck at `from` sees past the goalie as it stands: {"all": share of what it could see, "near":
 ## share of the strip 0.5 m inside the near post}. Straight lines to a grid of spots on the goal line, along the ice to
-## 1.4 m up; a spot it can't reach without crossing the goal line outside the post counts for neither.
+## 1.4 m up. A puck on or behind the goal line has no straight line in: {} (the table says "behind").
 func _open(g: Skater, from: Vector3) -> Dictionary:
+	if _ahead(from) <= 0.0:
+		return {}
 	var side := signf(from.x)
 	var seen := 0
 	var open := 0
@@ -899,7 +901,10 @@ func _post_part() -> void:
 			var m := _low(seed0 * 71, x, ah)
 			var g := m.goalie(1)
 			var o := _open(g, m.puck.pos)
-			row += "  %+.2f %.2f net %2.0f near %2.0f " % [g.pos.x - Rink.NET_W * 0.5, _ahead(g.pos), o["all"], o["near"]]
+			if o.is_empty():
+				row += "  %+.2f %.2f puck behind     " % [g.pos.x - Rink.NET_W * 0.5, _ahead(g.pos)]
+			else:
+				row += "  %+.2f %.2f net %2.0f near %2.0f " % [g.pos.x - Rink.NET_W * 0.5, _ahead(g.pos), o["all"], o["near"]]
 		print(row)
 	# Walking out: from the corner along the goal line to the front of the net, then a low shot back at the near or the far side
 	for sp in [5.0, 8.0]:

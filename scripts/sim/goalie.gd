@@ -207,6 +207,8 @@ const WAIT_SAFE := 2.0
 const PASS_FAST := 22.0        # m/s: its hardest pass
 const CLEAR_WAYS := [0.35, 0.55, 0.75, 0.95, 1.15]   # rad either side of straight up the ice: where it may clear it (never
                                # straight up the middle: that would slide into the other net)
+const CLEAR_RIM := [1.75, 2.05]   # ... and round the end boards, when every one of those runs into its own cage
+const CLEAR_STEP := 0.25       # m: a clear's path is checked this often for its own cage
 const LEFT_R := 0.5            # m: #328, the puck it left for a teammate is that one till it has moved this far ...
 const LEFT_RIVAL := 1.5        # s: ... and it doesn't go out for it again unless an opponent could be there this soon
 const SKATER_START := 0.25     # s: a skater's turn and push before it skates to the puck at its sprint speed
@@ -526,6 +528,7 @@ static func _dead(m: Match, g: Skater) -> void:
 	pk.shot_by = -1
 	pk.last_touch = g.id
 	pk.last_team = g.team
+	m.dead_by = g.id
 
 
 ## What it does with the puck at its feet (#106, #352), an opponent `rival` s away: frozen (the whistle) when he is within
@@ -573,6 +576,8 @@ static func _play(m: Match, g: Skater, rival: float, wait := false) -> bool:
 			aim = way["way"]
 			if may_cover and float(way["safe"]) < 0.0 and rival < WAIT_SAFE:
 				how = "cover"
+			elif float(way["safe"]) == -INF:
+				how = "leave"                             # no way out but through its own net: it leaves it there
 	m.events.append({"kind": "goalie_play", "who": g.id, "how": how, "to": to, "pos": pk.pos})
 	m.goalie_puck_t[g.team] = 0.0
 	if m.goalie_roam[g.team] != 0:
@@ -622,31 +627,51 @@ static func _first_there(m: Match, team: int, p: Vector3) -> float:
 
 ## Which way to clear the puck from `a` (#352): CLEAR_WAYS either side of up the ice, hard and lifted (clear_puck), to
 ## the side boards and out of the zone; the way where an opponent is furthest from getting a stick or a body to it while
-## it is low enough (under 1.2 m). {"way": that way, "safe": by how many s (below 0: somebody could)}.
+## it is low enough (under 1.2 m). Never a way into its own net's cage (its path checked every CLEAR_STEP); with every
+## one of those blocked by it (the puck close behind it), round the end boards (CLEAR_RIM). {"way": that way, "safe": by
+## how many s (below 0: somebody could; -INF: none clear of its cage)}.
 static func clear_way(m: Match, g: Skater, a: Vector3) -> Dictionary:
+	var best := _clear_best(m, g, a, CLEAR_WAYS)
+	if float(best["safe"]) == -INF:
+		var rim := _clear_best(m, g, a, CLEAR_RIM)
+		if float(rim["safe"]) > -INF:
+			best = rim
+	return best
+
+
+static func _clear_best(m: Match, g: Skater, a: Vector3, ways: Array) -> Dictionary:
 	var out := Rink.attack_sign(g.team)
 	var goal := Rink.own_goal(g.team)
 	var best := {"way": Vector3(0.0, 0.0, out), "safe": -INF}
 	var v := CLEAR_SPEED * cos(CLEAR_LIFT)
 	var up := CLEAR_SPEED * sin(CLEAR_LIFT)
+	var pad := 0.0 if _in_cage(goal, out, a, 0.3) else 0.3    # (from right beside it: only the cage itself)
+	var dt := CLEAR_STEP / v
+	var n := ceili(1.12 / dt)
+	var every := maxi(int(round(0.08 / dt)), 1)
 	for side in ([1.0, -1.0] if a.x >= 0.0 else [-1.0, 1.0]):
-		for ang in CLEAR_WAYS:
+		for ang in ways:
 			var way := Vector3(sin(ang) * side, 0.0, cos(ang) * out)
 			var safe := 0.6
-			for k in range(1, 15):
-				var t := k * 0.08
+			for k in range(1, n + 1):
+				var t := k * dt
 				var p := a + way * v * t
-				var past := (goal.z - p.z) * out
-				if past > -0.3 and past < Rink.NET_DEPTH + 0.3 and absf(p.x - goal.x) < Rink.NET_W * 0.5 + 0.3:
+				if _in_cage(goal, out, p, pad):
 					safe = -INF                       # into its own net's cage
 					break
 				if Rink.board_sd(p) > 0.0:
 					break
-				if up * t - 0.5 * Puck.GRAVITY * t * t < 1.2:
+				if k % every == 0 and up * t - 0.5 * Puck.GRAVITY * t * t < 1.2:
 					safe = minf(safe, _first_there(m, 1 - g.team, p) - t)
 			if safe > float(best["safe"]):
 				best = {"way": way, "safe": safe}
 	return best
+
+
+## Is `p` within `pad` of the cage of the net at `goal` (whose team attacks toward `out`)?
+static func _in_cage(goal: Vector3, out: float, p: Vector3, pad: float) -> bool:
+	var past := (goal.z - p.z) * out
+	return past > -pad and past < Rink.NET_DEPTH + pad and absf(p.x - goal.x) < Rink.NET_W * 0.5 + pad
 
 
 ## A shot on its way to the goalie's net, once it has had REACT (REACT_SET when it was set, #130) to read it: {"at": where on the shot's path to stand
@@ -712,6 +737,8 @@ static func late_cap(dist: float, speed: float) -> float:
 
 ## Where it stands instead of `tgt` with the puck at `p` in front of the goal line (#352): with the puck low, on the post on
 ## that side; else `tgt`, drawn in so that it is no further across than between the post and POST_WIDE outside it, the higher up the puck the more.
+## Between POST_LOW and POST_HIGH it goes over from the post to that spot smoothly (#352 review: it had jumped 0.45 m off
+## the post at POST_LOW, opening the near post).
 static func low_spot(p: Vector3, tgt: Vector3, goal: Vector3, out: float) -> Vector3:
 	var post := Rink.NET_W * 0.5 - POST_IN
 	var wide := absf(p.x - goal.x)
@@ -725,7 +752,11 @@ static func low_spot(p: Vector3, tgt: Vector3, goal: Vector3, out: float) -> Vec
 	if absf(x) > most:
 		tgt = goal + (tgt - goal) * most / absf(x)    # back along its line to the puck, so that post stays shut
 		tgt.z = goal.z + out * maxf((tgt.z - goal.z) * out * lerpf(POST_DEEP, 1.0, up), POST_OUT)
-	return tgt
+	# from the post at POST_LOW out to that spot by POST_HIGH, step by step: no jump off the post as the puck comes up past
+	# POST_LOW, the near post shut on the way (a puck inside the post's line: square to it there)
+	var px := signf(p.x - goal.x) * minf(post, wide)
+	var on := goal + Vector3(px, 0.0, out * maxf(absf(px) * tan(a) * POST_DEEP, POST_OUT))
+	return on.lerp(tgt, up)
 
 
 ## How far out from the middle of its goal line a goalie stands for a puck `dist` m away, in its crease.
@@ -846,11 +877,18 @@ static func coverable(m: Match, g: Skater, reach: float) -> bool:
 		return false
 	if Vector3(pk.vel.x, 0.0, pk.vel.z).length() >= COVER_SPEED:
 		return false
-	var goal := Rink.own_goal(g.team)
 	var flat := Vector3(pk.pos.x, 0.0, pk.pos.z)
-	if (flat.z - goal.z) * Rink.attack_sign(g.team) <= BEHIND or flat.distance_to(goal) > COVER_ZONE:
+	if not in_cover_zone(g.team, flat):
 		return false
 	return g.pos.distance_to(flat) < reach
+
+
+## Is `p` where team `team`'s goalie may freeze the puck: in front of its goal line (by more than BEHIND), within
+## COVER_ZONE of the line's middle?
+static func in_cover_zone(team: int, p: Vector3) -> bool:
+	var goal := Rink.own_goal(team)
+	var flat := Vector3(p.x, 0.0, p.z)
+	return (flat.z - goal.z) * Rink.attack_sign(team) > BEHIND and flat.distance_to(goal) <= COVER_ZONE
 
 
 ## Drops on a slow loose puck and holds it: the whistle.
@@ -1053,22 +1091,32 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	var part: String = hit.get("part", "torso")
 	var reflex := g.move_t < 0.0
 	var soft := not g.played and easy(pk)
-	if soft and rival_in(m, g) >= FREEZE_T:
-		if sp < 0.5:
-			return                # dead already, against its pads: left lying there
-		m.events.append({"kind": "save", "who": g.id, "pos": pk.pos, "speed": sp, "part": part,
-				"move": MOVE_NAMES[g.save_move], "reflex": reflex, "dead": true})
-		_dead(m, g)
-		pk.pos = g.pos + g.forward() * 0.55 + g.right() * float(hit["x"]) * 0.5
-		pk.pos.y = pk.rest_y()
-		m.goalie_left[g.team] = Vector3.INF
-		m.goalie_puck_t[g.team] = 0.0
+	var rival := rival_in(m, g) if soft else INF
+	if soft and (rival >= FREEZE_T or not in_cover_zone(g.team, pk.pos)):
+		# stopped dead; held (below) only with an opponent close and in front of its net, where a cover is allowed
+		var goal := Rink.own_goal(g.team)
+		var out := Rink.attack_sign(g.team)
+		if sp >= 0.5:
+			m.events.append({"kind": "save", "who": g.id, "pos": pk.pos, "speed": sp, "part": part,
+					"move": MOVE_NAMES[g.save_move], "reflex": reflex, "dead": true})
+			var was := (pk.pos.z - goal.z) * out
+			pk.pos = g.pos + g.forward() * 0.55 + g.right() * float(hit["x"]) * 0.5
+			pk.pos.y = pk.rest_y()
+			var ahead := (pk.pos.z - goal.z) * out
+			if was >= -0.05 and ahead <= BEHIND + 0.05 and ahead > -0.3 and absf(pk.pos.x - goal.x) >= Rink.NET_W * 0.5:
+				pk.pos.z = goal.z + out * (BEHIND + 0.1)   # beside its post: in front of the line, where it plays it
+			m.goalie_left[g.team] = Vector3.INF
+			m.goalie_puck_t[g.team] = 0.0
+		_dead(m, g)               # (a puck dying against its pads: dead there, the shot over)
+		if rival < FREEZE_T:
+			_play(m, g, rival)    # pressed out where it may not cover: it plays it at once
 		return
 	if reflex:
 		start_move(g, move_for(float(hit["x"]), float(hit["y"])), MOVE_OUT * 0.8)
 	g.set_state(Skater.State.SAVE)
 	m.events.append({"kind": "save", "who": g.id, "pos": pk.pos, "speed": sp, "part": part,
 			"move": MOVE_NAMES[g.save_move], "reflex": reflex})
+	m.dead_by = -1
 	if sp < 7.0 or soft or (part == "glove" and sp < CATCH_MAX) or (part == "torso" and pk.pos.y > CHEST_Y and sp < CHEST_MAX) \
 			or (part == "torso" and not reflex and sp < SMOTHER):
 		m.give_puck(g)

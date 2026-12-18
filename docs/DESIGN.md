@@ -278,33 +278,44 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   Playing the puck (#352, the owner: "they don't handle the puck realistically on dump ins", then "do the dump-in and
   post fixes too"; `Goalie.easy`, `_at_puck`, `_play`). An easy puck (along the ice, under 7 m/s, or under 28 m/s and on
   its way 0.8 s: a dump, not a shot) that meets its pads stops dead in front of it instead of bouncing out like a shot's
-  rebound (the `save` event's `dead`); with an opponent within `FREEZE_T` 1 s of it, it holds it (the whistle). A loose
+  rebound (the `save` event's `dead`); with an opponent within `FREEZE_T` 1 s of it, it holds it (the whistle), but only
+  in front of its net, where #7's cover is allowed (`in_cover_zone`); anywhere else, out of its crease or behind its net, it
+  stops it dead and plays it at once as below. A teammate who then takes a puck it stopped dead hasn't received a pass
+  (`Match.dead_by`). A loose
   puck at its feet it has dead for `SETTLE` 0.3 s and then plays, in this order: an opponent within 1 s and the puck in
   front of its net (where #7's cover is allowed): frozen; a teammate within 6 m who gets there 0.3 s before any opponent:
   left for him; a teammate 5-28 m away: a pass along the ice (8 + 0.6 m/s a metre, at most 22), but only where no
   opponent could skate into its line before the puck is past him, at every metre of it (`safe_lane`; before, one
   standing 1.4 m off the line counted as out of the way); nobody to give it to: it waits up to 1.5 s while no opponent
   is within 2 s; then it clears it, hard and lifted up one side, the way no opponent can reach (`clear_way`; never
-  straight up the middle, which slides into the other net). No cover out of its crease any more: there it clears. One
+  straight up the middle, which slides into the other net; its path checked every 0.25 m and never into its own cage;
+  from close behind its net, where every way up the ice runs into the cage, round the end boards, and with no way at all
+  it leaves the puck there). One exception in front of its net: when an opponent could reach every way it might clear
+  and one is within 2 s, it covers rather than clear into him. No cover out of its crease any more: there it clears. One
   rule for the crease and for a trip out (#106). Measured (17 Dec, `goalie_probe.gd -- --part=dump --n=24`, 216 dumps a
-  row, before in brackets): goals against with the attackers first in 21 (34), in a race 7 (9), alone 0 (0); a hard dump
-  at the net with the attackers first in: they get to the puck first in 1 of 24 (24), no goals (6). Whistles there 61
-  (45) and 50 (32): pressed, it holds more; in bot matches they don't rise (20 games, seed 100: 4.5 a game, 4.4).
+  row, before in brackets; the final build, post and review fixes in): goals against with the attackers first in 15 (34),
+  in a race 5 (9), alone 0 (0); a hard dump at the net with the attackers first in: they get to the puck first in 1 of 24
+  (24), no goals (6). Whistles there 61 (45) and 54 (32): pressed, it holds more, nearly all in front of its net. In bot
+  matches they rise too, by less than one a game, all catches (below).
   Not in: going behind its net to stop a puck rimmed round the boards. Built and measured: with attackers chasing it went out
   43 times in 48, the puck still got round untouched in 45, and 11 goals came of it against 5 staying home.
   On the post (#352, the owner: "do the dump-in and post fixes too"; `Goalie.low_spot`). With the puck low (under
   `POST_LOW` 0.4 rad, 23 degrees, off the goal line seen from the net's middle, and wider than the post) it stands on that
   post: its middle 0.3 m inside it and 0.35 m or a little more out, on its feet, facing the puck. Higher up it is drawn in
-  along its line to the puck so that it is never outside the post there, up to 0.3 m outside from 46 degrees; before, the
+  along its line to the puck so that it is never outside the post there, up to 0.3 m outside from 46 degrees; between 23
+  and 46 degrees it goes over from the post to that spot step by step (the first build jumped 0.45 m off the post at 23
+  degrees and opened the near post there: a review's finding); before, the
   step out to cut the angle (#105) took it 0.3 to 0.8 m outside the post. It drops to the butterfly only when the puck is
   past the goal line, no longer when it is 0.2 m in front of it out wide. A shot on its way it squares up to as before. The
   puck gone to the slot, it is off the post within 0.45 s. `goalie_probe.gd -- --part=post` (17 Dec, before in brackets):
-  jams at the near post from 0.15 / 0.4 / 0.8 m in front of the line 2 / 1 / 7 goals of 48 (5 / 5 / 9); passes from the
-  corner to the slot shot at once 205 of 280 (212 of 285); the Rogue's wrap-around 79 / 52 / 0 of 120 from its three starts (79 / 53 /
-  0); walking out to the front and shooting as before (94 of 192 both). Both halves of #352 in bot matches, 20 games each on
-  seeds 100 / 200: goals a game 3.5 / 5.5 (4.7 / 4.8), save % 80.1 / 72.7 (72.7 / 73.7), goalies' whistles 5.4 / 5.4 a
-  game (4.4 / 5.5), covers among them 4 / 6 in all (9 / 11), problems 0. The dump-ins with the post in too: goals 20
-  with the attackers first in, 6 in a race.
+  jams at the near post from 0.15 / 0.4 / 0.8 m in front of the line 0 / 0 / 0 goals of 48 (5 / 5 / 9); sharp-angle shots
+  3 of 384 (3); passes from the corner to the slot shot at once 206 of 280 (212 of 285); the Rogue's wrap-around 79 / 52 /
+  0 of 120 from its three starts (79 / 53 / 0); walking out to the front and shooting as before (94 of 192 both). Not
+  changed: from about 40 degrees up, 2-3 m out, it stands squared to the puck on its line to the net's middle, as before,
+  and the near post is open there (the probe's 3.5 m row at 2.5 m wide: 76% of the near strip). Both halves of #352 in
+  bot matches, 20 games each on seeds 100 / 200: goals a game 4.8 / 4.3 (4.7 / 4.8), save % 72.3 / 76.1 (72.7 / 73.7;
+  pooled 74.2, 73.2), goalies' whistles 5.5 / 5.8 a game (4.4 / 5.5; catches 100 / 110, 79 / 98; covers 10 / 6, 9 / 11),
+  wrap-arounds 12 goals of 23 shots (13 of 25), goals within 5 s of a goalie's play 0, problems 0.
   Straight home (#328, Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a puck on or behind the
   goal line `_waypoint` sent it to one side of its post, then the other, then the first again, for good. Now outside the
   post it only ever heads for the far side; a skate back ends after `ROAM_BACK_MAX` 6 s whatever happens; and a dead puck

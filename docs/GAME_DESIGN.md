@@ -630,8 +630,8 @@ the goal back. Controls: section 4, "In goal".
   happens rarely (bots crowd every loose puck); it is meant for pucks people dump in.
 - **In the game** (ticket 352): it plays an easy puck, such as a long dump along the ice, instead of kicking it out like a
   shot. The owner: "they don't handle the puck realistically on dump ins". It stops it dead, then freezes it only if an
-  opponent is about a second away; otherwise it leaves it for a teammate, passes it where no opponent can step in, or
-  clears it.
+  opponent is about a second away and it is in front of its net; otherwise (behind its net or out of its crease too) it
+  leaves it for a teammate, passes it where no opponent can step in, or clears it, never into its own net.
 - It catches high or soft shots and, with an opponent close, covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
   the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.
 - The net is scaled to our big goalies. The owner (ticket 11): "The goal should be larger, with approximately the same

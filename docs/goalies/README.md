@@ -12,10 +12,12 @@ situations bot matches hardly ever produce), from 20-game bot runs, and from the
 
 **Since then** (17 Dec): change 1 is in the game (#328: `--part=stuck` never home 0 and stood over it 0 in all three
 cases, 36 and 2 before). Change 4, steps (a) and (b), is in too (#352): an easy dump stops dead, it freezes only with an
-opponent within 1 s, passes only where nobody can step in front, else clears. `--part=dump --n=24`, goals of 216 dumps
-with the attackers first in 21 (34 before), in a race 7 (9). Step (c), stopping rims behind the net, was built and left
-out: 11 goals in 48 rims with attackers chasing against 5 staying home. Change 5, the post, is in (#352): with the puck in
-the corner or by the goal line it stands on its post, never outside it (`--part=post`).
+opponent within 1 s and only in front of its net, passes only where nobody can step in front, else clears (never into its
+own cage). `--part=dump --n=24`, goals of 216 dumps with the attackers first in 15 (34 before), in a race 5 (9); whistles
+there 61 (45) and 54 (32). Step (c), stopping rims behind the net, was built and left out: 11 goals in 48 rims with
+attackers chasing against 5 staying home. Change 5, the post, is in (#352): with the puck in the corner or by the goal
+line it stands on its post, never outside it, and comes off it step by step up to 46 degrees (`--part=post`: jams 0 / 0 /
+0 of 48, 5 / 5 / 9 before). Bot matches, 20 games on seeds 100 / 200: whistles 5.5 / 5.8 a game (4.4 / 5.5 before).
 
 Tables are in `docs/goalies/data/`, the four prototypes in
 `docs/goalies/prototypes/` (evidence only, not merged).
