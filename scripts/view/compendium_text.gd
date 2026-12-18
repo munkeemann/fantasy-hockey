@@ -190,7 +190,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Reach " + metres(Match.FLURRY_REACH), "Lasts " + secs(Match.FLURRY_TIME)]),
 					move("BURST", "burst", "A burst of speed. It keeps going even if he passes the puck.",
 						["%s faster" % pct(Match.MONK_BURST_SPEED - 1.0), "Lasts " + secs(Match.MONK_BURST_TIME)]),
-					move("TIPS", "", "Tips a teammate's low shot into the net by himself, whichever way he faces. Aim past the goalie to pick the spot, or time a full one-timer with %s." % lt,
+					move("TIPS", "", "Tips a teammate's low shot into the net by himself, whichever way he faces. Aim past the goalie to pick the spot, or hold %s for a full one-timer." % lt,
 						["Within %s of his blade" % metres(Match.TIP_R * float(r.get("tip", 1.0)))])],
 				"good": ["Standing in front of the net", "Carriers who come at him head on", "Breakaways"],
 				"watch": ["His back: the flurry only covers his front", "Passes that go around him", "Body checks that clear him from the net"]}
@@ -285,9 +285,8 @@ static func topic(id: String, pad: bool) -> Array:
 				["", "GREAT / PERFECT: let go in the bronze or gold band. Much faster, and can fool the goalie."],
 				["", "FAKE: keep holding until the meter runs out. Nothing leaves your stick."]]
 		"onetimers":
-			return [[UiText.SHOOT_ROW, "Hold it without the puck to raise your stick. Let go as the puck gets to you: it is shot at once, at your crosshair."],
-				["", "Timing is the power: right on time is hardest. Too early, too late or too far away and you swing at nothing and need a moment to recover."],
-				["", "Keep holding and you just take the pass. The Monk has the most time to hit it."],
+			return [[UiText.SHOOT_ROW, "Hold it without the puck to raise your stick. Keep holding: when a pass or shot gets to your stick it is shot at once, at your crosshair, at full power."],
+				["", "Nothing to time. Letting go early just lowers your stick. A puck that passes too far from your stick goes by."],
 				["", "Goalies need time to slide across. A pass from side to side and a one-timer beats them to it."],
 				["", "Carry the puck across and the goalie slides with you. Brake or cut back, then shoot at the side it left."],
 				["", "TIPS: the Monk turns a teammate's low shot into the net when it passes near his blade."]]

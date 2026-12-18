@@ -2215,7 +2215,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	hud.begin(m.factions, practice, String(players[0].device) if not players.is_empty() else "kb1",
 			m.skaters[int(players[0].id)].ability() if not players.is_empty() else "",
 			not players.is_empty() and m.skaters[int(players[0].id)].is_goalie(),
-			["One-timer (hold, time it)"] if sdrill != null and sdrill.mode != SkillDrill.Mode.PASSING else [])
+			["One-timer (hold)"] if sdrill != null and sdrill.mode != SkillDrill.Mode.PASSING else [])
 	menus.set_goalie_controls(not players.is_empty() and m.skaters[int(players[0].id)].is_goalie(), practice)
 	menus.show_screen("")
 	if practice:
@@ -2229,7 +2229,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		elif sdrill != null:
 			hud.drill_text = sdrill.text()
 			hud.banner(String(SkillDrill.NAMES[sdrill.mode]).to_upper(), UiTheme.GOLD, ["Blade on the point shot: tip it in",
-					"Pass to the one marked TARGET", "Hold LT, let go as the pass gets to you"][sdrill.mode], UiTheme.TEXT, 2.2)
+					"Pass to the one marked TARGET", "Hold LT: the pass goes as it gets to you"][sdrill.mode], UiTheme.TEXT, 2.2)
 		else:
 			if shooting:
 				_drill_hud()
