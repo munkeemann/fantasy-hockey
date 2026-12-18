@@ -8417,6 +8417,7 @@ func _heavy_bots() -> void:
 		m.puck.last_touch = m.goalie(1).id
 		m.puck.shot_by = -1
 		h.no_pick = 0.3
+		h.facing = 0.0 if sg > 0.0 else PI     # (#360: turned to the net; since then he waits opened up to the puck he expected)
 		var shot := -1
 		var had := -1
 		for k in 120:
