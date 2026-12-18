@@ -182,11 +182,29 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   the side the left stick points (away from the stick side when it's centred) and comes back straight over the last
   40% of the move, 0.38 s in all, with 5% more speed; the body stays square and the skater keeps its hand (#44): the
   puck goes out on the blade toward the move and back, 0.5 m wide on the forehand, or across the body to 0.15 m past
-  its middle on the backhand (as far as these short-armed skaters carry the stick with both hands on), and can't be
-  poked away during the move. At full speed that is 1.6 m over for
+  its middle on the backhand (as far as these short-armed skaters carry the stick with both hands on; wider since #390,
+  below), and can't be poked away during the move. At full speed that is 1.6 m over for
   the Barbarian, 1.8 m for a medium, 1.9 m for a light (`tools/skate_check.gd` prints it). It was 25 degrees and
   1.1 m in 0.28 s, then a slow drift while the skater carved back. Numbers: `DEKE_*` at the top of `match.gd`;
   `docs/skaters/deke_path.png` shows the old and new path from above.
+  Worth doing, and drawn on the puck (#390, the owner: "there seems to be little reason to deke when you can just skate
+  around people. And when you do deke, it looks weird. the puck hardly moves and the animation doesn't track that
+  movement"). The puck now sweeps 0.7 m out on the forehand (`DEKE_REACH`) or 0.75 m across to 0.4 m past the middle on
+  the backhand (`DEKE_BACK`; 0.5 m either way before), and the view lays the blade on it every frame
+  (`scripts/view/deke_hands.gd`, every look: the stick turns about the top hand, which goes out after a far forehand;
+  both hands go with the shaft and the arms are solved onto them; the chest turns toward the puck, up to 38 degrees, and
+  tips into the reach, the head turns on with it). The clip underneath still moves the legs and the hips (baked for the
+  old reach, `DekeHands.CLIP_REACH` / `CLIP_BACK`). The deke sells itself as a fake does (`Match._deke_beat`): every
+  opponent skater ahead within 3.2 m (`DEKE_BEAT_R`) and not over on the side the puck goes (`DEKE_SIDE` 0.4 m) can't
+  stick or body check for 0.7 s, is sluggish for 0.5 s and keeps 35% of his speed: a step behind. One the deke goes
+  toward isn't (#294 stands: his stick reaches that puck all the more easily). The same for people and bots; bots
+  still bite now and then on top (`BotMind._bite`) and now deke a defender in front from 2.9 m (`Bot.DEKE_AT`; 2.3 m
+  before, when the defender's stick check usually came first). Why, in numbers (`tools/deke_drill.gd`: a carrier at a
+  set bot defender 14 m out, 200 tries a level): before, a deke at 2.4-3.1 m got to the slot with the puck 50% of the
+  time at Normal and 42% at Expert, the rest stick-checked; going wide got there every time (100%), 0.2 s later. After:
+  the deke 56% / 54%, wide still 100%. The bot defender charges the carrier and is easy to skate round; going wide only
+  costs time (2.04 s to the slot against 1.84 s). Making a set defender contain a wide carrier is bot work for another
+  ticket.
 - **The rink.** NHL proportions, 67.5 x 29.25 m, 9.6 m round corners, boards and glass all round (the puck and
   the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade) unless the Developer page turns them on (#107,
   "Icing and offside" below).

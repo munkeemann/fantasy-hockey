@@ -19,7 +19,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330; 58: the deke that beats a defender, #390). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" in `docs/manual/pipelines.md`.
@@ -178,7 +178,10 @@ defender, left / right to that side's teammate, forward loose past the other cen
 becomes stick check ... making contact with the puck will knock it loose."; since #294 it goes where the left stick points,
 like the body check, straight ahead when centred, at once; heavies reach furthest and lights recharge soonest
 (`Match.POKE_REACH`, `POKE_COOLDOWN`); a deke or a puck across toward the checker makes the puck easier to hit, one away doesn't
-(`Match.puck_way`, `stick_r`); touching it pops it loose, the checker doesn't win it; see
+(`Match.puck_way`, `stick_r`); a deke away from a defender ahead within 3.2 m beats him (#390, the owner: "there seems to be
+little reason to deke when you can just skate around people": no check for 0.7 s, sluggish, 35% of his speed kept;
+`Match._deke_beat`, the `deke_beat` event; bots deke from `Bot.DEKE_AT` 2.9 m; `tools/deke_drill.gd` measures a deke
+against going wide, one on one; `docs/DESIGN.md`, "The deke"); touching it pops it loose, the checker doesn't win it; see
 `docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
 (#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the
 body faces the other team's end (#344, the owner: "Skate backwards should have the player face the opponents side of the
