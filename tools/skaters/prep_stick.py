@@ -34,7 +34,7 @@ Adding a stick: put the raw model at assets/sticks/<key>_stick_meshy.glb, shrink
 key and --preview, then name the output in build_all.STICK_MODELS.
 """
 import bpy, bmesh, math, os, sys
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, bvhtree
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 HERE = (os.path.dirname(os.path.abspath(sys.argv[sys.argv.index("--python") + 1])) if "--python" in sys.argv
@@ -61,9 +61,10 @@ PREVIEW, RAW, OUT, LOOSE = _opt("--preview"), _opt("--raw"), _opt("--out"), _opt
 #   mid_x    fb_shaft_y is the middle in y of the straight shaft (from 0.1 above the heel to 0.1 below the hand)
 #            within this of x = 0; None leaves it 0                               (default 0.03)
 #   join     join every mesh in the file (False: the first only)                 (default True)
-#   loose    drop pieces floating apart from the rest of the model (islands of connected faces, seams welded, whose box
-#            touches no other piece's) smaller across than this, raw units; the biggest always stays. For a stray
-#            fragment Meshy left in the air (--profile lists the pieces and marks the floating ones) (default None)
+#   loose    drop pieces floating apart from the rest of the model (islands of connected faces, seams welded; those
+#            holding on to each other, `clusters`, go together) smaller across than this, raw units; the biggest always
+#            stays. For a stray fragment Meshy left in the air (--profile lists the pieces and marks the floating
+#            ones)                                                                 (default None)
 #   string   a bow: dict(top=(x, z) the upper limb's tie, low=(x, z) the lower tie, colour=(linear RGB) the string's,
 #            grip=z the bow grip's middle); the baked string between the ties is replaced
 STICKS = {
@@ -116,6 +117,22 @@ STICKS = {
     # straight on into the blade: the bend 0.15 below the heel point)
     "greenskins_monk": dict(hand=(0.430, 0.255), heel=(-0.090, -0.160), bend=None, drop=0.15, flip=True,
                             line="shaft"),
+    # the December classes' sticks (Meshy, look 1 for each, bought with the bodies; every blade toward -X)
+    # #387, the Bulwarks': the Realm's a blue crystal in gold claws over a blue-wrapped grip, a steel-and-blue shaft and
+    # a gold-trimmed blue blade; the Greenskins' a green crystal in iron claws on crooked wood, an iron-shod blade (a chip
+    # of it floated off the toe: `loose`)
+    "realm_bulwark": dict(hand=(0.055, 0.30), heel=(0.050, -0.36), bend=-0.36, flip=True),
+    "greenskins_bulwark": dict(hand=(-0.035, 0.25), heel=(0.000, -0.34), bend=-0.34, flip=True, mid_x=None,
+                               loose=0.15),
+    # #389, the Riftweavers': the Realm's a gold sun over a blue rune-written shaft and blade; the Greenskins' a horned
+    # skull bound in leather on black wood with green and violet runes, an orange-wrapped blade
+    "realm_riftweaver": dict(hand=(0.050, 0.30), heel=(0.045, -0.35), bend=-0.35, flip=True),
+    "greenskins_riftweaver": dict(hand=(0.060, 0.27), heel=(0.050, -0.36), bend=-0.36, flip=True, mid_x=None),
+    # #388, the Bards': lutes whose body runs down into the blade, the hand on the neck under the peg box. The Realm's
+    # pale wood with a blue and gold rose-painted blade; the Greenskins' a patched, rag-bound lute hung with jester's
+    # bells (a second peg box floated beside its neck: `loose`)
+    "realm_bard": dict(hand=(0.057, 0.28), heel=(0.050, -0.36), bend=-0.36, flip=True),
+    "greenskins_bard": dict(hand=(0.042, 0.29), heel=(0.030, -0.37), bend=-0.37, flip=True, mid_x=None, loose=0.2),
 }
 DEFAULTS = dict(bend=None, drop=0.0, flip=False, stand=0, line="upright", guard_w=0.25, mid_x=0.03, join=True,
                 loose=None, string=None)
@@ -198,30 +215,71 @@ def size(isl):
     return (hi - lo).length
 
 
-LOOSE_GAP = 0.005        # a piece whose box comes no nearer than this to any other piece's floats (raw units)
+INSIDE_DEPTH = 0.02      # ... or lies this far under it (a stud sunk into the shaft)
+LOOSE_GAP = 0.005        # a piece whose vertex comes within this of another's surface holds on to it (raw units)
 
 
-def floating(isls):
-    """For each piece, True when it floats apart: its bounding box (grown by LOOSE_GAP) meets no other piece's. A wrap,
-    a ribbon or a head Meshy made as its own piece sits on the shaft and doesn't float."""
+def clusters(isls):
+    """For each piece, the number of the cluster it belongs to: two pieces hold together when a vertex of one comes
+    within LOOSE_GAP of the other's surface (or inside it), and a cluster is everything joined that way. A wrap, a stud
+    or a head Meshy made as its own piece sits on (or in) the shaft; a broken-off peg box with its own strings floats as
+    one cluster, even inside the stick's own box (beside the neck, above a wide blade)."""
     boxes = [box(i) for i in isls]
     g = Vector((LOOSE_GAP,) * 3)
+    trees = []
+    for isl in isls:
+        idx = {v.index: n for n, v in enumerate(isl)}
+        faces = {f for v in isl for f in v.link_faces}
+        trees.append(bvhtree.BVHTree.FromPolygons([v.co.copy() for v in isl],
+                                                  [[idx[v.index] for v in f.verts] for f in faces]) if faces else None)
+    up = list(range(len(isls)))
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
 
     def meet(a, b):
         return all(a[0][k] - g[k] <= b[1][k] and b[0][k] <= a[1][k] + g[k] for k in range(3))
-    return [not any(j != i and meet(boxes[i], boxes[j]) for j in range(len(boxes))) for i in range(len(boxes))]
+
+    def touches(i, j):      # a vertex of i on or in j
+        t = trees[j]
+        if t is None:
+            return False
+        for v in isls[i]:
+            hit = t.find_nearest(v.co, LOOSE_GAP)
+            if hit[0] is not None:
+                return True
+            loc, nrm, _f, _d = t.find_nearest(v.co, INSIDE_DEPTH)
+            if loc is not None and (v.co - loc).dot(nrm) < 0:      # just behind the surface: sunk into j
+                return True
+        return False
+    for i in range(len(isls)):
+        for j in range(i + 1, len(isls)):
+            if root(i) != root(j) and meet(boxes[i], boxes[j]) and (touches(i, j) or touches(j, i)):
+                up[root(i)] = root(j)
+    return [root(i) for i in range(len(isls))]
+
+
+def floating(isls):
+    """For each piece: (True when its cluster floats apart from the biggest piece's, the cluster's size across)."""
+    cl = clusters(isls)
+    big = cl[max(range(len(isls)), key=lambda i: len(isls[i]))]
+    across = {}
+    for c in set(cl):
+        across[c] = size([v for i, isl in enumerate(isls) if cl[i] == c for v in isl])
+    return [(cl[i] != big, across[cl[i]]) for i in range(len(isls))]
 
 
 def drop_loose(me, limit):
-    """Delete every piece that floats apart from the rest and is smaller across than limit (the biggest piece always
-    stays); returns (pieces, verts) dropped."""
+    """Delete every cluster of pieces that floats apart from the biggest piece's and is smaller across than limit;
+    returns (pieces, verts) dropped."""
     bm = bmesh.new()
     bm.from_mesh(me)
     isls = islands(bm, welded=True)
-    sizes = [size(i) for i in isls]
-    apart = floating(isls)
-    big = max(range(len(isls)), key=lambda i: sizes[i])
-    gone = [i for i in range(len(isls)) if i != big and apart[i] and sizes[i] < limit]
+    fl = floating(isls)
+    gone = [i for i in range(len(isls)) if fl[i][0] and fl[i][1] < limit]
     verts = [v for i in gone for v in isls[i]]
     if verts:
         bmesh.ops.delete(bm, geom=verts, context="VERTS")
@@ -366,13 +424,14 @@ def profile(key):
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     isls = sorted(islands(bm, welded=True), key=size, reverse=True)
-    apart = floating(isls)
-    print("PIECES %s: %d loose pieces, %d floating apart from the rest" % (key, len(isls), sum(apart[1:])))
+    fl = floating(isls)
+    print("PIECES %s: %d loose pieces, %d floating apart from the rest" % (key, len(isls), sum(f[0] for f in fl)))
     for i, isl in enumerate(isls):
-        if i < 12 or apart[i]:
+        if i < 12 or fl[i][0]:
             c = sum((v.co for v in isl), Vector()) / len(isl)
             print("PIECE %s %6d verts, %.3f across, at (%+.3f, %+.3f, %+.3f)%s" % (
-                key, len(isl), size(isl), c.x, c.y, c.z, "  FLOATS" if apart[i] and i else ""))
+                key, len(isl), size(isl), c.x, c.y, c.z, "  FLOATS (with its cluster %.3f across)" % fl[i][1]
+                if fl[i][0] else ""))
     bm.free()
 
 

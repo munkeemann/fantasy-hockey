@@ -1,6 +1,6 @@
 # The Bulwark (heavy)
 
-**In the game** (ticket 387), with stand-in bodies until his models are in. A person picks it on the join screen or in
+**In the game** (ticket 387), on his own Meshy models. A person picks it on the join screen or in
 practice. All numbers are Claude's first guesses.
 [All classes](README.md)
 
@@ -27,8 +27,11 @@ His hockey stop brakes at 12.5 m/s/s.
 
 ## Bodies per faction
 
-The concept's look 1 for both sides, made by Meshy; until they are built into the game each side draws a stand-in, the
-faction's medium body under a pale blue glaze, with the plain built stick (`scripts/view/class_art.gd`).
+The concept's look 1 for both sides, made and rigged by Meshy (`LOOKS` `realm_bulwark` 2.0 m, `greenskins_bulwark`
+2.2 m): the Realm's a broad man in a pale blue warded coat over a white and blue robe, the Greenskins' an orc in a
+glowing teal ward-cloak (team colour shades the coat and the cloak). Sticks: look 1, a crystal on a staff over a hockey
+blade (`tools/skaters/prep_stick.py` rows `realm_bulwark`, `greenskins_bulwark`; a chip Meshy left floating off the
+Greenskins' toe is dropped, `loose`).
 
 ## Active (Y, without the puck): Ward
 

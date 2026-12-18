@@ -1,6 +1,6 @@
 # The Riftweaver (light)
 
-**In the game** (ticket 389), with stand-in bodies until his models are in. A person picks it on the join screen or in
+**In the game** (ticket 389), on his own Meshy models. A person picks it on the join screen or in
 practice. All numbers are Claude's first guesses.
 [All classes](README.md)
 
@@ -26,9 +26,10 @@ His hockey stop brakes at 19 m/s/s.
 
 ## Bodies per faction
 
-The concept's look 1 for both sides (a hooded celestial mage for the Realm, a goblin wreathed in rift energy for the
-Greenskins), made by Meshy; until they are built into the game each side draws its light stand-in glazed rift violet
-(`scripts/view/class_art.gd`). Stick: look 1 for both.
+The concept's look 1 for both sides (a hooded celestial mage for the Realm, 1.8 m; a hooded goblin wreathed in rift
+energy for the Greenskins, 1.3 m), made and rigged by Meshy (`LOOKS` `realm_riftweaver`, `greenskins_riftweaver`;
+team colour shades the mage's blue hood and trim, the goblin's brown cloak). Stick: look 1 for both, a gold sun over a
+rune-written blue shaft and a horned skull on black runed wood (`prep_stick.py` rows).
 
 ## Y, with or without the puck: Blink
 

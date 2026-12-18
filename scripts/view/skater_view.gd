@@ -229,8 +229,8 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	ClassArt.mark(_model, look)
 	_build_tree()
 	_build_head()
-	_hands = StickHands.make(ClassArt.model(look), _model)
-	_deke_hands = DekeHands.make(ClassArt.model(look), _model)
+	_hands = StickHands.make(look, _model)
+	_deke_hands = DekeHands.make(look, _model)
 	lit_by_fill(self)
 
 
