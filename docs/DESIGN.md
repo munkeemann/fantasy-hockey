@@ -421,8 +421,9 @@ different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.
   near side), and up to `POINT_PRESSED` 3 m more while our carrier is pressed or they will reach a loose puck first: he
   drops back earlier.
 - **With the puck**: a loose puck within `POINT_KEEP` 7 m of him is his (keeping it in at the line); further in, he
-  holds the point and the others chase. A pressed carrier deep in the zone counts the open point man (nobody within 4 m)
-  0.6 better as a pass (`POINT_PASS`). From the point (in the zone, up to 7 m inside the line, 25 m from the goal) with a
+  holds the point and the others chase. A pressed carrier deep in the zone passes back to the open point man (nobody within 4 m)
+  when no other pass is on or he is better placed (#360: the point is a safety, not a target; it was a 0.6 bonus), on his
+  stick inside the line, never led out over it. From the point (in the zone, up to 7 m inside the line, 25 m from the goal) with a
   lane he shoots at full power now and then: 10% a tick with a teammate within 5 m in front of the net (a screen, a
   rebound), 4% without (`_point_shot`). Bots' shots from beyond 12 m went from 4-5% to 39-43% of all shots (they score 18-21%).
 - **The turnover** (`Bot.safety_man`, `_safety`): while the opponents' carrier is outside our defensive zone, our bot

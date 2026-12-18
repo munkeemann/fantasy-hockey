@@ -9091,15 +9091,18 @@ func _heavy_bots() -> void:
 			"#292: the medium takes the point though the heavy stood nearer it, the heavy the front of the net")
 	ok(out > Rink.CREASE_R + 0.1 and out < 4.5 and off < 0.8 and (g.z - h.pos.z) * sg > 0.5,
 			"#292: the heavy stands in front of the net outside the crease (%.1f m out), %.2f m off the goalie's line to the puck" % [out, off])
-	# A rebound loose by him: beside him, he sees it and is turned to the net: he shoots it the moment he has it. Behind him
-	# (#343) he has to turn back to the net first.
-	for c in [["at his side", -0.1, true], ["behind him", -0.8, false]]:
+	# A rebound loose by him, he standing as he waited (#360: turned to the net, opened up to the carrier at the point).
+	# Beside him on that side he sees it and is turned to the net: he shoots it the moment he has it. On his other side it
+	# was out of his view (#343: he has to find it first), and behind him he has to turn back to the net first.
+	for c in [["at his side, the one he is open to", -0.1, true, 0.7], ["at his other side", -0.1, false, -0.7],
+			["behind him", -0.8, false, -1.2]]:
 		m = _point_stage([["heavy", "medium", "light"], ["medium", "medium", "light"]], 240)
 		h = m.skaters[0]
+		var open_to := signf(m.puck.pos.x - h.pos.x)     # (the carrier at the point)
 		m.puck.holder = -1
 		for s in m.skaters:
 			s.has_puck = false
-		m.puck.pos = Vector3(h.pos.x + (0.7 if c[2] else 1.2), m.puck.rest_y(), h.pos.z + sg * float(c[1]))
+		m.puck.pos = Vector3(h.pos.x + open_to * float(c[3]), m.puck.rest_y(), h.pos.z + sg * float(c[1]))
 		m.puck.vel = Vector3.ZERO
 		m.puck.last_team = 1
 		m.puck.last_touch = m.goalie(1).id
@@ -9122,11 +9125,11 @@ func _heavy_bots() -> void:
 					shot = k
 			if shot >= 0:
 				break
-		# Behind him he turns to the net first: after he has it, or (since #324 moved where he stands) on his way to it, so
+		# Not at once: he turns to the net first, after he has it, or (since #324 moved where he stands) on his way to it, so
 		# he takes it already turned to the net (within BotMind.FACE_NET, the bots' own rule for a one-timer).
 		var turned: bool = (shot - had > 2) or squared >= cos(BotMind.FACE_NET)
 		ok(shot >= 0 and had >= 0 and (shot - had <= 2 if c[2] else turned),
-				"#292: a rebound %s goes back at the net %s (on it at tick %d, shot at %d, facing the net %.2f)" % [c[0], "at once" if c[2] else "once he has turned", had, shot, squared])
+				"#292: a rebound %s goes back at the net %s (on it at tick %d, shot at %d, facing the net %.2f)" % [c[0], "at once" if c[2] else "once he has found it and turned", had, shot, squared])
 	# Only heavies: one of them has the point all the same, and one the front of the net.
 	var hm := _point_stage([["heavy", "heavy", "heavy"], ["medium", "medium", "light"]], 60)
 	var hp := Bot.point_man(hm, 0)

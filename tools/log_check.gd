@@ -703,8 +703,8 @@ func _main() -> void:
 			"%s %s %s; %s %s %s; %s %s %s; %s %s %s" % [c.get("shot"), c.get("power"), c.get("warn"), d4.get("shot"),
 			d4.get("power"), d4.get("warn"), sn.get("shot"), sn.get("power"), sn.get("warn"), sl.get("shot"), sl.get("power"),
 			sl.get("warn")])
-	_ok("#329: a shot's release record says whether it was let go in a gold band (none of these)", [c, d4, sn, sl].all(
-			func(d: Dictionary) -> bool: return d.get("perfect") == false),
+	_ok("#329: a shot's release record says whether it was let go in a gold band (only the slap held to the top: #364, PERFECT at the meter's peak)",
+			[c, d4, sn].all(func(d: Dictionary) -> bool: return d.get("perfect") == false) and sl.get("perfect") == true,
 			"%s" % [[c.get("perfect"), d4.get("perfect"), sn.get("perfect"), sl.get("perfect")]])
 	var wind := _of(_match_lines(lines, 2), "slap_windup")
 	var shots3 := rel3.filter(func(d): return d.ev == "shot")

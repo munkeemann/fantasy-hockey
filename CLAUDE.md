@@ -531,7 +531,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1176 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1177 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -540,6 +540,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | bots' mistakes (#331; after changes to `bot.gd`) | `$GODOT --headless --path . --script res://tools/bot_probe.gd -- --games=6 --seed=40 [--lineup=pks,dcg] [--difficulty=1..4]` (about 2 min); `--versus=1,4` plays one level against another, `--versus=*5,*1` a tournament's stars (24 games, about 9 min) | a report, no pass mark: compare with the table in `docs/BOTS.md` |
 | the ceiling, whole matches (#335; after changes to `bot.gd`, if you want to know how far the bots are from perfect play) | `python tools/ceiling_play.py eval --dir=RUN --n=6 --arms=perfect,human,hands` (needs numpy; about 40 min on 4 cores; `--arms=hands` alone 2 min); first `$GODOT --headless --path . --script res://tools/ceiling_play.gd -- --clonecheck` | `CLONE 12 copies, 0 differ`; the rest a report: compare with `docs/ceiling/play.md` |
 | a new match of two perfect teams to watch (#349; only when somebody wants one) | `$GODOT --headless --path . --script res://tools/perfect_match.gd -- --out=FILE --minutes=3 --seed=2` (four processes, about 30 min), then `-- --check=FILE` (it reads `FILE.seen.json` beside it; don't commit that one), then FILE over `assets/matches/perfect_v_perfect.fbmatch`; `-- --numbers=12`: Expert bots' numbers beside it (4 min) | `CHECK ... 0 differ` |
+| settled play in the offensive zone (#346; after changes to the bots' passing, one-timers or the goalie) | `python tools/zone_play.py --arm=expert,hard --n=400 --dir=RUN`, then `--how RUN/expert.jsonl RUN/hard.jsonl` (with `GODOT` set; about 2 min each; `--arm=perfect,human --n=60` about an hour); first `$GODOT --headless --path . --script res://tools/zone_play.gd -- --selftest` | `SELFTEST all good`; the rest a report, no pass mark: compare with `docs/ceiling/zone.md` |
 | class balance (#78; only when the owner asks) | `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 min; `--long` about 100 min) | it ends with a `VERDICT` line; compare with the baseline under Pipelines, Balance |
 | balance suite (#243) | only when the owner asks (16 Dec: "Could we switch to doing balance runs only when requested?"), never a step before shipping. One class or ability: `python tools/balance_suite.py check --ability=burst` (3 min), `check --class=monk` (6 min), with `--matches` for its 3v3s (17 min), `check --part=tips` (5 min), `check --quick` for what everyone feels (13 min); the full suite (7 min on GitHub's machines: push, then `gh workflow run balance.yml --ref <branch> -f size=full`, #290; 50 min here: `run --jobs=10`) | no pass mark: it prints old against new and says CHANGED or inside the noise; `docs/balance/README.md` |
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
@@ -790,6 +791,9 @@ seeds 100 / 200: save % 70.1 / 67.6, goals a game 5.3 / 5.2, problems 0; bots' g
 slaps 1 / 1 (they wind up for one rarely). Shot simulator (6 trials, `--both`), goal % of on-target shots at 5 / 8 / 12 / 18 m:
 plain snaps and wrist shots 22-23 / 30 / 3-7 / 3-4, the slap 3 / 3 / 4 / 0, the great shot 23 / 27 / 22 / 25, the perfect
 slap 9 / 3 / 18 / 39; no likely exploits.
+Zone play and the rush (#360), 18 Dec, merged with #356 and Sean's round, 20 games on seed 100, master in brackets: goals a game 6.0
+(5.8), save % 71.7 (67.0), "breakaway" goals 57% (61%), "pass" 25% (18%), rush 74% (79%), 2.4 one-timers met a game (1.5), problems
+0; zone_play (200 attempts) Expert 12% (10%), passes caught 74% (43%). `docs/BOTS.md`, "Zone play and the rush".
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
