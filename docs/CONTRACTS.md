@@ -65,10 +65,10 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `fetch` | `who` | practice only: Back / G put the puck on `who`'s stick wherever it was (#85, `Match.fetch_puck`) |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |
-| `save` | `who` (goalie), `pos` | a goalie stops it |
+| `save` | `who` (goalie), `pos`, `dead` (only when true, #352) | a goalie stops it (`dead`: an easy puck, stopped dead in front of it, no rebound) |
 | `cover` | `who` (goalie), `pos` | a goalie drops on a slow loose puck in front of its net and holds it (#7) |
 | `goalie_out` | `who` (goalie), `pos` (where it means to meet the puck) | a goalie skates out of its net for a loose puck nobody else will reach first (#106) |
-| `goalie_play` | `who` (goalie), `how` ("leave", "pass", "cover"), `to` (the teammate, -1 for a cover), `pos` (the puck) | the goalie out of its net reaches the puck: leaves it dead for a teammate, passes it (a `pass` event follows) or covers it (`cover`, `whistle` follow) (#106) |
+| `goalie_play` | `who` (goalie), `how` ("leave", "pass", "clear", "cover"), `to` (the teammate, -1 for a clear, a cover, or a "leave" with no way to clear it but through its own net), `pos` (the puck) | the AI goalie plays a loose puck, out of its net or in its crease (#352): leaves it dead for a teammate, passes it (a `pass` event follows), clears it, or covers it (`cover`, `whistle` follow) (#106) |
 | `check` | `who`, `target`, `force` (the score, `Match.hit_score`), `down` (bool: a knockdown or an explode), `tier` ("nothing", "stumble", "back", "down", "explode"; #75; "pin": into the boards, #76, with `pin` (seconds) and `would` (the tier in open ice)), `closing` (m/s, `Match.hit_closing`), `by` ("body", or "hip": the old Dash), `loose` (only when true) | a check lands (`loose`: it jarred the puck off its carrier, #54) |
 | `steal` | `who`, `from`, `by` | a poke check (`by` "poke") or a hit (`by` "hit") takes the puck off its carrier (#54); a stick check (`by` "stick", #77) knocks it loose (`who` didn't take it) |
 | `goal` | `team` (scoring team), `who` (scorer, -1 own goal), `n` (that scorer's goals this match, this one too: 3, 6 ... a hat trick, #300; 0 for an own goal and in practice) | the puck crosses the line |
