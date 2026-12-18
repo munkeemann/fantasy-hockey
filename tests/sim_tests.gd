@@ -47,6 +47,7 @@ func _init() -> void:
 	_fivehole_227()
 	_drill()
 	_drill_spots()
+	_drill_y_and_repick()
 	_goalie_covers()
 	_goalie_gap()
 	_goal_grid()
@@ -98,6 +99,7 @@ func _init() -> void:
 	_dev_overlays()
 	_skate_tracks()
 	_hat_tricks()
+	_shot_speed_line()
 	_hat_shower()
 	_point_man()
 	_heavy_bots()
@@ -1248,6 +1250,41 @@ func _drill_spots() -> void:
 	ok(seen == [0, 1, 2, 3, 4, 5, 6, 7, 0] and m.skaters[1].pos.distance_to(ShotDrill.spot(0, 0)) < 0.01
 			and ShotDrill.spot_of("left-dot") == 3 and ShotDrill.spot_of("Cycle") == ShotDrill.CYCLE and ShotDrill.spot_of("x") == -1,
 			"drill spots (#378): Cycle moves on a spot after each shot and comes round %s" % [seen])
+
+
+## Dev note 2026-12-18 (the owner: "can't activate Y in drill mode, or switch to different shooting spot"): on the
+## Shooting drill's spot Y with the puck arms the Ranger's bow shot, ready again after each reset; a Rogue's Y (the
+## wrap-around, it would skate him off) stays off; the spot picked again mid-drill (repick) puts the shooter there at once.
+func _drill_y_and_repick() -> void:
+	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "medium", "light"]])
+	var d := ShotDrill.new(1, true, 0)
+	d.begin(m)
+	var s := m.skaters[1]
+	var its := _intents(m)
+	(its[1] as Intent).ability = true
+	d.before_step(m, its)
+	m.step(its)
+	d.after_step(m, Match.DT)
+	var armed := s.rocket_armed and s.ability_cd > 0.0
+	_drill_shot(m, d, Vector3(9.0, 0.3, Rink.GOAL_Z), 30.0)
+	_drill_run(m, d, int((ShotDrill.SETTLE + ShotDrill.FLIGHT_MAX + 0.2) * 60.0))
+	var again := d.reset_count == 2 and s.ability_cd <= 0.0 and not s.rocket_armed
+	var m2 := Match.new([["heavy", "medium", "rogue"], ["heavy", "medium", "light"]])
+	var d2 := ShotDrill.new(2, true, 0)
+	d2.begin(m2)
+	var its2 := _intents(m2)
+	(its2[2] as Intent).ability = true
+	d2.before_step(m2, its2)
+	var rogue_off := not (its2[2] as Intent).ability
+	d.repick(m, 3)
+	var moved := d.reset_count == 3 and s.pos.distance_to(ShotDrill.spot(0, 3)) < 0.01 and s.has_puck and d.spot_now == 3
+	d.repick(m, 3)
+	var same := d.reset_count == 3
+	d.repick(m, ShotDrill.CYCLE)
+	var cyc := d.reset_count == 4 and d.spot_now == 0
+	ok(armed and again and rogue_off and moved and same and cyc,
+			"dev note 12-18: Y arms the bow shot on the drill's spot (%s), ready after the reset (%s), a Rogue's Y off (%s); the spot picked mid-drill moves him (%s, same %s, cycle %s)"
+			% [armed, again, rogue_off, moved, same, cyc])
 
 
 ## The body check (LB / E since #75): a heavy coming in at 4 m/s (a lunge of 7) floors a light; a light only rocks a heavy,
@@ -8102,6 +8139,24 @@ func _dev_overlays() -> void:
 	var other := DevConsole.line_for({"kind": "shot", "who": 2, "power": 0.8}, m2, 1, {})
 	ok(line == "Shot 68 mph, meter 75%, at the net, on target" and hit.begins_with("Hit by P2 BRUISER: knocked down")
 			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])
+
+
+## Dev note 2026-12-18: the dev log said 85 mph for a perfect wrist and a perfect slap alike (the shot event's power
+## stops at 38 m/s, and the log made its speed from it). The event carries the real speed; the log shows that.
+func _shot_speed_line() -> void:
+	var from := Vector3(0.0, 0.0, Rink.GOAL_Z - 24.0)
+	var at := Vector3(0.9, 0.5, Rink.GOAL_Z)
+	var said := []
+	var good := true
+	for c in [[32, Match.WRIST], [47, Match.SLAP]]:
+		var r := _typed_shot(int(c[0]), from, at, false, 1, "ranger")
+		var ev: Dictionary = r["ev"]
+		var line := DevConsole.line_for(ev, r["m"], 1, {})
+		said.append(line)
+		good = good and bool(ev.get("perfect", false)) and absf(float(ev.get("speed", 0.0)) - float(r["speed"])) < float(r["speed"]) * 0.02 \
+				and float(ev["speed"]) > 38.0 and line.contains(Units.mph(float(ev["speed"])))
+	ok(good and said.size() == 2 and said[0].get_slice(",", 0) != said[1].get_slice(",", 0),
+			"dev note 12-18: a perfect wrist and a perfect slap show their own speeds in the dev log (%s)" % " / ".join(said))
 
 
 ## #300: the sim counts each skater's goals and the goal event carries the scorer's number `n`: the third (sixth ...) is
