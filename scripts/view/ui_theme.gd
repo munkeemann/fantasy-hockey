@@ -273,6 +273,24 @@ static func label(text: String, variation: String = "", color: Variant = null) -
 	return l
 
 
+## A small gold-edged tag (#392: "BEGINNER FRIENDLY" on a class), its words at `px`.
+static func tag(text: String, px: int = F_SMALL, ink: Color = GOLD) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var b := box(Color(0.06, 0.04, 0.02, 0.85), Color(ink, 0.9), 2, 10, 2)
+	b.content_margin_left = 10
+	b.content_margin_right = 10
+	p.add_theme_stylebox_override("panel", b)
+	var l := label(text, "", ink)
+	l.add_theme_font_size_override("font_size", px)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	p.set_meta("tag", text)
+	return p
+
+
 ## A label drawn straight over the match (outlined), at this size. serif: the headings' font (banners, the score).
 static func over(text: String, size: int, color: Color = TEXT, serif_font: bool = false) -> Label:
 	var l := label(text, "OverSerif" if serif_font else "Over", color)
