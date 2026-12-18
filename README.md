@@ -13,6 +13,12 @@ double-click `play.bat`.
 - Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
 - Sim (pure GDScript, headless): `scripts/sim/`. Views: `scripts/view/`. Tools and checks: `tools/`, `tests/`.
 
+**For players, about your privacy:** the first time you start a version that can send them, the game asks whether to
+send match logs to the developers to help balance the game. Only if you say yes, after each match it sends what you
+pressed and what happened in that match (positions, shots, passes, the score, your settings), with the game's version
+and a random number made for your install. Never your name, your PC's name, your files or where they are. Off until you
+answer; change it any time in Settings, "Share match logs" (turning it off also deletes any not yet sent).
+
 ## Playing online
 
 One PC hosts and runs the match; the others join it. Every PC can still have several people on it (split screen).

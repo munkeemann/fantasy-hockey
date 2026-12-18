@@ -3,7 +3,8 @@ extends RefCounted
 ## Records what people play, for reading afterwards (python tools/session_report.py sums a session up), as complete as
 ## Slampipe's play log (#68). One folder per launch of the game: user://sessions/<YYYY-MM-DD_HH-MM-SS>/log.jsonl
 ## (%APPDATA%/Godot/app_userdata/Frostbreak/sessions on Windows), one JSON object a line, every match of the launch in
-## it. Nothing leaves the PC.
+## it. Nothing leaves the PC unless the person said yes to sharing match logs (#399, scripts/log_share.gd): then each
+## match's lines (the session line first, its args without paths) go to LogShare as the match ends.
 ##
 ## When: a match with at least one person in it (a keyboard, a gamepad, a person on another PC). Never in test and tool
 ## runs (anything after `--`) unless they pass --log (the sessions folder) or --log-dir=PATH (PATH/<time>/log.jsonl);
@@ -122,6 +123,9 @@ static var _game: WeakRef = null   # the game node, for its screens
 static var _screen := ""
 static var _watch: Node = null
 static var _closing := ""      # the game is closing (the match's end says "quit")
+static var _share := PackedStringArray()   # #399: the match's lines for LogShare (only while _sharing)
+static var _sharing := false
+static var _session_up := ""   # the session line as sent (args without paths)
 
 var n := 0                     # this match's number in the session
 var _m: Match
@@ -270,6 +274,11 @@ func close(m: Match) -> void:
 				"saved": int(sd.saved), "wide": int(sd.wide), "missed": int(sd.missed)}
 	_write(d)
 	_flush()
+	if _sharing:   # #399: this match's lines to the developers (on quit queued now, sent next launch)
+		_sharing = false
+		LogShare.match_done(_share, {"n": n, "dur": _t(), "practice": bool(m.practice),
+				"drill": Settings.text_of("drill") if bool(m.practice) else ""}, _closing != "")
+		_share = PackedStringArray()
 
 
 # --- one match ----------------------------------------------------------------------------------------------------
@@ -278,6 +287,8 @@ func _start(practice: bool, g: Node) -> void:
 	_n += 1
 	n = _n
 	_ms_start = Time.get_ticks_msec()
+	_sharing = LogShare.on()   # #399: the person said yes, and this build can send
+	_share = PackedStringArray([_session_up]) if _sharing else PackedStringArray()
 	_firm = float((Match as Script).get_script_constant_map().get("STICK_FIRM", 0.5))
 	for s in _m.skaters:
 		_state.append(s.state)
@@ -842,6 +853,9 @@ static func _open_session() -> bool:
 			"window": win, "args": OS.get_cmdline_user_args(), "snap": SNAP_EVERY / 60.0}
 	d.merge(consts)
 	_write(d)
+	var up := d.duplicate()
+	up["args"] = LogShare.safe_args(d["args"])
+	_session_up = JSON.stringify(clean(up), "", false)
 	_add_watch()
 	_flush()
 	return true
@@ -949,7 +963,10 @@ static func _build() -> String:
 
 static func _write(d: Dictionary) -> void:
 	if _f != null:
-		_f.store_line(JSON.stringify(clean(d), "", false))
+		var line := JSON.stringify(clean(d), "", false)
+		_f.store_line(line)
+		if _sharing:
+			_share.append(line)
 
 
 static func _flush() -> void:
