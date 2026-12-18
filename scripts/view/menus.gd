@@ -431,6 +431,8 @@ func _panel(inner: Control) -> PanelContainer:
 # --- front menu ---
 
 const FRONT_H := 54            # a plank of the front menu
+const LOGO := "res://assets/ui/logo.png"   # #379
+const LOGO_W := 500.0          # px wide the logo is drawn (at 720 high)
 
 
 func _build_front() -> void:
@@ -449,17 +451,16 @@ func _build_front() -> void:
 	c.get_parent().move_child(strip, c.get_index())
 	c.anchor_left = 0.0
 	c.anchor_right = 0.41
-	var beam := PanelContainer.new()
-	beam.theme_type_variation = "Beam"
-	beam.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title := _title("FROSTBREAK", "Title")
-	title.add_theme_font_size_override("font_size", 76)
-	title.add_theme_color_override("font_color", UiTheme.CARVED)
-	title.add_theme_color_override("font_outline_color", Color(0.93, 0.78, 0.55, 0.55))
-	title.add_theme_constant_override("outline_size", 5)
-	beam.add_child(title)
-	v.add_child(beam)
+	# #379 (the owner: "this is going to be our logo/banner"): the painted logo, tools/make_logo.py
+	var logo := TextureRect.new()
+	logo.name = "Logo"
+	logo.texture = load(LOGO)
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(LOGO_W, LOGO_W * 487.0 / 1200.0)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(logo)
 	var sp := PanelContainer.new()
 	sp.theme_type_variation = "Plank"
 	sp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
