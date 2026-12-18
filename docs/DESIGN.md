@@ -876,16 +876,24 @@ trailed a puck carried across by 0.1-0.2 m, and whether he braked or not made no
 scored at either low corner 8 or 9 times in 10, from 8 m next to never. The numbers are Claude's (`Goalie.READ_*`).
 - **It goes where he is going** (`read_carrier`, `read_lead`): it sees his skating as it was 0.2 s ago (the mean over 0.07 s),
   thinks he has kept it up since, and plays the puck's line from 0.1 s ahead of that. Against steady skating it arrives
-  with him. Going across with him (over 1 m/s, within 0.3 m of his line) it also reads his shot sooner than a
-  goalie caught sliding: 0.035 s from 5.5 m in, none from 8 m out (`READ_CLOSE`: with it there too, shots on the move from
-  8 m scored 6 / 17%).
+  with him. Going across with him (over 1 m/s, within 0.3 m of his line, and he hasn't got further than it thought) it
+  also reads his shot sooner than a goalie caught sliding: 0.035 s from 5.5 m in, none from 8 m out (`READ_CLOSE`: with
+  it there too, shots on the move from 8 m scored 6 / 17%). Not through a screen (#196).
+- **Speed up and it is behind, as before.** A burst across, from standing or out of a straight drive, has it play the
+  puck itself as it did before, not where he was a moment ago, and with no early read.
 - **Brake or cut back and it goes too far** (`bitten`): for that 0.2 s it slides on to where he would have been, 0.15-0.3 m past
-  the puck's line, then pushes back. Having bitten it isn't set, and it reads a shot back to the side it left about 0.045 s
-  later. A shot to the side it is sliding to gains nothing. Both reads vary by up to 0.1 s either way, a fresh roll a shot.
+  the puck's line, then pushes back. Sliding, it isn't set, and from 7 m out it reads a shot back to the side it left
+  about 0.045 s later, less closer in and none from 5 m (`READ_BITE_NEAR`: with it from 5 m too, braking and shooting
+  back went in 9 times in 10, low and high). A shot to the side it is sliding to is read as by one going with him. Both
+  reads vary by up to 0.1 s either way, a fresh roll a shot.
+- **Stop dead and it plants** (`held`): once he has stood still for 0.1 s it sees he has stopped, stays where its read had
+  taken it, can be set there, and edges back to his line at 0.4 m/s. The side it slid to is covered as before; the side
+  it left stays open a while.
 - **His skating, not his hands.** A dangle moves the puck and not him; a deke (X) is read as the way he was going before it.
   The goalie follows the puck through both, as it did.
-- **It bites once.** Made to go too far twice within 1.5 s, it stops guessing and follows the puck as before until that has
-  passed, so wiggling the stick doesn't send it from post to post.
+- **It bites once.** Fooled a second time within 1.5 s (short of where it thought again, or now the other way), it stops
+  guessing at once and goes with him as he skates now (0.1 s ahead of the puck, no delay) until that has passed: wiggling
+  the stick doesn't send it from post to post, nor leave it trailing him. Only fakes where it reads him at all count.
 - **Only where it matters:** all of it up to 9 m from the net, fading to none at 15 m, and none within 1.5 m of the goal
   line. It is never led further across than 1 m from the middle of its net (unless the puck's own line takes it there).
   Passes across, one-timers, shots in flight and a person in goal are as they were.
@@ -897,13 +905,18 @@ both ways together, 192 shots each):
 | he | at the corner he is going to | back at the side he left |
 |---|---|---|
 | stands still | 0 / 0 (0 / 0) | 0 / 0 (0 / 0) |
-| shoots on the move | 56 / 17 (94 / 1) | 53 / 33 (82 / 0) |
-| brakes 0.25 s first | 34 / 6 (86 / 0) | 94 / 52 (83 / 0) |
-| brakes 0.35 s first | 48 / 12 (88 / 1) | 96 / 56 (84 / 0) |
-| cuts back 0.25 s first | 46 / 9 (91 / 0) | 92 / 50 (90 / 1) |
-| cuts back 0.35 s first | 48 / 8 (88 / 2) | 85 / 50 (82 / 0) |
+| shoots on the move | 56 / 26 (94 / 1) | 53 / 32 (82 / 0) |
+| brakes 0.25 s first | 34 / 22 (86 / 0) | 72 / 53 (83 / 1) |
+| brakes 0.35 s first | 48 / 22 (88 / 0) | 78 / 57 (84 / 1) |
+| cuts back 0.25 s first | 45 / 23 (91 / 1) | 72 / 56 (90 / 1) |
+| cuts back 0.35 s first | 47 / 22 (88 / 0) | 69 / 45 (82 / 0) |
+| stops dead (0.4 s), stands 0.25 s | 46 / 1 (44 / 1) | 94 / 0 (48 / 0) |
+| from standing, bursts across 0.45 s | 47 / 0 (47 / 0) | 43 / 0 (43 / 0) |
 
-The whole table, high corners and 12 m too: `docs/goalies/README.md`, "Skating across". Bots: 20 games on seed 100, master in brackets: save % 71.1 (72.6), goals a game 5.2 (5.1), problems 0.
+From 5 m, stopping dead and shooting back at the side it left (94%) is still close to a sure thing: the goalie, planted
+0.2 m past his line, is set at the shot about one time in five (half the time before). A question for the owner, with
+how sure the mind game should be from 5 m at all.
+The whole table, high corners and 12 m too: `docs/goalies/README.md`, "Skating across". Bots: 20 games on seed 100, master in brackets: save % 75.7 (72.6), goals a game 4.7 (5.1), problems 0.
 sim_tests: `_goalie_reads`.
 
 ## Controls (first build)

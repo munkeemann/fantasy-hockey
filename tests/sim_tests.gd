@@ -2048,7 +2048,8 @@ func _goalie_set() -> void:
 ## play a mind game, slow down, and shoot the other direction." Team 0's Sniper skates across `out` m in front of the goal
 ## line (the puck), `way` +1 / -1 along x, at about `speed`, with real intents for `ticks`
 ## (`aim`: turning to shoot at x `aim` for the last 0.3 s); then for `last` s he brakes
-## (`then` "brake"), cuts back ("cut") or turns every 0.25 s ("wiggle"). Returns {"m", "past": m the goalie stands past the
+## (`then` "brake"), cuts back ("cut"), turns every 0.25 s ("wiggle"), brakes for 0.4 s and stands ("stop"), or cuts back
+## for 0.8 s and then goes his way again ("twice"). Returns {"m", "past": m the goalie stands past the
 ## puck's line, his way, "most": the most it was in `last`, "wide": the furthest it got from the middle, "lead": read_lead}.
 func _read_run(way: float, then := "", last := 0.0, out := 5.0, speed := 6.0, ticks := 75, x0 := INF, aim := 0.0) -> Dictionary:
 	var m := _empty_match()
@@ -2069,8 +2070,11 @@ func _read_run(way: float, then := "", last := 0.0, out := 5.0, speed := 6.0, ti
 		it.move = Vector3(way, 0.0, 0.0) if c.vel.length() < speed else Vector3.ZERO
 		if k >= ticks:
 			it.move = Vector3.ZERO
-			if then == "cut":
+			it.stop = then == "brake" or (then == "stop" and k < ticks + 24)
+			if then == "cut" or (then == "twice" and k < ticks + 48):
 				it.move = Vector3(-way, 0.0, 0.0)
+			elif then == "twice":
+				it.move = Vector3(way, 0.0, 0.0)
 			elif then == "wiggle":
 				it.move = Vector3(-way if ((k - ticks) / 15) % 2 == 0 else way, 0.0, 0.0)
 		if aim != 0.0 and k >= ticks + n - 18:
@@ -2129,7 +2133,7 @@ func _goalie_reads() -> void:
 	ok(absf(a["past"] - b["past"]) < 0.01 and absf(br["past"] - bl["past"]) < 0.01, "#356: left and right mirror each other (%.2f / %.2f, braking %.2f / %.2f)" % [
 			a["past"], b["past"], br["past"], bl["past"]])
 	var gb := (br["m"] as Match).goalie(1)
-	ok(gb.set_t == 0.0 and Goalie.bitten(br["m"], gb) > 0.0
+	ok(gb.set_t < Goalie.SET_TIME and Goalie.bitten(br["m"], gb) > 0.0
 			and absf(Goalie.bitten(br["m"], gb) - Goalie.bitten(bl["m"], (bl["m"] as Match).goalie(1))) < 0.05, "#356: having gone too far it isn't set, either way")
 	# ... so the side it left is open
 	var open := _read_shots("brake", 0.3, -1.0)
@@ -2160,7 +2164,10 @@ func _goalie_reads() -> void:
 	# wiggling the stick: one turn is the mind game, more and it waits near the middle
 	var wig := _read_run(1.0, "wiggle", 1.6)
 	var mw: Match = wig["m"]
-	ok(float(mw.goalie_read[1]["doubt"]) == 1.0 and wig["lead"] == Vector3.ZERO, "#356: several quick turns: it stops guessing (doubt %.1f)" % mw.goalie_read[1]["doubt"])
+	var now := (mw.skaters[1].vel * Goalie.READ_LAG).length()
+	ok(float(mw.goalie_read[1]["doubt"]) == 1.0 and (wig["lead"] as Vector3).length() <= now + 0.01,
+			"#356: several quick turns: it stops guessing (doubt %.1f), and goes with him as he skates now (lead %.2f m, at most %.2f)" % [
+			mw.goalie_read[1]["doubt"], (wig["lead"] as Vector3).length(), now])
 	var swing := 0.0
 	var lo := INF
 	var hi := -INF
@@ -2173,6 +2180,43 @@ func _goalie_reads() -> void:
 		hi = maxf(hi, gw.pos.x)
 	swing = hi - lo
 	ok(swing < 0.5, "#356: ... and doesn't swing from post to post (%.2f m)" % swing)
+	# a second fake: it stops guessing at once (not 0.2 s later), and goes with him, not trailing him as before #356
+	var two := _read_run(1.0, "twice", 1.05)
+	var m2: Match = two["m"]
+	ok(float(m2.goalie_read[1]["doubt"]) == 1.0 and Goalie.bitten(m2, m2.goalie(1)) == 0.0 and absf(two["past"]) < 0.12,
+			"#356: cut back, and back again 0.8 s later: it waits (doubt %.1f), %.2f m off his line" % [m2.goalie_read[1]["doubt"], two["past"]])
+	var twice_on := 0
+	for k in 12:
+		var tw := _read_run(1.0 if k % 2 == 0 else -1.0, "wiggle", 1.0, 5.85, 6.0, 55 + k)
+		twice_on += int(float((tw["m"] as Match).goalie_read[1]["doubt"]) == 1.0 and absf(tw["past"]) < 0.15)
+	ok(twice_on >= 10, "#356: ... and turning on every 0.25 s it keeps up with him, on his line (%d of 12)" % twice_on)
+	# he stops dead: it sees it 0.1 s on, plants, is set and edges back; it doesn't push back across, unset
+	var stop := _read_run(1.0, "stop", 0.75)
+	var gt := (stop["m"] as Match).goalie(1)
+	ok((stop["m"] as Match).goalie_read[1].has("held") and gt.set_t > 0.15 and Goalie.bitten(stop["m"], gt) == 0.0 and stop["past"] > 0.0,
+			"#356: he stops dead: it plants, set %.2f s, %.2f m past his line" % [gt.set_t, stop["past"]])
+	# he speeds up across from standing: it plays the puck as before #356, not where he was a moment ago, and doesn't read him early
+	var burst := _read_run(1.0, "", 0.0, 5.0, 6.0, 27, -1.0)
+	var mb: Match = burst["m"]
+	ok((burst["lead"] as Vector3).x >= -0.01 and Goalie.bitten(mb, mb.goalie(1)) == 0.0, "#356: a burst across from standing: no lead behind him (%.2f m)" % (burst["lead"] as Vector3).x)
+	# set as it left, or screened: the read of the shot is as ever; a moving goalie's read never says "set" (ai_move's aim)
+	var ms: Match = _read_run(1.0, "brake", 0.3)["m"]
+	var gm := ms.goalie(1)
+	ms.puck.holder = -1
+	ms.puck.shot_by = ms.skaters[1].id
+	ms.puck.vel = Vector3(0.0, 0.0, 20.0)
+	gm.read_at = 0.17
+	gm.react_at = Goalie.REACT
+	Goalie.read_release(ms, gm, true)
+	var skipped := gm.read_at == 0.17 and gm.react_at == Goalie.REACT
+	var under := 0
+	for k in 40:
+		gm.read_at = 0.17
+		gm.react_at = Goalie.REACT
+		ms.puck.vel = Vector3(-6.0 if k % 2 == 0 else 6.0, 0.0, 20.0)
+		Goalie.read_release(ms, gm, false)
+		under += int(gm.react_at < Goalie.REACT)
+	ok(skipped and under == 0, "#356: set or screened, the shot is read as ever; moving, its read never passes for set (%d of 40)" % under)
 	# never led past its post; nothing by the goal line or from far out
 	var edge := _read_run(1.0)
 	var ge := (edge["m"] as Match).goalie(1)

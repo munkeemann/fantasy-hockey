@@ -403,28 +403,35 @@ The owner: "I'd prefer if the goalie tried to match or predict the skater like a
 mind game, slow down, and shoot the other direction." What was built: `docs/DESIGN.md`, "The goalie reads the skater".
 `--part=across`: a Ranger skates across in front of the net at 6 m/s for 1.5 s with real stick and brakes, turns to the net
 for the last 0.3 s, and takes a wrist shot (power 0.8) with the puck 5, 8 or 12 m out; 48 shots for each hand, way and
-corner, so 192 a number here. Goals %, before (master 1372224) -> after. Ahead: the corner he is skating to; back: the side
-he left. Past: where the goalie stood against the puck's line as the shot left, + his way (- trailing him).
+corner, so 192 a number here. Goals %, before (master 1372224; `--noread` gives the same) -> after. Ahead: the corner he
+is skating to; back: the side he left. Past: where the goalie stood against the puck's line as the shot left, + his way
+(- trailing him). "Stops dead": brakes 0.4 s (a stop) and stands 0.25 s; "bursts": stands, then skates across for the last 0.45 s.
 
 | puck out | he | ahead, low | back, low | ahead, high | back, high | goalie past (m) |
 |---|---|---|---|---|---|---|
-| 5 m | shoots on the move | 94 -> **56** | 82 -> **53** | 40 -> 2 | 10 -> 37 | -0.15 -> +0.03 |
-| 5 m | brakes 0.25 s first | 86 -> **34** | 83 -> **94** | 24 -> 0 | 18 -> 91 | -0.05 -> +0.22 |
-| 5 m | brakes 0.35 s first | 88 -> **48** | 84 -> **96** | 24 -> 0 | 16 -> 86 | +0.01 -> +0.29 |
-| 5 m | cuts back 0.25 s first | 91 -> **46** | 90 -> **92** | 26 -> 0 | 14 -> 78 | -0.08 -> +0.15 |
-| 5 m | cuts back 0.35 s first | 88 -> **48** | 82 -> **85** | 34 -> 2 | 16 -> 76 | -0.06 -> +0.18 |
-| 8 m | shoots on the move | 1 -> **17** | 0 -> **33** | 0 -> 8 | 0 -> 20 | -0.14 -> +0.04 |
-| 8 m | brakes 0.25 s first | 0 -> **6** | 0 -> **52** | 0 -> 0 | 0 -> 52 | -0.04 -> +0.22 |
-| 8 m | brakes 0.35 s first | 1 -> **12** | 0 -> **56** | 0 -> 0 | 0 -> 40 | +0.01 -> +0.28 |
-| 8 m | cuts back 0.25 s first | 0 -> **9** | 1 -> **50** | 0 -> 1 | 0 -> 45 | -0.07 -> +0.15 |
-| 8 m | cuts back 0.35 s first | 2 -> **8** | 0 -> **50** | 0 -> 0 | 0 -> 33 | -0.05 -> +0.18 |
+| 5 m | shoots on the move | 94 -> **56** | 82 -> **53** | 40 -> 2 | 10 -> 36 | -0.15 -> +0.03 |
+| 5 m | brakes 0.25 s first | 86 -> **34** | 83 -> **72** | 24 -> 0 | 18 -> 72 | -0.04 -> +0.22 |
+| 5 m | brakes 0.35 s first | 88 -> **48** | 84 -> **78** | 24 -> 1 | 17 -> 61 | +0.01 -> +0.28 |
+| 5 m | cuts back 0.25 s first | 91 -> **45** | 90 -> **72** | 26 -> 0 | 14 -> 62 | -0.08 -> +0.15 |
+| 5 m | cuts back 0.35 s first | 88 -> **47** | 82 -> **69** | 34 -> 3 | 16 -> 58 | -0.05 -> +0.18 |
+| 5 m | stops dead, stands 0.25 s | 44 -> **46** | 48 -> **94** | 4 -> 4 | 20 -> 48 | +0.07 -> +0.20 |
+| 5 m | bursts across | 47 -> **47** | 43 -> **43** | 10 -> 10 | 11 -> 11 | -0.09 -> -0.09 |
+| 8 m | shoots on the move | 1 -> **26** | 0 -> **32** | 0 -> 4 | 0 -> 23 | -0.14 -> +0.04 |
+| 8 m | brakes 0.25 s first | 0 -> **22** | 1 -> **53** | 0 -> 2 | 0 -> 47 | -0.04 -> +0.22 |
+| 8 m | brakes 0.35 s first | 0 -> **22** | 1 -> **57** | 0 -> 7 | 0 -> 40 | +0.02 -> +0.28 |
+| 8 m | cuts back 0.25 s first | 1 -> **23** | 1 -> **56** | 0 -> 4 | 0 -> 43 | -0.08 -> +0.15 |
+| 8 m | cuts back 0.35 s first | 0 -> **22** | 0 -> **45** | 0 -> 6 | 0 -> 39 | -0.05 -> +0.18 |
+| 8 m | stops dead, stands 0.25 s | 1 -> **1** | 0 -> **0** | 0 -> 0 | 0 -> 0 | +0.06 -> +0.18 |
 
-Standing still: no goals from anywhere, before or after. From 12 m: 1 in all, after a brake. By hand and way: `docs/goalies/data/across.csv`.
+Standing still: no goals from anywhere, before or after; bursting across from 8 m: none. From 12 m: none, before or after. By hand and way: `docs/goalies/data/across.csv`.
 - Before, nothing he did with his skates mattered: from 5 m a goalie still sliding was beaten at both low corners, from
   8 m at neither.
 - Now shooting on the move from 5 m is about a coin toss either way, and braking or cutting back first opens the side
-  the goalie left. From 8 m a shot on the move goes in now and then (about 1 in 4), the mind game every other time.
-- Left and right, right-handed and left-handed, are within about 15 points of each other from 5 m (48 shots a cell: about 7 either way is chance).
+  the goalie left (about 3 in 4; the side it slid to 1 in 3 to 1 in 2). From 8 m a shot on the move goes in about 1 in 4,
+  the mind game about every other time.
+- Stopping dead: the side it slid to is as before; the side it left goes in 94% from 5 m (48 before). Planted 0.2 m past
+  his line, the goalie is set at the shot about 1 time in 5 (1 in 2 before): still nearly sure, a question for the owner.
+- Bursting across from standing is exactly as before (the goalie plays the puck, no early read).
 
 ## 3. What to change, ranked
 
@@ -493,7 +500,7 @@ from). 2 with Sean, since 329 is his.
 ## The probe
 
 `tools/goalie_probe.gd`, usage in its header. `--part=long | speed | net | stuck | dump | games | across | all`, `--n=`,
-`--part=guided`, `--seed=`, `--screen=3`, `--csv=docs/goalies/data`. A report, no pass mark: compare with the tables here. About 30 min
+`--part=guided`, `--seed=`, `--screen=3`, `--csv=docs/goalies/data`. A report, no pass mark: compare with the tables here. About 37 min
 for everything.
 
 ## What I could not verify

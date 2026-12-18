@@ -22,8 +22,10 @@ extends SceneTree
 ##                  back, outside its posts in its stance, and goals against meanwhile (--games=6, about 2 min)
 ##   --part=across  a carrier skating across in front of the net (#356), with real stick and brakes: standing still, shooting
 ##                  on the move, after a brake, after a cut back; at the corner he is going to and the one he left, low and
-##                  high, both hands, both ways: goals, and where the goalie stood against the puck's line (about 16 min at
-##                  --n=48; --dists=5,8,12  --speed=6  --low: the low corners only  --pool: both hands and ways together)
+##                  high, both hands, both ways (and a stop dead, standing 0.25 s; a burst across from standing, 0.45 s):
+##                  goals, and where the goalie stood against the puck's line (about 21 min at
+##                  --n=48; --dists=5,8,12  --speed=6  --low: the low corners only  --pool: both hands and ways together
+##                  --noread: the goalie as before #356, not reading him)
 ##   --part=all     every part
 ##   --n=N          trials a cell (6; dump 10)      --seed=S (1)      --games=N (6)
 ##   --class=ranger the long shots' shooter (any Skater.ROLES key)
@@ -307,8 +309,8 @@ func _long() -> void:
 # --- skating across (#356) ---------------------------------------------------------------------------------------------
 
 ## What he does in the last moments: name -> [brakes or cuts back for (s), cuts back]. "still" never moves.
-const ACROSS := {"still": [0.0, false], "steady": [0.0, false], "brake .25": [0.25, false], "brake .35": [0.35, false],
-		"cut .25": [0.25, true], "cut .35": [0.35, true]}
+const ACROSS := {"still": [0.0, ""], "steady": [0.0, ""], "brake .25": [0.25, "brake"], "brake .35": [0.35, "brake"],
+		"cut .25": [0.25, "cut"], "cut .35": [0.35, "cut"], "stop+.25": [0.65, "stand"], "burst .45": [0.45, "burst"]}
 const ACROSS_T := 1.5          # s he skates across before the shot
 const ACROSS_AIM := 0.3        # s before the shot he turns to the net, the stick drawn back
 
@@ -327,11 +329,12 @@ func _across_shot(how: String, dist: float, hand: float, way: float, speed: floa
 	sh.stick_side = hand
 	var n_t := roundi((ACROSS_T + jr.randf_range(0.0, 0.2)) / Match.DT)
 	var from := end_x
+	var f0 := 0.0 if how == "still" or ACROSS[how][1] == "burst" else way * PI * 0.5
 	if how != "still":
 		var legs := Skater.new()
 		legs.role = sh.role
 		legs.has_puck = true
-		legs.facing = way * PI * 0.5
+		legs.facing = f0
 		var li := Intent.new()
 		for i in n_t:
 			_across_stick(li, how, (n_t - i) * Match.DT, way, v, legs)
@@ -339,7 +342,7 @@ func _across_shot(how: String, dist: float, hand: float, way: float, speed: floa
 			legs.pos += legs.vel * Match.DT
 		from = end_x - legs.pos.x
 	sh.pos = Vector3(from, 0.0, GZ - dist - Skater.HAND_Z + jr.randf_range(-0.2, 0.2))   # the puck `dist` out
-	sh.facing = 0.0 if how == "still" else way * PI * 0.5
+	sh.facing = f0
 	m.give_puck(sh)
 	var g := m.goalie(1)
 	var its := _none(m)
@@ -352,6 +355,8 @@ func _across_shot(how: String, dist: float, hand: float, way: float, speed: floa
 		_across_stick(it, how, left, way, v, sh)
 		it.windup = 0.5 if left <= ACROSS_AIM else 0.0
 		it.target = target if left <= ACROSS_AIM else Vector3.ZERO
+		if args.has("noread"):
+			m.goalie_read = [{}, {}]
 		m.step(its)
 		if left <= last + 0.001:
 			over = maxf(over, _past_line(m, g) * way)
@@ -363,6 +368,8 @@ func _across_shot(how: String, dist: float, hand: float, way: float, speed: floa
 	it.shoot = true
 	it.shot_type = Match.WRIST
 	it.power = 0.8
+	if args.has("noread"):
+		m.goalie_read = [{}, {}]
 	m.step(its)
 	var none := _none(m)
 	for i in 60:
@@ -371,6 +378,8 @@ func _across_shot(how: String, dist: float, hand: float, way: float, speed: floa
 				r["goal"] = true
 		if m.phase != Match.Phase.PLAY:
 			break
+		if args.has("noread"):
+			m.goalie_read = [{}, {}]
 		m.step(none)
 	return r
 
@@ -381,11 +390,15 @@ func _across_stick(it: Intent, how: String, left: float, way: float, v: float, s
 	it.stop = false
 	if how == "still":
 		return
-	if left > float(ACROSS[how][0]) + 0.001:
+	var then: String = ACROSS[how][1]
+	if then == "burst":       # stands, then skates across for the last ACROSS[how][0] s
+		if left <= float(ACROSS[how][0]) + 0.001:
+			it.move = Vector3(way, 0.0, 0.0) if sh.vel.x * way < v else Vector3.ZERO
+	elif left > float(ACROSS[how][0]) + 0.001:
 		it.move = Vector3(way, 0.0, 0.0) if sh.vel.x * way < v else Vector3.ZERO
-	elif ACROSS[how][1]:
+	elif then == "cut":
 		it.move = Vector3(-way, 0.0, 0.0)
-	else:
+	elif then == "brake" or left > 0.25 + 0.001:    # ("stand": brakes 0.4 s, a stop, and stands the last 0.25 s)
 		it.stop = true
 
 
