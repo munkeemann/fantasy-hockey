@@ -2971,6 +2971,45 @@ Pictures: ui_shot's `front_watch`, `watch`, `watch_goal`, `watch_over`.
 Online play, replays, set plays, more factions. (Sound and music came in on 12 Dec: four soundtrack
 options and four takes of every sound, picked in Settings; see `docs/sound_board.html`.)
 
+## Match logs from friends (#399)
+
+The owner's verdict on the design review (18 Dec): "Collect play logs from every friend who installs (ask first);
+replace bot balance with these": "Yes". The play log (`scripts/play_log.gd`, #68) already records everything a person
+does; `scripts/log_share.gd` (`LogShare`) sends each match's part of it to a channel of the owner's Discord.
+
+- **Ask first.** The first launch of a build that can send asks once, over the front menu (Menus' "share" screen): "Send
+  match logs to the developers to help balance the game? They hold your inputs and what happened in matches, never your
+  name or files." YES / NO, saved (`Settings` "share_logs", "share_asked", section `privacy`); Esc / B leaves it
+  unanswered and it asks again next launch. Off until answered. Settings' last row, "Share match logs", changes it;
+  DEFAULTS leaves the answer alone (`Settings.KEEP`). Turning it off deletes whatever waits to be sent.
+- **What goes.** After each match with a person in it (the play log logs only those: never bot-only matches, never a
+  recorded one) and, on quit, the match still open: that match's lines (the session line first, so each file stands
+  alone, its command-line args with any path made `<path>`), every line through `LogShare.scrub` (home folder paths
+  `<home>`, the user's and the PC's names `<name>`, emails `<email>`, IP addresses `<ip>`: `tools/privacy_check.py`'s
+  rules), gzipped, as `<date>_<time>_<install>_m<n>.jsonl.gz` with one message line, for example
+  `Frostbreak build 412 3f2a... 2026-12-18 ... | install 9c41e07a | match 3 | 3:12` (`practice (Shooting) 1` for
+  practice; `| part 1 of 2` when split). The install id is 16 random hex digits made on the first run
+  (`user://install_id.txt`), not the PC's name. A file stays under 8 MB (`PART_MAX`; Discord takes 10 MB from a
+  webhook): a bigger match is split by lines, a part still too big is skipped and the next part's message says so. A
+  match is about 3 KB a second of log, a few hundred KB gzipped.
+- **How.** The file is made off the main thread (`WorkerThreadPool`) into `user://log_outbox/` (the `.jsonl.gz` and a
+  `.json` with its message); one `HTTPRequest` on its own thread posts the oldest (multipart: `payload_json` with no
+  mentions allowed, and the file). Sent ones are deleted; a failure leaves the queue for the next launch (no retries in
+  a loop). The outbox keeps at most 50 MB, the oldest dropped. On quit the match is queued at once and sent next launch.
+- **The address is a secret.** The repo is public, so the Discord webhook's URL is never in it. The release workflow
+  (`.github/workflows/release.yml`, the build job, on master only) writes the GitHub Actions secret
+  `FROSTBREAK_LOG_WEBHOOK` into `log_hook.txt` at the repo root (git ignores it; both export presets pack it, as
+  `build_stamp.txt`). Without it (dev runs, `play.bat`, forks, pull requests, a build made here) the game never asks
+  and never sends. Nothing prints or logs the URL ("the log upload" in messages). Anyone with a build could dig it out
+  of the game's files and post to the channel: if that happens, delete the webhook in Discord, make a new one and set
+  the secret again (the next release carries it; older builds' uploads then fail quietly and keep their queue).
+- **Never in tests and tool runs** (anything after `--`): `LogShare.plain_launch`. Checks: sim_tests `_log_share`,
+  flow_check's `share:` steps.
+- **Reading them.** A webhook can't read the channel back, so there is no fetch tool: in Discord, open the channel and
+  download the attachments (each message's file: click it, or right-click and Save), into a folder of your own outside
+  the repo (they are other people's play). Then `python tools/session_report.py <folder>` reads every `.jsonl.gz` in it,
+  oldest first (or name files one by one). The file name's install id groups one friend's matches.
+
 ## Releases and updates
 
 The owner (ticket #9): "create a simple update function so that the game downloads the latest version when out of date
