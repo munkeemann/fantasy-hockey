@@ -695,8 +695,8 @@ func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float, ba
 		var a := Vector3(it.aim.x, 0.0, it.aim.z)
 		if a.length() > 0.1:
 			return a.normalized()
-	if it.face != Vector3.ZERO and (up or vel.length() < FACE_STILL):
-		return it.face.normalized()       # #343: a bot waiting for it, open to the puck and the net (#360: or ready for one, nearly still)
+	if it.face != Vector3.ZERO and (up or not it.shoot and vel.length() < FACE_STILL):
+		return it.face.normalized()       # #343: a bot waiting for it, open to the puck and the net (#360: or ready for one, nearly still, the stick not back yet)
 	if (charge >= 0.0 or up) and it.target != Vector3.ZERO:
 		var b := it.target - pos
 		b.y = 0.0
