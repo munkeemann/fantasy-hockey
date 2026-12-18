@@ -70,7 +70,7 @@ def run(opts):
     out = os.path.join(ROOT, opts.get("dir", "build/balance_suite/" + ("quick" if quick else "full")))
     os.makedirs(out, exist_ok=True)
     fresh(out, opts, scale)
-    extra = ["--%s=%s" % (k, opts[k]) for k in ("classes", "ability", "sets") if k in opts]
+    extra = ["--%s=%s" % (k, opts[k]) for k in ("classes", "ability", "sets", "drills") if k in opts]
     seed = opts.get("seed", "1")
     parts = opts["parts"].split(",") if "parts" in opts else list(CHUNKS)
     todo = []
@@ -137,7 +137,7 @@ def fresh(out, opts, scale):
         with open(f, "rb") as fh:
             h.update(fh.read().replace(b"\r\n", b"\n"))
     mark = {"code": h.hexdigest(), "scale": scale, "seed": opts.get("seed", "1"), "classes": opts.get("classes", ""),
-            "ability": opts.get("ability", ""), "sets": opts.get("sets", "")}
+            "ability": opts.get("ability", ""), "sets": opts.get("sets", ""), "drills": opts.get("drills", "")}
     path = os.path.join(out, "run.json")
     try:
         with open(path, encoding="utf-8") as fh:

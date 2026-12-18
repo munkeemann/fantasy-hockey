@@ -2327,6 +2327,51 @@ ring, the tip's flash). Bots: "Bots: the Monk (#302)"; before it they flurried a
 puck in reach now and then, burst only with nobody ahead within 5 m, and stood at the point. Online version 27. The class page:
 `docs/classes/monk.md`.
 
+### Shooting abilities against the goalie (#400)
+
+After the #377 shooting test, the owner chose "Fix all three":
+
+- **The Cleric's guided shot from a bot.** The owner: "I'm guessing the cleric bot isn't trying to take advantage of the
+  curve ... let's have the cleric bot aim further from the net". `Match._release_intent` sent a bot's guided shot at the
+  net's middle whatever it aimed at, so it hardly curved. Now it leaves along its aim, as a person's does. Armed in its
+  7-20 m band, the bot aims `Bot.guided_spot`: `GUIDE_WIDE` 2.5 m outside the post, on the side `_shot_spot` picks, at a
+  low corner's height. The magic bends it into that low corner. #377's guided drill had found 0-3 m outside all about
+  20%, and 2-3 m low the best at 22-23%.
+- **The goalie and the Sorcerer's mirrors.** The owner: "the goalie has 3 spots to guard instead of 1, at least for a
+  moment until he recognizes the true skater". While her mirrors are up, the goalie guards one of the three
+  (`Mirrors.goalie_spot`: `chase_spot` with the goalie's own id, so the real one 40% of the time). It does so until
+  `GOALIE_SEES` 1 s after the cast. Guarding a mirror, it plays that mirror's fake puck (`Goalie.seen_puck`, in `step`
+  and `cut_angle`). A shot she takes then gets `GOALIE_LATE` 0.15 s on `Puck.read_late`, and the goalie's `set_t` goes
+  to 0 (`Match._let_go`). Everything follows from the mirrors' online fields and the cast's seed: nothing new is sent.
+- **The Barbarian's blast and a defender in front.** The owner: "the defender is screening the goalies vision until he
+  explodes". A blast shot with one of the goalie's own skaters within `SCREEN_W` of its line to the goalie, at any
+  distance out (`Goalie.blast_screen`), gets `BLAST_LATE` 0.25 s on `read_late` and `BLAST_ERR` 0.15 m on `read_err`.
+  These are the Rogue's smoke's tools. Before, only #196's screen applied: 0.05 s, within 6 m.
+- **A blast that bounced off** (the owner, playing: "barbarian's charged shot isn't blowing people up, it just bounces
+  off"). `_kneel_blocks` (a skater down on a knee) and `_body_hits` (one going down, stumbling or down) stopped a blast
+  shot as any shot and never asked `_blast_meets`. Only `_pickups` and `_blast_high` did. Bots kneel as a shooter winds
+  up, so in matches most blasts met a kneeling defender. Both now blast him first.
+- **Why blasts from the wing and the point scored 0%** in #377's through-a-defender drill. They were not blasts that
+  failed: the defender burst every time. A set goalie stops a plain shot from those spots too. From the point, 20 m
+  out, it has time. From the glove-side wing, `Bot._shot_spot` measures the open side from the skater's middle, not the
+  puck, and the near-even pick always falls on the far corner, which the goalie covers standing.
+
+  Measured from the blade instead, the wing scored 52%. But bots' plain shots on the move fell from 47-50% to 28-34% in
+  the same drills, so the change was left out (Claude's call). Picking the open side is a question for a ticket of its own.
+
+Measured with the balance suite's shooting drills (`--drills=`, #400), the same reps before and after:
+
+| | Before | After |
+|---|---|---|
+| Cleric, the guided drill, a bot's aim (six spots, 480 shots) | 15.8% | 33.3% |
+| ... at a set goalie / a moving one | 9.2% / 22.5% | 42.5% / 24.2% |
+| ... her plain shot, for comparison | 14.2% | 14.2% |
+| Cleric, the bots' drill, armed: set goalie / on the move | 4.7% / 35.1% | 39.4% / 45.2% |
+| Sorcerer, the holes drill, mirrors up (4,500 shots; plain 9.7%) | 10.0% | 17.4% |
+| Sorcerer, the bots' drill, mirrors up (plain 47.0%) | 24.9% | 61.4% |
+| Barbarian, blast through a kneeling defender, from the slot (50) | 0% (blocked every time) | 84% (burst every time) |
+| Barbarian, blast through a standing defender: slot / glove wing / point | 86 / 0 / 0% | 84 / 0 / 0% |
+
 ## Concentration (#301)
 
 The owner: "I also like concentration for "channeled" actives. If a ranger charges her shot, or a mage freezes a puck,

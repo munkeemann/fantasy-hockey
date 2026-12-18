@@ -130,6 +130,8 @@ func _init() -> void:
 	_tour_330()
 	_shots_364()
 	_shots_365()
+	_shot_fixes_400()
+	_blast_kneel_400()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -12361,3 +12363,152 @@ func _shots_365() -> void:
 	var snap := _typed_shot(9)
 	var want := lerpf(22.0, 38.0, Match.SNAP_POWER) + 4.47
 	ok(absf(float(snap["speed"]) - want) < want * 0.01, "#365: in a match a snap leaves at %.1f m/s (want %.1f)" % [float(snap["speed"]), want])
+
+## #400, after the #377 shooting test. The owner: "let's have the cleric bot aim further from the net"; "for sorcerer, her
+## Y should give her an advantage too since the goalie has 3 spots to guard instead of 1, at least for a moment until he
+## recognizes the true skater"; "Barbarian should have a bonus on his blast too, with a skater in front. because the
+## defender is screening the goalies vision until he explodes."
+func _shot_fixes_400() -> void:
+	# The Cleric bot: armed, she aims wide of the post, low, and the shot leaves that way (not at the net's middle),
+	# guided to the low corner on that side, and on target with the curve.
+	var mc := _cleric_match()
+	var c := mc.skaters[2]
+	var goal := Rink.target_goal(0)
+	c.pos = Vector3(1.0, 0.0, goal.z - 13.0)
+	mc.give_puck(c)
+	c.had_t = 1.0
+	c.guide_armed = true
+	c.ability_cd = Match.SHIELD_COOLDOWN
+	var tg := _bot_shoots(mc, 2)
+	var wide := absf(tg.target.x - goal.x) - Rink.NET_W * 0.5
+	var from := mc.blade_spot(c)
+	var its := _intents(mc)
+	its[2] = tg
+	mc.step(its)
+	var corner := Vector3.INF
+	for e in mc.events:
+		if e.kind == "guided":
+			corner = e.corner
+	var way := Vector3(tg.target.x - from.x, 0.0, tg.target.z - from.z).normalized()
+	var mid := Vector3(goal.x - from.x, 0.0, goal.z - from.z).normalized()
+	var vel := Vector3(mc.puck.vel.x, 0.0, mc.puck.vel.z).normalized()
+	ok(tg.shoot and absf(wide - Bot.GUIDE_WIDE) < 0.5 and tg.target.y < 0.5   # (a bot's hands: BotMind)
+			and corner != Vector3.INF and signf(corner.x - goal.x) == signf(tg.target.x - goal.x)
+			and corner.y < Rink.NET_H * 0.5 and vel.angle_to(way) < 0.05 and vel.angle_to(mid) > 0.1
+			and Puck.would_score(mc.puck.pos, mc.puck.vel, 3.0, 1.0, corner) == 1,
+			"#400: a Cleric bot's armed shot is aimed %.2f m outside the post, low, leaves that way (%.3f rad off it, %.3f off the middle) and curves into the low corner"
+			% [wide, vel.angle_to(way), vel.angle_to(mid)])
+	# The Sorcerer: the goalie guards one of the three, the real one about REAL_PICK of the time, until GOALIE_SEES.
+	var mm := _mir_match()
+	var p := mm.skaters[0]
+	var g := mm.goalie(1)
+	_mir_run(mm, 2)
+	var real := 0
+	for k in 1000:
+		p.mirror_seed = k
+		if Mirrors.goalie_spot(p, g) == p.mirror_spot:
+			real += 1
+	var t0 := p.mirror_t
+	p.mirror_t = Mirrors.GOALIE_SEES + 0.01
+	var sees := not Mirrors.fooled(p, g)
+	p.mirror_t = t0
+	ok(real > 330 and real < 470 and sees,
+			"#400: with her mirrors up the goalie guards the real Sorcerer %d times in 1000 (about %.0f%%), and knows her after %.1f s"
+			% [real, Mirrors.REAL_PICK * 100.0, Mirrors.GOALIE_SEES])
+	# Fooled, it plays the mirror's fake puck: it slides toward that one, and her shot it reads GOALIE_LATE late, not set.
+	var moved := {}
+	var late := {}
+	for want_fooled in [true, false]:
+		var m2 := _mir_match()
+		var p2 := m2.skaters[0]
+		var g2 := m2.goalie(1)
+		p2.pos = Vector3(0.0, 0.0, goal.z - 9.0)
+		m2.give_puck(p2)
+		m2.puck.pos = m2.blade_spot(p2)
+		g2.pos = goal + Vector3(0.0, 0.0, -0.8)
+		var seed_k := 0
+		var picked := false
+		_mir_run(m2, 1)     # (the real one in the middle)
+		for k in 200:
+			p2.mirror_seed = k
+			var spot := Mirrors.goalie_spot(p2, g2)
+			if (spot != p2.mirror_spot) == want_fooled and (not want_fooled or spot == 1):
+				seed_k = k
+				picked = true
+				break
+		p2.mirror_seed = seed_k
+		var x0 := g2.pos.x
+		_mir_run(m2, 25, Vector3.ZERO, func(m3: Match, k: int, its3: Array) -> void:
+			(its3[0] as Intent).ability = false)
+		var seen_off := Goalie.seen_puck(m2, g2).distance_to(m2.puck.pos)
+		moved[want_fooled] = [picked, g2.pos.x - x0, seen_off]
+		m2.release(p2, goal + Vector3(0.0, 0.5, 0.0), 25.0, true)
+		late[want_fooled] = [m2.puck.read_late, g2.set_t]
+	var mirror_x := signf(Mirrors.spot_pos(mm.skaters[0], 1).x - mm.skaters[0].pos.x)
+	ok(moved[true][0] and moved[false][0] and float(moved[true][2]) > Mirrors.GAP * 0.9 and float(moved[false][2]) < 0.01
+			and float(moved[true][1]) * mirror_x > float(moved[false][1]) * mirror_x + 0.1,
+			"#400: a goalie fooled by a mirror plays its fake puck (%.2f m off the real one) and slides toward it (%.2f m against %.2f)"
+			% [float(moved[true][2]), float(moved[true][1]), float(moved[false][1])])
+	ok(float(late[true][0]) >= Mirrors.GOALIE_LATE - 0.001 and float(late[true][1]) == 0.0 and float(late[false][0]) < 0.001,
+			"#400: her shot while it watches a mirror is read %.2f s late (and not as set); while it watches her, on time (%.2f)"
+			% [float(late[true][0]), float(late[false][0])])
+	# The Barbarian: a defender far out in the blast's line hides it until the blast (the plain screen reaches 6 m).
+	var rb := _blast_run(5, true, 1, true)
+	var mb: Match = rb.m
+	var rp := _blast_run(5, false, 1, true)
+	var far := mb.skaters[5].pos.distance_to(mb.goalie(1).pos)
+	ok(float(mb.puck.read_late) >= Goalie.BLAST_LATE - 0.001 and float((rp.m as Match).puck.read_late) < 0.001
+			and far > Goalie.SCREEN_NEAR,
+			"#400: a blast shot through a defender %.1f m out is read %.2f s late (the screen until he explodes); a plain one %.2f"
+			% [far, float(mb.puck.read_late), float((rp.m as Match).puck.read_late)])
+	var ms := _empty_match()
+	var bs := ms.skaters[0]
+	bs.pos = Vector3(0.0, 0.0, 12.0)
+	ms.give_puck(bs)
+	bs.blast = true
+	ms.goalie(1).pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.6)
+	ms.release(bs, Vector3(0.0, 0.0, Rink.GOAL_Z), 30.0, true)
+	ok(ms.puck.blast >= 0 and not Goalie.blast_screen(ms, ms.goalie(1), ms.puck) and float(ms.puck.read_late) < 0.001,
+			"#400: a blast shot with nobody in its line is read on time")
+
+## #400, the owner: "looks like barbarian's charged shot isn't blowing people up, it just bounces off". His play log: both
+## blast shots met a defender going down on a knee to block (bots kneel as a shooter winds up), and bounced off him as a
+## plain shot: a kneeling skater's block (_kneel_blocks) and a body that can't take the puck (_body_hits: one going down,
+## stumbling, down) never asked the blast. A light defender 6 m out, kneeling (all the way down, or still going down) or
+## down on the ice, a blast shot along the ice and one lifted into him: it bursts him (floors a heavy) and flies on.
+func _blast_kneel_400() -> void:
+	for c in [[5, "kneeling", 1.0, 0.1, "explode"], [5, "going down", 0.03, 0.1, "explode"], [5, "kneeling", 1.0, 0.0, "explode"],
+			[3, "kneeling", 1.0, 0.1, "down"], [5, "down on the ice", -1.0, 0.05, "explode"]]:
+		var m := _empty_match()
+		var b := m.skaters[0]
+		b.pos = Vector3(0.0, 0.0, 12.0)
+		b.facing = 0.0
+		m.give_puck(b)
+		var o := m.skaters[int(c[0])]
+		o.pos = Vector3(0.0, 0.0, 18.0)
+		o.facing = PI
+		var its := _intents(m)
+		(its[0] as Intent).ability = true
+		m.step(its)
+		if float(c[2]) >= 0.0:
+			o.set_state(Skater.State.BLOCK)
+			o.state_t = float(c[2])
+		else:
+			o.set_state(Skater.State.DOWN)
+			o.hold_t = 1.0
+		m.release(b, Vector3(0.0, float(c[3]), Rink.GOAL_Z), 30.0, true)
+		var hit := {}
+		var blocked := false
+		for k in 30:
+			var its2 := _intents(m)
+			(its2[o.id] as Intent).pass_held = true
+			m.step(its2)
+			for e in m.events:
+				if e.kind == "blast_hit" and hit.is_empty():
+					hit = e
+				if e.kind == "block" and int(e.who) == o.id:
+					blocked = true
+		ok(not hit.is_empty() and int(hit.target) == o.id and String(hit.tier) == c[4] and not blocked
+				and m.puck.vel.z > 15.0,
+				"#400: a blast shot (%.1f m up) at a %s defender %s bursts through him (%s, block %s, the puck on at %.1f m/s)"
+				% [float(c[3]), "light" if int(c[0]) == 5 else "heavy", c[1], String(hit.get("tier", "no blast")), str(blocked), m.puck.vel.z])
