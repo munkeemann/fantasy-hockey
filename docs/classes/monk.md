@@ -35,7 +35,7 @@ Both from the concept (`docs/concept/monk.jpg`, look 1), made and rigged by Mesh
 
 ## The stick
 
-Each carries the concept's staff-stick (Meshy), fitted by `tools/skaters/prep_monk_stick.py` (Meshy made them lying at
+Each carries the concept's staff-stick (Meshy), fitted by `tools/skaters/prep_stick.py` (Meshy made them lying at
 a slant: stood up about 55 degrees, the heel found, the blade bent onto the ice): the Realm's a pale wooden staff
 bound in cloth, the Greenskins' a bamboo staff with a bent bamboo blade.
 

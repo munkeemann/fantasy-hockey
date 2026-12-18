@@ -118,11 +118,11 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `ranger_bow_greenskins.jpg`, "the bow string beneath the stick rather than above it"): the stick is the bow, its
   lower limb running into the blade, the string on the side away from the blade. Meshy made them
   (`assets/sticks/elf_bow_stick_meshy.glb`, `orc_bow_stick_meshy.glb`, textures cut to 1024 px JPEG by
-  `python tools/skaters/shrink_glb_texture.py`); `tools/skaters/prep_bow_stick.py` (background Blender) stands each
-  up, deletes the string and knots Meshy baked in, strings a plain `fb_bow_string` between the upper limb's tie and the
-  lower tie and writes `elf_bow_stick.glb` / `orc_bow_stick.glb`, the files `STICK_MODELS` names. Its `MODELS` table
-  holds the landmarks measured off each model (top hand, heel, bend, bow grip, the two ties); its `--preview <dir>`
-  renders each. A modelled stick may name its own landmarks as glTF extras (`fb_hand_z`, `fb_guard_w`, `fb_bend_z`,
+  `python tools/skaters/shrink_glb_texture.py`); `tools/skaters/prep_stick.py` (#406, background Blender; rows
+  `orc_bow`, `elf_bow`) stands each up, deletes the string and knots Meshy baked in, strings a plain `fb_bow_string` between the upper limb's tie and the
+  lower tie and writes `elf_bow_stick.glb` / `orc_bow_stick.glb`, the files `STICK_MODELS` names. Its `STICKS` rows
+  hold the landmarks measured off each model (top hand, heel, bend, and in `string` the bow grip and the two ties); its
+  `--preview <dir>` renders each. A modelled stick may name its own landmarks as glTF extras (`fb_hand_z`, `fb_guard_w`, `fb_bend_z`,
   `fb_shaft_x/y`; `fb_grip_z` the bow hand, the arrow resting just above it; `fb_fit_ice` sizes the whole model to
   touch the ice instead of lengthening a sword's middle) instead of having them measured as a sword's; materials named
   `fb_*` keep their names (`fb_team` is tinted). The old built bow-stick (`make_bow_stick.py`, a horn bow lashed to a
@@ -144,7 +144,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `docs/concept/paladin_knight_realm.jpg`; `assets/characters/paladin_knight_anims.glb`, `LOOKS` 1.98 m);
   `greenskins_paladin` the D&D game's orc berserker (`mon_orc_berserker`, 2.2 m). Each carries a Meshy hammer-stick
   (`assets/sticks/realm_paladin_stick_meshy.glb`, `greenskins_paladin_stick_meshy.glb`, the owner's picks in
-  `docs/concept/paladin_stick_*.jpg`), stood up by `tools/skaters/prep_paladin_stick.py` (background Blender) into
+  `docs/concept/paladin_stick_*.jpg`), stood up by `tools/skaters/prep_stick.py` (background Blender) into
   the files `STICK_MODELS` names. `team_shade.py` bands take an optional 6th number (a saturation cap) and 7th (a
   weight) for the knight's plate. The `smite` clip (`skate_poses`, 0.85 s; its strike at 0.40 s must match
   `Match.SMITE_WINDUP` / `SMITE_TIME`) is an overhead hammer slam (#143, the owner: "Can you do a better
@@ -167,7 +167,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `docs/concept/sorcerer_gnome_realm.jpg`; `assets/characters/gnome_sorceress_anims.glb`, as the Paladin's knight,
   `LOOKS` 1.3 m); `greenskins_sorcerer` the D&D game's female goblin (`body_goblin_f`, 1.3 m). Each carries a Meshy
   staff-stick with an ice blade (`assets/sticks/realm_sorcerer_stick_meshy.glb`, `greenskins_sorcerer_stick_meshy.glb`,
-  the owner's picks in `docs/concept/sorcerer_stick_*.jpg`), stood up by `tools/skaters/prep_sorcerer_stick.py`
+  the owner's picks in `docs/concept/sorcerer_stick_*.jpg`), stood up by `tools/skaters/prep_stick.py`
   (background Blender; `--preview` renders it) into the files `STICK_MODELS` names. The `cast` clip (`skate_poses`,
   0.7 s, `Match.CAST_TIME`) raises the staff in both hands and sweeps it down to the ice ahead as she freezes the
   puck (#159). The effects are separate view pieces: `scripts/view/frozen_puck_view.gd` (#257, the owner's look 2 of
@@ -194,7 +194,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   (`CLOAK_CLOTH`, `build_skater.py --cloak-cloth earth`) and without its quiver (`NO_QUIVER`, `--no-quiver`). Each
   carries a Meshy staff-stick (`assets/sticks/realm_druid_stick_meshy.glb`: birch and vine, the antler's main tine
   flat on the ice as the blade; `greenskins_druid_stick_meshy.glb`: swamp wood, moss and mushrooms; the owner's picks
-  in `docs/concept/druid_stick_*.jpg`), stood up by `tools/skaters/prep_druid_stick.py` (background Blender;
+  in `docs/concept/druid_stick_*.jpg`), stood up by `tools/skaters/prep_stick.py` (background Blender;
   `--preview` renders it) into the files `STICK_MODELS` names. The `roots` clip (`skate_poses`, 0.5 s: the stick
   pointed the way he aims, stamped at 0.10 s, held, back) goes with `Match.ROOTS_HIT` / `ROOTS_TIME`. The effects are
   the owner's look 2 (`docs/concept/druid_roots.jpg`), separate view pieces: `scripts/view/roots_line_fx.gd` (#156: the
@@ -224,7 +224,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   is `docs/concept/rogue.jpg`; `team_shade.py` colours the halfling's cloak and the goblin's tunic. Each carries a
   Meshy stick (`assets/sticks/realm_rogue_stick_meshy.glb`: a knife's blade as the hockey blade;
   `greenskins_rogue_stick_meshy.glb`: a crooked branch with a hook lying on the ice), stood up by
-  `tools/skaters/prep_rogue_stick.py` (background Blender; `--preview` renders it) into the files `STICK_MODELS`
+  `tools/skaters/prep_stick.py` (background Blender; `--preview` renders it) into the files `STICK_MODELS`
   names. The `throw` clip (`skate_poses`, 0.6 s: the bottom hand to the pouch, wound back over the shoulder, let go
   at 0.30 s in front, back to the shaft) goes with `Match.SMOKE_THROW` / `SMOKE_TIME`. The effects are a view piece,
   `scripts/view/rogue_fx.gd` (the bomb's lob, the cloud, the dagger glint on his way round the net); the puck
@@ -242,8 +242,8 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `greenskins_cleric_anims.glb`, a goblin temple monk in orange robes, 1.3 m), rigged by Meshy like the Paladin's
   knight; `team_shade.py` shades each robe. Their Meshy sticks (`assets/sticks/realm_cleric_stick_meshy.glb`, white with
   a hanging censer; `greenskins_cleric_stick_meshy.glb`, wrapped in prayer cloth) are stood up by
-  `tools/skaters/prep_cleric_stick.py` (background Blender; `--preview` renders it; its `flip` keeps a blade Meshy
-  already made toward +X) into the files `STICK_MODELS` names. The `bless` clip (`skate_poses`, 0.6 s,
+  `tools/skaters/prep_stick.py` (background Blender; `--preview` renders it; their rows have no `flip`: Meshy
+  already made the blade toward +X) into the files `STICK_MODELS` names. The `bless` clip (`skate_poses`, 0.6 s,
   `Match.BLESS_TIME`) raises the stick high toward the teammate and back. The effects are view pieces:
   `scripts/view/shield_fx.gd` (the gold bubble on a shielded skater), `cleric_fx.gd` (her faint 4 m silence ring and
   the blessing's beam) and `guided_trail.gd` (the golden ribbon behind a guided puck, a PuckView child); the armed
@@ -257,7 +257,8 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   the net"): `realm_monk` (1.85 m) and `greenskins_monk` (2.0 m) are Meshy's rigged models of the concept
   (`docs/concept/monk.jpg`, look 1; `assets/characters/*_monk_anims.glb`, textures cut to 1024 px), team colour on
   the Realm's sash and tabard and the orc's robe (`team_shade.py`). Their staff-sticks (`assets/sticks/*_monk_stick_meshy.glb`)
-  are stood up by `tools/skaters/prep_monk_stick.py` (background Blender, `--preview`; Meshy made them at a slant).
+  are stood up by `tools/skaters/prep_stick.py` (background Blender, `--preview`; Meshy made them at a slant, so their
+  rows use `line="shaft"`).
   The `flurry` clip (`skate_poses`, 0.6 s, one hand on the stick: the blade where `Match.flurry_at` puts the sim's)
   is baked at 60 fps (a `CLIPS` entry's fourth item; the others 30) so its 20-a-second jabs show; `skater_check`
   measures the drawn blade against the sim's (`FLURRY` line). The effects: `scripts/view/monk_fx.gd` (the blade's
@@ -273,10 +274,10 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   hand on the hilt's grip, the hockey blade bent to lie flat at that body's lie and sized to touch the ice where the
   built stick's heel does (its `STICKMODEL` line says how). The model must stand on its blade, Z up, with the blade
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. Both Barbarians carry
-  the war-cleaver (`war_cleaver_meshy.glb`; the orc warlord since #325, Sean: "Barbarian on greenskins should have barbarian weapon"), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
-  the Paladins their hammer-sticks (#123, `prep_paladin_stick.py`), the Sorcerers their staff-sticks (#126,
-  `prep_sorcerer_stick.py`), the Druids theirs (#141, `prep_druid_stick.py`), the Clerics theirs (#175, `prep_cleric_stick.py`), the Rogues theirs (#174, `prep_rogue_stick.py`), the Monks theirs (#173,
-  `prep_monk_stick.py`);
+  the war-cleaver (`war_cleaver_meshy.glb`; the orc warlord since #325, Sean: "Barbarian on greenskins should have barbarian weapon"), the Rangers their bow-sticks (#122),
+  the Paladins their hammer-sticks (#123), the Sorcerers their staff-sticks (#126), the Druids theirs (#141), the Clerics
+  theirs (#175), the Rogues theirs (#174), the Monks theirs (#173), each a row in `tools/skaters/prep_stick.py` (#406;
+  one script for every Meshy stick: a new one is one row, see `docs/skaters/README.md`, "Modelled sticks");
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>

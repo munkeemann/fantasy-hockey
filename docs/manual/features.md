@@ -77,8 +77,9 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
   accuracy and lower the accuracy of each difficulty by 5%. Make steps expert (current accuracy), hard, normal, and
   easy."): Settings' Bot difficulty row (after Ice) and the join screen's BOTS plank beside ARENA cycle Expert (the
-  bots of before, the default: Claude's pick, nothing changes for anyone who ignores it), Hard, Normal, Easy; saved like
-  the arena. Accuracy is the share of the bots' shots on target (the shot event's `on_target`): below Expert every bot
+  bots of before), Hard, Normal, Easy; Normal on a fresh install (#392, the owner's onboarding defaults; Expert until
+  then, and a saved choice is kept); saved like the arena (tool runs keep no file, so they play Normal too unless they
+  set `--difficulty=` or `Match.difficulty`). Accuracy is the share of the bots' shots on target (the shot event's `on_target`): below Expert every bot
   shot's target is moved off the spot it picked by a random angle seen from the puck (`Bot.AIM_ERROR`, radians,
   `Bot.aim_error`, through the match's RNG; `Match.difficulty` 1-4), tuned so each level is about 5 points under the
   one above. Goalies, passes and practice (its drills and dummies) are untouched. Online the host's (LOBBY and START
@@ -295,7 +296,7 @@ practice columns show the ability's row only for a skater that has one. Settings
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
 default; the Directional passing setting, #52, went with #86); Easy passing (#212, the owner: "make a developer
 toggle for "Easy passing" where it aims a the teammate nearest your LS input, adjusting for their trajectory"), Off /
-On, Off: on, a person's A pass goes to the teammate (no goalie) whose blade is nearest the left stick's way (straight
+On, On on a fresh install since #392 (the owner's onboarding defaults: "Easy passing on"; Off before, a saved Off is kept): on, a person's A pass goes to the teammate (no goalie) whose blade is nearest the left stick's way (straight
 ahead with it centred) within 60 degrees, led to where they'll be (their velocity, the pass's speed, the ice's drag:
 `Match.easy_aim`, `puck_run`), else the plain pass; each person's own (`Intent.easy_pass` from their PC's Settings,
 online version 31: INTENT's flag 32); the pass event's `easy` says who and why (play log, dev console; the dev
@@ -360,7 +361,13 @@ step. The mouse plays the keyboard's person: a click on a skater or its plank ta
 plank step the class. On the screen: the devices and who has each (top plank), a tag with the step over each person's
 head, a plank at every skater's feet, and a panel for each person here with their class's SPD / SHOT / HIT bars
 (`UiText.bars`: `Skater.ROLES`' sprint, shot and weight between the lowest and the highest of the classes shown) and the
-buttons for what they're choosing. The models are read on `ResourceLoader`'s threads and the uniforms' mipmaps made
+buttons for what they're choosing. Beginner-friendly classes (#392, the owner: "don't limit to 2 classes. Have two
+classes that are beginner friendly."): `UiText.BEGINNER`, the Paladin and the Cleric (Claude's picks: no aim or timing;
+the smite hits all round him and his holy light shrugs off every hit, her shield finds a teammate by itself and her
+armed shot curves into the corner), carry a gold "BEGINNER FRIENDLY" tag (`UiTheme.tag`) after the class name on their
+panel ("BEGINNER" past two people), on practice's class cards and under the name on their compendium page; every class
+stays open. Pictures `docs/ui/lobby_beginner_1280x720.jpg`, `docs/ui/compendium_paladin_beginner_1280x720.jpg`;
+`docs/DESIGN.md`, "Onboarding defaults". The models are read on `ResourceLoader`'s threads and the uniforms' mipmaps made
 by a worker task (never load or touch a texture in one: leaving the screen would hang), at most one is put together a
 frame, and they are kept while the screen is up (`JoinStage.now` loads at once, for tools). Online version 41:
 LOBBY's people carry `spot`, PRESS takes `spot<team><place>`, `class_prev` / `class_next`.
@@ -498,6 +505,10 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   older logs each directional pass that went the crosshair's way with the stick pushed, and why), inputs (A's passes
   and blocks; calls for a pass in older logs), goals with the possession
   before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
+  The loss-of-control budget (#393, `Match.control`): seconds each skater spends headless, exploded, down, getting up,
+  pinned, rooted or stunned (silenced apart), on the end line's `control`; session_report prints it per person ("Out of
+  control", from the snapshots in older logs), selfplay a `CONTROL` table by class (`--mixed` plays all eight classes in
+  turn). `docs/DESIGN.md`, "Loss-of-control budget".
 - `scripts/dev/`: development only, left out of the builds (`export_presets.cfg`; `build_win.dev_stop` stops a build that has
   any): the developer chat (#337), F1 in the game. The owner's notes land in `.devnotes/` of the main checkout;
   `/process-notes` (or "process new notes") handles them as `docs/DEVNOTES.md` says: `tools/devnotes.py`, a commit a

@@ -40,6 +40,7 @@ func _init() -> void:
 	_body_cap()
 	_body_explode()
 	_pins()
+	_control_budget()
 	_open_net()
 	_save_moves()
 	_goalie_196()
@@ -2045,6 +2046,36 @@ func _board_hit(hr: String, tr: String, run: float, angle: float, puck: bool, ga
 ## carrier's puck squirts away along the boards, the way the hit went; the checker is free; the pinned one is held
 ## against the boards and can't play the puck. Away from the boards, or along them, no pin. A Barbarian bot expects a
 ## long pin from a Dangler carrier along the boards.
+## #393: the loss-of-control budget adds up: a knockdown counts DOWN_TIME down then GETUP_TIME getting up, a head off
+## HEAD_TIME headless and as long a man down for its team; nobody else counts anything.
+func _control_budget() -> void:
+	var m := _empty_match()
+	var it := _intents(m)
+	var t := m.skaters[3]
+	t.set_state(Skater.State.DOWN)
+	t.hold_t = Match.DOWN_TIME
+	var h := m.skaters[0]
+	m._take_out(h, Skater.State.HEADLESS, 4)
+	for k in int((Match.HEAD_TIME + 0.5) * 60.0):
+		m.step(it)
+	var tick := 1.0 / 60.0
+	var c: Dictionary = m.control
+	ok(absf(c[3]["down"] - Match.DOWN_TIME) <= 2.0 * tick and absf(c[3]["getup"] - Match.GETUP_TIME) <= 2.0 * tick
+			and t.state == Skater.State.SKATE, "a knockdown counts %.3f s down (DOWN_TIME %.2f), %.3f s getting up (GETUP_TIME %.2f)"
+			% [c[3]["down"], Match.DOWN_TIME, c[3]["getup"], Match.GETUP_TIME])
+	ok(absf(c[0]["headless"] - Match.HEAD_TIME) <= 2.0 * tick and absf(m.control_short[0] - Match.HEAD_TIME) <= 2.0 * tick
+			and m.control_short[1] == 0.0 and absf(m.control_out - Match.HEAD_TIME) <= 2.0 * tick,
+			"a head off counts %.3f s headless (HEAD_TIME %.1f) and %.3f s a man down for its team (the other %.3f)"
+			% [c[0]["headless"], Match.HEAD_TIME, m.control_short[0], m.control_short[1]])
+	var others := 0.0
+	for id in c:
+		for k in c[id]:
+			if not ((id == 3 and k in ["down", "getup"]) or (id == 0 and k == "headless")):
+				others += float(c[id][k])
+	ok(others == 0.0 and absf(m.control_play - (Match.HEAD_TIME + 0.5)) <= 2.0 * tick and m.control_lines()["by"].size() == 6,
+			"nothing else counted (%.3f s), %.2f s of play, six skaters on the end line" % [others, m.control_play])
+
+
 func _pins() -> void:
 	var run := Match.HIT_MEDIAN - Match.CHECK_LUNGE
 	for case in [["heavy", "light", 1.8, 2.2], ["medium", "medium", 0.85, 1.15], ["light", "heavy", 0.3, 0.6]]:
@@ -9572,8 +9603,8 @@ func _easy_run(easy: bool, ls: Vector2, mates: Array, hold := 12) -> Dictionary:
 
 
 func _easy_pass() -> void:
-	ok(not bool(Settings.SPEC["easy_pass"]["def"]) and Settings.DEVELOPER.any(func(r): return r[0] == "easy_pass"),
-			"#212: Easy passing is a Developer row, Off by default")
+	ok(bool(Settings.SPEC["easy_pass"]["def"]) and Settings.DEVELOPER.any(func(r): return r[0] == "easy_pass"),
+			"#212: Easy passing is a Developer row, On by default (#392; Off before)")
 	# A still teammate 13 m out, 30 degrees right of ahead; the stick centred. Off: straight ahead, past him. On: to him.
 	var still := [[0, Vector3(13.0 * sin(deg_to_rad(30.0)), 0.0, 13.0 * cos(deg_to_rad(30.0))), Vector3.ZERO]]
 	var off := _easy_run(false, Vector2.ZERO, still)
@@ -11063,9 +11094,12 @@ func _dg_fake() -> void:
 ## misses the net more often than the one above, the same for a seed; practice and goalies are left alone.
 func _difficulty() -> void:
 	var sp: Dictionary = Settings.SPEC["difficulty"]
-	ok(int(sp["def"]) == 1 and int(sp["lo"]) == 1 and int(sp["hi"]) == 4 and Settings.ORDER.any(func(r): return r[0] == "difficulty")
+	ok(int(sp["def"]) == 3 and int(sp["lo"]) == 1 and int(sp["hi"]) == 4 and Settings.ORDER.any(func(r): return r[0] == "difficulty")
 			and Bot.LEVEL_NAMES == ["Expert", "Hard", "Normal", "Easy"] and Settings.DIFFICULTY_KEYS.size() == 4,
-			"#271: Bot difficulty is a Settings row, 1-4 (Expert, Hard, Normal, Easy), Expert by default")
+			"#271: Bot difficulty is a Settings row, 1-4 (Expert, Hard, Normal, Easy), Normal by default (#392)")
+	ok(bool(Settings.SPEC["easy_pass"]["def"]) and UiText.BEGINNER == ["paladin", "cleric"]
+			and UiText.BEGINNER.all(func(r: String) -> bool: return r in UiText.classes()),
+			"#392: Easy passing is on by default, and the Paladin and the Cleric are the beginner-friendly classes, both open")
 	Settings.begin()
 	var names := []
 	for k in 4:
@@ -11074,7 +11108,7 @@ func _difficulty() -> void:
 	Settings.put("difficulty", 4)
 	var wraps: int = Settings.stepped("difficulty", 1)
 	Settings.begin()
-	ok(names == ["Expert", "Hard", "Normal", "Easy"] and wraps == 1 and int(Settings.val("difficulty")) == 1,
+	ok(names == ["Expert", "Hard", "Normal", "Easy"] and wraps == 1 and int(Settings.val("difficulty")) == 3,
 			"#271: the row shows %s and steps round from Easy to Expert (%d)" % [str(names), wraps])
 	ok(float(Bot.AIM_ERROR[0]) == 0.0 and float(Bot.AIM_ERROR[1]) > 0.0 and float(Bot.AIM_ERROR[1]) < float(Bot.AIM_ERROR[2])
 			and float(Bot.AIM_ERROR[2]) < float(Bot.AIM_ERROR[3]) and Match.new(OLD_LINES).difficulty == 1,

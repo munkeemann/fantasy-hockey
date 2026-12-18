@@ -160,7 +160,7 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1169 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1170 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -170,7 +170,7 @@ with a timeout (a parse error hangs instead of exiting).
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (33 of 33); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
-| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `64 passed, 0 failed` |
+| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `1170 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
 | developer chat (#337; after changes to it, `controls.gd` or the pause) | `$GODOT --headless --path . --script res://tests/dev_chat_check.gd -- --check` | `0 failed` |
@@ -261,10 +261,11 @@ In brief; every step, flag and picture is in `docs/manual/pipelines.md`.
   `LETGO`, `REACH` and `INSIDE` lines and look at pictures. `team_shade.py` makes each look's two team uniforms. The
   puck carry is held to the owner's photo (ticket 263, the gold standard).
 - **A class's look**: Meshy or D&D-game bodies, concept art first (`docs/concept/`), each class's stick from Meshy
-  stood up by its `tools/skaters/prep_<class>_stick.py`, its ability clip in `skate_poses.CLIPS`, its effects as view
+  stood up by its row in `tools/skaters/prep_stick.py`, its ability clip in `skate_poses.CLIPS`, its effects as view
   pieces (`scripts/view/*_fx.gd`), sounds free synth (`tools/synth_*.py`) through `make_sfx.py --set=`.
-- **A modelled stick**: concept art (`tools/make_image.py`, Gemini, paid), Meshy image-to-3D (paid), named in
-  `STICK_MODELS`, rebuild the look. Cut a Meshy model's 2K texture to 1024 px (`tools/skaters/shrink_glb_texture.py`)
+- **A modelled stick**: concept art (`tools/make_image.py`, Gemini, paid), Meshy image-to-3D (paid), stood up by one
+  row in `STICKS` in `tools/skaters/prep_stick.py` (#406; how: `docs/skaters/README.md`), named in `STICK_MODELS`,
+  rebuild the look. Cut a Meshy model's 2K texture to 1024 px (`tools/skaters/shrink_glb_texture.py`)
   before committing it: the repo is public.
 - **A skin**: a `LOOKS` entry, then a row in `Skins.TABLE`. **A faction**: a `UiText.FACTIONS` entry plus its looks.
 - **Pictures**: `tools/match_shot.gd -- <out> --moment=...` exports a match moment as GLB and cameras;

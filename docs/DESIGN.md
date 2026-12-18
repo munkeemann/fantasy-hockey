@@ -554,9 +554,8 @@ interested to see what the goalie's save percentage is like when the bots lose a
 difficulty where the hardest difficulty is their current accuracy and lower the accuracy of each difficulty by 5%. Make
 steps expert (current accuracy), hard, normal, and easy."
 
-- Four levels, `Settings` "difficulty" 1-4 (`Bot.LEVEL_NAMES`): Expert, Hard, Normal, Easy. Expert is the best of them
-  and the default (Claude's pick: nothing changes for anyone
-  who ignores it).
+- Four levels, `Settings` "difficulty" 1-4 (`Bot.LEVEL_NAMES`): Expert, Hard, Normal, Easy. Expert is the best of them;
+  it was the default (Claude's pick) until #392 made Normal the fresh install's (below, "Onboarding defaults").
 - Accuracy is the share of the bots' shots on target, the same measure as the goalie's save % (#55: the shot would
   cross the goal line between the posts and under the bar with everyone taken away). Below Expert, `Bot.aim_error`
   moves every shot's target (any shot a bot asks for: the plain shot, the point shot, one-timers, the armed abilities'
@@ -581,6 +580,32 @@ steps expert (current accuracy), hard, normal, and easy."
 - Checks: sim_tests' `_difficulty` (the setting, each level missing more from 14 m,
   the same seed the same misses, practice / goalies / passes alone), flow_check's Bot difficulty row and BOTS plank
   steps, net_check's `difficulty`.
+
+## Onboarding defaults (#392)
+
+From the design review (18 Dec), "Onboarding defaults: Normal bots, Easy passing on, hold one-timers, two starter
+classes". The owner: "Yes, but don't limit to 2 classes. Have two classes that are beginner friendly."
+
+- **Normal bots:** `Settings` "difficulty" defaults to 3, Normal (Expert before). Only the default moved: a settings
+  file that has a level keeps it (the file writes every key, so anyone who saved anything before keeps Expert unless
+  they change it). Tool runs keep no file, so a game-launched tool run plays Normal unless it passes `--difficulty=`;
+  the sim tools that set `Match.difficulty` themselves, and practice (always 1), are unchanged.
+- **Easy passing on:** `Settings` "easy_pass" defaults to true (still the Developer page's row; a saved Off is kept).
+- **Hold one-timers:** nothing to set: holding LT as the pass comes is the only way since #375.
+- **Beginner-friendly classes:** every class stays open; two carry a gold "BEGINNER FRIENDLY" tag (`UiText.BEGINNER`,
+  `UiTheme.tag`): on the join screen's panel after the class name ("BEGINNER" when three or four people share the
+  row), on practice's class cards beside the weight, and under the name on their compendium page (an azure ink frame).
+  Claude's picks, from `docs/classes`:
+  - **The Paladin** (heavy): the smite hits everyone round his strike point, no aim; with the puck his holy light makes
+    him shrug off every hit for 2 s, so a beginner just skates; he can't be pinned to the boards.
+  - **The Cleric** (light): her shield goes to the teammate in her crosshair or, with nobody there, the nearest one by
+    itself; her armed shot curves into the corner nearest the crosshair on its own (forgiving aim); silence works by
+    standing near.
+  - Not picked: the Barbarian's swing and the Ranger's arrow and the Druid's roots need aim, the Rogue's wrap-around
+    and the Sorcerer's mirrors and freeze range need timing or position, the Monk's tips need placement.
+- Checks: flow_check's settings defaults on a fresh `Settings` and the tag on those two classes only (join panel,
+  practice card, compendium page). Pictures `docs/ui/lobby_beginner_1280x720.jpg`,
+  `docs/ui/compendium_paladin_beginner_1280x720.jpg`.
 
 ## The net (issue #11)
 
@@ -1252,7 +1277,7 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   `why` "shoot only shoots" / "no aim" / "stick pushed" / "stick centred". `tools/session_report.py` reads both.
 - **Easy passing** (#212, the owner: "i think passing is still too difficult. can you make a developer toggle for
   "Easy passing" where it aims a the teammate nearest your LS input, adjusting for their trajectory?"): a Developer
-  row, Off / On, Off by default. Off, everything above is exactly as it was (the same line of code). On, a person's A
+  row, Off / On, On on a fresh install since #392 ("Onboarding defaults"; Off before). Off, everything above is exactly as it was (the same line of code). On, a person's A
   pass (`Match.easy_aim`, `_easy_pass`):
   - picks the teammate (never a goalie, nobody out of play, nobody within 0.5 m) whose blade lies at the smallest
     angle from the way the left stick points relative to the skater, or from straight ahead with the stick centred,
@@ -2343,6 +2368,64 @@ freezes against 34, 23 shields against 7, in 40 games of Paladin, Ranger, Druid 
 did worse: 113-143 on goals with it, 120-128 without, and outshot by more on both seeds (100, 200). So bots break a
 spell only when they were hitting her anyway: in those 40 games 34 of 194 freezes, 9 of 120 mirrors, 7 of 288 shields, none of
 204 roots (he casts from afar) and no armed shot (one tends to be fired, or the puck stolen, first).
+
+## Loss-of-control budget (#393)
+
+The owner, 18 Dec: "A loss-of-control budget: log seconds out of control per player; tune removals and cooldowns to
+it": "Yes". Death (a head off, a burst) is our penalty box: a few seconds of numbers advantage, probably about the
+NHL's share of time. So this is a number to watch, not a cut; no ability was retuned with it.
+
+What counts (`Match.control_state`, one a tick, the first that holds; play only, never practice):
+
+| state | what takes it | how long |
+|---|---|---|
+| headless | the Barbarian's bat, the Paladin's smite in close: out of play | `HEAD_TIME` 3 s |
+| exploded | a huge body check, the blast shot, an arrow on a light: out of play | `BURST_TIME` 3 s |
+| down | floored: a body check, an arrow, the blast, the smite | `hold_t`: `DOWN_TIME` 0.9, `ARROW_DOWN` 1.2, `BLAST_DOWN` 1.2, `SMITE_DOWN` 1.1 s |
+| getup | getting up after it | `GETUP_TIME` 0.45 s |
+| pinned | checked into the boards: no skating, no puck | `hold_t`: `PIN_PER` a point, `PIN_MIN` 0.25 to `PIN_MAX` 2.5 s |
+| rooted | the Druid's vines: no skating (puck, stick and turning kept) | `ROOTS_HOLD_TIME` 1.5 / 1.5 / 1.1 s |
+| stunned | `Skater.stun`, sluggish (55% push): a stumble, a knock-back, the rebuff, thorns, a sold fake, and a whiffed check's own | `STUMBLE_TIME` 0.6, `KNOCKBACK_TIME` 0.8, `REBUFF_STUN` 0.25, `THORNS_TIME` 0.5, `FAKE_STUMBLE` 0.25, `CHECK_MISS` 0.35 s |
+| silenced (apart) | within a Cleric's reach (4 m): Y does nothing; legs and stick kept | while near |
+
+Not counted: the Sorcerer's freeze (it freezes the puck, not the skater: the carrier only loses it), a skater's own
+moves (a swing, a cast) and a stick check that takes the puck. "A man down": a team with fewer skaters in play
+(headless or exploded) than the other.
+
+Measured (selfplay `--games=20 --seed=100 --mixed`: each class about 15 matches; seconds out of control a player a
+minute of play, and the share of skater time):
+
+| class | Normal s/min | Normal share | Expert s/min | Expert share | Expert's biggest |
+|---|---|---|---|---|---|
+| Barbarian | 2.35 | 3.9% | 3.39 | 5.6% | headless 1.54, stunned 1.20 |
+| Ranger | 2.12 | 3.5% | 3.55 | 5.9% | stunned 1.03, headless 0.93, rooted 0.85 |
+| Rogue | 3.49 | 5.8% | 4.12 | 6.9% | rooted 1.16, headless 0.92, stunned 0.74 |
+| Paladin | 1.04 | 1.7% | 1.67 | 2.8% | headless 0.79, stunned 0.59 |
+| Sorcerer | 2.69 | 4.5% | 3.68 | 6.1% | exploded 1.07, stunned 0.86 |
+| Druid | 2.24 | 3.7% | 3.17 | 5.3% | headless 1.18, stunned 1.13 |
+| Cleric | 2.03 | 3.4% | 3.46 | 5.8% | exploded 1.06, down 0.93 |
+| Monk | 2.58 | 4.3% | 3.93 | 6.6% | headless 1.69, stunned 1.20 |
+| all | 2.32 | 3.9% | 3.37 | 5.6% | stunned 0.94, headless 0.94, rooted 0.48, down 0.40 |
+| a team a man down or more | | 6.2% of play | | 11.3% of play | |
+| silenced, apart | 3.33 | | 3.61 | | |
+
+(--mixed takes the classes in a fixed turn, so the Cleric and the Druid never face a Cleric: their silenced is 0.)
+
+The owner's own matches (session_report over the 39 matches of a minute or more in the sessions folder to 18 Dec;
+older logs, so from the 0.25 s snapshots: headless, exploded, down, getup and pinned only, no rooted or stunned): the
+person 0.76 s a minute (1.3%: headless 0.08, exploded 0.17, down 0.25, getup 0.09, pinned 0.16), the bots in the same
+matches 1.28 (2.1%); a team a man down or more 5.4% of play (the person's team 2.0%, the other 3.5%). On the same
+states selfplay's Normal comes to 1.13 s a minute.
+
+The NHL, an estimate (Claude's, from memory of recent seasons' league numbers, not looked up): about 3 power plays a
+team a game, about 1:45 each (a 2-minute minor, cut short by the one in five that score), so about 10-11 minutes of 60
+with one team short-handed, about 17-18% of the game; each team is a man down about 9% of the time, one of its five
+skaters, so about 1.8% of a skater spot's time is empty. Here: a man down 5-6% (Normal, the owner's) to 11% (Expert)
+of play, and a skater out of play 1.0% (Normal) to 2.1% (Expert) of its time, the owner 0.4%. So about the NHL's per
+skater, less of the game short-handed, and in 3-second bites instead of 2-minute ones; one man down in 3 on 3 is a
+third of the team, where 5 on 4 is a fifth.
+
+Read it with selfplay's `CONTROL` lines and session_report's "Out of control" (PlayLog's end line `control`).
 
 ## Practice drills
 
