@@ -90,6 +90,18 @@ const GIVE_SLACK := 3.0        # m: further ahead than the gap and this ...
 const GIVE_HOME := 2.0         # ... and no further up-ice than this past centre, he holds as before
 const STEP_IN := 4.0           # m inside our blue line
 const STEP_GAP := 3.0          # m
+# The backcheck (_backcheck): while the carrier is outside our zone coming at our net at BACK_COMING m/s or more, a
+# defender who isn't pressing him or the last man and isn't goal side of him (BACK_AHEAD) sprints (above BACK_STAMINA)
+# to a spot BACK_GAP m goal side of him (at most BACK_SHARE of his way to our net), on the inside, BACK_LEAD s ahead of
+# him (less for a slower reader, by react).
+const BACK_COMING := 3.0       # m/s
+const BACK_AHEAD := 1.0        # m
+const BACK_NEAR := 2.6         # m: closer, he plays him as before
+const BACK_GAP := 4.0          # m
+const BACK_SHARE := 0.4
+const BACK_INSIDE := 0.25      # of the way from his x to the middle
+const BACK_LEAD := 0.5         # s
+const BACK_STAMINA := 0.1
 
 const SHOOT_RANGE := 12.5
 # Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
@@ -1016,6 +1028,8 @@ static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	if rank == 0:
 		_press(m, s, c, it)
 		return
+	if _backcheck(m, s, c, it):
+		return
 	if rank == 1 and safe == null:
 		# #209: in the carrier's shooting lane, between him and our net
 		var line := Vector3(c.pos.x - own.x, 0.0, c.pos.z - own.z)
@@ -1038,6 +1052,47 @@ static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 		_arrive(it, s, p, 1.0)
 	else:
 		_arrive(it, s, own + Vector3(0.0, 0.0, sg * 8.0 * Rink.SCALE), 1.0)
+
+
+## The backcheck (#360): carrier `c` outside our zone comes at our net; `s`, neither pressing him nor the last man, and
+## not goal side of him, sprints back to a spot goal side of him on the inside (not _arrive: no glide, no stop). Once he
+## is in our zone, `s` marks as before (the trailer or the far-side man).
+static func _backcheck(m: Match, s: Skater, c: Skater, it: Intent) -> bool:
+	var sg := Rink.attack_sign(s.team)
+	if c.pos.z * sg < -(Rink.BLUE_Z + Match.BLUE_HALF) or s.human >= 0:
+		return false
+	var own := Rink.own_goal(s.team)
+	var to_net := Vector3(own.x - c.pos.x, 0.0, own.z - c.pos.z)
+	var vc := Vector3(c.vel.x, 0.0, c.vel.z).dot(to_net.normalized())
+	if vc < BACK_COMING:
+		return false
+	var mark := _mark_of(m, c, own)
+	if mark == null or (mark.pos.z - s.pos.z) * sg > BACK_AHEAD or s.pos.distance_to(mark.pos) < BACK_NEAR:
+		return false
+	var late := maxf(BotMind.level(m, s, "react") - float(BotMind.LEVELS[0]["react"]), 0.0)
+	var to_own := Vector3(own.x - mark.pos.x, 0.0, own.z - mark.pos.z)
+	var p := mark.pos + to_own.normalized() * minf(BACK_GAP, to_own.length() * BACK_SHARE) \
+			+ Vector3(mark.vel.x, 0.0, mark.vel.z) * maxf(BACK_LEAD - late, 0.0)
+	p.x = lerpf(p.x, own.x, BACK_INSIDE)
+	it.move = _flat_to(s.pos, p)
+	it.sprint = s.stamina > BACK_STAMINA
+	it.stop = false
+	it.backward = false
+	return true
+
+
+## The opponent of carrier `c`'s team, not him, nearest `own` (our net): the one to mark.
+static func _mark_of(m: Match, c: Skater, own: Vector3) -> Skater:
+	var mark: Skater = null
+	var md := INF
+	for o in m.team_skaters(c.team):
+		if o == c:
+			continue
+		var d := o.pos.distance_to(own)
+		if d < md:
+			md = d
+			mark = o
+	return mark
 
 
 ## How far `s` is from pressing `c`: the distance (a heavy's to a light shorter: it hunts them, #75), or far for one
