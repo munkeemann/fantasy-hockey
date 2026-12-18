@@ -335,6 +335,9 @@ func _ready() -> void:
 		start_practice("kb1")
 	else:
 		enter_menu()
+	LogShare.begin(self)   # #399: sends match logs waiting from before (only with the person's yes)
+	if LogShare.should_ask() and menus.screen == "front":
+		menus.ask_share()
 
 
 ## WASD moves the focus in the menus like the arrows do, and A on any gamepad presses the button in focus (Godot's

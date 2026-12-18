@@ -324,7 +324,9 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   their words>` in its commit message** (one line a thing; what the screen shows, no ticket talk): only those lines become
   "What's new" on the release and the page. What friends read (the page, the installer, the game's update words) never
   says GitHub, zip or build where it can be helped, and never claims more than is so: the installer isn't signed and
-  Windows says so.
+  Windows says so. Master's builds carry the match logs' webhook (#399) from the secret `FROSTBREAK_LOG_WEBHOOK`
+  (Settings, Secrets and variables, Actions), written into the git-ignored `log_hook.txt`; without it they ask nobody
+  and send nothing. Never commit, print or log the URL.
 - **A Windows build here**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
   `build/frostbreak/`, `Frostbreak-windows-build-<N>.zip` and `frostbreak-build.json`. N is the commit count, baked in
   with the rules' fingerprint as `build_stamp.txt`; privacy checks run on every build. Test exported builds headless

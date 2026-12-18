@@ -28,7 +28,8 @@ extends CanvasLayer
 
 const SCREENS := ["front", "practice", "compendium", "lobby", "settings", "developer", "pause", "over", "join", "notice",
 		"tour_home", "tour_start", "tour_bracket", "tour_end",   # (#306: TournamentView)
-		"tour_camp"]   # (#312: CampView)
+		"tour_camp",   # (#312: CampView)
+		"share"]   # (#399: the ask about sending match logs, LogShare)
 ## The join screen's button row, left to right. The arena's plank (#51) hangs under the devices' at the top (#251): a click
 ## or a person's cursor steps Settings' "arena" (Castle, Tavern, Elven); a client's shows the host's and does nothing.
 const LOBBY_BUTTONS := ["lobby_start", "lobby_back"]
@@ -110,6 +111,7 @@ func _ready() -> void:
 	_build_over()
 	_build_join()
 	_build_notice()
+	_build_share()
 	tour_view = TournamentView.new(self)
 	tour_view.build()
 	for k in _screens:
@@ -181,6 +183,9 @@ func back() -> bool:
 		"notice":
 			show_screen("front")
 			return true
+		"share":
+			show_screen("front")   # (not answered: asked again next launch; off till then)
+			return true
 	if screen.begins_with("tour_"):
 		tour_view.back()
 		return true
@@ -208,6 +213,9 @@ func press(id: String) -> void:
 			show_screen("front")   # (the progress shows there, and the new version starts from there)
 			_update.press()
 		"notice_ok":
+			show_screen("front")
+		"share_yes", "share_no":
+			LogShare.answer(id == "share_yes")   # #399
 			show_screen("front")
 		"over_teams":
 			game.enter_lobby()
@@ -1355,9 +1363,9 @@ func _build_settings() -> void:
 	var order: Array[Control] = []
 	for it in Settings.ORDER:
 		var o := _setting_row(inner, it)
-		o.custom_minimum_size.y = 34   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row; #246: 44 until
+		o.custom_minimum_size.y = 32   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row; #246: 44 until
 		                               # the Voices volume row; #271: 40 until the Bot difficulty row; #394: 37 until the
-		                               # Rumble row, 15 rows fit)
+		                               # Rumble row; #399: 34 until the Share match logs row, 16 rows fit)
 		order.append(o)
 	inner.add_child(_title("Saved as you change them.   F11 or Alt+Enter switches full screen at any time.", "Small"))
 	var btns := UiTheme.hbox(18)
@@ -1433,7 +1441,9 @@ func _refresh_settings() -> void:
 
 func _setting_step(dir: int, key: String) -> void:
 	Audio.ui("move")
-	if Settings.change(key, Settings.stepped(key, dir)):
+	if key == "share_logs":   # #399: the person's answer, as the ask's
+		LogShare.answer(bool(Settings.stepped(key, dir)))
+	elif Settings.change(key, Settings.stepped(key, dir)):
 		game.setting_changed(key)
 	_refresh_settings()
 
@@ -1846,3 +1856,32 @@ func notice(title: String, text: String) -> void:
 	_notice_title.text = title
 	_notice_text.text = text
 	show_screen("notice")
+
+
+## The ask about sending match logs (#399), once, on the first launch of a build that can send them (Game:
+## LogShare.should_ask). YES / NO saves the answer (Settings' "Share match logs" changes it later); Esc / B leaves it
+## unanswered (off) till the next launch.
+func _build_share() -> void:
+	var v := _screen("share", 0.7)
+	var inner := UiTheme.vbox(14)
+	inner.add_child(_title(LogShare.ASK_TITLE, "H1"))
+	var t := _title(LogShare.ASK_TEXT, "Dim")
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size.x = 760
+	inner.add_child(_centered(t))
+	var sub := _title("You can change it any time in Settings: Share match logs.", "Small")
+	inner.add_child(_centered(sub))
+	var btns := UiTheme.hbox(18)
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	btns.add_child(_button("share_yes", "YES", 240))
+	btns.add_child(_button("share_no", "NO", 240))
+	inner.add_child(btns)
+	v.add_child(_panel(inner))
+	_first["share"] = _buttons["share_yes"]
+	_footer("share", [["Select", "Enter", "A"], ["Later", "Esc", "B"]])
+
+
+## Shows the ask (#399) with YES in focus.
+func ask_share() -> void:
+	show_screen("share")
+	focus_on("share_yes")
