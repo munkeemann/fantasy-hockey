@@ -157,6 +157,13 @@ a platformer). Follow it here unless the person you are working with says otherw
   github"): before starting anything the person asks for in this repo, even a small fix, file a GitHub issue that
   quotes their words, size it and check it out (see "Tickets" below). Then work on a branch for it and name the ticket
   in every commit. Independent tickets go to parallel helpers.
+- Check the tickets before any work (#369, Sean: "add a change to the standing claude rules to check for tickets before
+  doing work"): whatever starts it (a request, a developer note through `/process-notes`, a follow-up of your own),
+  first search the open tickets for one that covers it (`gh issue list --search "<words>"`) and see who has it checked
+  out (`python tools/tickets.py`). Someone else has it: don't work it, not even a fix of your own for the same thing;
+  tell the person and ask the one who has it. One exists that nobody has: take that one instead of filing another. Only
+  then start. Two people's sessions had built the same two fixes (the goalie stuck by its net and the perfect shot) at
+  once, and one side's work was thrown away.
 - One pull request per round, not per ticket (#236, Sean: "stop making a PR for each ticket, it is creating wasteful
   work where each pull makes conflicts for the next and they have to be resolved one at a time for changes that I
   already made"): the round's ticket branches are merged together on one branch (the one tested in the playtest
@@ -1233,7 +1240,9 @@ tokens and measures what it really cost, from Claude Code's own logs. It needs `
   `--assume 7=S,8=M` shows a what-if without writing anything.
 - Checking out: one person works a ticket at a time. Before starting one, `python tools/tickets.py take <n>` (it
   refuses while someone else has it); when the round's pull request is merged, or the work is dropped,
-  `python tools/tickets.py release <n>`. Never work a ticket someone else has checked out: ask them.
+  `python tools/tickets.py release <n>`. Never work a ticket someone else has checked out: ask them. That holds for work
+  that has no ticket of its own yet too (a note, a fix spotted in passing): look for one that covers it first (#369, under
+  "Talking and deciding").
 - Sizing: when a ticket is filed or picked up, Claude reads it, sizes it on the table at the top of
   `tools/tickets.py` (XS a tweak ... XL a pipeline; the size is the number of Claude calls the work usually takes,
   calibrated on this project's own work) and runs `python tools/tickets.py size <n> <size> "why"`. That adds a
