@@ -48,8 +48,9 @@ const ICE_NAMES := ["Classic", "Polished", "Worn", "Frozen lake"]
 const ICE_KEYS := ["classic", "polished", "worn", "lake"]
 ## The bots' level, "difficulty" 1-4 (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is
 ## their current accuracy and lower the accuracy of each difficulty by 5%. Make steps expert (current accuracy), hard,
-## normal, and easy."): Bot.LEVEL_NAMES, 1 Expert (the bots of before, the default) to 4 Easy, each a little less
-## accurate (Bot.AIM_ERROR). The join screen's BOTS plank and this row cycle it; online the host's; practice ignores it;
+## normal, and easy."): Bot.LEVEL_NAMES, 1 Expert (the bots of before) to 4 Easy, each a little less
+## accurate (Bot.AIM_ERROR). A fresh install starts on 3 Normal (#392, the owner, on onboarding defaults: "Yes"; Expert
+## until then; a saved choice is kept). The join screen's BOTS plank and this row cycle it; online the host's; practice ignores it;
 ## --difficulty=expert|hard|normal|easy picks one for a run.
 const DIFFICULTY_KEYS := ["expert", "hard", "normal", "easy"]
 const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not.",
@@ -62,7 +63,7 @@ const SPEC := {
 	"display": {"section": "video", "def": "windowed"},
 	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 3},   # ARENA_NAMES: which arena the matches are played in
 	"ice": {"section": "video", "def": 1, "lo": 1, "hi": 4},     # ICE_NAMES: the ice's look (#185)
-	"difficulty": {"section": "gameplay", "def": 1, "lo": 1, "hi": 4},   # Bot.LEVEL_NAMES: the bots' level (#271)
+	"difficulty": {"section": "gameplay", "def": 3, "lo": 1, "hi": 4},   # Bot.LEVEL_NAMES: the bots' level (#271; Normal, #392)
 	"cam_sens": {"section": "controls", "def": 1.0, "lo": 0.2, "hi": 3.0, "step": 0.1},
 	"invert_y": {"section": "controls", "def": false},
 	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Off by default (Claude's pick,
@@ -91,8 +92,9 @@ const SPEC := {
 	# default; on, each person's own view gets them (scripts/view/dev_overlay.gd, dev_console.gd).
 	"dev_overlays": {"section": "developer", "def": false},
 	# #212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your LS input,
-	# adjusting for their trajectory". Off by default; on, this PC's people's passes on A (Match.easy_aim).
-	"easy_pass": {"section": "developer", "def": false},
+	# adjusting for their trajectory". On, this PC's people's passes on A (Match.easy_aim). On by default since #392 (the
+	# owner's onboarding defaults: "Easy passing on"; off before, and a saved Off is kept).
+	"easy_pass": {"section": "developer", "def": true},
 }
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["l3_puck_cam", "Puck cam on L3"], ["rumble", "Rumble"],

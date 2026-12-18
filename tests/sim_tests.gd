@@ -9489,8 +9489,8 @@ func _easy_run(easy: bool, ls: Vector2, mates: Array, hold := 12) -> Dictionary:
 
 
 func _easy_pass() -> void:
-	ok(not bool(Settings.SPEC["easy_pass"]["def"]) and Settings.DEVELOPER.any(func(r): return r[0] == "easy_pass"),
-			"#212: Easy passing is a Developer row, Off by default")
+	ok(bool(Settings.SPEC["easy_pass"]["def"]) and Settings.DEVELOPER.any(func(r): return r[0] == "easy_pass"),
+			"#212: Easy passing is a Developer row, On by default (#392; Off before)")
 	# A still teammate 13 m out, 30 degrees right of ahead; the stick centred. Off: straight ahead, past him. On: to him.
 	var still := [[0, Vector3(13.0 * sin(deg_to_rad(30.0)), 0.0, 13.0 * cos(deg_to_rad(30.0))), Vector3.ZERO]]
 	var off := _easy_run(false, Vector2.ZERO, still)
@@ -10980,9 +10980,12 @@ func _dg_fake() -> void:
 ## misses the net more often than the one above, the same for a seed; practice and goalies are left alone.
 func _difficulty() -> void:
 	var sp: Dictionary = Settings.SPEC["difficulty"]
-	ok(int(sp["def"]) == 1 and int(sp["lo"]) == 1 and int(sp["hi"]) == 4 and Settings.ORDER.any(func(r): return r[0] == "difficulty")
+	ok(int(sp["def"]) == 3 and int(sp["lo"]) == 1 and int(sp["hi"]) == 4 and Settings.ORDER.any(func(r): return r[0] == "difficulty")
 			and Bot.LEVEL_NAMES == ["Expert", "Hard", "Normal", "Easy"] and Settings.DIFFICULTY_KEYS.size() == 4,
-			"#271: Bot difficulty is a Settings row, 1-4 (Expert, Hard, Normal, Easy), Expert by default")
+			"#271: Bot difficulty is a Settings row, 1-4 (Expert, Hard, Normal, Easy), Normal by default (#392)")
+	ok(bool(Settings.SPEC["easy_pass"]["def"]) and UiText.BEGINNER == ["paladin", "cleric"]
+			and UiText.BEGINNER.all(func(r: String) -> bool: return r in UiText.classes()),
+			"#392: Easy passing is on by default, and the Paladin and the Cleric are the beginner-friendly classes, both open")
 	Settings.begin()
 	var names := []
 	for k in 4:
@@ -10991,7 +10994,7 @@ func _difficulty() -> void:
 	Settings.put("difficulty", 4)
 	var wraps: int = Settings.stepped("difficulty", 1)
 	Settings.begin()
-	ok(names == ["Expert", "Hard", "Normal", "Easy"] and wraps == 1 and int(Settings.val("difficulty")) == 1,
+	ok(names == ["Expert", "Hard", "Normal", "Easy"] and wraps == 1 and int(Settings.val("difficulty")) == 3,
 			"#271: the row shows %s and steps round from Easy to Expert (%d)" % [str(names), wraps])
 	ok(float(Bot.AIM_ERROR[0]) == 0.0 and float(Bot.AIM_ERROR[1]) > 0.0 and float(Bot.AIM_ERROR[1]) < float(Bot.AIM_ERROR[2])
 			and float(Bot.AIM_ERROR[2]) < float(Bot.AIM_ERROR[3]) and Match.new(OLD_LINES).difficulty == 1,
