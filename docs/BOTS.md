@@ -61,16 +61,29 @@ of numbers at the top).
 - The point is a safety, not a target: a pressed carrier passes back to it only when nothing else is on, and never leads
   it out over the line. Mates from 3 m count as a pass (4 m before: the man in front was never fed).
 - Mates near the net stand turned to it, open to the puck (`_ready_stance`); the stick goes back only once a pass comes.
+  While a mate's shot is on its way the man in front squares up to the net (`_net_front`), so a rebound off either pad
+  is in his view: opened up, one on his blind side took him 22 ticks longer to put back (sim_tests' #292 cases).
 - A feed to that man (`_feed`) is priced by how far round it turns the goalie, how open he is, how near the net, and his
-  eyes for a one-timer (the Monk first). Bots try it before the usual pass, and from behind the net.
+  eyes for a one-timer (the Monk first). Bots try it before the usual pass, and from behind the net. Only from where he
+  can see it as he faces the net: the passer within 83 degrees of his way to it (`FEED_SEES`).
+- A one-timer only on a puck coming from within `BotMind.SEES` (100 degrees, the Monk's eyes wider) of the way he
+  faces (`BotMind.can_one_time`): #343 asked that he see it; before, a bot turned to the net still one-timed a pass
+  from behind his shoulder. This holds for every bot one-timer, not only feeds.
 - A set goalie is moved first: from 5.5 m to shooting range with time, the carrier goes across the slot before he shoots
-  (`_move_goalie`). A carrier doesn't skate out over their blue line; he stops or turns along it (`_keep_in_zone`).
+  (`_move_goalie`; a person in goal counts as set while lined up with the puck and still).
+- Passes are judged with the goalie in them again (sliding at 4 m/s), the last 1.4 m aside (`BotMind.PASS_END`).
+- Tried and taken out: a carrier stopping or turning along their blue line rather than skating out over it
+  (`_keep_in_zone`); with it and without, zone_play's carries out were the same (45 / 41 of 400), and it braked at the line.
 
 **Defence** (against the rush):
-- The last man back gives ground in time (`_give_ground`): 4 m plus 1 s of the closing speed, skating straight back on
-  the inside line, no lunge. At our blue line he steps up on a carrier wide of the dots (`_step_up`).
-- The backcheck (`_backcheck`): the defender behind the rush sprints back to 4 m goal side of the trailer.
-- Slower levels read both later (react).
+- At our blue line the presser steps up on a carrier wide of the dots (`_step_up`).
+- Tried and taken out: the last man giving ground in time (`_give_ground`: 4 m plus 1 s of the closing speed, straight
+  back, no lunge). The review found the rush deadlier with it; measured (selfplay, 28 games, seed 100) it let in 116 rush
+  goals against 94 without it. `_step_up` stayed: 94 with it, 99 without.
+- The backcheck (`_backcheck`): the defender behind the rush sprints back to 4 m goal side of the attacker nearest our
+  net other than the carrier (`_mark_of`). Not when there is no last man back (the Ranger's rocket ready out wide, #209):
+  then the second man takes the carrier's shooting lane first, as before.
+- Slower levels read the backcheck later (react). None of it runs in practice drills.
 
 **Numbers.** `zone_play --arm=expert,hard --n=400` (Expert v Hard defenders; the code before #360 in brackets):
 

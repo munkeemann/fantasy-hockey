@@ -44,7 +44,7 @@ const PASS_SPARE := 0.12       # s to spare a pass nobody forces needs ...
 const PASS_FAR := 0.012        # ... and this much more for every metre beyond PASS_FAR_FROM
 const PASS_FAR_FROM := 12.0
 const PASS_PERSON := 0.35      # added to a person's spot value: a bot looks for them first
-const PASS_END := 1.4          # m (#360): the end of a pass's way where only the receiver's own marker is: not counted (nor the goalie)
+const PASS_END := 1.4          # m (#360): the end of a pass's way, the receiver's and his marker's: not counted
 const LEAD_RUN := 2.5          # m/s (#360): a mate skating slower than this gets the pass on his stick, not led
 # Deciding
 const LEFT_T := 0.35           # s a person may leave a puck (or its carrier) that is theirs to go to before a bot goes
@@ -207,7 +207,7 @@ static func run_time(v0: float, d: float) -> float:
 
 
 ## By how many seconds the pass beats the quickest of them to every spot on its way (below 0: one of them gets there first);
-## #360: skaters only, and not the last PASS_END of it.
+## #360: not the last PASS_END of it (the goalie counts, sliding at 4 m/s).
 static func pass_spare(m: Match, s: Skater, mate: Skater) -> float:
 	var pp := pass_point(s, mate)
 	var to: Vector3 = pp[0]
@@ -225,11 +225,12 @@ static func pass_spare(m: Match, s: Skater, mate: Skater) -> float:
 			break                          # #360: the last of it is his and his marker's: what the catch is for
 		var p := from + way * run
 		for o in m.skaters:
-			if o.team == s.team or o.out_of_play() or o.state == Skater.State.DOWN or o.is_goalie():
+			if o.team == s.team or o.out_of_play() or o.state == Skater.State.DOWN:
 				continue
 			var at := o.pos + o.vel * minf(t, PASS_REACT)
 			var gap := maxf(Vector2(p.x - at.x, p.z - at.z).length() - PASS_REACH, 0.0)
-			var need := gap / maxf(o.top_speed(false) * 0.8, 4.0) + (PASS_REACT if gap > 0.0 else 0.0)
+			var go := 4.0 if o.is_goalie() else maxf(o.top_speed(false) * 0.8, 4.0)     # (a goalie slides at 4 m/s)
+			var need := gap / go + (PASS_REACT if gap > 0.0 else 0.0)
 			spare = minf(spare, need - t)
 	return spare
 
@@ -245,7 +246,11 @@ static func pass_ok(m: Match, s: Skater, mate: Skater, forced: bool) -> bool:
 ## Each tick before he decides: how long he has had the puck's way in view (a pass, a shot, a bounce starts it again), how long he has
 ## faced their net, and whose shot a goalie, a post or a body just turned away.
 static func look(m: Match, s: Skater) -> void:
-	if m.practice or s.is_goalie() or m.phase != Match.Phase.PLAY:
+	if m.practice or s.is_goalie():
+		return
+	if m.phase != Match.Phase.PLAY:
+		if m.bot_minds.has(s.id):
+			(m.bot_minds[s.id] as Dictionary).erase("pass_to")    # #360: a whistle ends any pass
 		return
 	var w := mind(m, s)
 	w["shot_t"] = float(w.get("shot_t", INF)) + Match.DT
@@ -260,9 +265,11 @@ static func look(m: Match, s: Skater) -> void:
 			"pass", "tip", "stick_hit":
 				w["seen"] = 0.0
 				w.erase("late")
-				w["pass_to"] = int(e.get("to", -1)) if String(e["kind"]) == "pass" else -1    # #360: whose pass it is
+				w["pass_to"] = int(e.get("to", -1)) if String(e["kind"]) == "pass" else -1    # #360: whose pass it is ...
+				w["pass_from"] = int(e.get("who", -1))       # ... and who it is from (Bot._meet_pass: still his last touch)
 			"save", "post", "block":
 				w["seen"] = 0.0
+				w["pass_to"] = -1
 				w.erase("late")
 				var late := level(m, s, "react") * BOUNCE * habit(s, "eyes", 1.0)
 				if float(w["shot_t"]) < SHOOTER_T:
@@ -335,6 +342,9 @@ static func can_one_time(m: Match, s: Skater, it: Intent) -> bool:
 	if m.practice or not m.bot_minds.has(s.id) or not (m.bot_minds[s.id] as Dictionary).has("seen"):
 		return true
 	var w := mind(m, s)
+	var from := Vector3(-m.puck.vel.x, 0.0, -m.puck.vel.z)     # #360: where it comes from, in view the way he faces
+	if from.length() > 1.0 and absf(s.forward().signed_angle_to(from, Vector3.UP)) > SEES + habit(s, "wide", 0.0):
+		return false
 	return float(w["seen"]) >= (level(m, s, "react") + SEEN_MORE) * habit(s, "eyes", 1.0) and float(w["faced"]) >= FACED \
 			and across(s, it.target) < FACE_NET + habit(s, "open", 0.0)
 
