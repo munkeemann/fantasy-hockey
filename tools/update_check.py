@@ -5,8 +5,9 @@ Slampipe's.
     python tools/update_check.py [--godot=PATH] [--scratch=DIR] [--port=8765] [--reuse]
 
 1. Exports two real Windows builds of the checkout (build_win.export): OLD stamped as the checkout (build N) and NEW
-   as build N+1 with a made-up commit and its own README line, and packs NEW as a release (build_win.pack and
-   write_info: Frostbreak-windows-build-<N+1>.zip and frostbreak-build.json). --reuse keeps the last run's builds.
+   as build N+1 with a made-up commit, the checkout's rules (#350) and its own README line, and packs NEW as a release
+   (build_win.pack and write_info: Frostbreak-windows-build-<N+1>.zip and frostbreak-build.json; beside them a
+   Frostbreak-Setup.exe, which the updater must never fetch). --reuse keeps the last run's builds.
 2. Serves fake "latest release" JSONs and the zip from a local server (127.0.0.1 only), some with a fault: a download
    cut short, one that stalls (a slow server), a size or checksum that doesn't match, a zip that isn't one, a zip
    without Frostbreak.exe, a missing file, an API that doesn't answer.
@@ -14,12 +15,17 @@ Slampipe's.
    - the version compare: a higher build number is an update, the same or a lower one isn't, a release that doesn't
      say isn't, and the tag's number counts when the build file is missing;
    - the start's own check doesn't hold up the game: with GitHub silent, the front menu is up, every frame on time,
-     and nothing shows; with a newer release, the front menu offers UPDATE TO BUILD N+1;
+     and nothing shows; with a newer release, the front menu offers UPDATE;
    - every failure (no network, each fault, a stalled download, a folder it may not write in) ends in plain words with
      exit 1, the folder exactly as it was (every file's SHA-256), and OLD still runs;
    - installs: from the front menu as a person would (--update-menu=press), and headless (--update-now, also through
      curl.exe and with only the build file's checksum): OLD starts NEW by itself (headless) and NEW deletes the .old
-     files as it starts; Frostbreak.exe is then NEW and up to date against the release, README.txt NEW's;
+     files as it starts; Frostbreak.exe is then NEW and up to date against the release, README.txt NEW's. The game sits
+     where the installer puts it (#350: AppData/Local/Programs/Frostbreak, in a folder with a space in its name), with
+     an uninstaller beside it, which stays;
+   - OLD's own release is gone from the fake GitHub all along (only the newest is served), which changes nothing;
+   - online (#350): NEW, an exported game of another commit, joins a host running from the checkout, and a game from the
+     checkout joins NEW as the host: the rules are the same (headless, 127.0.0.1, port --port + 1);
    - the settings file and a play log in the user folder (APPDATA points into the scratch folder) are untouched, and
      no request says anything about the player.
 Prints PASS / FAIL lines and ALL PASS (exit 0), or FAILED: N (exit 1).
@@ -42,9 +48,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_win import EXE, INFO, LOW, ROOT, arg, export, find_godot, game_files, make_stamp, pack, sha256, \
     write_info  # noqa: E402
 import privacy_check  # noqa: E402
+import rules_print  # noqa: E402
 
 DAY = datetime.date.today().isoformat()
 NEW_COMMIT = "0e2e" * 10
+SETUP = "Frostbreak-Setup.exe"
+UNINSTALLER = ["unins000.dat", "unins000.exe"]
 fails = 0
 
 
@@ -166,15 +175,19 @@ _runs = [0]
 
 
 def fresh_game(scratch, name):
-    """A copy of OLD in a folder of its own (runs/<n>-<name>/Frostbreak/Frostbreak.exe). The last runs' copies go first
+    """A copy of OLD as the installer leaves it, in a folder of its own (runs/<n>-<name>/Some One/AppData/Local/
+    Programs/Frostbreak/Frostbreak.exe, with an uninstaller beside it). The last runs' copies go first
     (one still in use, by a build that's closing, stays till the end)."""
     runs = os.path.join(scratch, "runs")
     if os.path.isdir(runs):
         for old in os.listdir(runs):
             shutil.rmtree(os.path.join(runs, old), ignore_errors=True)
     _runs[0] += 1
-    d = os.path.join(runs, "%02d-%s" % (_runs[0], name), "Frostbreak")
+    d = os.path.join(runs, "%02d-%s" % (_runs[0], name), "Some One", "AppData", "Local", "Programs", "Frostbreak")
     shutil.copytree(os.path.join(scratch, "builds", "old"), d)
+    for f in UNINSTALLER:
+        with open(os.path.join(d, f), "wb") as out:
+            out.write(b"the installer's own")
     return os.path.join(d, EXE)
 
 
@@ -185,6 +198,33 @@ def wait_gone(paths, secs=40.0):
             return True
         time.sleep(0.25)
     return False
+
+
+def joins(host_cmd, client_cmd, port, env, scratch):
+    """Two headless games on 127.0.0.1: the client joins the host. Returns (it got in, both their logs)."""
+    both = ["--bind=127.0.0.1", "--port=%d" % port, "--net-test"]
+    logs = [os.path.join(scratch, "online_%s.log" % w) for w in ("host", "client")]
+    cmds = [host_cmd + ["--headless", "--", "--host", "--quit-after=45"] + both,
+            client_cmd + ["--headless", "--", "--join=127.0.0.1", "--quit-after=12"] + both]
+    running = []
+    for cmd, log in zip(cmds, logs):
+        with open(log, "wb") as f:
+            running.append(subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, env=env, cwd=scratch, creationflags=LOW))
+        if len(running) == 1:
+            end = time.time() + 40
+            while time.time() < end and b"hosting on port" not in open(log, "rb").read():
+                time.sleep(0.5)
+    for p in reversed(running):   # (the client first; then the host isn't needed any more)
+        try:
+            p.wait(timeout=70)
+        except subprocess.TimeoutExpired:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+            p.kill()
+            p.wait()
+    text = [open(l, encoding="utf-8", errors="replace").read() for l in logs]
+    return "welcome, id" in text[1] and " ok (build" in text[0], "\n".join(
+        l for t in text for l in t.splitlines() if l.startswith("net:"))
 
 
 def main():
@@ -199,6 +239,7 @@ def main():
 
     # 1. the builds
     t0 = time.time()
+    rules = rules_print.fingerprint()
     if "--reuse" in sys.argv and os.path.exists(os.path.join(old_dir, EXE)) and os.path.exists(os.path.join(new_dir, EXE)):
         with open(old_stamp_path) as f:
             old_stamp = f.read().strip()
@@ -208,17 +249,17 @@ def main():
         os.makedirs(old_dir)
         os.makedirs(new_dir)
         old_stamp = make_stamp()
-        new_stamp = "%d %s %s" % (int(old_stamp.split(" ")[0]) + 1, NEW_COMMIT, DAY)
+        new_stamp = "%d %s %s %s" % (int(old_stamp.split(" ")[0]) + 1, NEW_COMMIT, DAY, rules)
         export(godot, os.path.join(old_dir, EXE), old_stamp)
         export(godot, os.path.join(new_dir, EXE), new_stamp)
         with open(old_stamp_path, "w") as f:
             f.write(old_stamp)
-        game_files(old_dir)
-        game_files(new_dir, b"\r\n(e2e: this is the NEW build's README)\r\n")
+        game_files(old_dir, build=old_stamp.split(" ")[0])
+        game_files(new_dir, b"\r\n(e2e: this is the NEW build's README)\r\n", new_stamp.split(" ")[0])
         print("builds: exported OLD and NEW in %.0f s" % (time.time() - t0))
     old_n, old_commit = int(old_stamp.split(" ")[0]), old_stamp.split(" ")[1]
     new_n = old_n + 1
-    new_stamp = "%d %s %s" % (new_n, NEW_COMMIT, DAY)
+    new_stamp = "%d %s %s %s" % (new_n, NEW_COMMIT, DAY, rules)
     names = sorted(os.listdir(old_dir))
     check("builds: OLD (build %d, %s) and NEW (build %d) each have %s" % (old_n, old_commit[:7], new_n, ", ".join(names)),
           all(os.path.exists(os.path.join(d, n)) for d in [old_dir, new_dir]
@@ -259,7 +300,7 @@ def main():
     site.add("/files/nobin.zip", nobin)
     info_url = base + "/files/" + INFO
     newer = base + "/files/newer.json"
-    good = [(zname, len(zdata), base + "/files/" + zname, zsha)]
+    good = [(SETUP, 80000000, base + "/files/" + SETUP, "ee" * 32), (zname, len(zdata), base + "/files/" + zname, zsha)]
     site.add("/good.json", release_json(base, "build-%d" % new_n, good, info_url))
     site.add("/nodigest.json", release_json(base, "build-%d" % new_n, [(zname, len(zdata), base + "/files/" + zname,
                                                                         None)], info_url))
@@ -304,6 +345,10 @@ def main():
         check("check: OLD says it's build %d and the release (build %d, %s) is an update (exit %d)" % (
             old_n, new_n, zname, code), code == 0 and ("build %d" % old_n) in (ls[:1] or [""])[0]
             and any("verdict newer, state available" in l for l in ls) and any(NEW_COMMIT in l for l in ls), out[-800:])
+        check("online: OLD knows its commit, build number and the rules' fingerprint from its stamp (%s)" % (
+            [l for l in ls if "online:" in l] or ["-"])[0].replace("update: online: ", ""),
+            any(("%s" % old_commit[:7]) in l and ("build %d, rules %s" % (old_n, rules)) in l for l in ls if "online:" in l),
+            out[-600:])
         for name, url, want in [("the same build number", "/same.json", "verdict same, state none"),
                                 ("a lower build number", "/older.json", "verdict older, state older"),
                                 ("no build file: the tag's number", "/tagonly.json", "verdict newer, state available"),
@@ -325,19 +370,19 @@ def main():
         check("start check, GitHub silent: the front menu is up, nothing shows, the check gives up quietly after 3 s, "
               "and no frame waited for it (longest %d ms; run %.0f s)" % (ms, time.time() - t1),
               code == 0 and frame and "the front menu is up; it offers: nothing (hidden)" in frame[0] and ms < 1000
-              and any("state error: GitHub didn't answer in time" in l for l in ls), out[-900:])
+              and any("state error: The download site didn't answer in time" in l for l in ls), out[-900:])
         code, out = run(exe, ["--update-menu", "--update-url=" + base + "/good.json"], env)
         ls = lines(out)
         frame = [l for l in ls if "longest frame" in l]
         check("start check, a newer release: the front menu offers '%s'" % (
             frame[0].split("it offers: ", 1)[1].split(" / ")[0] if frame else "-"),
-            code == 0 and frame and ("it offers: UPDATE TO BUILD %d / " % new_n) in frame[0], out[-900:])
+            code == 0 and frame and "it offers: UPDATE / One press" in frame[0], out[-900:])
         code, out = run(exe, ["--update-menu", "--update-url=" + base + "/same.json"], env,
                          engine=["--frostbreak-updated"])
         frame = [l for l in lines(out) if "longest frame" in l]
         check("start check, just updated (a windowed restart's --frostbreak-updated, before the --) and up to date: "
               "the front menu says '%s'" % (frame[0].split("it offers: ", 1)[1].split(";")[0] if frame else "-"),
-              code == 0 and frame and ("it offers: (no button) / Updated to build %d." % old_n) in frame[0], out[-900:])
+              code == 0 and frame and ("it offers: (no button) / You're on the new version now (build %d)." % old_n) in frame[0], out[-900:])
 
         # 4. failures leave the game as it was
         failures = [
@@ -345,7 +390,7 @@ def main():
             ("download cut short", base + "/cut.json", "", []),
             ("download stalls (a slow server)", base + "/stall.json", "nothing came for 3 s", ["--update-patience=3"]),
             ("size doesn't match", base + "/size.json", "wrong size", []),
-            ("checksum doesn't match", base + "/sha.json", "checksum doesn't match", []),
+            ("checksum doesn't match", base + "/sha.json", "The download is damaged", []),
             ("not a zip", base + "/junk.json", "isn't a zip", []),
             ("no Frostbreak.exe in it", base + "/nobin.json", "doesn't have Frostbreak.exe", []),
             ("file missing (404)", base + "/gone.json", "answered 404", []),
@@ -394,8 +439,7 @@ def main():
             code, out = run(exe, args, env)
             ls = lines(out)
             print("\n".join("      " + l for l in ls))
-            olds = [exe + ".old", os.path.join(folder, "steady_locale.dll.old"), os.path.join(folder, "README.txt.old"),
-                    os.path.join(folder, ".frostbreak-update")]
+            olds = [os.path.join(folder, n + ".old") for n in names] + [os.path.join(folder, ".frostbreak-update")]
             gone = wait_gone(olds)
             time.sleep(1.0)
             code2, out2 = run(exe, ["--update-check", "--update-url=" + base + "/good.json"], env)
@@ -405,15 +449,27 @@ def main():
             check("installs (%s): exit %d in %.0f s; NEW started by itself and deleted the .old files (%s); "
                   "the folder: %s" % (name, code, time.time() - t1, gone, ", ".join(files)),
                   code == 0 and any("installed" in l for l in ls) and gone
-                  and files == ["Frostbreak.exe", "README.txt", "steady_locale.dll"], out[-800:])
+                  and files == sorted(names + UNINSTALLER), out[-800:])
             check("installs (%s): Frostbreak.exe is now NEW (%s), up to date against the release, README.txt NEW's" % (
                 name, (ls2[:1] or ["-"])[0].replace("update: ", "")),
                 code2 == 0 and ("build %d" % new_n) in (ls2[:1] or [""])[0]
                 and any("verdict same, state none" in l for l in ls2)
-                and b"NEW build's README" in readme and sha256(exe) == sha256(os.path.join(new_dir, EXE)),
+                and b"NEW build's README" in readme
+                and open(os.path.join(folder, UNINSTALLER[1]), "rb").read() == b"the installer's own" and sha256(exe) == sha256(os.path.join(new_dir, EXE)),
                 out2[-600:])
         check("--update-now with nothing to install (NEW against its own release): exit 2",
               run(exe, ["--update-now", "--update-url=" + base + "/good.json"], env)[0] == 2)
+        check("the installer in the release was never fetched", not any(SETUP in h[0] for h in site.hits))
+
+        # 6. online: an exported game and the checkout, each way round (NEW's commit is made up; the rules are the same)
+        here = [godot, "--path", ROOT]
+        new_exe = [os.path.join(new_dir, EXE)]
+        for what, host, client in [("NEW joins a host running from the checkout", here, new_exe),
+                                   ("a game from the checkout joins NEW", new_exe, here)]:
+            got_in, log = joins(host, client, port + 1, env, scratch)
+            print("\n".join("      " + l for l in log.splitlines()
+                            if "joining" in l or "hosting" in l or " ok (" in l or "refused" in l))
+            check("online: " + what, got_in, log[-900:])
 
         check("the settings file and the play log in the user folder are untouched", all(
             sha256(os.path.join(user, p)) == h for p, h in keep.items()))

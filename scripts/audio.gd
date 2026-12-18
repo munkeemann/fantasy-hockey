@@ -97,7 +97,7 @@ const HOOKS := {
 	"shield": ["smite"], "guided": ["magic_pull"], "silenced": ["receive"],
 	"rebuff": ["check"], "blast_arm": ["magic_pull"], "blast_hit": ["check", "boards", "knockdown"],
 	"penguin": ["roots"], "penguin_end": ["roots"],
-	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"],
+	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"], "whiff": ["deke"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -561,7 +561,15 @@ func event(e: Dictionary) -> void:
 				# louder and a touch higher the harder it's hit; a one-timer cracks a little louder
 				var f2 := clampf(float(e.get("power", 0.5)), 0.0, 1.0)
 				var extra := 1.5 if bool(e.get("one_timer", false)) else 0.0
-				play_at("shot", who.pos, lerpf(-6.0, 0.0, f2) + extra, lerpf(0.95, 1.06, f2) * _pitch(who) ** 0.3)
+				var perfect := bool(e.get("perfect", false))      # #329: a deeper, louder crack and a glassy ring on top
+				play_at("shot", who.pos, lerpf(-6.0, 0.0, f2) + extra + (2.0 if perfect else 0.0),
+						lerpf(0.95, 1.06, f2) * _pitch(who) ** 0.3 * (0.82 if perfect else 1.0))
+				if perfect:
+					play_at("ice_shatter", who.pos, -3.0, randf_range(1.5, 1.6))
+		"whiff":
+			# #348: a one-timer's swing at nothing: the stick through the air (the dekes' swish, low and slow: no crack)
+			if who != null:
+				play_at("deke", who.pos, 1.0, 0.82 * _pitch(who))
 		"pass":
 			if who != null:
 				play_at("pass", who.pos, 0.0, randf_range(0.96, 1.06))
@@ -830,6 +838,11 @@ func tick(_dt: float) -> void:
 			play("ui_move", -2.0, 0.85)
 	else:
 		_count = -1
+
+
+## A recorded match jumped (#349): how everyone stands now is not news.
+func jumped() -> void:
+	_m = null
 
 
 ## Heavier skaters sound lower.

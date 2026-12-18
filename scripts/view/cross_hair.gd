@@ -11,6 +11,8 @@ extends Control
 ## cooldowns (#165: CooldownIcons; they took the place of #123's thin gold bar); none for a person in goal.
 ## Beside the shot's bar, the shot a let-go would make (#217): SNAP for a tap, WRIST while it fills, SLAP once the top is
 ## reached (the bar on its way down in ember: the slap is wound up until it empties, the fake).
+## On the bar, the perfect shots' gold bands where they really are (#329, Match.PERFECT): the wrist shot's while it fills,
+## the slap's once it has turned; let go in one, a gold burst off the bar and PERFECT! under it (perfect_hit).
 
 const WHITE := Color(0.95, 0.98, 1.0)
 const SHADOW := Color(0, 0, 0, 0.7)
@@ -19,6 +21,11 @@ const POWER_DOWN := UiTheme.EMBER            # ... and on its way back down (emb
 const POWER_W := 96.0
 const POWER_H := 7.0
 const POWER_Y := 34.0
+const BAND := UiTheme.GOLD
+const BAND_OVER := 3.0         # canvas px at scale 1 a gold band stands out over and under the bar
+const HIT_TIME := 0.9          # s: the burst and the word of a perfect shot ...
+const HIT_BURST := 0.35        # ... the burst of it
+const HIT_Y := 60.0            # the word's top, down from the crosshair
 const STAMINA_W := 56.0        # stamina bar length (canvas px at scale 1) for a 1.0 tank
 const STAMINA_H := 4.0
 const STAMINA_Y := 50.0
@@ -33,6 +40,7 @@ var split := false             # one of several cells: draw the border and the t
 var power := -1.0              # 0..1 while shoot is held, else -1
 var falling := false           # the meter is past full, on its way back down
 var shot_word := ""            # #217: "SNAP", "WRIST" or "SLAP" beside the bar while shoot is held with the puck
+var bands := true              # #329: the gold bands on the meter (none with a guided shot armed)
 var stamina := 1.0
 var tank := 1.0
 var ability := -1.0            # #123: 0..1 the class ability recharging, -1 ready (or none)
@@ -44,6 +52,8 @@ var pops: PointPops            # #295: the points this person just earned
 var marks := true              # the crosshair's marks; none for a person in goal (#103: nothing to aim)
 var _tag: Label
 var _word: Label               # #217: shot_word
+var _hit: Label                # #329: PERFECT!
+var _hit_t := INF              # s since the last perfect shot
 var _top_inset := 0.0          # the tag starts this far down (SplitScreen: the score panel is over this cell's corner)
 
 
@@ -63,6 +73,11 @@ func _init() -> void:
 	_word = UiTheme.over("", 14, WHITE)
 	_word.visible = false
 	add_child(_word)
+	_hit = UiTheme.over("PERFECT!", 30, BAND, true)
+	_hit.add_theme_constant_override("outline_size", 9)
+	_hit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hit.visible = false
+	add_child(_hit)
 
 
 ## pad: the person plays on a gamepad (the icons' button hints).
@@ -98,6 +113,9 @@ func _resize() -> void:
 	_word.add_theme_font_size_override("font_size", int(maxf(14.0 * k, 11.0)))
 	var r := _power_rect()
 	_word.position = Vector2(r.end.x + 6.0 * k, r.position.y + r.size.y * 0.5 - 10.0 * k)
+	_hit.add_theme_font_size_override("font_size", int(maxf(30.0 * k, 20.0)))
+	_hit.size = _hit.get_minimum_size()
+	_hit.position = center() + Vector2(-_hit.size.x * 0.5, HIT_Y * k)
 
 
 ## SplitScreen: push the tag down by this much (0: the cell's own corner).
@@ -146,6 +164,33 @@ func set_power(p: float, p_falling: bool = false, word: String = "") -> void:
 		_word.add_theme_color_override("font_color", POWER_DOWN if word == "SLAP" else POWER_UP)
 
 
+## This person let go in a gold band (#329).
+func perfect_hit() -> void:
+	_hit_t = 0.0
+	_hit.modulate.a = 1.0
+	_hit.visible = true
+	queue_redraw()
+
+
+func _tick_hit(dt: float) -> void:
+	if _hit_t >= HIT_TIME:
+		return
+	_hit_t += dt
+	_hit.modulate.a = clampf((HIT_TIME - _hit_t) / 0.3, 0.0, 1.0)
+	_hit.visible = _hit_t < HIT_TIME
+	queue_redraw()
+
+
+## The gold band on the meter now (#329): where it lies, 0..1 along the bar, ZERO for none (a pass's meter, none to hit).
+func band_now() -> Vector2:
+	if not bands or shot_word == "":
+		return Vector2.ZERO
+	var b: Vector2 = Match.PERFECT[Match.SLAP if falling else Match.WRIST]
+	var u := Match.meter(b.x)
+	var v := Match.meter(b.y)
+	return Vector2(minf(u, v), maxf(u, v))
+
+
 ## Every rendered frame: stamina (0..1) and the class's tank.
 func set_stamina(p_stamina: float, p_tank: float) -> void:
 	p_stamina = clampf(p_stamina, 0.0, 1.0)
@@ -168,6 +213,7 @@ func set_cooldowns(s: Skater, dt: float) -> void:
 	ability = 1.0 - s.ability_cd / cd if cd > 0.0 and s.ability_cd > 0.0 else -1.0   # #123's fraction, for tools
 	icons.update_waits(s.ability_cd, cd, s.cooldown, 1.0 if s.stick_side >= 0.0 else -1.0, dt, s.has_puck)
 	pops.tick(dt, icons.side, _scale())
+	_tick_hit(dt)
 
 
 func _stamina_rect() -> Rect2:
@@ -207,6 +253,22 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 		out.append({"rect": r.grow(2.0 * k), "color": SHADOW})
 		out.append({"rect": Rect2(r.position, Vector2(r.size.x * clampf(power, 0.0, 1.0), r.size.y)),
 				"color": POWER_DOWN if falling else POWER_UP})
+		var b := band_now()
+		if b != Vector2.ZERO:
+			var br := Rect2(r.position + Vector2(r.size.x * b.x, -BAND_OVER * k), Vector2(r.size.x * (b.y - b.x), r.size.y + BAND_OVER * 2.0 * k))
+			out.append({"rect": br.grow(1.2 * k), "color": SHADOW})
+			out.append({"rect": br, "color": BAND.lightened(0.45) if power >= b.x and power <= b.y else BAND})
+	if _hit_t < HIT_BURST:
+		# the burst: the bar whole and gold, a frame growing off it, sparks to both sides and down
+		var u := _hit_t / HIT_BURST
+		var r2 := _power_rect()
+		var c2 := r2.get_center()
+		out.append({"rect": r2.grow(2.0 * k), "color": Color(BAND.lightened(0.5), 1.0 - u)})
+		out.append({"rect": r2.grow((3.0 + 14.0 * u) * k), "color": Color(BAND, 0.9 * (1.0 - u)), "outline": 2.5 * k})
+		for i in 12:
+			var way := Vector2.from_angle(TAU * (i + 0.5) / 12.0)
+			var near := c2 + way * Vector2(r2.size.x * 0.5 + (6.0 + 22.0 * u) * k, (8.0 + 22.0 * u) * k)
+			out.append({"line": [near, near + way * (10.0 * (1.0 - u) + 3.0) * k], "color": Color(BAND, 1.0 - u), "width": 2.4 * k})
 	if stamina < 0.995:
 		var r := _stamina_rect()
 		out.append({"rect": r.grow(1.5 * k), "color": STAMINA_BACK})
@@ -217,4 +279,4 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 ## For tools: what is drawn now.
 func debug_state() -> Dictionary:
 	return {"power": power, "falling": falling, "shot_word": shot_word, "stamina": stamina, "ability": ability, "tag": _tag.text, "tag_visible": _tag.visible,
-			"marks": marks}
+			"marks": marks, "perfect": _hit.visible, "band": band_now()}

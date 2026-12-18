@@ -14,6 +14,9 @@ extends SceneTree
 ##   --part=guided  the Cleric's guided shot by distance and by where the crosshair points (at the net, 70 degrees to
 ##                  the side, behind her and up): goals, the flight time, and how far from the puck's way in the
 ##                  goalie stood when it crossed the goal line (about 1 min)
+##   --part=curve   the same shot from 4 to 55 m, the crosshair 0, 45, 90 and 180 degrees off the net, from in front and up
+##                  to 2.5 m to the side, snaps and wrist shots, armed at once or 0.75 s before: goals at a set goalie
+##                  and one sliding across (about 5 min; --dists= for some)
 ##   --part=stuck   a dead puck on a grid of spots round the net: does the goalie go, what does it do there, is it home
 ##                  10 s after the puck has gone (about 2 min)
 ##   --part=dump    dump-ins from the red line with six bots playing: rimmed round the boards, into the corner, at the
@@ -27,14 +30,14 @@ extends SceneTree
 ##   --n=N          trials a cell (6; dump 10)      --seed=S (1)      --games=N (6)
 ##   --class=ranger the long shots' shooter (any Skater.ROLES key)
 ##   --screen=M     long shots through a screen: a teammate of the shooter's stands M m in front of the goalie, on the
-##                  line from the puck to it      --types=snap,wrist,slap,rocket   --dists=16,20,25
+##                  line from the puck to it      --types=snap,wrist,slap,rocket,pwrist,pslap   --dists=16,20,25   --corners: not the one beside the body
 ##   --csv=DIR      also write long.csv, stuck.csv, dump.csv there (the folder needs a .gdignore: Godot imports .csv)
 ##   --dumps=rim    only the dump-ins whose name begins so
 ##   --say          print every staged case of stuck and dump, not only the tables
 
 const GZ := Rink.GOAL_Z
 const DISTS := [8.0, 12.0, 16.0, 20.0, 25.0, 30.0, 36.0]
-const TYPES := ["snap", "wrist", "slap", "rocket"]
+const TYPES := ["snap", "wrist", "slap", "rocket", "pwrist", "pslap"]   # (p: the perfect ones, #329)
 const AIMS := [Vector2(-1.25, 0.03), Vector2(1.25, 0.03), Vector2(-1.25, 1.25), Vector2(1.25, 1.25), Vector2(0.75, 0.6)]
 const AIM_NAMES := ["low glove", "low blocker", "high glove", "high blocker", "mid"]
 
@@ -65,6 +68,8 @@ func _init() -> void:
 		_net()
 	if part in ["guided", "all"]:
 		_guided()
+	if part in ["curve", "all"]:
+		_curve()
 	if part in ["stuck", "all"]:
 		_stuck()
 	if part in ["dump", "all"]:
@@ -176,7 +181,8 @@ func _long_shot(cls: String, type: String, dist: float, ang: float, aim: Vector2
 		it.shoot = true
 		it.target = target
 		it.power = 1.0
-		it.shot_type = Match.SNAP if type == "snap" else (Match.SLAP if type == "slap" else Match.WRIST)
+		it.shot_type = Match.SNAP if type == "snap" else (Match.SLAP if type.ends_with("slap") else Match.WRIST)
+		it.perfect = type in ["pwrist", "pslap"]
 		m.step(its)
 		for e in m.events:
 			if e["kind"] == "shot":
@@ -250,7 +256,7 @@ func _long() -> void:
 			var limb: Array = []
 			var sp := 0.0
 			for ang in [0.0, 30.0]:
-				for ai in AIMS.size():
+				for ai in AIMS.size() - int(args.has("corners")):
 					for tr in n:
 						k += 1
 						var av: Vector2 = AIMS[ai]
@@ -385,7 +391,7 @@ func _net() -> void:
 						slid.append(float(res["disp"]))
 			print(" A's pass at the far corner, %2.0f m/s        %4.0f   %3d / %-3d    %.2f     (the same puck as a shot: %d / %d)" % [
 				speed, dist, goals, tot, _med(slid), sgoals, tot])
-	# The Cleric's guided shot, aimed wide of the net: it curves in; the goalie reads the corner it is bound for.
+	# The Cleric's guided shot, aimed wide of the net: it curves in; the goalie reads the way it will go (#347).
 	for dist in [10.0, 16.0, 22.0]:
 		for wide in [0.0, 3.0, 6.0]:
 			var goals := 0
@@ -536,6 +542,73 @@ func _guided() -> void:
 				tot += 1
 				goals += int(done == "goal")
 			print(" %4.0f m  %-36s  %3d / %-3d    %5.2f    %4.2f" % [dist, aim[0], goals, tot, _med(fl), _med(off)])
+
+
+## Goals by distance and by how far off the net the crosshair is (#347).
+func _curve() -> void:
+	print("\n=== HOW CURVED, HOW FAR (--part=curve): goals / shots in or stopped, %d a cell ===" % (n * 4))
+	print(" from      set:     0 deg      45       90      180       sliding:     0 deg      45       90      180")
+	var ds: Array = [4.0, 6.0, 8.0, 12.0, 18.0, 25.0, 40.0, 55.0]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dists="):
+			ds = Array(a.trim_prefix("--dists=").split(",")).map(func(x): return float(x))
+	var r := RandomNumberGenerator.new()
+	for dist: float in ds:
+		var row := " %4.0f m        " % dist
+		for slide in [false, true]:
+			for off in 4:
+				var goals := 0
+				var tot := 0
+				for tr in n * 4:
+					r.seed = hash([seed0, dist, tr])    # the same shots for every angle, set and sliding
+					var res := _curve_shot(dist, [0.0, 45.0, 90.0, 180.0][off], [0.03, 0.1, 0.2, 0.35][off], slide, tr, r)
+					tot += int(res != "")
+					goals += int(res == "goal")
+				row += "%3d / %-3d " % [goals, tot]
+			row += "           "
+		print(row)
+
+
+func _curve_shot(dist: float, yaw: float, up: float, slide: bool, tr: int, r: RandomNumberGenerator) -> String:
+	var m := _stage(r.randi(), [["heavy", "cleric", "rogue"], Match.USUAL])
+	var sh := m.skaters[1]
+	var side := -1.0 if tr % 2 == 0 else 1.0
+	sh.pos = Vector3(side * r.randf_range(0.0, 2.5), 0.0, GZ - dist)
+	m.give_puck(sh)
+	var g := m.goalie(1)
+	var lead := 45 if tr % 8 < 4 else 0
+	var its := _none(m)
+	for i in 90:
+		sh.guide_armed = i >= 90 - lead
+		sh.facing = 0.0
+		m.step(its)
+	sh.guide_armed = true
+	var from := Vector3(sh.pos.x, 2.4, sh.pos.z)
+	var way := (Vector3(side * 1.1, 0.0, GZ) - Vector3(from.x, 0.0, from.z)).normalized().rotated(Vector3.UP,
+			deg_to_rad(yaw + (r.randf_range(-10.0, 10.0) if yaw > 0.0 else 0.0)) * side)
+	var it: Intent = its[sh.id]
+	it.aim_from = from
+	it.aim = (way + Vector3(0.0, up + (r.randf_range(-0.1, 0.1) if yaw > 0.0 else (0.9 - 2.4) / dist), 0.0)).normalized()
+	var hold := 6 if tr % 4 < 2 else 40
+	for i in hold + 8:
+		it.shoot = i < hold
+		if slide and i >= hold - 8:
+			g.vel = g.right() * (4.0 if tr % 8 < 2 or tr % 8 > 5 else -4.0)
+			g.set_t = 0.0
+		m.step(its)
+		if m.puck.loose():
+			break
+	if not m.puck.loose() or m.puck.guide_t < 0.0:
+		return ""
+	its[sh.id] = Intent.new()
+	for i in 360:
+		for e in m.events:
+			if e["kind"] in ["goal", "save", "cover"]:
+				return e["kind"]
+		if m.phase != Match.Phase.PLAY:
+			break
+		m.step(its)
+	return ""
 
 
 # --- stuck -----------------------------------------------------------------------------------------------------------

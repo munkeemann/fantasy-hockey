@@ -204,18 +204,18 @@ func _main() -> void:
 	_key(KEY_SHIFT, false)
 	_key(KEY_W, false)
 	_ticks(10)
-	# Backwards (#216): Z held without the puck, the stick back (S): the skater backs off still facing the same way.
+	# Backwards (#216): Z held without the puck, the stick back (S): the skater backs off facing the other team's end
+	# (#344; the puck beside him turns him toward it, Skater.BACK_LEAN at most).
 	s.has_puck = false
 	s.no_pick = 3.0
 	m.puck.holder = -1
 	m.puck.pos = s.pos + Vector3(8.0, Rink.PUCK_H * 0.5, 0.0)
 	m.puck.vel = Vector3.ZERO
 	_ticks(60)
-	var back_face := s.facing
 	_key(KEY_Z, true)
 	_key(KEY_S, true)
 	_ticks(40)
-	var back_held := s.backward and absf(wrapf(s.facing - back_face, -PI, PI)) < 0.02 and s.vel.length() > 1.0
+	var back_held := s.backward and s.forward().z * Rink.attack_sign(s.team) > cos(Skater.BACK_LEAN) - 0.01 and s.vel.length() > 1.0
 	_key(KEY_Z, false)
 	_key(KEY_S, false)
 	_ticks(10)
@@ -703,6 +703,9 @@ func _main() -> void:
 			"%s %s %s; %s %s %s; %s %s %s; %s %s %s" % [c.get("shot"), c.get("power"), c.get("warn"), d4.get("shot"),
 			d4.get("power"), d4.get("warn"), sn.get("shot"), sn.get("power"), sn.get("warn"), sl.get("shot"), sl.get("power"),
 			sl.get("warn")])
+	_ok("#329: a shot's release record says whether it was let go in a gold band (none of these)", [c, d4, sn, sl].all(
+			func(d: Dictionary) -> bool: return d.get("perfect") == false),
+			"%s" % [[c.get("perfect"), d4.get("perfect"), sn.get("perfect"), sl.get("perfect")]])
 	var wind := _of(_match_lines(lines, 2), "slap_windup")
 	var shots3 := rel3.filter(func(d): return d.ev == "shot")
 	_ok("#217: the slap's wind-up is logged (a slap_windup event); the bot-driven person's shots carry their type too",
@@ -734,7 +737,7 @@ func _main() -> void:
 			ins.map(func(d): return d.k)])
 	var back_in := ins.filter(func(d): return d.k == "backward")
 	var back_p := _of(played, "p").filter(func(d): return int(d.id) == me and String(d.btn).contains("W"))
-	_ok("backwards (#216): Z held logged as an input edge on and off, W in the p lines' buttons, the skater backing off its facing kept",
+	_ok("backwards (#216): Z held logged as an input edge on and off, W in the p lines' buttons, the skater backing off facing up-ice",
 			back_held and back_in.any(func(d): return d.on == true and d.puck == false)
 			and back_in.any(func(d): return d.on == false) and back_p.size() >= 1,
 			"%s; %d p lines with W" % [str(back_in), back_p.size()])

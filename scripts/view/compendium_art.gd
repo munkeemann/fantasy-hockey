@@ -25,6 +25,7 @@ const FAINT := Color(0.26, 0.16, 0.09)         # asides
 const RUBRIC := Color(0.44, 0.035, 0.03)        # headings, numbers
 const AZURE := Color(0.06, 0.17, 0.29)          # the other rubric, faded blue
 const OCHRE := Color(0.36, 0.2, 0.03)
+const GILT := Color(0.85, 0.6, 0.13)          # the perfect shots' bands (#329)
 const VELLUM := Color(0.97, 0.91, 0.76)        # words on silk, the light in a roundel
 const TEAMS := [AZURE, Color(0.42, 0.13, 0.015)]   # a faction's name, its team's colour as ink
 
@@ -270,6 +271,11 @@ func _meter() -> Array:
 		out.append_array(_hatch(pts, Color(part[2], 0.5), 7.0))
 		var top := PackedVector2Array([meter_at(part[0], Match.meter(part[0])), meter_at(part[1], Match.meter(part[1]))])
 		out.append_array(_pen(top, part[2], 3.4))
+	for band: Vector2 in Match.PERFECT.values():      # #329: the perfect shots' gold bands
+		var gold := PackedVector2Array([meter_at(band.x, 0.0), meter_at(band.x, Match.meter(band.x)),
+				meter_at(band.y, Match.meter(band.y)), meter_at(band.y, 0.0)])
+		out.append({"poly": gold, "color": Color(GILT, 0.95)})
+		out.append({"line": _closed(gold), "color": SEPIA, "width": 1.6})
 	out.append_array(_pen(PackedVector2Array([meter_at(0.0, 0.0), meter_at(full, 0.0)]), SEPIA, 2.2))
 	return out
 

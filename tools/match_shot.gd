@@ -150,6 +150,7 @@ func _run() -> void:
 	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract", "mirrors"] else "heavy"), mid_role, last_role],
 			[{"roots": "druid", "shield": "cleric"}.get(_flag("spell", "freeze"), "sorcerer"), "ranger", "rogue"] if moment == "conc" else Match.USUAL],
 			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
+	Skins.dress(m, {})   # #361: every skater in its default skin, as a bot in a match
 	var world := Node3D.new()
 	world.name = "World"
 	get_root().add_child(world)
@@ -176,7 +177,7 @@ func _run() -> void:
 		var v := SkaterView.new()
 		v.name = "Skater%d" % s.id
 		world.add_child(v)
-		v.setup(s.look, s.team, RinkView.team_color(s.team))
+		v.setup(s.drawn_skin(), s.team, RinkView.team_color(s.team))
 		views.append(v)
 	var tracks := SkateTracks.new()   # #184
 	world.add_child(tracks)
@@ -266,7 +267,7 @@ func _run() -> void:
 			it.aim_from = me.pos - me.forward() * 4.0 + Vector3(0.0, 2.6, 0.0)
 			it.aim = (g - it.aim_from).normalized()
 			if moment == "onetimers":
-				it.shoot = true
+				it.shoot = not Match.let_go_now(me, m.puck)   # (#348: let go in time)
 			if moment == "passing" and me.has_puck and sd.target >= 0 and sd.state == SkillDrill.State.FLY:
 				var to := m.skaters[sd.target].blade() - m.blade_spot(me)
 				me.facing = atan2(to.x, to.z)

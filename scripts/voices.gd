@@ -101,8 +101,8 @@ func _begin(m: Match) -> void:
 	_shot_t = -99.0
 	_goal_who = -1
 	for s in m.skaters:
-		for moment in cast.get(s.look, {}):
-			for f in cast[s.look][moment]:
+		for moment in cast.get(voice_of(s), {}):
+			for f in cast[voice_of(s)][moment]:
 				_stream(f)
 
 
@@ -242,7 +242,12 @@ func _over(m: Match, winner: int) -> void:
 
 ## Whether skater s has anything to say at that moment.
 func _can(s: Skater, moment: String) -> bool:
-	return s != null and not s.out_of_play() and not _takes(s.look, moment).is_empty()
+	return s != null and not s.out_of_play() and not _takes(voice_of(s), moment).is_empty()
+
+
+## Whose lines a skater speaks (#361): its skin's, when the cast has a body for that skin, else its look's.
+func voice_of(s: Skater) -> String:
+	return s.skin if s.skin != "" and cast.has(s.skin) else s.look
 
 
 ## The takes a look has for a moment, the ones switched off left out.
@@ -269,8 +274,8 @@ func _try(s: Skater, moment: String, share: float = 1.0) -> bool:
 
 
 func _say(s: Skater, moment: String) -> void:
-	var files := _takes(s.look, moment)
-	var key := s.look + " " + moment
+	var files := _takes(voice_of(s), moment)
+	var key := voice_of(s) + " " + moment
 	if files.size() > 1:
 		files.erase(_last.get(key, ""))
 	if files.is_empty():

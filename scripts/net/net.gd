@@ -23,20 +23,29 @@ extends Node
 ##     few ticks behind the newest (the jitter buffer: DELAY_START ticks, more after a stall), and hands Game that
 ##     tick's events, so the skater views, cameras, HUD and sounds work as on the host;
 ##   - reads its own devices and cameras into its skaters' intents (aim included) and sends them every tick.
-## Both ends must run the same build: HELLO carries PROTO and the build (res://build_stamp.txt in an exported game, else
-## the git commit), and the host refuses a mismatch with a message saying which each has. If the host leaves, clients
-## go back to the menu and say so.
+## Both ends must play by the same rules (#350): HELLO carries PROTO and the build (build_id(): an exported game's stamp,
+## or what the project's folder says), and the host turns a game away when the online version or the rules' fingerprint
+## (RULES) differs. Two builds with the same fingerprint play together whatever their commits. Both people are told in
+## plain words whose game is older and what to do (turned_away, away_words; the join screen adds the UPDATE button),
+## and each game looks for an update. If the host leaves, clients go back to the menu and say so.
 ## Not here: prediction, lag compensation, NAT punch-through, relays (see README, Playing online).
 ##
 ## Each person's hand (#44): a client's device joins with the side its person picked last time (PRESS "hand",
 ## from the client's Settings); the host keeps it in that person's joined entry, where X / H switches it, and LOBBY
 ## shows it to every PC (a client keeps its own people's for next time, Game.net_lobby). START's people carry it, so
 ## every PC builds the same Match (Match's hands); the snapshots carry Skater.stick_side from then on.
+## Each person's skins (#361) the same way: a client's device joins with the skins its person picked last time (PRESS
+## "skins", {look: skin}, from the client's Settings, cleaned by Skins.clean), the host keeps them in that person's joined
+## entry, where L / Y ("skin") steps their class's, and LOBBY shows them to every PC (a client keeps its own people's).
+## START's people carry each one's "skin", so every PC draws the same models; the snapshots carry Skater.skin after.
 ##
-## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X and --net-proto=N (pose
-## as another build), --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
+## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X (pose as a build of commit X
+## from before the fingerprint), --net-stamp="N commit day word" (pose as an exported game with that build_stamp.txt;
+## the word "same" is this checkout's own), --net-proto=N (pose as another online version),
+## --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
 ## puck into a net S s into play, so a test match has a goal), --bind=IP (listen on that address only),
 ## --net-hand=left|right (a client's --humans stand-ins join having picked that side, as if saved),
+## --net-skin=<look>:<skin> (#361: ... and having picked that skin for that look, as if saved),
 ## --net-goalie (#103: a client's stand-in takes team 1's goal (#251: spot13), plays it as a person standing still and starts
 ## the glove save 0.2 s after the first puck drop), --net-draw (#299: a client's stand-in takes team 0's centre's spot and
 ## plays the faceoffs as a person: the left stick back, X as the puck has landed).
@@ -154,7 +163,27 @@ extends Node
 ## guest takes or gives up a teammate, or buys a card for it); START carries the run of a tournament match ("tour"), so every
 ## PC makes the same rival and wears the same cards.
 ## 49: pucks glance off bodies (#338), which both PCs count. A host of 48 would let them through.
-const PROTO := 49
+## 50: skating backwards turns the skater up-ice, and checks made from it go ahead (#344). The host counts it and the snapshots carry
+## it, with no new fields: the number keeps a host of 49, who'd play the old rule, from a client told the new one.
+## 51 (#329): the perfect shots: the puck's perfect, fool and fool_t and the skater's slap_perfect in the snapshots, and
+## INTENT's power byte, for a person with an aim, says how long LT was held by the meter on their own screen as they let go
+## (Intent.held). A host of 49 or 50 would count its own, later one: the gold band missed by the lag, every time.
+## 52 (#348): the one-timer is timed: INTENT carries the host tick its PC had drawn (u32 after the sequence number), so the
+## host can judge a let-go where that person saw the puck (Net.fair_lag, Intent.lag); the skater fields of the swing
+## (wind_t, swing_t, whiff, catch_t ...) in the snapshots; "whiff" and "swing_held" events.
+## (#350, the fingerprint and whose game is older, didn't bump it: new keys in HELLO's and REFUSE's dictionaries, which an
+## older game reads past.)
+## 56 (#361; 53-55 went to other branches): skins. PRESS carries a joining device's "skins" ({look: skin}) and has the
+## press "skin" (L / Y: the next skin of one's class); LOBBY's people carry "skins", START's people each one's "skin", and
+## the snapshots the skater field skin. A host of 52 would draw every client's person in the default skin and send a
+## shorter skater.
+const PROTO := 56
+## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
+## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
+## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
+## the join screen go by. A folder ends in "/": every .gd straight in it. rules_print() and tools/rules_print.py (which
+## reads this list: keep it JSON) make the fingerprint of them.
+const RULES := ["scripts/sim/", "scripts/net/", "scripts/game.gd", "scripts/settings.gd", "scripts/view/ui_text.gd"]
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -171,12 +200,14 @@ const KEEP := 150                # ticks of snapshots a client keeps
 const RECENT_MAX := 5
 const CFG := "user://online.cfg"
 const POS_EVERY := 10            # --net-test: positions logged every this many host ticks
+const LAG_STEADY := 3.0          # ticks a let-go may lag more than that person's usual (#348: no claiming more just for the swing) ...
+const LAG_SPARE := 8.0           # ... and more than 1.5 times the round trip this PC measures (the client's DELAY, the ticks' ends)
 const BYE_GAP := 100             # ms between a goodbye leaving and the connection closing (so it lands first)
 const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
 const PRESSES := 5               # INTENT's press counters: X (check), class ability, body check, a goalie's cover and
                                  # save move (#103)
 const PERSON_BYTES := 33         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
-                                 # aim, 7-byte aim_from, 7-byte target, u8 power, u8 the last save
+                                 # aim, 7-byte aim_from, 7-byte target, u8 power (a person's: the hold, #329), u8 the last save
                                  # move: Goalie.Move, #103). flags: 1 sprint,
                                  # 2 shoot, 4 stop, 8 away, 16 pass (A held, #86), 32 easy passing (#212),
                                  # 64 backwards (RB / Z held, #216)
@@ -187,7 +218,7 @@ enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT
 ## device's, but START on the button row does nothing for them and BACK there only gives up their spot: the host starts,
 ## and only the host leaves the screen).
 const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "hand", "back", "cancel",
-		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next",
+		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next", "skin",
 		"bot00_prev", "bot00_next", "bot01_prev", "bot01_next", "bot02_prev", "bot02_next",   # #200: team, place
 		"bot10_prev", "bot10_next", "bot11_prev", "bot11_next", "bot12_prev", "bot12_next",
 		"spot00", "spot01", "spot02", "spot03", "spot10", "spot11", "spot12", "spot13", "class_prev", "class_next"]   # #251
@@ -200,9 +231,12 @@ var address := ""                # client: who it joined
 var status := ""                 # the join screen's status line
 var status_bad := false
 var my_id := 0
-var build := {}                  # this build: build_id() (or --net-build= for tests)
+var build := {}                  # this build: build_id() (or --net-build= / --net-stamp= for tests)
 var proto := PROTO               # (--net-proto= for tests)
 var host_build := {}             # client: the host's
+## The last join that failed because the two games are different versions (#350): {side: older()'s answer seen from this
+## PC, mine, theirs: the two builds}; {} when there's none. A client's is its own join, a host's somebody else's.
+var turned_away := {}
 var verbose := false             # print what happens (command-line host / join, tools)
 var test := false                # --net-test
 
@@ -215,6 +249,7 @@ var _snap := NetSnap.new()
 var _peers := {}                 # peer id -> {ok, build, kick: msec or -1}
 var _presses := {}               # remote device -> Array of press batches (the join screen; one batch a tick)
 var _hands := {}                 # remote device -> the side its person picked (+1.0 / -1.0; #44), from its PRESS
+var _skins := {}                 # remote device -> the skins its person picked ({look: skin}; #361), from its PRESS
 var _remote := {}                # skater id -> {peer, dev, got, has, seq, move, sprint, shoot, stop, away, aim, from,
 								 #   target, power, cnt, pend, botted, gone}
 var _tick := 0                   # ticks stepped this match
@@ -236,6 +271,7 @@ var _delay := DELAY_START
 var _calm := 0
 var _filling := true             # waiting for the buffer to fill (the start, after a stall)
 var _cnt := {}                   # skater id -> press counters [check, ability, body, cover, save]
+var _held := {}                  # skater id -> how long LT was held as it was let go, by the meter drawn here (#329)
 var _save_mv := {}               # skater id -> the last save move a person in goal started (#103)
 var _seq := 0
 var host_hold := false           # the host isn't stepping (paused, the final score)
@@ -249,6 +285,7 @@ var _left_at := -1.0
 var _test_move := {}             # client --net-test: {id, from, to}
 var _test_go := false            # client --net-draw: the faceoff's puck has landed, X next
 var _test_hand := 0.0            # client --net-hand: the side its stand-ins picked
+var _test_skin := []             # client --net-skin=<look>:<skin> (#361): [look, skin] its stand-ins picked
 var test_goalie := false         # client --net-goalie (#103): its stand-in takes a goal
 var test_draw := false           # client --net-draw (#299): its stand-in takes the centre's spot and the draw, the stick back
 var _over_logged := false
@@ -268,6 +305,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--net-build="):
 			build = {"commit": a.substr(12), "build": ""}
+		elif a.begins_with("--net-stamp="):
+			build = stamp_build(a.substr(12).replace(" same", " " + rules_print()))
 		elif a.begins_with("--net-proto="):
 			proto = int(a.substr(12))
 		elif a == "--net-test":
@@ -280,6 +319,8 @@ func _ready() -> void:
 			bind_ip = a.substr(7)
 		elif a.begins_with("--net-hand="):
 			_test_hand = -1.0 if a.substr(11) == "left" else 1.0
+		elif a.begins_with("--net-skin="):
+			_test_skin = [a.substr(11).get_slice(":", 0), a.substr(11).get_slice(":", 1)]
 		elif a == "--net-goalie":
 			test_goalie = true
 		elif a == "--net-draw":
@@ -330,9 +371,12 @@ func host(p: int) -> String:
 	role = Role.HOST
 	port = p
 	my_id = 1
+	turned_away = {}
+	_number_build()
 	_peers.clear()
 	_presses.clear()
 	_hands.clear()
+	_skins.clear()
 	_remote.clear()
 	_last_lobby = ""
 	_hold = true
@@ -365,6 +409,8 @@ func join(addr: String, p: int) -> String:
 	if err != OK:
 		return "Couldn't find %s (%s). Check the address." % [a, error_string(err)]
 	_peer = peer
+	turned_away = {}
+	_number_build()
 	peer.peer_disconnected.connect(_stash)
 	role = Role.CLIENT
 	address = a
@@ -407,6 +453,7 @@ func stop(why: String = "The host left the game.") -> void:
 	_peers.clear()
 	_presses.clear()
 	_hands.clear()
+	_skins.clear()
 	_remote.clear()
 	_clear_mirror()
 
@@ -421,6 +468,7 @@ func _clear_mirror() -> void:
 	_rt = -1
 	_cnt.clear()
 	_save_mv.clear()
+	_held.clear()
 	_pending.clear()
 
 
@@ -460,8 +508,8 @@ func begin_tick(dt: float) -> void:
 				_send(1, Msg.HELLO, {"proto": proto, "build": build})
 				_log("connected, hello sent")
 			elif st == MultiplayerPeer.CONNECTION_DISCONNECTED or _connecting > CONNECT_SECS:
-				_fail("No answer from %s, port %d. Check the address, that the host picked Host and is on the join " \
-						% [address, port] + "screen, and Tailscale or the port forwarding (see the README).")
+				_fail("No answer from %s, port %d. Check the address, that the host pressed HOST and is on the join " \
+						% [address, port] + "screen, and that Tailscale is on at both ends if you play over the internet.")
 				return
 			else:
 				_connecting += dt
@@ -570,6 +618,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 					var h: Variant = d.get("hand", 0.0)
 					if (h is float or h is int) and absf(float(h)) > 0.5:
 						_hands[dev] = signf(float(h))   # (with a join: the side its person picked last time)
+					if d.has("skins"):
+						_skins[dev] = Skins.clean(d["skins"])   # #361: and the skins (whatever was sent, only real ones)
 					var p := []
 					for x in d.get("p", []):
 						if String(x) in LOBBY_PRESSES:
@@ -583,6 +633,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 					var side: Variant = d.get("hand", 0.0)
 					if (side is float or side is int) and absf(float(side)) > 0.5:
 						_hands[who] = signf(float(side))
+					if d.has("skins"):
+						_skins[who] = Skins.clean(d["skins"])   # #361
 					game.tour_asked(who, d)
 			Msg.BYE:
 				_on_disconnected(from)
@@ -591,12 +643,12 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 		match type:
 			Msg.WELCOME:
 				my_id = int(d.get("id", _peer.get_unique_id()))
-				host_build = d.get("build", {})
+				host_build = read_build(d.get("build"))
 				_set_status("Connected. Waiting for the host's join screen ...", false)
 				remember(address, port)
 				_log("welcome, id %d" % my_id)
 			Msg.REFUSE:
-				_fail(String(d.get("why", "The host refused.")))
+				_on_refused(d)
 			Msg.LOBBY:
 				game.net_lobby(d)
 				_log("lobby: %d joined, arena %s, ice %s, difficulty %s, bots %s" % [(d.get("joined", []) as Array).size(),
@@ -638,9 +690,12 @@ func _test_join(list: Array) -> void:
 		var dev := "fake%d" % k
 		if _test_hand != 0.0:
 			Settings.set_hand(dev, _test_hand)   # --net-hand: as if this stand-in had picked it last time
+		if _test_skin.size() == 2:
+			Settings.set_skin(dev, String(_test_skin[0]), String(_test_skin[1]))   # --net-skin (#361): the same
 		# --net-goalie (#103): straight onto team 1's goal in one batch (#251: as a click there does; the host may start
 		# at once)
-		send_press(dev, ["spot13"] if test_goalie else (["spot01"] if test_draw else ["join"]), Settings.hand(dev))
+		send_press(dev, ["spot13"] if test_goalie else (["spot01"] if test_draw else ["join"]), Settings.hand(dev),
+				Settings.skins_of(dev))
 
 
 # --- host: joining ---
@@ -656,21 +711,23 @@ func _on_connected(id: int) -> void:
 func _on_hello(from: int, d: Dictionary) -> void:
 	if not _peers.has(from):
 		return
-	var theirs: Dictionary = d.get("build", {})
-	var their_proto := int(d.get("proto", -1))
-	var why := ""
-	if their_proto != proto:
-		why = "Update your game: the host's Frostbreak speaks online version %d, yours %d. Both need the same release." \
-				% [proto, their_proto]
-	elif String(theirs.get("commit", "")) != "" and String(build.get("commit", "")) != "" \
-			and String(theirs.commit) != String(build.commit):
-		why = "Update your game: the host has %s, you have %s. Both need the same release." % [build_text(build),
-				build_text(theirs)]
-	if why != "":
-		_send(from, Msg.REFUSE, {"why": why})
+	var theirs := read_build(d.get("build"))
+	var their_proto := _proto_of(d)
+	if their_proto != proto or not same_rules(build, theirs):
+		# The words for a game from before #350, which shows them as they are; a newer one makes its own from the rest.
+		var why := away_words(older(theirs, their_proto, build, proto), false, theirs, build)
+		_send(from, Msg.REFUSE, {"why": why, "version": true, "proto": proto, "build": build})
 		_peers[from].kick = Time.get_ticks_msec() + 1500
 		_log("refused peer %d: %s" % [from, why])
+		turned_away = {"side": older(build, proto, theirs, their_proto), "mine": build, "theirs": theirs}
+		_log("turned away: here %s, online version %d; there %s, online version %d. %s" % [build_text(build), proto,
+				build_text(theirs), their_proto, away_words(turned_away.side, true, build, theirs)])
+		_look_for_update()
+		_say_turned_away()
 		return
+	if not turned_away.is_empty():
+		turned_away = {}
+		_say_turned_away()
 	_peers[from].ok = true
 	_peers[from].build = theirs
 	_send(from, Msg.WELCOME, {"id": from, "build": build})
@@ -684,6 +741,43 @@ func _on_hello(from: int, d: Dictionary) -> void:
 		_send(from, Msg.START, _start_msg())
 	elif game.tour_shared():
 		_send(from, Msg.TOUR, game.tour_message(game.menus.screen if game.menus.screen in ["tour_camp", "tour_end"] else "tour_bracket"))
+
+
+## Client: the host won't have this game. For its version (#350): whose is older, in words made here (the updater may
+## know more: Menus.join_words), and a look whether there's an update. Anything else: the host's own words.
+func _on_refused(d: Dictionary) -> void:
+	var why := str(d.get("why", "The host refused.")).left(300)
+	if d.get("version") is bool or why.begins_with("Update your game"):   # (the second: a host from before #350)
+		host_build = read_build(d.get("build"))
+		var theirs := _proto_of(d)
+		turned_away = {"side": older(build, proto, host_build, theirs), "mine": build, "theirs": host_build}
+		why = away_words(turned_away.side, false, build, host_build)
+		_log("turned away: here %s, online version %d; there %s, online version %d" % [build_text(build), proto,
+				build_text(host_build), theirs])
+		_look_for_update()
+	_fail(why)
+
+
+static func _proto_of(d: Dictionary) -> int:
+	var v: Variant = d.get("proto")
+	return v if v is int else -1
+
+
+func _look_for_update() -> void:
+	var u := get_node_or_null("/root/Updater") as Updater
+	if u != null:
+		u.look_again(Updater.ASK_GAP)
+
+
+## Host: the join screen's line under the address says it (Menus.update_online), and a match a short toast.
+func _say_turned_away() -> void:
+	if game == null or game.menus == null:
+		return
+	if game.in_lobby():
+		game.menus.update_online(game.online_info())
+	elif game.m != null and not turned_away.is_empty():
+		game.hud.toast("SOMEBODY COULDN'T JOIN  -  " + {-1: "YOUR GAME IS OLDER", 1: "THEIR GAME IS OLDER",
+				0: "DIFFERENT VERSIONS"}[int(turned_away.side)], UiTheme.GOLD, 2.0)
 
 
 func _on_disconnected(id: int) -> void:
@@ -703,6 +797,9 @@ func _on_disconnected(id: int) -> void:
 	for dev in _hands.keys():
 		if String(dev).begins_with(pre):
 			_hands.erase(dev)
+	for dev in _skins.keys():
+		if String(dev).begins_with(pre):
+			_skins.erase(dev)
 	var gone := []
 	for sid in _remote:
 		var r: Dictionary = _remote[sid]
@@ -760,12 +857,14 @@ func take_presses() -> Dictionary:
 
 
 ## Client: this PC's device pressed these on the join screen (the host does them). hand: joining, the side its
-## person picked last time (+1.0 / -1.0; 0.0 never picked: not sent).
-func send_press(dev: String, p: Array, hand: float = 0.0) -> void:
+## person picked last time (+1.0 / -1.0; 0.0 never picked: not sent); skins: joining, the skins they picked (#361).
+func send_press(dev: String, p: Array, hand: float = 0.0, skins: Dictionary = {}) -> void:
 	if role == Role.CLIENT and _connecting < 0.0:
 		var d := {"dev": dev, "p": p}
 		if hand != 0.0:
 			d["hand"] = signf(hand)
+		if not skins.is_empty():
+			d["skins"] = skins.duplicate()
 		_send(1, Msg.PRESS, d)
 
 
@@ -791,6 +890,17 @@ func remote_hand(dev: String) -> float:
 func set_remote_hand(dev: String, side: float) -> void:
 	if role == Role.HOST and side != 0.0:
 		_hands[dev] = signf(side)
+
+
+## Host: the skins another PC's device said its person picked ({look: skin}; #361).
+func remote_skins(dev: String) -> Dictionary:
+	return (_skins.get(dev, {}) as Dictionary).duplicate()
+
+
+## Host: that person stepped a skin on the join screen (kept should they leave and join again).
+func set_remote_skins(dev: String, picks: Dictionary) -> void:
+	if role == Role.HOST:
+		_skins[dev] = Skins.clean(picks)
 
 
 ## Host: how many joined PCs are connected.
@@ -852,7 +962,7 @@ func remote_player(id: int, dev: String) -> void:
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
 			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0, 0]),
 			"pend": PackedInt32Array([0, 0, 0, 0, 0]), "botted": false, "gone": not _peers.has(peer),
-			"pass": false, "easy": false, "backward": false, "save": 0}
+			"pass": false, "easy": false, "backward": false, "save": 0, "drawn": -1, "lag": -1.0}
 
 
 ## Host: whether another PC plays skater id.
@@ -884,6 +994,7 @@ func match_started() -> void:
 			difficulty_text(game.m.difficulty), game.m.clock,
 			rules_text(game.m), _remote.size(), ", ".join(roster)])
 	_log("match %d hands %s" % [_match_n, hands_text(game.m)])
+	_log("match %d skins %s" % [_match_n, Skins.text(game.m)])   # #361
 
 
 func _start_msg() -> Dictionary:
@@ -967,10 +1078,14 @@ func host_intent(id: int) -> Intent:
 	it.aim = r.aim
 	it.aim_from = r.from
 	it.target = r.target
-	it.power = r.power
+	if it.aim == Vector3.ZERO:
+		it.power = r.power
+	else:
+		it.held = unpack_held(float(r.power))      # #329
 	it.pass_held = r.pass
 	it.easy_pass = r.easy             # #212: that person's own Easy passing
 	it.backward = r.backward          # #216: skating backwards (RB / Z held)
+	it.lag = fair_lag(_tick + 1 - int(r.drawn), float(r.lag), _rtt(int(r.peer))) if int(r.drawn) >= 0 else 0.0   # #348
 	var pend: PackedInt32Array = r.pend
 	it.check = pend[0] > 0
 	it.ability = pend[1] > 0
@@ -981,6 +1096,30 @@ func host_intent(id: int) -> Intent:
 		pend[k] = maxi(pend[k] - 1, 0)
 	r.pend = pend
 	return it
+
+
+## How long LT was held by the meter a client saw (#329) in INTENT's power byte, 0..1 (0: not held yet), and back.
+static func pack_held(t: float) -> float:
+	return 0.0 if t < 0.0 else (1.0 + clampf(t / (Match.FILL * 2.0), 0.0, 1.0) * 254.0) / 255.0
+
+
+static func unpack_held(b: float) -> float:
+	return -1.0 if b < 0.5 / 255.0 else (b * 255.0 - 1.0) / 254.0 * Match.FILL * 2.0
+
+
+## How far back (s) the host judges a person's let-go of a one-timer (#348): the ticks between the picture their PC says
+## it had drawn and now, but no more than LAG_STEADY over what that person's usually is, than LAG_SPARE over 1.5 times the
+## round trip measured here (`rtt` s), or than Match.SWING_LAG. So a claim alone buys next to nothing. Pure.
+static func fair_lag(ticks: float, usual: float, rtt: float) -> float:
+	return clampf(minf(minf(ticks, usual + LAG_STEADY), rtt * 90.0 + LAG_SPARE) * Match.DT, 0.0, Match.SWING_LAG)
+
+
+## The round trip to a client, s, as ENet measures it.
+func _rtt(peer: int) -> float:
+	if _peer == null or not _peers.has(peer):
+		return 0.0
+	var pp := _peer.get_peer(peer)
+	return pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) / 1000.0 if pp != null else 0.0
 
 
 ## Tools (#299): the stick and aim of skater id's last intent from its PC.
@@ -1053,10 +1192,11 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 	var b := StreamPeerBuffer.new()
 	b.data_array = pkt
 	b.seek(1)
-	if b.get_available_bytes() < 6:
+	if b.get_available_bytes() < 10:
 		return
 	var n := b.get_u8()
 	var seq := b.get_u32()
+	var drawn := b.get_u32()
 	var count := b.get_u8()
 	if n != _match_n % 256:
 		return
@@ -1092,6 +1232,9 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.pass = flags & 16 != 0
 		r.easy = flags & 32 != 0
 		r.backward = flags & 64 != 0
+		r.drawn = clampi(drawn, int(r.drawn), _tick + 1)     # #348: never back, never ahead of the match
+		var behind := float(_tick + 1 - int(r.drawn))
+		r.lag = behind if float(r.lag) < 0.0 else lerpf(float(r.lag), behind, 0.1)
 		var last: PackedByteArray = r.cnt
 		var pend: PackedInt32Array = r.pend
 		for k in PRESSES:
@@ -1285,6 +1428,7 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 	b.put_u8(Msg.INTENT)
 	b.put_u8(_match_n % 256)
 	b.put_u32(_seq)
+	b.put_u32(maxi(_rt, 0))
 	b.put_u8(intents.size())
 	for id in intents:
 		var it: Intent = intents[id]
@@ -1317,7 +1461,9 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 		b.put_16(roundi(aim.z * 30000.0))
 		NetSnap.put_v3(b, it.aim_from)
 		NetSnap.put_v3(b, it.target)
-		b.put_u8(clampi(roundi(it.power * 255.0), 0, 255))
+		if it.shoot:
+			_held[id] = (game.m as Match).skaters[id].charge_t   # (the meter as drawn here, a few ticks behind the host's)
+		b.put_u8(clampi(roundi((it.power if it.aim == Vector3.ZERO else pack_held(float(_held.get(id, -1.0)))) * 255.0), 0, 255))
 		b.put_u8(int(_save_mv.get(id, 0)))   # the last save move (#103; its counter says when a new one came)
 	_send_raw(1, b.data_array, false)
 
@@ -1380,12 +1526,136 @@ func summary() -> String:
 
 # --- the build ---
 
-## This build: {commit, build}. An exported game's res://build_stamp.txt ("<commit> <build>"), else the git checkout's
-## HEAD (a worktree's too), else {} (then only the online version is checked).
+## This build, as HELLO carries it: {commit, build (its number as text, "" unknown), rules (the fingerprint, "" unknown),
+## dev (true: it runs from the project's folder)}. An exported game's is its stamp (stamp_build); the project's folder's
+## is the commit HEAD is on and the fingerprint of the files as they are, so changes not committed yet count. (A stamp
+## lying in the folder is a build being made there: not this game's.) Without either only the online version is checked.
 static func build_id() -> Dictionary:
-	if FileAccess.file_exists("res://build_stamp.txt"):
-		var st := FileAccess.get_file_as_string("res://build_stamp.txt").strip_edges().split(" ")
-		return {"commit": st[0], "build": st[1] if st.size() > 1 else ""}
+	if not OS.has_feature("editor"):
+		return stamp_build(FileAccess.get_file_as_string(Updater.STAMP)) if FileAccess.file_exists(Updater.STAMP) else {}
+	var b := _checkout()
+	b["rules"] = rules_print()
+	b["dev"] = true
+	return b
+
+
+## build_stamp.txt's "<N> <commit>[+changes] <YYYY-MM-DD> [<fingerprint>]" (Updater.parse_stamp) as build_id() has it.
+static func stamp_build(text: String) -> Dictionary:
+	var st := Updater.parse_stamp(text)
+	if st.is_empty():
+		return {}
+	return {"commit": String(st.commit), "build": str(st.build), "rules": String(st.get("rules", "")), "dev": false}
+
+
+## The fingerprint of the rules (RULES) in the project's files: the word tools/rules_print.py gives a build's stamp (how
+## it's made is told there). "" in an exported game, whose scripts are compiled.
+static func rules_print(root: String = "res://") -> String:
+	var files: Array[String] = []
+	for item: String in RULES:
+		if item.ends_with("/"):
+			if not DirAccess.dir_exists_absolute(root.path_join(item)):
+				return ""
+			for f in DirAccess.get_files_at(root.path_join(item)):
+				if f.ends_with(".gd"):
+					files.append(item + f)
+		else:
+			files.append(item)
+	files.sort()
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	for rel in files:
+		if not FileAccess.file_exists(root.path_join(rel)):
+			return ""
+		var text := FileAccess.get_file_as_bytes(root.path_join(rel)).get_string_from_utf8().replace("\r\n", "\n")
+		h.update((rel + "\n" + text).to_utf8_buffer())
+		h.update(PackedByteArray([0]))
+	return h.finish().hex_encode().left(12)
+
+
+## Another PC's build out of its message, whatever is in there: build_id()'s shape, words cut short. An exported game
+## from before #350 sent its build number as the commit and the commit as the build: put right.
+static func read_build(v: Variant) -> Dictionary:
+	if not v is Dictionary:
+		return {}
+	var out := {}
+	for k in ["commit", "build", "rules"]:
+		var w: Variant = v.get(k)
+		out[k] = (w as String).strip_edges().left(64) if w is String else ""
+	out["dev"] = v.get("dev") is bool and bool(v.get("dev"))
+	var n := String(out.commit)
+	if n.is_valid_int() and n.length() < 8 and String(out.build).length() >= 7:
+		out.commit = out.build
+		out.build = n
+	return out
+
+
+## Whether two builds can play together, the online version apart: the same fingerprint. Where one has none (a build or a
+## game from before #350): the same commit; where even that isn't known, yes.
+static func same_rules(a: Dictionary, b: Dictionary) -> bool:
+	for k in ["rules", "commit"]:
+		var x := String(a.get(k, ""))
+		var y := String(b.get(k, ""))
+		if x != "" and y != "":
+			return x == y
+	return true
+
+
+## Whose game is older: -1 mine, 1 theirs, 0 can't tell. By the online version, then the build number (the commit count).
+static func older(mine: Dictionary, my_proto: int, theirs: Dictionary, their_proto: int) -> int:
+	if my_proto >= 0 and their_proto >= 0 and my_proto != their_proto:
+		return -1 if my_proto < their_proto else 1
+	var a := String(mine.get("build", "")).to_int()
+	var b := String(theirs.get("build", "")).to_int()
+	if a > 0 and b > 0 and a != b:
+		return -1 if a < b else 1
+	return 0
+
+
+## What a person is told when a join fails for the version. side: older(), seen from their PC; hosting: they're the host,
+## and it was somebody else who couldn't join; the two builds say who has an UPDATE button (dev: the project's folder
+## has none).
+static func away_words(side: int, hosting: bool, mine: Dictionary, theirs: Dictionary) -> String:
+	var fix_me := "get the newest version of the project and start it again" if mine.get("dev", false) \
+			else "go back to the front menu and press UPDATE"
+	var fix_them := "get the newest version of the project and start it again" if theirs.get("dev", false) \
+			else "go back to the front menu and press UPDATE"
+	if hosting:
+		if side < 0:
+			return "Somebody couldn't join: your game is older than theirs. %s, then host again." % _cap(fix_me)
+		if side > 0:
+			return "Somebody couldn't join: their game is older than yours. Ask them to %s.%s" % [fix_them,
+					" (No UPDATE there? Then your version isn't out yet.)" if mine.get("dev", false)
+					and not theirs.get("dev", false) else ""]
+		return "Somebody couldn't join: your game and theirs are different versions. Both of you need the newest one."
+	if side < 0:
+		return "Your game is older than the host's. %s." % _cap(fix_me)
+	if side > 0:
+		return "The host's game is older than yours. Ask the host to %s, then join again.%s" % [fix_them,
+				" (No UPDATE there? Then your version isn't out yet: join with the installed game instead.)"
+				if mine.get("dev", false) and not theirs.get("dev", false) else ""]
+	return "Your game and the host's are different versions. Both of you need the newest one: %s." % fix_me
+
+
+static func _cap(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1)
+
+
+## A game from the project's folder finds out its build number (the commit count, as tools/build_win.py numbers a build) when
+## it goes online: only to say whose game is older, so without git, or in a copy without its whole history, it stays "".
+func _number_build() -> void:
+	if not build.get("dev", false) or String(build.get("build", "")) != "":
+		return
+	var out := []
+	var code := OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "rev-list", "--count", "HEAD"], out)
+	var n := String(out[0]).strip_edges() if code == 0 and not out.is_empty() else ""
+	var shallow := []
+	if n.is_valid_int() and OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "rev-parse",
+			"--is-shallow-repository"], shallow) == 0 and String(shallow[0]).strip_edges() == "false":
+		build["build"] = n
+
+
+## The git checkout's HEAD (a worktree's too), read straight from .git: {commit, build: ""}, or {}.
+static func _checkout() -> Dictionary:
 	var root := ProjectSettings.globalize_path("res://")
 	if root == "":
 		return {}
@@ -1420,13 +1690,18 @@ static func build_id() -> Dictionary:
 	return {}
 
 
+## "0e2e0e2 (build 428, rules 3f2a9c01b7de)", for the log.
 static func build_text(b: Dictionary) -> String:
 	var c := String(b.get("commit", ""))
 	if c == "":
 		return "an unknown version"
-	var s := c.substr(0, 7)
-	var d := String(b.get("build", ""))
-	return s + (" (%s)" % d if d != "" else "")
+	var more := []
+	if String(b.get("build", "")) != "":
+		more.append("build " + String(b.build))
+	if String(b.get("rules", "")) != "":
+		more.append("rules " + String(b.rules))
+	return c.left(7) + ("+changes" if c.ends_with("+changes") else "") \
+			+ (" (%s)" % ", ".join(PackedStringArray(more)) if not more.is_empty() else "")
 
 
 # --- addresses ---

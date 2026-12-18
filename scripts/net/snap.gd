@@ -66,6 +66,12 @@ static func fields() -> Dictionary:
 			"skater": (_names[Kind.SKATER] as Array).duplicate()}
 
 
+## Their types, in the same order (the match's with the box score's; #349: a recorded match keeps the same values).
+static func types(kind: int) -> PackedInt32Array:
+	_setup()
+	return _types[kind]
+
+
 # --- the state as values ---
 
 ## Every value a snapshot can carry, read off the match: 10 arrays.

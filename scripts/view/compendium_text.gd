@@ -190,7 +190,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Reach " + metres(Match.FLURRY_REACH), "Lasts " + secs(Match.FLURRY_TIME)]),
 					move("BURST", "burst", "A burst of speed. It keeps going even if he passes the puck.",
 						["%s faster" % pct(Match.MONK_BURST_SPEED - 1.0), "Lasts " + secs(Match.MONK_BURST_TIME)]),
-					move("TIPS", "", "Tips a teammate's low shot into the net by himself, whichever way he faces. Aim past the goalie to pick the spot, or hold %s for a full one-timer." % lt,
+					move("TIPS", "", "Tips a teammate's low shot into the net by himself, whichever way he faces. Aim past the goalie to pick the spot, or time a full one-timer with %s." % lt,
 						["Within %s of his blade" % metres(Match.TIP_R * float(r.get("tip", 1.0)))])],
 				"good": ["Standing in front of the net", "Carriers who come at him head on", "Breakaways"],
 				"watch": ["His back: the flurry only covers his front", "Passes that go around him", "Body checks that clear him from the net"]}
@@ -266,7 +266,7 @@ static func topic(id: String, pad: bool) -> Array:
 			return [["Skate", "Push the way you want to go. Speed builds stride by stride, and the faster you go, the wider you turn."],
 				["Sprint", "Skate flat out. It burns stamina. Run dry and you can't sprint again until %s of it is back." % pct(Skater.SPRINT_BACK)],
 				["Hockey stop", "Dig in and stop hard."],
-				["Backwards (no puck)", "Hold it without the puck to skate backwards. You keep facing the play, at %s of your speed." % pct(Skater.BACK_TOP)],
+				["Backwards (no puck)", "Hold it without the puck to back off facing the other team's end, at %s of your speed. Checks still go out in front of you." % pct(Skater.BACK_TOP)],
 				["Quick turn", "Swing the camera round behind you."],
 				["Puck cam", "Keep the camera on the puck. Press again to let go." if UiText.pad_keys(UiText.control("Puck cam")) != "" or not pad
 					else "Keeps the camera on the puck. The button is off: turn it on in Settings."]]
@@ -282,9 +282,12 @@ static func topic(id: String, pad: bool) -> Array:
 				["", "SNAP: a quick tap. The slowest shot, but the goalie gets no warning."],
 				["", "WRIST: let go while the meter fills. The fuller it is, the harder the shot."],
 				["", "SLAP: fill the meter to the top. The hardest shot, but it slows you and the goalie sees it coming."],
+				["", "PERFECT: let go in a gold band. Much faster, and from far out it can fool the goalie."],
 				["", "FAKE: keep holding until the meter runs out. Nothing leaves your stick."]]
 		"onetimers":
-			return [[UiText.SHOOT_ROW, "Hold it without the puck to raise your stick. A pass that reaches you is shot at once, at your crosshair."],
+			return [[UiText.SHOOT_ROW, "Hold it without the puck to raise your stick. Let go as the puck gets to you: it is shot at once, at your crosshair."],
+				["", "Timing is the power: right on time is hardest. Too early, too late or too far away and you swing at nothing and need a moment to recover."],
+				["", "Keep holding and you just take the pass. The Monk has the most time to hit it."],
 				["", "Goalies need time to slide across. A pass from side to side and a one-timer beats them to it."],
 				["", "TIPS: the Monk turns a teammate's low shot into the net when it passes near his blade."]]
 		"checks":

@@ -10,8 +10,8 @@ Windows ones). Writes, in <out> (default: build/ in the repo, which git ignores)
     frostbreak-deck/                            the unpacked game (Frostbreak.x86_64, README.txt)
     Frostbreak-steamdeck-build-<N>.tar.gz       the release download
     frostbreak-build.json                       build_win.py's build file, with this archive added (files.linux)
-Build both from the same commit (either first) and upload both archives and the one frostbreak-build.json to the
-release: the in-game updater on the Deck downloads the .tar.gz from it. The note comes from tools/build_readme_deck.txt.
+Built from the same commit (either first) both archives share the one frostbreak-build.json; GitHub builds and
+publishes them together (.github/workflows/release.yml), and the in-game updater on the Deck downloads the .tar.gz. The note comes from tools/build_readme_deck.txt.
 Importing, the build stamp, the export and the privacy checks are build_win.py's: the tracked files before exporting,
 then Frostbreak.x86_64, the .tar.gz and frostbreak-build.json; anything of the builder's own stops the build.
 """
@@ -22,7 +22,7 @@ import tarfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import privacy_check  # noqa: E402
-from build_win import INFO, ROOT, arg, export, find_godot, git, make_stamp, privacy_stop, write_info  # noqa: E402
+from build_win import INFO, ROOT, arg, export, find_godot, make_stamp, privacy_stop, release_words, write_info  # noqa: E402
 
 PRESET = "Linux (Steam Deck)"
 BINARY = "Frostbreak.x86_64"
@@ -55,7 +55,7 @@ def main():
     os.makedirs(game_dir)
     binary = os.path.join(game_dir, BINARY)
     stamp = make_stamp()
-    build, commit, _day = stamp.split(" ")
+    build, commit = stamp.split(" ")[:2]
     privacy_stop(privacy_check.tracked_files(), "the repo's tracked files")
     errors = export(godot, binary, stamp, PRESET)
     privacy_stop([binary], "the exported " + BINARY)
@@ -76,13 +76,10 @@ def main():
                 print("  %-28s %6.1f MB  %s" % (i.name, i.size / 1e6, oct(i.mode)))
     print("build %s (%s): %s (%.1f MB)%s" % (build, commit[:7], tpath, os.path.getsize(tpath) / 1e6,
                                             ("; %d export errors" % len(errors)) if errors else ""))
-    print("       %s (upload it with the archives: the in-game updater reads it)" % info)
+    print("       %s (the in-game updater reads it)" % info)
     for l in errors[:10]:
         print("   ", l)
-    branch = git("rev-parse", "--abbrev-ref", "HEAD")
-    if commit.endswith("+changes") or branch != "master":
-        print("NOT FOR RELEASE: build releases from master as pushed, with nothing uncommitted (this is %s%s)."
-              % (branch, ", with uncommitted changes" if commit.endswith("+changes") else ""))
+    print(release_words(commit))
 
 
 if __name__ == "__main__":

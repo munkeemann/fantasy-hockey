@@ -6,7 +6,9 @@ extends SceneTree
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 ## --difficulty=expert|hard|normal|easy (#271: the bots' level, Match.difficulty; Expert by default): it prints the level and
 ## the share of shots on target (the DIFFICULTY line).
-## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them.
+## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them; then
+## RUSH OR ZONE (#346): the same shots by how long the team had had the puck in the other end. --dump adds every shot and
+## every possession in that end as one line of JSON (RAW ...), to add runs together.
 
 const ShotKinds := preload("res://tools/shot_kinds.gd")
 
@@ -108,6 +110,7 @@ func _init() -> void:
 		m.icing = args.has("icing")      # #107
 		m.offside = args.has("offside")
 		m.difficulty = level             # #271
+		kinds.game = gi
 		var ticks := 0
 		last_head = [-1000, -1000]
 		last_deke.clear()
@@ -407,6 +410,11 @@ func _init() -> void:
 			total["kneels"][0] + total["kneels"][1], (total["kneels"][0] + total["kneels"][1]) / gm,
 			total["kneel_blocks"][0] + total["kneel_blocks"][1], (total["kneel_blocks"][0] + total["kneel_blocks"][1]) / gm,
 			total["ot_blocked"][0] + total["ot_blocked"][1]])
+	var hit: int = total["swings_hit"][0] + total["swings_hit"][1]
+	var air: int = total["whiffs"][0] + total["whiffs"][1]
+	var kept: int = total["swings_held"][0] + total["swings_held"][1]
+	print("ONE-TIMERS TIMED (#348): met %d (%.1f a game), whiffs %d (%.1f a game), let go too late %d (%.1f a game); met %.0f%% of the swings, %.0f%% of all tries" % [
+			hit, hit / gm, air, air / gm, kept, kept / gm, 100.0 * hit / maxf(hit + air, 1), 100.0 * hit / maxf(hit + air + kept, 1)])
 	print("BODIES (#338): pucks off a body %d (%.1f a game), other team's shots among them %d (%.1f a game)" % [
 			total["body_hits"][0] + total["body_hits"][1], (total["body_hits"][0] + total["body_hits"][1]) / gm,
 			total["body_blocks"][0] + total["body_blocks"][1], (total["body_blocks"][0] + total["body_blocks"][1]) / gm])
@@ -545,6 +553,9 @@ func _init() -> void:
 				dk, dr[0], 100.0 * dr[1] / maxf(dr[0], 1.0), 100.0 * dr[2] / maxf(dr[0], 1.0),
 				100.0 * dr[3] / maxf(dr[0], 1.0), 100.0 * dr[4] / maxf(dr[0], 1.0)])
 	print(kinds.report(games))
+	print(kinds.rush_report(games))
+	if args.has("dump"):
+		print("RAW " + JSON.stringify({"shots": kinds.shots, "stays": kinds.stays, "bare": kinds.bare_goals}))
 	print(kinds.put_backs())
 	_box_report(box, mvps)
 	quit(0)

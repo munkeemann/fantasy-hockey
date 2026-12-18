@@ -8,7 +8,7 @@ extends SceneTree
 ## every time (likely exploits). Changes nothing in the game.
 ##
 ## godot --headless --path . --script res://tools/shot_sim.gd -- [flags]
-##   --types=snap,wrist50,wrist100,slap   (any of these: the game's own three shots, #217; wristNN at NN% of the meter)
+##   --types=snap,wrist50,wrist100,slap,pwrist,pslap   (any of these: the game's own three shots, #217, and the perfect ones, #329; wristNN at NN% of the meter)
 ##   --spots=all | a list of spot names (straight-5, glove45-8, blocker-sharp-12, ...; --list prints them)
 ##   --holes=all | five,glove_high,glove_low,blocker_high,blocker_low,pad_l,pad_r,short,long
 ##   --trials=N (8)   --set (default) | --moving | --both   --class=medium (the shooter's class)   --seed=S (1)
@@ -49,8 +49,10 @@ const TYPES := {
 	"wrist50": {"type": Match.WRIST, "power": 0.5, "say": "LT let go half way up the meter (x WRIST_TOP); the puck drawn back"},
 	"wrist100": {"type": Match.WRIST, "power": 1.0, "say": "LT let go at the meter's top, just before the slap (WRIST_TOP)"},
 	"slap": {"type": Match.SLAP, "power": 1.0, "say": "LT held to the top: the class's top speed after the wind-up the goalie sees"},
+	"pwrist": {"type": Match.WRIST, "power": 1.0, "perfect": true, "say": "#329: let go in the gold band on the way up: about the slap's speed, misread from range"},
+	"pslap": {"type": Match.SLAP, "power": 1.0, "perfect": true, "say": "#329: let go in the gold band on the way down: the fastest shot, misread from range"},
 }
-const TYPE_ORDER := ["snap", "wrist50", "wrist100", "slap"]
+const TYPE_ORDER := ["snap", "wrist50", "wrist100", "slap", "pwrist", "pslap"]
 const LIFT := 2.0              # m: the highest a shot is aimed to cross the goal line (a person aims anywhere)
 const HOLES := ["five", "glove_high", "glove_low", "blocker_high", "blocker_low", "pad_l", "pad_r", "short", "long"]
 const HOLE_SHORT := {"five": "5H", "glove_high": "GH", "glove_low": "GL", "blocker_high": "BH", "blocker_low": "BL",
@@ -123,7 +125,7 @@ func _init() -> void:
 	print("THE GAME'S THREE SHOTS (#217; see the header of tools/shot_sim.gd):")
 	for t in types:
 		var ty: Dictionary = TYPES[t]
-		print("  %-8s %4.1f m/s  warning %.2f s  %s" % [t, Match.shot_speed_for(st, _power(ty)), _warn(ty), ty["say"]])
+		print("  %-8s %4.1f m/s  warning %.2f s  %s" % [t, Match.perfect_speed(st, String(ty["type"])) if ty.has("perfect") else Match.shot_speed_for(st, _power(ty)), _warn(ty), ty["say"]])
 	var t0 := Time.get_ticks_msec()
 	var n := 0
 	for mode in modes:
@@ -226,6 +228,7 @@ func _shot(cls: String, type: String, spot: Dictionary, hole: String, moving: bo
 		it.target = aim
 		it.power = float(ty["power"])
 		it.shot_type = String(ty["type"])
+		it.perfect = bool(ty.get("perfect", false))
 		m.step(its)
 		if m.puck.loose():
 			break

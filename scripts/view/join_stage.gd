@@ -220,7 +220,7 @@ func _load() -> void:
 			continue
 		seen.append(f)
 		for role in UiText.classes():
-			if not _ready_to_show("%s_%s" % [f, role], _team(i)):
+			if not _ready_to_show(Skins.default_of("%s_%s" % [f, role]), _team(i)):   # (#361: the skin a bot wears)
 				return
 
 

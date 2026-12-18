@@ -115,6 +115,31 @@ const SLAP_WINDUP := 0.3       # s: the least wind-up a slap has before it leave
 const SLAP_WARN_MAX := 0.5     # s: the most of a slap's wind-up that counts for the goalie
 const SLAP_SLOW := 0.55        # of its top speed: a skater winding up a slap slows to this ...
 const SLAP_BRAKE := 8.0        # ... braking this hard (m/s/s)
+# The perfect shots (#329, Sean: "make a small zone on the shooting bar where if you get it in the 'perfect' zone it will do
+# a significantly faster shot"; the owner: "add one for wrist shots in addition to slap shots"): two gold bands on the meter,
+# each crossed once a hold. LT let go in one (s held, from .x up to .y; a tick is 0.0167 s): that shot leaves at once,
+# faster, and the goalie may misread it (Goalie.fool_by). Between and round them the shots are the plain ones. The wrist's
+# (4 ticks: 0.50 to 0.55 s) is two thirds up the meter, where 4% of people's let-goes in the play logs already fell; the
+# slap's (5 ticks: 1.10 to 1.17 s) on its way down, once the wind-up is past SLAP_WINDUP (under 1%). Claude's numbers.
+const PERFECT := {WRIST: Vector2(0.495, 0.565), SLAP: Vector2(1.095, 1.175)}
+const PERFECT_BOOST := {WRIST: 1.05, SLAP: 1.25}   # times the class's slap speed: the Ranger 51 and 60 m/s (her slap 48)
+const PERFECT_CLOSE := 0.12    # s the goalie sees a perfect wrist shot drawn back inside PERFECT_NEAR.x m, WRIST_WARN from
+const PERFECT_NEAR := Vector2(8.0, 12.0)   # ... PERFECT_NEAR.y out: close in, where speed alone beats it, it is no sure goal
+const HELD_LAG := 0.5          # s: an online person's own count of the hold (Intent.held) may be this far behind the host's
+# The one-timer's timing (#348, the owner: "make it so you have to actually time the arrival of the puck instead of making
+# it automatic. If the puck is too far away you whiff."). LT held without the puck draws the stick back; letting go swings.
+# Perfect is the tick the puck comes within his reach (PICK_BLADE, PICK_BODY, as any pickup). Let go up to the window
+# before that, the swing meets it as it comes; up to the window after (he has taken it on the stick with LT still held),
+# it goes at once. Longer before: a whiff; longer after: he just has the puck, the hold an ordinary shot's meter from zero.
+# Numbers chosen by Claude (tools/one_timer_sim.gd shows the window they make):
+const SWING_T := 0.1           # s: the window either side of perfect (the Monk's is 1.5 times this: Skater.ROLES "swing") ...
+const SWING_FAR := 2.4         # m: ... but never more than the puck covers in this: past 24 m/s it shrinks (a shot)
+const SWING_SWEET := 0.034     # s either side of perfect the shot is full power (2 ticks) ...
+const SWING_EDGE := 0.4        # ... down to this much of the meter at the window's edge
+const SWING_HOLD := 0.1        # s: LT held shorter is a tap: no swing, nothing happens
+const SWING_MISS := 0.4        # s a whiff takes to get over: no puck, no shot, no check (the Monk 0.6 times this: "whiff")
+const SWING_LAG := 0.25        # s: the most of a person's lag online a let-go is judged back by (Intent.lag)
+const SWING_WOBBLE := 0.1      # radians a whiff rocks him (the view)
 const CARRY_INHERIT := 0.5     # a real shot (crosshair on open air) takes this much of the skater's run
 const PASS_TAP := 0.4          # the pass (A, #86): a tap passes at this much of the meter (15 m/s) ...
 # The drop pass (#298; Claude's numbers, the 35 degrees the ticket's): let go of A within DROP_TAP s, the stick within
@@ -214,7 +239,8 @@ const PIN_SQUIRT := 6.0        # m/s the puck squirts along the boards
 # The stick check (#77, the owner: "X becomes stick check ... making contact with the puck will knock it loose."): X /
 # right mouse without the puck (with it, the deke). Since #294 the left stick aims it, the owner: "the direction of stick
 # check, similar to body check, should be determined by LS instead of RS": the way it points on the ice, straight ahead
-# with it centred (_move_dir, as the body check's), at once as X goes down; the right stick keeps the camera.
+# with it centred (_move_dir, as the body check's), at once as X goes down; the right stick keeps the camera. Skating
+# backwards (RB held) with the stick behind him: straight ahead too (#344).
 # The blade is pushed from where it is to poke_reach from the body that way, over STICK_SWEEP (sweep_at); a puck it passes
 # within STICK_R of, loose or on an opponent's stick, pops loose along the push at STICK_POP, and the checker can't take it
 # for STICK_NO_PICK: it knocks the puck loose, it doesn't win it. Bodies it touches: nothing. Again after poke_cooldown; a
@@ -588,15 +614,14 @@ const BLESS_DRAG := 2.0        # m/s/s: she slows a little, gliding on
 # off the ice). The curve is a circle's arc from the way it left to the corner (Puck.steer: it turns at 2 v sin(a) / d,
 # a the angle off the corner, d the way to it), held up against gravity, so it arrives; at most GUIDE_OFF off the line to
 # the corner as it leaves (a crosshair further off is brought in to that). Any touch (a save, a block, a stick, the
-# boards, a post), the goal line or GUIDE_MAX ends the magic: then it's a puck like any other. Goalies read it by the
-# corner it's bound for (Goalie.cross, shot_line), GUIDE_LATE later than a straight shot (the curve fools them a
-# little). The shield's cooldown (one ability_cd for both). Numbers chosen by Claude.
+# boards, a post), the goal line or GUIDE_MAX ends the magic: then it's a puck like any other. Goalies read it on the
+# way it will really go (#347: Goalie.guided_path), but misjudge where it comes in while it still bends
+# (Goalie.curve_off). The shield's cooldown (one ability_cd for both). Numbers chosen by Claude.
 const GUIDE_POWER := 0.75      # of the meter: a bot's guided shot, 28 m/s for the Cleric (shot_speed_for; Bot._guided_at)
 const GUIDE_IN := 0.32         # m inside the posts and under the bar: the corner it's bound for (the puck's middle)
 const GUIDE_LOW := 0.2         # m: a low corner's height
 const GUIDE_OFF := 0.9         # rad (52 degrees): the most the crosshair's way may be off the corner's as it leaves
 const GUIDE_MAX := 2.0         # s: the magic gives out
-const GUIDE_LATE := 0.04       # s: the goalie reads a guided shot this much later than a straight one
 # The Cleric's passive (#175, the owner: "Silence: prevents nearby opponents from using active abilities"): an opponent
 # skater within her reach (Skater.ROLES "silence", 4 m middle to middle) can't use Y: its press does nothing, spends no
 # cooldown and makes a "silenced" event (the HUD says SILENCED to a person). Any of her Y moves, with the puck or
@@ -669,6 +694,7 @@ var dead_by := -1               # #352: the goalie who last stopped the puck dea
 var _shot := {}                # the shot in flight (#55): who, team, on_target, saved; _end_shot closes it
 var _next_type := ""           # #217: the next shot's type and the goalie's warning (_shoot_as; _let_go spends them)
 var _next_warn := 0.0
+var _next_perfect := false     # #329
 var _firm_ls := {}             # The pass (#67, #86), by skater id: the last firm push of the left stick while A
 var _firm_age := {}            # was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _a_was := {}               # by skater id: A was held last tick (a press is its first tick)
@@ -744,7 +770,9 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 		stats[k] = [0, 0]
 	for k in ["smokes", "smoke_shots", "wraps", "wrap_shots", "wrap_lost", "wrap_none", "pickpockets"]:   # the Rogue (#174)
 		stats[k] = [0, 0]
-	for k in ["snaps", "wrists", "slaps", "slap_windups", "slaps_hidden"]:   # the three shots (#217)
+	for k in ["swings_hit", "whiffs", "swings_held"]:   # #348: one-timers met, swings at nothing, let go too late to be one
+		stats[k] = [0, 0]
+	for k in ["snaps", "wrists", "slaps", "slap_windups", "slaps_hidden", "perfect_wrists", "perfect_slaps"]:   # the three shots (#217)
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -795,9 +823,10 @@ func step(intents: Array, dt := DT) -> void:
 			s.charge = -1.0
 			s.charge_t = -1.0
 			s.one_timer = false
+			_swing_off(s)
 			continue
 		_actions(s, it, dt)
-		s.skate(it, dt, events)
+		s.skate(it, dt, events, puck_shown())
 		if s.state == Skater.State.WRAP:
 			Wraparound.step(self, s, dt)
 		_penguin_tick(s, dt)
@@ -883,6 +912,39 @@ static func held_shot(t: float) -> Array:
 	return [WRIST, wrist_power(meter(t))]
 
 
+## The perfect shot (#329) LT let go after `t` s makes: WRIST or SLAP, "" outside both bands.
+static func held_perfect(t: float) -> String:
+	for type: String in PERFECT:
+		var band: Vector2 = PERFECT[type]
+		if t >= band.x and t < band.y:
+			return type
+	return ""
+
+
+## How fast a perfect shot of `type` leaves (#329).
+static func perfect_speed(st: Dictionary, type: String) -> float:
+	return shot_speed_for(st, 1.0) * float(PERFECT_BOOST[type])
+
+
+## How long the goalie sees a wrist shot of `s`'s coming (#217), a `perfect` one (#329) longer close in.
+func wrist_warn(s: Skater, perfect: bool) -> float:
+	if not perfect:
+		return WRIST_WARN
+	return lerpf(PERFECT_CLOSE, WRIST_WARN, clampf(inverse_lerp(PERFECT_NEAR.x, PERFECT_NEAR.y, _goal_dist(s.team, blade_spot(s))), 0.0, 1.0))
+
+
+## The perfect shot (#329) this person letting go of LT now makes ("" none). Online the meter they let go by is drawn late,
+## so their own PC's count of it decides (Intent.held), when it is one the host can believe. A guided shot has none: the magic
+## steers that one.
+func perfect_of(s: Skater, it: Intent) -> String:
+	if s.guide_armed:
+		return ""
+	var t := s.charge_t
+	if it.held >= 0.0 and it.held <= t + 0.05 and it.held >= t - HELD_LAG:
+		t = it.held
+	return held_perfect(t)
+
+
 ## The power a person's shot would leave with now (#217; the Developer overlay's arc): held_shot's, -1 when LT isn't
 ## held.
 ## A wrist shot's power for the meter at `m` (0-1) (#228): from the snap's up to WRIST_TOP.
@@ -904,10 +966,11 @@ func _slap_windup(s: Skater) -> void:
 	stats["slap_windups"][s.team] += 1
 
 
-## The next shot _let_go sends is this type, the goalie warned `warn` s before it leaves (#217).
-func _shoot_as(type: String, warn: float) -> void:
+## The next shot _let_go sends is this type, the goalie warned `warn` s before it leaves (#217); a perfect one (#329)?
+func _shoot_as(type: String, warn: float, perfect := false) -> void:
 	_next_type = type
 	_next_warn = warn
+	_next_perfect = perfect
 
 
 ## Every tick (#217): a wound-up slap. It is lost with the puck or the skater's footing (knocked down, a deke, a pass);
@@ -926,7 +989,7 @@ func _slap_tick(s: Skater, it: Intent, free: bool, dt: float) -> void:
 	var warn := minf(s.slap_t, SLAP_WARN_MAX)
 	s.slap_t = -1.0
 	s.slap_go = false
-	_shoot_as(SLAP, warn)
+	_shoot_as(SLAP, warn, s.slap_perfect)
 	if it.aim != Vector3.ZERO:
 		_release_intent(s, it, 1.0, false)
 	else:
@@ -942,6 +1005,8 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		s.bow_at = bow_aim(s, it)      # a person keeps aiming through the draw (#115)
 	if person:
 		_remember_stick(s, it, dt)
+	var catching := s.catch_t >= 0.0
+	_swing_tick(s, it, person, dt)   # #348: the one-timer's swing
 	var free := s.can_act() and phase != Phase.OVER
 	_slap_tick(s, it, free, dt)    # #217: a slap's wind-up, and the slap once it's let go
 	# Shoot (LT): the meter, the release, the fake; without the puck, the one-timer. Not while a pass is charging (#86).
@@ -964,34 +1029,43 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		pass                    # between the legs (#218): the puck is off the stick; the shot waits for it
 	elif not it.shoot:
 		if s.charge_t >= 0.0 and s.has_puck and free and phase == Phase.PLAY and (person or it.target != Vector3.ZERO):
-			if person and s.slap_t >= 0.0:
+			var perfect := perfect_of(s, it) if person else ""      # #329
+			if person and s.slap_t >= 0.0 and perfect != WRIST:
+				s.slap_perfect = perfect == SLAP
 				s.slap_go = true           # the slap leaves once its wind-up is long enough (_slap_tick)
 				_slap_tick(s, it, free, 0.0)
 			else:
 				var hs := held_shot(s.charge_t) if person else [WRIST, wrist_power(it.power)]
-				_shoot_as(hs[0], WRIST_WARN if hs[0] == WRIST else 0.0)
+				if perfect == WRIST:
+					s.slap_t = -1.0        # (online: the host's count had already run on into the wind-up)
+					hs = [WRIST, WRIST_TOP]
+				_shoot_as(hs[0], wrist_warn(s, perfect == WRIST) if hs[0] == WRIST else 0.0, perfect == WRIST)
 				_release_intent(s, it, maxf(float(hs[1]), MIN_POWER), false)
 		s.charge_t = -1.0
 		s.faked = false
 	if not person and it.shoot and s.has_puck and it.target != Vector3.ZERO and free and phase == Phase.PLAY \
-			and s.slap_t < 0.0 and not in_legs(s):
+			and s.slap_t < 0.0 and not catching and not in_legs(s):
 		# A bot's shot (#217): the type it asks for (Intent.shot_type; a wrist shot when it doesn't say)
 		match it.shot_type:
 			SLAP:
 				s.slap_t = 0.0
 				s.slap_go = true
+				s.slap_perfect = it.perfect    # (#329: a bot's, BotMind.perfect)
 				s.slap_target = it.target
 				_slap_windup(s)
 			SNAP:
 				_shoot_as(SNAP, 0.0)
 				_release_intent(s, it, SNAP_POWER, false)
 			_:
-				_shoot_as(WRIST, WRIST_WARN)
+				_shoot_as(WRIST, wrist_warn(s, it.perfect), it.perfect)
 				_release_intent(s, it, wrist_power(it.power), false)
 		s.charge_t = -1.0
 	if not person and s.slap_t >= 0.0:
 		s.charge_t = -1.0              # a bot winding up holds no meter
-	s.one_timer = it.shoot and not s.has_puck and free
+	s.one_timer = s.wind_t >= 0.0
+	if not s.has_puck:
+		s.charge_t = -1.0              # #348: no meter without the puck: the timing is the power
+		s.faked = false
 	s.charge = meter(s.charge_t) if s.charge_t >= 0.0 and person else -1.0
 	if not person and it.windup > 0.0 and s.has_puck and free:
 		s.charge = it.windup           # #333: a bot winding up: the stick drawn back, the body turned to the shot
@@ -1055,7 +1129,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		stats["shield_none"][s.team] += 1
 	# The Monk's flurry (#173): the stick is busy jabbing, so not with the puck (Y with it is his burst).
 	if y and s.ability_cd <= 0.0 and s.ability() == "flurry" and not s.has_puck:
-		_flurry(s)
+		_flurry(s, it)
 		return
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
@@ -1081,6 +1155,154 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		return
 
 
+# --- The one-timer's timing (#348) ------------------------------------------------------------------------------------
+
+## The window (s either side of perfect) `s` can one-time a puck coming at `speed` (m/s, against his own skating).
+static func swing_window(s: Skater, speed: float) -> float:
+	return minf(SWING_T, SWING_FAR / maxf(speed, 0.1)) * float(s.stats().get("swing", 1.0))
+
+
+## The power (0..1) of a one-timer let go `e` s off perfect, the window being `w`.
+static func swing_power(e: float, w: float) -> float:
+	return lerpf(1.0, SWING_EDGE, clampf(inverse_lerp(SWING_SWEET * w / SWING_T, w, absf(e)), 0.0, 1.0))
+
+
+## When the loose puck comes within `s`'s reach, as it and he go now: [s until then (INF: it goes by), s until it is
+## nearest his blade (below 0: that was before), how near that is, m].
+static func puck_comes(s: Skater, pk: Puck) -> Array:
+	var v := Vector2(pk.vel.x - s.vel.x, pk.vel.z - s.vel.z)
+	var b := s.blade()
+	var p := Vector2(pk.pos.x - b.x, pk.pos.z - b.z)
+	var vv := v.length_squared()
+	if vv < 0.01:
+		return [0.0 if p.length() < PICK_BLADE else INF, 0.0, p.length()]
+	var first := INF
+	for c in [[p, PICK_BLADE], [Vector2(pk.pos.x - s.pos.x, pk.pos.z - s.pos.z), PICK_BODY]]:
+		var q: Vector2 = c[0]
+		var mid := -q.dot(v) / vv
+		var half := float(c[1]) * float(c[1]) - (q + v * mid).length_squared()
+		if half > 0.0 and mid + sqrt(half / vv) > 0.0:
+			first = minf(first, maxf(mid - sqrt(half / vv), 0.0))
+	var near := -p.dot(v) / vv
+	return [first, near, (p + v * near).length()]
+
+
+## Whether LT let go this tick is a one-timer on time (the tools' and tests' hands; a bot reads it with his error on top).
+static func let_go_now(s: Skater, pk: Puck) -> bool:
+	return s.wind_t >= SWING_HOLD - 0.0001 and s.swing_t < 0.0 and pk.holder < 0 and float(puck_comes(s, pk)[0]) <= DT
+
+
+## Every tick, before the rest of his buttons: LT held without the puck draws the stick back (wind_t); let go, he
+## swings (swing_t; _pickups meets the puck with it), and whiffs when nothing came within its window; let go just after
+## he took the puck with the stick back (catch_t), that is the one-timer too, a late one. A person online is judged where
+## they saw the puck: `it.lag` s ago. A bot swings only when it means to (Intent.swing).
+func _swing_tick(s: Skater, it: Intent, person: bool, dt: float) -> void:
+	s.whiff = maxf(s.whiff - dt, 0.0)
+	var lag := clampf(it.lag, 0.0, SWING_LAG)
+	var meant := person or it.swing
+	if s.has_puck:
+		s.wind_t = -1.0
+		s.swing_t = -1.0
+		s.wind_off = it.shoot
+		if s.catch_t < 0.0:
+			return
+		s.catch_t += dt
+		if not person:
+			s.charge_t = -1.0
+		var w := swing_window(s, s.catch_v)
+		if not it.shoot:
+			if meant and absf(s.catch_t - lag) <= w + 0.0001 and s.can_act() and phase == Phase.PLAY and not in_legs(s):
+				_swing_hit(s, it, s.catch_t - lag, w)
+			elif meant and s.catch_t - lag > w:
+				_swing_late(s)
+			s.catch_t = -1.0
+		elif s.catch_t > w + (SWING_LAG if it.lag > 0.0 else 0.0) + 0.0001:
+			s.catch_t = -1.0
+			_swing_late(s)
+		return
+	s.catch_t = -1.0
+	if s.swing_t >= 0.0:
+		if s.state != Skater.State.SHOOT or phase != Phase.PLAY:
+			s.swing_t = -1.0           # (floored, or the whistle)
+			return
+		s.swing_t += dt
+		if s.swing_t > s.swing_w + 0.0001:
+			_whiff(s)
+		return
+	if not it.shoot:
+		s.wind_off = false
+	if it.shoot and not s.wind_off and s.can_act() and phase != Phase.OVER:
+		s.wind_t = maxf(s.wind_t, 0.0) + dt
+		return
+	var held := s.wind_t
+	s.wind_t = -1.0
+	if it.shoot or held < SWING_HOLD - 0.0001 or not meant or not s.can_act() or phase != Phase.PLAY:
+		return
+	s.swing_w = swing_window(s, (puck.vel - s.vel).length() if puck.holder < 0 else 0.0)
+	s.swing_d = Vector2(puck.pos.x - s.blade().x, puck.pos.z - s.blade().z).length()
+	s.swing_t = lag
+	s.set_state(Skater.State.SHOOT)
+	if s.swing_t > s.swing_w + 0.0001:
+		_whiff(s)
+
+
+## Too late: he has the pass, and the hold is an ordinary shot's.
+func _swing_late(s: Skater) -> void:
+	stats["swings_held"][s.team] += 1
+	events.append({"kind": "swing_held", "who": s.id})
+
+
+## The swing is called off: nothing held, nothing to get over.
+func _swing_off(s: Skater) -> void:
+	s.wind_t = -1.0
+	s.swing_t = -1.0
+	s.catch_t = -1.0
+	s.whiff = 0.0
+
+
+## The one-timer: `e` s off perfect (below 0 early), the window `w`: his shot where he aims, its power by the timing (a
+## bot's no more than it asked for).
+func _swing_hit(s: Skater, it: Intent, e: float, w: float) -> void:
+	var power := swing_power(e, w)
+	var from := s.swing_d if e <= 0.0 else 0.0
+	if it.aim == Vector3.ZERO and it.power > 0.0:
+		power = minf(power, it.power)
+	_swing_off(s)
+	s.charge_t = -1.0
+	stats["swings_hit"][s.team] += 1
+	_release_intent(s, it, power, true)
+	for ev in events:
+		if ev["kind"] == "shot" and int(ev["who"]) == s.id:
+			ev["timing"] = e
+			ev["window"] = w
+			ev["timed"] = power
+			ev["d"] = from
+
+
+## A swing at nothing: the stick goes through the air and he has SWING_MISS s to get over it, skating on. The "whiff"
+## event says why: "early" (the puck was on its way), "late" (gone by already) or "far" (never in his reach, or on
+## somebody's stick), `t` s off perfect (early below 0; for "far" 0) and `d` m the puck was from his blade as he let go.
+func _whiff(s: Skater) -> void:
+	var why := "far"
+	var t := 0.0
+	if puck.holder < 0:
+		var c := puck_comes(s, puck)
+		if float(c[0]) <= 1.0:
+			why = "early"
+			t = -(s.swing_t + float(c[0]))
+		elif float(c[1]) < -s.swing_t and float(c[1]) > -1.0 and float(c[2]) < PICK_BLADE:
+			why = "late"
+			t = -float(c[1]) - s.swing_t
+	s.swing_t = -1.0
+	s.whiff = SWING_MISS * float(s.stats().get("whiff", 1.0))
+	s.no_pick = maxf(s.no_pick, s.whiff)
+	s.wobble = s.whiff
+	s.wobble_amp = SWING_WOBBLE
+	s.set_state(Skater.State.SHOOT)
+	stats["whiffs"][s.team] += 1
+	events.append({"kind": "whiff", "who": s.id, "why": why, "t": t, "d": s.swing_d, "pos": s.blade()})
+
+
 ## The pass button (#86: A / Space, where the Dash was). A person's: pressed with the puck it starts charging
 ## (pass_t; the meter, pass_meter, fills in FILL s and stays full: no fake), and letting go passes along the ice the way
 ## the left stick points relative to the skater (pass_way), straight ahead when it's centred, at the meter's pass speed.
@@ -1100,7 +1322,7 @@ func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> vo
 	if s.state == Skater.State.BLOCK and (not it.pass_held or s.has_puck or phase != Phase.PLAY):
 		s.set_state(Skater.State.BLOCK_UP)
 		events.append({"kind": "kneel_up", "who": s.id})
-	elif bool(_a_block.get(s.id, false)) and free and phase == Phase.PLAY and s.charge_t < 0.0:
+	elif bool(_a_block.get(s.id, false)) and free and phase == Phase.PLAY and s.charge_t < 0.0 and not s.one_timer:
 		s.set_state(Skater.State.BLOCK)
 		events.append({"kind": "kneel", "who": s.id})
 		stats["kneels"][s.team] += 1
@@ -1324,12 +1546,9 @@ func _bot_pass(s: Skater, target: Vector3, power: float) -> void:
 
 ## Where a move goes (checks, swings): the stick, or the way the skater faces when the stick is centred. People and
 ## bots alike; a person's crosshair only aims shots (the owner, #12: "change the check and hit to be relative to the LS
-## input, not the crosshairs").
+## input, not the crosshairs"). Skating backwards (RB held, #344) a stick behind him goes ahead too: Skater.move_way.
 func _move_dir(s: Skater, it: Intent) -> Vector3:
-	var mv := Vector3(it.move.x, 0.0, it.move.z)
-	if mv.length() > 0.2:
-		return mv.normalized()
-	return s.forward()
+	return s.move_way(it, puck_shown())
 
 
 ## How far in front a skater's poke reaches, and how long it waits between pokes from the poke button (#54).
@@ -2131,8 +2350,15 @@ static func rocket_shot_speed(st: Dictionary, type: String, power: float, dist: 
 
 
 ## The speed `s`'s shot leaves at for the meter's `power`: shot_speed_for, or armed with the rocket (#198, #278)
-## rocket_shot_speed from where the puck is.
+## rocket_shot_speed from where the puck is; let go in a gold band, at least the perfect shot's (#329).
 func shot_speed_of(s: Skater, power: float) -> float:
+	var type := _next_type if _next_perfect else ""
+	if _next_type == "" and s.has_puck and not s.guide_armed:
+		type = held_perfect(s.charge_t)       # (LT still held: the Developer overlay's arc)
+	return _plain_speed_of(s, power) if type == "" else maxf(_plain_speed_of(s, power), perfect_speed(s.stats(), type))
+
+
+func _plain_speed_of(s: Skater, power: float) -> float:
 	if s.rocket_armed:
 		return rocket_shot_speed(s.stats(), _type_now(s, power), power, _goal_dist(s.team, blade_spot(s)))
 	return shot_speed_for(s.stats(), power)
@@ -2236,8 +2462,8 @@ func _monk_burst(s: Skater) -> bool:
 
 
 ## The Monk's flurry starts (#173): Y without the puck. _flurries moves the blade each tick (flurry_at).
-func _flurry(s: Skater) -> void:
-	s.flurry_dir = s.forward()
+func _flurry(s: Skater, it: Intent) -> void:
+	s.flurry_dir = s.back_way(puck_shown()) if s.rb_backward(it) else s.forward()   # (#344: RB held, up-ice even mid-pivot)
 	s.sweep_f = 0.0               # (in FLURRY: the state_t the blade was last checked at)
 	s.hit_any = false
 	s.tangled = false
@@ -2364,7 +2590,7 @@ func _tip_into_goalie(s: Skater, at: Vector3) -> bool:
 	return false
 
 
-## LT held, the Monk one-times the shot like anyone (#276: his tip took the puck first and sent it on slower, 35% goals
+## LT held, the Monk leaves the shot to his one-timer, like anyone (#348: which he has to time; #276: his tip took the puck first and sent it on slower, 35% goals
 ## against a Ranger's 51%). He still tips what his one-timer can't have: a puck too hot to take (RECEIVE_MAX), or one
 ## going by just outside a blade's reach, at its nearest to him.
 func _leaves_to_one_timer(s: Skater) -> bool:
@@ -2528,6 +2754,15 @@ func in_smoke(p: Vector3) -> bool:
 ## Hidden from sight (#174): the puck in a cloud. Bots (puck_seen) and the view (PuckView) go by this.
 func puck_hidden() -> bool:
 	return phase == Phase.PLAY and in_smoke(puck.pos)
+
+
+## Where the puck looks to be (#344), which is all RB held turns a skater toward (Skater.back_way): in a smoke cloud where it
+## was last seen (#174), on a Sorcerer with mirrors up the middle of her row (#163), so holding RB finds neither out.
+func puck_shown() -> Vector3:
+	if puck.holder >= 0 and Mirrors.up(skaters[puck.holder]):
+		var c := skaters[puck.holder]
+		return Mirrors.spot_pos(c, 0) + (puck.pos - c.pos)
+	return seen_pos if puck_hidden() else puck.pos
 
 
 ## Once a tick (#174): what the bots see of the puck.
@@ -2729,7 +2964,7 @@ func _guided_shot(s: Skater, corner: Vector3) -> void:
 	puck.guide_at = corner
 	puck.guide_t = 0.0
 	puck.guide_by = s.id
-	puck.read_late += GUIDE_LATE
+	puck.curve_miss = Vector2(rng.randf(), rng.randf())   # #347: how far he misjudges the curve
 	# the shot's on-target test (#55) again, with the curve (_let_go tested a straight one)
 	var on := Puck.would_score(puck.pos, puck.vel, 3.0, 1.0, corner) == 1 - s.team
 	if not _shot.is_empty() and bool(_shot["on_target"]) != on:
@@ -3505,13 +3740,20 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		stats["blast_shots"][s.team] += 1
 	var type := _next_type if is_shot else ""
 	var warn := _next_warn if is_shot else 0.0
+	puck.perfect = is_shot and _next_perfect
+	puck.drag_t = 0.0          # (Puck.fly: perfect till something touches it)
+	puck.fool = 0.0
 	_next_type = ""
 	_next_warn = 0.0
+	_next_perfect = false
 	if is_shot:
 		puck.shot_by = s.id
 		puck.shot_speed = v.length()
 		var dist := Vector3(puck.pos.x, 0.0, puck.pos.z).distance_to(Rink.own_goal(1 - s.team))
-		puck.read_late = Goalie.late_by(dist, puck.shot_speed) if rng.randf() < Goalie.late_read(dist, puck.shot_speed) else 0.0
+		# #329 (Sean: "Instead of slowing down the goalies reaction time when shooting from distance"): no plain shot is read
+		# late by a roll any more, only the two armed ones, the Ranger's rocket and the Cleric's guided shot
+		var roll := rng.randf()
+		puck.read_late = Goalie.late_by(dist, puck.shot_speed) if (drag < 1.0 or s.guide_armed) and roll < Goalie.late_read(dist, puck.shot_speed) else 0.0
 		puck.read_err = 0.0
 		# #217: the shot's type and the wind-up the goalie saw. A skater screening it hides the wind-up (no warning,
 		# the late read as any shot's); a slap seen coming is never read late.
@@ -3535,6 +3777,8 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 				stats["slaps"][s.team] += 1
 				if hidden:
 					stats["slaps_hidden"][s.team] += 1
+		if puck.perfect:
+			stats["perfect_slaps" if type == SLAP else "perfect_wrists"][s.team] += 1
 		_smoke_shot(s, v)
 		if s.sold_t >= 0.0:
 			# a fake sold a dangle just before (#218): the goalie bit too
@@ -3549,11 +3793,13 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		_shot = {"who": s.id, "team": s.team, "on_target": on_target, "saved": false}
 		events.append({"kind": "shot", "who": s.id, "power": clampf(v.length() / 38.0, 0.0, 1.0),
 			"lifted": v.y > 1.0, "one_timer": one_timer, "on_target": on_target, "blast": puck.blast >= 0,
-			"type": type, "warn": warn, "hidden": hidden})
+			"type": type, "warn": warn, "hidden": hidden, "perfect": puck.perfect})
 	else:
 		puck.shot_by = -1
 		puck.shot_type = ""
 		puck.warn = 0.0
+		puck.read_late = 0.0       # (#347: the last shot's; a goalie reads a pass going in too)
+		puck.read_err = 0.0
 		stats["passes"][s.team] += 1
 		events.append({"kind": "pass", "who": s.id, "to": to})
 
@@ -3593,7 +3839,7 @@ func _shot_touch(s: Skater, held: bool) -> void:
 func _timers(s: Skater) -> void:
 	match s.state:
 		Skater.State.SHOOT:
-			if s.state_t >= SHOOT_TIME:
+			if s.state_t >= SHOOT_TIME and s.swing_t < 0.0 and s.whiff <= 0.0:
 				s.set_state(Skater.State.SKATE)
 		Skater.State.CHECK:
 			if s.state_t >= CHECK_TIME:
@@ -4145,8 +4391,8 @@ func _pickups() -> bool:
 	for s in skaters:
 		if s.is_goalie() or s.no_pick > 0.0:
 			continue
-		if not (s.can_act() or s.state == Skater.State.CHECK or s.state == Skater.State.POKE):
-			continue                                  # (down on a knee, #154: _kneel_blocks is its reach)
+		if not (s.can_act() or s.state == Skater.State.CHECK or s.state == Skater.State.POKE or s.swing_t >= 0.0):
+			continue                                  # (swinging at it, #348; down on a knee, #154: _kneel_blocks is its reach)
 		var db := Vector3(puck.pos.x - s.blade().x, 0.0, puck.pos.z - s.blade().z).length()
 		var dbody := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z).length()
 		var d := minf(db, dbody + 0.1)
@@ -4182,12 +4428,14 @@ func _pickups() -> bool:
 	events.append({"kind": "receive", "who": best.id})
 	if was_pass:
 		stats["received"][best.team] += 1
-	if best.one_timer and it != null and phase == Phase.PLAY and (it.aim != Vector3.ZERO or BotMind.can_one_time(self, best, it)):
-		var power := meter(best.charge_t) if best.charge_t >= 0.0 and it.aim != Vector3.ZERO else it.power
-		if power <= 0.0:
-			power = 0.75
-		_release_intent(best, it, power, true)
-		best.charge_t = -1.0
+	if it == null or phase != Phase.PLAY:
+		return true
+	if best.swing_t >= 0.0:
+		_swing_hit(best, it, -best.swing_t, best.swing_w)      # #348: the swing meets it
+	elif best.one_timer:
+		best.catch_t = 0.0 if best.wind_t >= SWING_HOLD - 0.0001 else -1.0   # taken with the stick back: let go now, late
+		best.catch_v = rel
+		best.charge_t = 0.0                      # ... else the hold is an ordinary shot's, from here
 	return true
 
 

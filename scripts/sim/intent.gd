@@ -7,12 +7,12 @@ var move := Vector3.ZERO       # wanted direction on the ice (y = 0), length 0..
 var sprint := false            # held (RT / Shift): harder strides, uses stamina
 var shoot := false             # held (LT / left mouse / Q): charge a shot; let go to shoot exactly at the crosshair
                                # (#86: only shoots, the left stick has no say). Without the puck: a pass arriving
-                               # while held is one-timed.
+                               # while held is taken; letting go as it arrives one-times it (#348, Match._swing_tick).
 var stop := false              # held (B / Ctrl / C): hockey stop
 var backward := false          # held (RB / Z or the mouse's back side button; #216, the owner: "is there a way we could add
-                               # backwards skating"): without the puck, skate backwards: the body keeps the facing it
-                               # had, the left stick moves it any way without turning it, slower (Skater.BACK_*). With
-                               # the puck the dangles (#218, Match._dangle_input: a tap by the left stick, a hold the
+                               # backwards skating"): without the puck, skate backwards: the body turns to face the
+                               # other team's end (#344), the left stick moves it any way without turning it, slower
+                               # (Skater.BACK_*). With the puck the dangles (#218, Match._dangle_input: a tap by the left stick, a hold the
                                # shield). Not goalies
 var body := false              # pressed (LB / E): the body check (#75; Sean's hit, moved from X), without the puck;
                                # nothing with it. Where the left stick points; the outcome by size and force (Match._hit)
@@ -39,14 +39,20 @@ var aim := Vector3.ZERO        # unit world direction
 var aim_from := Vector3.ZERO   # where the ray starts (the camera)
 var stick := Vector3.ZERO      # the left stick, for the pass's way, where `move` can't carry it (practice's Shooting
                                # drill zeroes `move` to keep the skater on its spot, #67); ZERO: it's `move`
+var lag := 0.0                 # #348: s ago the picture this person acted on was true here (a person on another PC:
+                               # Net.host_intent, never more than Match.SWING_LAG); 0 on this PC
 # Bots (and nothing else): where a pass or shot goes when released.
 var target := Vector3.ZERO     # a point to put the puck through (a teammate's stick, a spot in the net)
 var power := 0.0               # 0..1: the shot's power at release (bots don't hold the button for a meter)
 var lift := 0.0                # bots: radians above flat for the release (0 = along the ice)
 var face := Vector3.ZERO       # bots (#343): waiting to one-time a pass, the way the body stands (ZERO: straight at `target`)
+var swing := false             # bots (#348): letting go of shoot without the puck is a swing at it, not just the stick coming down
 var windup := 0.0              # bots (#333): above 0, winding up a shot, this far (the view's stick, the body turned to `target`)
 var shot_type := ""            # bots (#217): Match.SNAP, WRIST or SLAP ("" a wrist shot); a person's is how long LT
                                # was held (Match.held_shot)
+var perfect := false           # bots (#329): the wrist shot or slap asked for is a perfect one (BotMind.perfect)
+var held := -1.0               # online, a person on another PC: how long LT was held by the meter on their screen when they
+                               # let go (Match.perfect_of); -1: not said (the host's own count)
 
 
 func clear() -> void:
@@ -70,5 +76,9 @@ func clear() -> void:
 	power = 0.0
 	lift = 0.0
 	shot_type = ""
+	perfect = false
+	held = -1.0
 	windup = 0.0
+	swing = false
+	lag = 0.0
 	face = Vector3.ZERO

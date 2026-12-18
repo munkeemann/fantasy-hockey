@@ -16,6 +16,8 @@ extends SceneTree
 ## The box score (#295): board1 / board2 / board4 (the scoreboard held by one, two and four people), over / over2 / over_host
 ## (the final score, one person, two, and hosting online), pops1 / pops1_left / pops2 / pops4 (the pop-up points, with a
 ## goal's banner, a toast and the icons up; _left: a left-handed shooter).
+## perfect_wrist / perfect_slap (#329): LT held, the meter coming up to its gold band on the way up / on the way down;
+## perfect_hit: just let go in it, in the Shooting drill.
 ## --icons also writes icons.json: every ability's symbol on its plate (CooldownIcons.symbol), ready, then two waiting;
 ## ui_shot.py draws it as icons.png (docs/ui/cooldown_icons.png).
 ## --stage (#251): the join screen's scenes also write what stands behind their planks, the arena with the skaters at
@@ -31,13 +33,15 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
+const SCENES := ["front", "practice", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck",
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
+		"perfect_wrist", "perfect_slap", "perfect_hit",   # (#329)
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown",   # (#306)
 		"tour_camp", "tour_camp_bought",   # (#312)
-		"tour_host", "tour_guest", "tour_guest_camp"]   # (#318)
+		"tour_host", "tour_guest", "tour_guest_camp",   # (#318)
+		"front_watch", "watch", "watch_goal", "watch_over"]   # (#349)
 
 var _out := ""
 var _problems := 0
@@ -128,6 +132,28 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	match scene:
 		"front":
 			game.step_frame(DT)
+		"front_watch":
+			menus.focus_on("watch")
+			game.step_frame(DT)
+		"watch", "watch_goal", "watch_over":
+			# #349: the game's own recording: 20 s in; paused in its first goal's pause (the bar under the replay's mark); its final score
+			game.start_watch()
+			hud.tick(5.0)
+			var w: WatchMatch = game.watch
+			if scene == "watch":
+				game._watch_jump(1200)
+				_run(game, 1.0)
+			elif scene == "watch_goal":
+				var marks: Array = w.file.head["marks"]
+				game._watch_jump((int(marks[0][0]) if not marks.is_empty() else 600) - 30)
+				_run(game, 2.5)
+				game._watch_press("pause")
+				game._watch_press("speed")
+				game.step_tick(DT)
+				game.step_frame(DT)
+			else:
+				game._watch_jump(w.file.ticks)
+				game.step_frame(DT)
 		"practice":
 			menus.press("practice")
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown", "tour_camp", "tour_camp_bought", "tour_host", "tour_guest", "tour_guest_camp":
@@ -144,6 +170,16 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			# One person, at the class step, a gamepad free.
 			_lobby(game, 1)
 			_lobby_press(game, [["kb1", "join"], ["kb1", "join"], ["kb1", "join"]])
+		"lobby_skin":
+			# #361: one person on the Greenskins at the class step on the Rogue, whose skins they step with L / Y: the panel
+			# shows the one worn ("Look 1/2") and its button. (A branch without the lass's model shows the cutpurse alone.)
+			game.factions = ["greenskins", "realm"]
+			_lobby(game, 1)
+			_lobby_press(game, [["kb1", "join"], ["kb1", "join"], ["kb1", "join"]])
+			var me: Dictionary = game._person("kb1")
+			me["role"] = "rogue"
+			me["picked"] = "rogue"
+			game.refresh_lobby()
 		"lobby_dup":
 			# #114: any mix of classes: two Rogues on one side, both ready, one on the faction, one in the other goal (#103).
 			_lobby(game, 2)
@@ -309,6 +345,25 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			_run(game, 0.3)
 			hud.tick(5.0)
 			_waits(game, [[4.3, 0.6]])
+		"perfect_wrist", "perfect_slap", "perfect_hit":
+			Settings.put("drill", 2 if scene == "perfect_hit" else 1)
+			game.start_practice("kb1", "ranger")
+			_run(game, 0.3)
+			hud.tick(5.0)
+			var me: Skater = game.m.skaters[game.players[0].id]
+			if scene != "perfect_hit" and not me.has_puck:
+				game.m.give_puck(me)
+			var ph: CrossHair = game.split.hairs[me.id]
+			if scene == "perfect_hit":
+				game.drill.shots = 12
+				game.drill.perfects = 3
+				game.step_tick(DT)
+				game._on_event({"kind": "shot", "who": me.id, "perfect": true, "type": "wrist", "power": 1.0})
+				game.step_frame(DT)
+				ph._tick_hit(0.1)
+			else:
+				ph.set_power(Match.meter(0.42 if scene == "perfect_wrist" else 0.95), scene == "perfect_slap", "WRIST" if scene == "perfect_wrist" else "SLAP")
+			Settings.put("drill", 1)
 		"cd1", "cd1_ready":
 			game.factions = ["realm", "greenskins"]
 			game.joined = [{"device": "kb1", "team": 0, "role": "heavy", "tag": "P1"}]
@@ -382,6 +437,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	var view := root.get_visible_rect().size
 	var nodes := []
 	var layers := [game.split, game.hud, game.menus]
+	if game.watch_bar != null and game.watch_bar.visible:
+		layers.insert(2, game.watch_bar)   # (#349)
 	for li in layers.size():
 		if not (layers[li] as CanvasLayer).visible:
 			continue

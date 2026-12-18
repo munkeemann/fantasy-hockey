@@ -52,9 +52,22 @@ const MENU_TEXT := {
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
 	"compendium": "Every class up close, what it does and what beats it, and how the game is played.",
+	"watch": "Perfect team v perfect team: six skaters who look ahead before every move.",
 	"settings": "Display, camera sensitivity, invert Y, puck cam on L3, volume, the online port. Developer: the shooting mode.",
 	"quit": "Close the game.",
 }
+
+## A recorded match's buttons (#349, WatchBar): what Game does, the words, the keys, the pad. (Left / right, A / D and the d-pad jump too;
+## up / down change the speed.)
+const WATCH_CONTROLS := [
+	["pause", "Pause", "Space", "A"],
+	["back", "Back 10 s", "Left", "LB"],
+	["on", "On 10 s", "Right", "RB"],
+	["speed", "Normal speed", "Up|Down", "Y"],
+	["leave", "Leave", "Esc", "B"],
+]
+const WATCH_PLAY := "Play"
+const WATCH_OVER := [["Watch again", "Enter", "Start"], ["Select", "Space", "A"], ["Menu", "Esc", "B"]]
 
 ## LT's row (#217, the three shots: Match.held_shot): a tap is a snap, held part way a wrist shot, to the top a slap.
 const SHOOT_ROW := "Shoot (tap snap, hold wrist, full slap)"
@@ -66,7 +79,7 @@ const ABILITY_ROW := "Class ability"   # the pause card's row; practice's column
 ## check": X / right mouse is the stick check without the puck (the left stick aims it, #294) and
 ## the deke with it; RB is free. #86, the owner: "get rid of the dash and switch it with pass. pass is based on LS
 ## input. LT is now only to shoot": LT is Shoot, A / Space is Pass. #216: RB (Z or the mouse's back button) held skates
-## backwards, without the puck only. #218, the owner: "and this one for when you have the puck": RB with the puck
+## backwards, without the puck only (#344: facing the other team's end). #218, the owner: "and this one for when you have the puck": RB with the puck
 ## dangles (a tap by the left stick: the toe drag, the puck across, between the legs; held, the shield).
 ## #154, Sean: "Implement a blocking action that crouches your character down to one knee": A / Space held without
 ## the puck is the Block, on the Pass row (a row of its own made practice's left column too tall for a split-screen cell).
@@ -109,9 +122,10 @@ const GOALIE_SIDES := [
 	["Slide", "Cover / freeze", "Pass (hold)", "Clear", "Pause"],
 	["Glove (top left)", "Blocker (top right)", "Left pad (low left)", "Right pad (low right)", "Five-hole"],
 ]
-## Rows a practice drill adds to the left column (#199: LT without the puck in the Tip-ins and One-timers drills).
+## Rows a practice drill adds to the left column (#199: LT without the puck in the Tip-ins and One-timers drills: hold it,
+## let go as the puck gets to you, #348).
 const DRILL_CONTROLS := [
-	["One-timer (hold, no puck)", "LMB|Q", "LT"],
+	["One-timer (hold, time it)", "LMB|Q", "LT"],
 ]
 ## Practice's own controls (#85), shown in its columns but not on the pause card (a match has none of them): the
 ## owner, "in practice tool, pressing select brings the puck back to you" (Select is the pad's Back).
@@ -245,7 +259,10 @@ static func faction_name(f: String) -> String:
 	return String(FACTIONS.get(f, {"name": f.to_upper()})["name"])
 
 
-## What a class looks like in a faction: "Orc warlord".
+## What a class looks like in a faction: "Orc warlord"; a class with skins (#361) by its default one's name.
 static func look_name(f: String, role: String) -> String:
+	var skin := Skins.name_of(Skins.default_of("%s_%s" % [f, role]))
+	if skin != "":
+		return skin
 	var d: Dictionary = FACTIONS.get(f, {})
 	return String(d.get("looks", {}).get(role, role.capitalize()))

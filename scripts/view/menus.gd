@@ -48,6 +48,7 @@ var _practice_text: Label
 var _practice_dev: Label
 var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shooting (#35) or Checking (#87)
 var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#44)
+var _skin_row: UiOption         # the practice screen's Look: the skin of the class card in focus (#361)
 var _controls_grid: GridContainer = null   # the pause card's controls (#103: a skater's or a goalie's)
 var _controls_goalie := false
 var _controls_practice := false
@@ -79,14 +80,19 @@ var _port: LineEdit
 var _type_into: LineEdit       # the box the keypad types into (the last one in focus)
 var _recent_row: HBoxContainer
 var _join_status: Label
+var _join_update: Button       # #350: UPDATE beside CONNECT, when a join failed for the version and there's an update
+var _join_tried := ""          # (the address as the failed join left it: the button takes the focus only if nobody typed)
+var _update: UpdateButton      # the front menu's
 var _compendium: Compendium
 var _tour_on := false            # #306: the final score and the pause menu are a tournament match's (tour_labels)
+var _watched := false            # #349: the final score's words are a recorded match's (watch_labels)
 var tour_view: TournamentView      # #306: the tournament's screens
 var _notice_title: Label
 var _notice_text: Label
 
 
 func _ready() -> void:
+	add_to_group("menus")   # (Updater._between_games)
 	layer = 2
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -125,6 +131,7 @@ func show_screen(name: String) -> void:
 		_practice_dev.text = _dev_line()
 		_drill_row.show_value(Settings.text_of("drill"), -1.0)
 		_show_practice_hand()
+		_show_practice_skin()
 	elif name == "join":
 		_refresh_join()
 	elif name == "compendium":
@@ -140,6 +147,13 @@ func show_screen(name: String) -> void:
 		var owner := get_viewport().gui_get_focus_owner()
 		if owner != null:
 			owner.release_focus()
+
+
+## Focus to a button of the screen showing, by its id (back from what it opened).
+func focus_on(id: String) -> void:
+	var b := _buttons.get(id) as Button
+	if b != null and b.is_visible_in_tree():
+		b.grab_focus()
 
 
 ## Esc / B. Returns false when this screen has nowhere to go back to (Game decides).
@@ -188,6 +202,9 @@ func press(id: String) -> void:
 			_refresh_join()
 		"join_back":
 			back()
+		"join_update":
+			show_screen("front")   # (the progress shows there, and the new version starts from there)
+			_update.press()
 		"notice_ok":
 			show_screen("front")
 		"over_teams":
@@ -196,6 +213,8 @@ func press(id: String) -> void:
 			game.tour_open()
 		"practice":
 			show_screen("practice")
+		"watch":
+			game.start_watch()
 		"compendium":
 			show_screen("compendium")
 		"settings", "settings_p":
@@ -269,7 +288,7 @@ func state() -> Dictionary:
 				cell = c
 		slots.append({"who": tag, "name": (s.name as Label).text,
 				"step": (s.step as Label).text if (s.tag as Control).visible else "", "hand": cell.get("hand", ""),
-				"key": cell.get("key", ""), "arrows": (s.prev as Control).visible, "bot": int(s.bot),
+				"key": cell.get("key", ""), "skin": cell.get("skin", ""), "arrows": (s.prev as Control).visible, "bot": int(s.bot),
 				"rect": (s.panel as Control).get_global_rect()})
 	var marks := {}   # join screen button, faction or arena -> the tags on it
 	for id in _lobby_marks:
@@ -278,7 +297,7 @@ func state() -> Dictionary:
 	for d in (_lobby_devices.get_children() if _lobby_devices != null else []):
 		devices.append(" ".join(PackedStringArray(_texts(d))))
 	return {"screen": screen, "compendium": _compendium.state(), "focus": focus, "from": _from, "slots": slots, "marks": marks, "cells": _cells.duplicate(true), "devices": devices,
-			"practice_hand": _hand_row.value_text(), "practice_text": _practice_text.text,
+			"practice_hand": _hand_row.value_text(), "practice_skin": _skin_row.value_text(), "practice_text": _practice_text.text,
 			"factions": [_faction_heads[0].text, _faction_heads[1].text], "over": _over_title.text,
 			"over_score": _over_score.text, "online": _online.duplicate(),
 			"online_line": _lobby_online.text if _lobby_net.visible else "", "join_status": _join_status.text,
@@ -313,6 +332,7 @@ func _input(e: InputEvent) -> void:
 		last_dev = dev
 		_practice_dev.text = _dev_line()
 		_show_practice_hand()   # this person's side
+		_show_practice_skin()   # ... and skin (#361)
 		if screen == "compendium":
 			_compendium.set_device(dev)
 	# Nothing in focus (a click on empty space dropped it): the first move or accept picks the screen's first button.
@@ -454,23 +474,21 @@ func _build_front() -> void:
 	gap.custom_minimum_size.y = 4
 	v.add_child(gap)
 	var col := UiTheme.vbox(5)
-	# The in-game updater's UPDATE (scripts/view/update_button.gd): shows only in a release build with news.
-	var upd := UpdateButton.new()
-	upd.button.focus_entered.connect(_front_focus.bind("update"))
-	col.add_child(upd)
-	for it in [["play", "PLAY"], ["tournament", "TOURNAMENT"], ["practice", "PRACTICE"], ["online", ""], ["compendium", "COMPENDIUM"],
-			["settings", "SETTINGS"], ["quit", "QUIT"]]:
-		if it[0] == "online":
-			# Online play: Host and Join side by side, together as wide as a button.
+	for it in [["play", "PLAY"], ["tournament", "TOURNAMENT"], ["practice", "PRACTICE"], ["online", ""], ["watch", "WATCH A MATCH"],
+			["compendium", "COMPENDIUM"], ["settings", ""]]:
+		if it[1] == "":
+			# Online play: Host and Join side by side, together as wide as a button. Settings and Quit too, so Watch a match
+			# (#349) has a row and the column is no longer than it was.
 			var row := UiTheme.hbox(10)
 			row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			for o in [["host", "HOST"], ["join", "JOIN"]]:
+			var pair: Array = [["host", "HOST"], ["join", "JOIN"]] if it[0] == "online" else [["settings", "SETTINGS"], ["quit", "QUIT"]]
+			for o in pair:
 				var ob := _button(o[0], o[1], 185)
 				ob.custom_minimum_size.y = FRONT_H
 				ob.focus_entered.connect(_front_focus.bind(o[0]))
 				row.add_child(ob)
-			var lb: Button = _buttons["host"]
-			var rb: Button = _buttons["join"]
+			var lb: Button = _buttons[pair[0][0]]
+			var rb: Button = _buttons[pair[1][0]]
 			lb.focus_neighbor_right = lb.get_path_to(rb)
 			lb.focus_neighbor_left = lb.get_path_to(lb)
 			rb.focus_neighbor_left = rb.get_path_to(lb)
@@ -490,8 +508,33 @@ func _build_front() -> void:
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(col)
 	_first["front"] = _buttons["play"]
+	# The in-game updater's word about a new version (scripts/view/update_button.gd): shows only in a release build with
+	# news, big, at the top of the open right side (#350; the column has no room for it). Up or right from PLAY goes to it.
+	_update = UpdateButton.new()
+	_update.button.focus_entered.connect(_front_focus.bind("update"))
+	_update.anchor_left = 0.69
+	_update.anchor_right = 0.69
+	_update.anchor_top = 0.06
+	_update.anchor_bottom = 0.06
+	_update.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	(_screens["front"] as Control).add_child(_update)
 	_footer("front", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Full screen", "F11", ""]])
 	(_footers["front"] as Control).anchor_left = strip.anchor_right   # (beside the column: seven rows come down to them, #306)
+
+
+## The way between PLAY and the front menu's UPDATE, for the keys and a gamepad: only while it has a button (a neighbour
+## that's hidden would swallow the press).
+func _link_update() -> void:
+	var play := _buttons["play"] as Button
+	var on := _update.visible and _update.button.visible
+	if on == (play.focus_neighbor_top != NodePath()):
+		return
+	play.focus_neighbor_top = play.get_path_to(_update.button) if on else NodePath()
+	play.focus_neighbor_right = play.focus_neighbor_top
+	for side in [SIDE_LEFT, SIDE_BOTTOM]:
+		_update.button.set_focus_neighbor(side, _update.button.get_path_to(play))
+	for side in [SIDE_RIGHT, SIDE_TOP]:
+		_update.button.set_focus_neighbor(side, NodePath("."))
 
 
 func _front_focus(id: String) -> void:
@@ -546,6 +589,12 @@ func _build_practice() -> void:
 	_hand_row.stepped.connect(func(_dir: int) -> void: switch_practice_hand())
 	_hand_row.focus_entered.connect(func() -> void: _practice_text.text = _hand_line())
 	inner.add_child(_centered(_hand_row))
+	# #361: the skin of the class card in focus, in the practice side's faction (L / Y step it from anywhere here).
+	_skin_row = UiOption.new("Look", "skin", 640)
+	_skin_row.set_meta("id", "set_skin")
+	_skin_row.stepped.connect(func(dir: int) -> void: step_practice_skin("", dir))
+	_skin_row.focus_entered.connect(func() -> void: _practice_text.text = _skin_line())
+	inner.add_child(_centered(_skin_row))
 	# The class cards in rows of CARD_COLS (#151, Sean: "The options for classes are running off the edge of the visible
 	# screen": seven cards in one row were 2140 px on the 1600 px canvas).
 	var row := GridContainer.new()
@@ -561,7 +610,7 @@ func _build_practice() -> void:
 	var cards := row.get_children()
 	for i in cards.size():
 		var card: Control = cards[i]
-		card.focus_neighbor_top = card.get_path_to(_hand_row if i < CARD_COLS else cards[i - CARD_COLS])
+		card.focus_neighbor_top = card.get_path_to(_skin_row if i < CARD_COLS else cards[i - CARD_COLS])
 		if i + CARD_COLS < cards.size():
 			card.focus_neighbor_bottom = card.get_path_to(cards[i + CARD_COLS])
 		card.focus_neighbor_left = card.get_path_to(cards[maxi(i - 1, 0)])
@@ -576,9 +625,11 @@ func _build_practice() -> void:
 	_first["practice"] = _buttons["practice_ranger"]
 	_drill_row.focus_neighbor_bottom = _drill_row.get_path_to(_hand_row)
 	_hand_row.focus_neighbor_top = _hand_row.get_path_to(_drill_row)
-	_hand_row.focus_neighbor_bottom = _hand_row.get_path_to(_buttons["practice_ranger"])
+	_hand_row.focus_neighbor_bottom = _hand_row.get_path_to(_skin_row)
+	_skin_row.focus_neighbor_top = _skin_row.get_path_to(_hand_row)
+	_skin_row.focus_neighbor_bottom = _skin_row.get_path_to(_buttons["practice_ranger"])
 	_footer("practice", [["Move", "A D", "D-pad"], ["Skate out", "Enter", "A"], ["Left / right hand", "H", "X"],
-			["Back", "Esc", "B"]])
+			["Look", "L", "Y"], ["Back", "Esc", "B"]])
 
 
 func _drill_line() -> String:
@@ -615,6 +666,44 @@ func switch_practice_hand(dev: String = "") -> void:
 	_practice_text.text = _hand_line()
 
 
+## #361: the look practice's class card in focus has on the practice side (team 0's faction).
+func _practice_look() -> String:
+	var f := String(game.factions[0]) if game != null else "realm"
+	return "%s_%s" % [f, _practice_role]
+
+
+## The skin the practice player wears for that look: their pick, else its default.
+func _practice_skin() -> String:
+	var look := _practice_look()
+	return Skins.pick(look, String(Settings.skins_of(last_dev).get(look, "")))
+
+
+func _show_practice_skin() -> void:
+	if _skin_row != null:
+		var name := Skins.name_of(_practice_skin())
+		_skin_row.show_value(name if name != "" else UiText.look_name(_practice_look().get_slice("_", 0), _practice_role), -1.0)
+
+
+func _skin_line() -> String:
+	if not Skins.has_choice(_practice_look()):
+		return "The %s has one look on this side for now." % UiText.class_name_of(_practice_role)
+	return "%d looks for this class, kept for next time. L / Y steps them." % Skins.of(_practice_look()).size()
+
+
+## The Look row, or L / Y anywhere on the practice screen (#361; Game passes the device that pressed it): the class card
+## in focus goes to its next skin for that person, kept for next time (Settings). One look: nothing happens.
+func step_practice_skin(dev: String = "", dir: int = 1) -> void:
+	if dev != "":
+		last_dev = dev
+		_practice_dev.text = _dev_line()
+	var look := _practice_look()
+	if Skins.has_choice(look):
+		Audio.ui("move")
+		Settings.set_skin(last_dev, look, Skins.step(look, _practice_skin(), dir))
+	_show_practice_skin()
+	_practice_text.text = _skin_line()
+
+
 func _drill_step(dir: int) -> void:
 	Audio.ui("move")
 	Settings.change("drill", Settings.stepped("drill", dir))
@@ -640,7 +729,8 @@ func _class_card(role: String) -> Button:
 	b.focus_entered.connect(func() -> void:
 		_practice_text.text = String(info.line)
 		_practice_role = role
-		_show_practice_hand())
+		_show_practice_hand()
+		_show_practice_skin())
 	return b
 
 
@@ -783,7 +873,7 @@ func _build_lobby() -> void:
 	strip.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	strip.offset_top = -38
 	s.add_child(strip)
-	_footer("lobby", [["Faction, arena, bots", "W", "D-pad up"], ["START, bots", "S", "D-pad down"], ["Shooting hand", "H", "X"],
+	_footer("lobby", [["Faction, arena, bots", "W", "D-pad up"], ["START, bots", "S", "D-pad down"], ["Shooting hand", "H", "X"], ["Look", "L", "Y"],
 			["Start now", "Enter", "Start"], ["Back", "Esc", "B"]])
 	var foot: Control = _footers["lobby"]
 	foot.offset_top = -36
@@ -1039,7 +1129,9 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	head.add_child(_words(String(q.tag), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY, UiTheme.team(int(q.team)).lightened(0.1)))
 	head.add_child(_words(UiText.class_name_of(role), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY))
 	if n <= 2:
-		var look := UiText.look_name(String(game.factions[int(q.team)]), role)
+		var look := Skins.name_of(String(q.get("skin", "")))   # #361: the skin worn, else the faction's look
+		if look == "":
+			look = UiText.look_name(String(game.factions[int(q.team)]), role)
 		var sub := UiTheme.label("%s  -  %s" % [UiText.class_info(role).weight, look] if n == 1 else look, "Small", UiTheme.GOLD)
 		sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(sub)
@@ -1054,6 +1146,13 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 		if String(q.key) != "":
 			head.add_child(UiTheme.keycap(String(q.key), pad))
 		head.add_child(UiTheme.label(("Shoots: " if n <= 2 else "") + hand, "Small", UiTheme.WOOD_TEXT))
+	# #361: a class with more than one skin: the button that steps it, and (roomy) the word.
+	var skin := ""
+	if int(q.get("skins", 1)) > 1:
+		skin = "Look %d/%d" % [Skins.of(_look_of(q)).find(String(q.skin)) + 1, int(q.skins)]
+		if String(q.get("skin_key", "")) != "":
+			head.add_child(UiTheme.keycap(String(q.skin_key), pad))
+		head.add_child(UiTheme.label(skin if n <= 2 else "Look", "Small", UiTheme.WOOD_TEXT))
 	v.add_child(head)
 	var bars := UiText.bars(role)
 	if n <= 4:
@@ -1087,8 +1186,14 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	else:
 		p.add_child(v)
 	_cells.append({"tag": q.tag, "name": UiText.class_name_of(role), "hand": ("Shoots: " + hand) if hand != "" else "", "key": q.key if hand != "" else "",
+			"skin": String(q.get("skin", "")), "skin_text": skin,
 			"bars": bars, "keys": ", ".join(said)})
 	return p
+
+
+## The look a panel's person has (#361): their side's faction and their class.
+func _look_of(q: Dictionary) -> String:
+	return "%s_%s" % [String(game.factions[int(q.team)]) if game != null else "realm", String(q.role)]
 
 
 ## What this person's buttons do right now, most needed first: [[what, key, pad button]].
@@ -1414,6 +1519,9 @@ func tour_labels(on: bool, guest: bool = false) -> void:
 		_over_note.text = "Online: your friends come along."
 	var b := _buttons["rematch"] as Button
 	b.text = "CONTINUE" if on else "REMATCH"
+	if _watched:          # (the last one was a recording's: back to the usual prompts)
+		_watched = false
+		_tour_on = not on
 	(_buttons["over_menu"] as Button).visible = not on
 	if on != _tour_on:
 		_tour_on = on
@@ -1422,6 +1530,13 @@ func tour_labels(on: bool, guest: bool = false) -> void:
 		return
 	_pause_note.visible = true
 	_pause_note.text = "Tournament: leave, and this match starts over when you come back."
+
+
+## The final score of a recorded match (#349), after update_online and tour_labels: again, or the menu.
+func watch_labels() -> void:
+	(_buttons["rematch"] as Button).text = "WATCH AGAIN"
+	_footer("over", UiText.WATCH_OVER)
+	_watched = true
 
 
 # --- online: what only the host decides, joining, notices ---
@@ -1438,6 +1553,12 @@ func update_online(info: Dictionary) -> void:
 	_lobby_net.visible = on
 	_lobby_online.text = String(info.get("line", ""))
 	_lobby_online_sub.text = String(info.get("sub", ""))
+	var away: Dictionary = game.net.turned_away if role == "host" and game != null else {}
+	if not away.is_empty():   # #350: somebody's game is another version: whose is older, and what to do
+		_lobby_online_sub.text = host_words(away, _update.updater())
+	_lobby_online_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if not away.is_empty() else TextServer.AUTOWRAP_OFF
+	_lobby_online_sub.custom_minimum_size.x = 560 if not away.is_empty() else 0
+	_lobby_online_sub.add_theme_color_override("font_color", UiTheme.GOLD if not away.is_empty() else UiTheme.TEXT)
 	var start := _buttons["lobby_start"] as Button
 	start.disabled = client
 	start.text = "HOST STARTS" if client else "START"
@@ -1505,6 +1626,10 @@ func _build_join() -> void:
 	inner.add_child(_centered(_join_status))
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	_join_update = _button("join_update", "UPDATE", 300)
+	_join_update.add_theme_color_override("font_color", UiTheme.GOLD)
+	_join_update.visible = false
+	btns.add_child(_join_update)
 	btns.add_child(_button("join_connect", "CONNECT", 300))
 	btns.add_child(_button("join_back", "BACK", 220))
 	inner.add_child(btns)
@@ -1556,11 +1681,74 @@ func _show_join_status() -> void:
 	var net: Net = game.net if game != null else null
 	var s := "" if net == null else net.status
 	var bad := net != null and net.status_bad
+	if bad and not net.turned_away.is_empty():
+		s = join_words(net.turned_away, _update.updater())
 	if s == "":
-		s = "Over the internet both of you need Tailscale (free), or the host forwards UDP port %d: see the README." \
-				% int(Settings.val("net_port"))
+		s = ("Over the internet both of you need Tailscale (a free program that links your PCs), or the host forwards UDP "
+				+ "port %d. First time? Ask the person who sent you the game.") % int(Settings.val("net_port"))
 	_join_status.text = s
 	_join_status.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if bad else UiTheme.DIM)
+
+
+## #350: why a join failed when the two games are different versions, and what to do about it as things stand: away is
+## Net.turned_away, u the updater (off in a copy run from the project's folder, which has no UPDATE: Net's own words).
+static func join_words(away: Dictionary, u: Updater) -> String:
+	var side := int(away.side)
+	if side > 0 or u == null or not u.enabled():
+		return Net.away_words(side, false, away.mine, away.theirs)
+	var first := "Your game is older than the host's. " if side < 0 else "Your game and the host's are different versions. "
+	match u.state:
+		"idle", "checking":
+			return first + "Looking for the update ..."
+		"available":
+			return first + "Press UPDATE: the game gets the new version and starts again. Then join again."
+		"downloading", "installing", "done":
+			return first + "The new version is on its way: go back to the front menu, where the game starts again with it. " \
+					+ "Then join again."
+		"failed":
+			return first + "The update didn't work. Press UPDATE to try again."
+		"none", "older", "unknown":   # (this is the newest release: the host is ahead of it, or behind)
+			return first + ("But yours is the newest one out: the host's isn't out yet. Try again when the front menu says "
+					+ "there's a new version." if side < 0 else "Yours is the newest one out, so ask the host to update theirs.")
+		"error":
+			return first + "Couldn't look for the update. The newest game is at %s" % Updater.PLAY_PAGE
+	return Net.away_words(side, false, away.mine, away.theirs)
+
+
+## The same for the host, when somebody else's join failed: what to do goes by what the updater knows (there may be no
+## newer version to get: somebody playing one that isn't out yet).
+static func host_words(away: Dictionary, u: Updater) -> String:
+	var words := Net.away_words(int(away.side), true, away.mine, away.theirs)
+	if int(away.side) >= 0 or u == null or not u.enabled():
+		return words
+	var first := "Somebody couldn't join: your game is older than theirs. "
+	match u.state:
+		"idle", "checking":
+			return first + "Looking for the update ..."
+		"downloading", "installing", "done":
+			return first + "The new version is on its way: go back to the front menu, where the game starts again with it. " \
+					+ "Then host again."
+		"none", "older", "unknown":
+			return first + "But yours is the newest one out: theirs isn't out yet. They can join with the version everybody can download."
+		"error":
+			return first + "Couldn't look for the update. The newest game is at %s" % Updater.PLAY_PAGE
+	return words
+
+
+## The join screen's UPDATE, each frame: there when the last join failed for the version and an update is out, and in
+## focus as it comes (one press away) unless the person has gone on to type another address.
+func _offer_update() -> void:
+	var net: Net = game.net if game != null else null
+	var u := _update.updater()
+	var old := net != null and net.status_bad and not net.turned_away.is_empty()
+	var offer := old and u != null and u.state in ["available", "failed"] and int(net.turned_away.side) <= 0
+	if offer != _join_update.visible:
+		_join_update.visible = offer
+		var at := get_viewport().gui_get_focus_owner()
+		if offer and (at == null or (at == _addr and _addr.text == _join_tried)):
+			_join_update.grab_focus()
+	if not old:
+		_join_tried = _addr.text
 
 
 ## A keypad key: a digit or a dot into the box last in focus, or DEL.
@@ -1578,6 +1766,11 @@ func _keypad(k: String) -> void:
 func _process(_dt: float) -> void:
 	if screen == "join" and _join_status != null:
 		_show_join_status()
+		_offer_update()
+	elif screen == "front":
+		_link_update()
+	elif screen == "lobby" and game != null and game.net != null and game.net.is_host() and not game.net.turned_away.is_empty():
+		_lobby_online_sub.text = host_words(game.net.turned_away, _update.updater())   # (as the look for an update goes on)
 
 
 func _build_notice() -> void:

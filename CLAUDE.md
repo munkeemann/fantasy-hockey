@@ -20,7 +20,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" under Pipelines.
@@ -45,8 +45,14 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   fast": `SNAP_POWER`, `wrist_power`, `SLAP_BOOST`), the goalie reading it
   from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
   from one button (#217)". Online version 33.
-  LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
-  one-timer; A held without it drops the skater to one knee to block shots (#154, below).
+  Two gold bands on the meter make a perfect shot (#329, Sean: "make a small zone on the shooting bar"; the owner: "add one
+  for wrist shots in addition to slap shots"): LT let go 0.50-0.55 s in (a wrist shot as fast as a slap) or 1.10-1.17 s in
+  (a slap 25% faster still), which from 10 m out may send the goalie the wrong way (`Match.PERFECT`, `Goalie.fool_by`). No
+  plain shot is read late by a roll any more, only the Ranger's rocket and the Cleric's guided shot. `docs/DESIGN.md`, "Perfect shots (#329)". Online
+  version 51.
+  LT only shoots (#86); A passes along the ice the way the left stick points (below). LT held without the puck and let go
+  as it arrives is a one-timer (#348: timed, 0.1 s either side, else a whiff; `Match._swing_tick`, `docs/DESIGN.md`, "The
+  one-timer's timing"; online version 52); A held without it drops the skater to one knee to block shots (#154, below).
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
   arena with crowds, 8 animated skaters, four soundtrack options and four sets of sound effects. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
 - Three arenas round the same rink: the castle (the default), the tavern, the Rowdy Alehouse (#51, the owner: "a
@@ -219,7 +225,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
-`--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
+`--`: `--bots` (watch six bots), `--watch` (the recorded match of two perfect teams, #349; `--watch=FILE` another), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
 (practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern|elven` (this run's arena, not saved), `--difficulty=expert|hard|normal|easy` (this run's bots' level, #271, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
@@ -247,7 +253,9 @@ like the body check, straight ahead when centred, at once; heavies reach furthes
 (`Match.puck_way`, `stick_r`); touching it pops it loose, the checker doesn't win it; see
 `docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
 (#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the
-body keeps the facing it had, the left stick moves it back, sideways or forwards without turning it, at 65% of the
+body faces the other team's end (#344, the owner: "Skate backwards should have the player face the opponents side of the
+ice"; up to 50 degrees toward a puck up-ice, `Skater.back_way`), a check or stick check with the stick at its own end goes
+ahead (`move_way`), the left stick moves it back, sideways or forwards without turning it, at 65% of the
 class's top speed and 45% of its push (`Skater.BACK_*`, `_skate_back`, `rb_backward`), no sprint; with the puck RB
 dangles (#218, the owner: "and this one for when you have the puck. leave RB as the skate backwards button otherwise for
 now"; `Match._dangle_input`, `docs/DESIGN.md` "Dangles"): a tap (let go within 0.2 s) by the left stick as RB went down,
@@ -261,7 +269,7 @@ heavy; stick checks from the other side meet the body); the meter's fake then a 
 light class's dangles reach furthest (`Match.DANGLE_REACH`); bots tap one against a stick check now and then and a
 heavy shields when pressed (`Bot._dangle_at`, `_shield_hold`); online version 34; picking the puck up with RB held goes
 back to normal skating (a dangle needs a new press); a wind-up still turns the body
-to the aim; goalies ignore it; the stride clip runs in reverse; bots back off a carrier coming at them in their own
+to the aim; goalies ignore it; the stride clip runs in reverse while he goes back; bots back off a carrier coming at them in their own
 half with it (`Bot.is_gapping`); online version 32 (INTENT's flag 64); see `docs/DESIGN.md`, "Skating backwards"
 (it was Sean's poke check, #54, until #77); B or Ctrl / C hockey stop; A or Space pass (#86, the owner: "get rid of the dash and switch it with
 pass. pass is based on LS input. LT is now only to shoot and takes no input from LS.": hold and let go, the puck slides
@@ -438,7 +446,16 @@ picture and the aim ray, so the puck still goes exactly there; flow_check checks
 right for every class shown; bots keep `Match.usual_hand` by place, the middle one left), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
 `[hands]` section (`Settings.hand` / `set_hand`; runs with user args never write it); online, a client's pick goes to
 the host with its join and START carries everyone's (`scripts/net/net.gd`, online version 2).
-Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
+Skins (#361, the owner: "here's the new skin for goblin rogue. Make it so the player can select other skins, and make
+hers the default for now"): another model for a class in a faction, drawn only (`Skater.skin`; `look`, abilities and
+voice stay the class's). `scripts/sim/skins.gd` (`Skins.TABLE`: a look's skins, the first the default; today the
+Greenskins' Rogue: the goblin tavern lass, `greenskins_rogue_lass`, then the cutpurse; every other look one, itself). L /
+Y on the join screen (any step) or practice's Look row step the person's; kept per device and look in the settings
+file's `[skins]` (`Settings.set_skin`); bots and the compendium wear the default; a skin whose model the build hasn't got
+is skipped. Online version 56: PRESS "skins", LOBBY's people's picks, START's people's "skin", the snapshots' `skin`;
+`--net-skin=<look>:<skin>`, and `--factions=A,B` for a run's sides (net_check's B). A new skin: a `LOOKS` entry, then
+a row in `Skins.TABLE`. Picture: ui_shot's `lobby_skin`. `docs/DESIGN.md`, "Skins".
+Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
 The compendium (#284, the owner: "let's also make a compendium on the main menu ... give me 3d models, a spider chart of
 strengths and weaknesses, ability names and descriptions, etc."): `scripts/view/compendium.gd` (`Compendium`, Menus screen
 "compendium"), two sections: Classes (`UiText.classes()`: the model in both factions' bodies, chart, abilities, good against /
@@ -476,11 +493,11 @@ one-timers. that will help me fine tune those parts of the game."): the person's
 (`scripts/sim/skill_drill.gd`, `SkillDrill`, one class with three modes; Game runs it round `Match.step`), the other
 team's AI goalie plays, each loops by itself with its count where the clock is and a toast per rep. Tip-ins: the person
 in the slot, a teammate on the blue line (one of four spots) winds up 0.8 s (SHOT COMING) and shoots low at their blade;
-the Monk's tips and anyone's LT one-timer are the sim's own rules; IN / SAVED / MISSED. Passing: two teammates on two
+the Monk's tips and anyone's timed LT one-timer are the sim's own rules; IN / SAVED / MISSED. Passing: two teammates on two
 of nine spots, new each rep, one name-tagged TARGET in gold (`SplitScreen.set_tag`); A at it is CAUGHT (else MISSED),
 the pass's speed shown, the target passes it back. One-timers: a teammate on one of eight spots feeds across to the
-person on the Shooting drill's spot (PASS COMING); LT held one-times it: GOALS / SAVES / WIDE / FUMBLES. Those two add a
-"One-timer (hold, no puck)" row to the practice columns. Spots and timings are Claude's (constants at the top of the
+person on the Shooting drill's spot (PASS COMING); LT let go as it comes one-times it (#348): GOALS / SAVES / WIDE / FUMBLES, whiffs among them. Those two add a
+"One-timer (hold, time it)" row to the practice columns. Spots and timings are Claude's (constants at the top of the
 file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --moment=tips|passing|onetimers` (render
 `player.json` and `<moment>_top.json`), `ui_shot.gd --only=practice_tips,practice_passing,practice_onetimers`.
 
@@ -488,7 +505,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1035 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1139 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -496,19 +513,20 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | bots' mistakes (#331; after changes to `bot.gd`) | `$GODOT --headless --path . --script res://tools/bot_probe.gd -- --games=6 --seed=40 [--lineup=pks,dcg] [--difficulty=1..4]` (about 2 min); `--versus=1,4` plays one level against another, `--versus=*5,*1` a tournament's stars (24 games, about 9 min) | a report, no pass mark: compare with the table in `docs/BOTS.md` |
 | the ceiling, whole matches (#335; after changes to `bot.gd`, if you want to know how far the bots are from perfect play) | `python tools/ceiling_play.py eval --dir=RUN --n=6 --arms=perfect,human,hands` (needs numpy; about 40 min on 4 cores; `--arms=hands` alone 2 min); first `$GODOT --headless --path . --script res://tools/ceiling_play.gd -- --clonecheck` | `CLONE 12 copies, 0 differ`; the rest a report: compare with `docs/ceiling/play.md` |
+| a new match of two perfect teams to watch (#349; only when somebody wants one) | `$GODOT --headless --path . --script res://tools/perfect_match.gd -- --out=FILE --minutes=3 --seed=2` (four processes, about 30 min), then `-- --check=FILE` (it reads `FILE.seen.json` beside it; don't commit that one), then FILE over `assets/matches/perfect_v_perfect.fbmatch`; `-- --numbers=12`: Expert bots' numbers beside it (4 min) | `CHECK ... 0 differ` |
 | class balance (#78; only when the owner asks) | `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 min; `--long` about 100 min) | it ends with a `VERDICT` line; compare with the baseline under Pipelines, Balance |
 | balance suite (#243) | only when the owner asks (16 Dec: "Could we switch to doing balance runs only when requested?"), never a step before shipping. One class or ability: `python tools/balance_suite.py check --ability=burst` (3 min), `check --class=monk` (6 min), with `--matches` for its 3v3s (17 min), `check --part=tips` (5 min), `check --quick` for what everyone feels (13 min); the full suite (7 min on GitHub's machines: push, then `gh workflow run balance.yml --ref <branch> -f size=full`, #290; 50 min here: `run --jobs=10`) | no pass mark: it prints old against new and says CHANGED or inside the noise; `docs/balance/README.md` |
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | shot simulator (#170; after goalie or shot changes) | `$GODOT --headless --path . --script res://tools/shot_sim.gd -- --trials=6 --both --csv=docs/shots/shot_sim.csv` (about 10 min; `--types=`, `--spots=`, `--holes=`, `--set` / `--moving`, `--list`) | a report, no pass mark: compare its weak holes and `Likely exploits` with `docs/shots/shot_sim.md` |
 | tip-in simulator (#267; after changes to tips, one-timers or the goalie) | `$GODOT --headless --path . --script res://tools/tip_sim.gd -- --reps=108 --at=blade` (about 12 min; `--at=net`, `--tippers=monk,monk_lt,nobody`, `--reps=18` about 2 min) | a report, no pass mark: compare with `docs/shots/tip_sim.md` |
 | the best shots a person could make (#334; after changes to shots, the Cleric's guided shot or the goalie) | `GODOT=... python tools/ceiling_shots.py search --minutes=15`, then `retest`, `final`, `trio`, `hard`, `table` (about 60 min in all; `sky --n=6` alone, the Cleric's shot all the way round, about 4 min) | a report, no pass mark: compare with `docs/ceiling/shots.md` |
-| who is best at one-timers (#343; after changes to them, to tips or `BotMind`'s eyes) | `$GODOT --headless --path . --script res://tools/one_timer_sim.gd -- --x` (about 1 min) | a report: the Monk ahead of the Barbarian on every feed (`docs/DESIGN.md`, "Rebounds and one-timers") |
-| goalies in staged situations (#340; after changes to `goalie.gd`, or to the puck off the boards) | `$GODOT --headless --path . --script res://tools/goalie_probe.gd -- --part=all --csv=docs/goalies/data` (about 15 min; one part: `--part=long|speed|net|guided|stuck|dump|post|games`, 1-3 min each; `--screen=3` long shots through a screen) | a report, no pass mark: compare with the tables in `docs/goalies/README.md` |
+| who is best at one-timers, and the window people have to time them in (#343, #348; after changes to them, to tips or `BotMind`'s eyes) | `$GODOT --headless --path . --script res://tools/one_timer_sim.gd -- --x` (about 3 min; `--window`, `--bots` half each) | a report: the Monk ahead of the Barbarian on every feed (`docs/DESIGN.md`, "Rebounds and one-timers") |
+| goalies in staged situations (#340; after changes to `goalie.gd`, or to the puck off the boards) | `$GODOT --headless --path . --script res://tools/goalie_probe.gd -- --part=all --csv=docs/goalies/data` (about 15 min; one part: `--part=long|speed|net|guided|curve|stuck|dump|post|games`, 1-3 min each; `--screen=3` long shots through a screen) | a report, no pass mark: compare with the tables in `docs/goalies/README.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (27 of 27) |
-| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `37 passed, 0 failed` |
-| updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (32 of 32); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
+| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `64 passed, 0 failed` |
+| updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
 | developer chat (#337; after changes to it, `controls.gd` or the pause) | `$GODOT --headless --path . --script res://tests/dev_chat_check.gd -- --check` | `0 failed` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
@@ -557,7 +575,7 @@ in 100% of the time"): after its reaction time it slides to where the shot will 
 the puck's path (`Goalie.shot_line`). 13 Dec, 20 games on seeds 100 / 200, master in brackets: save % 75.0 / 78.8
 (66.1 / 66.6), goals a game 6.3 / 5.1 (7.5 / 7.2), no goals from beyond 8 m (9 / 3). sim_tests' goal grid
 (`_goal_grid`: five shooting spots, 15 spots on the goal, 8-38 m/s; `--say` prints the map) fails on any spot that
-scores at every speed, any 8 m/s goal, or no hard shot from close in scoring at all. A hard shot from far out it sometimes reads late (Sean agreed long shots should sometimes go in: `Goalie.late_read`, up to 60% for 34 m/s from 20 m, none from inside 8 m or under 18 m/s; it then slides and reaches 0.3 s later): `_long_shots` wants some, not all, of 40 hard corner shots from the point in (12 today). With it: save % 74.2 / 79.9, goals 6.0 / 5.2 a game.
+scores at every speed, any 8 m/s goal, or no hard shot from close in scoring at all. A hard shot from far out it sometimes reads late (Sean agreed long shots should sometimes go in: `Goalie.late_read`, up to 60% for 34 m/s from 20 m, none from inside 8 m or under 18 m/s; it then slides and reaches 0.3 s later): `_long_shots` wanted some, not all, of 40 hard corner shots from the point in (12 then; since #329 that roll is gone, they are saved, and long goals come from perfect shots). With it: save % 74.2 / 79.9, goals 6.0 / 5.2 a game.
 A wider net and goalies that fill it (#102, Sean: "the size of the goal and the size of the goalie are not right ...
 the greenskin team goalie is significantly larger than the realm goalie. The net should extend to about 6 inches from
 the edge of the goal crease"): the net is 3.0 m wide (2.35), the crease the NHL's shape, 15 cm outside each post
@@ -713,6 +731,10 @@ all: bots shoot only through a clear lane. Problems 0.
 Rebounds and one-timers (#342, #343), 17 Dec, 20 games on seed 100, 14 before in brackets: rebounds 3% of goals (40; the NHL 7%), the
 shooter's own 1% (30), one-timers 8% (31), goals a game 4.8 (6.9), save % 72.8 (70.5), problems 0. `docs/DESIGN.md`, "Rebounds and
 one-timers"; selfplay's `PUT-BACKS` line.
+One-timers timed (#348), 17 Dec, 40 games on seeds 100 and 300, before in brackets: goals a game 5.3 (4.6), save % 72.9 (74.6), one-timers
+7% of goals (7), 1.4 met and 0.25 whiffs a game, problems 0. Selfplay's `ONE-TIMERS TIMED` line.
+The goalie on the puck's real way (#347), 17 Dec, 20 games on seed 100, before in brackets: goals a game 4.8 (4.8), save % 73.5 (72.8),
+problems 0; it is about staged shots (`goalie_probe.gd -- --part=curve`, `guided` and `net`). `docs/DESIGN.md`, "The goalie reads the puck's real way".
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -742,6 +764,11 @@ Godot gotchas that cost time here:
   "go with 1, it looks slick af") is `scripts/view/ui_theme.gd` on the painted pieces in `assets/ui/` (9-slice) and the
   bundled Fira Sans Bold (`assets/fonts/`); `docs/DESIGN.md`, "The menus' look". `scripts/game.gd` runs a match
   and feeds the views; `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd`.
+- A recorded match (#349, the owner: "Give me a way to view a bot match between two perfect teams"): WATCH A MATCH on the front
+  menu. `scripts/net/match_file.gd` (`MatchFile`: the file, every tick as an online guest gets it, read as data only),
+  `scripts/watch_match.gd` (`WatchMatch`: where, how fast), `scripts/view/watch_bar.gd` (`WatchBar`: the buttons), `Game.start_watch`.
+  The match is `assets/matches/perfect_v_perfect.fbmatch`, made by `tools/perfect_match.gd`; it needs no new recording when the rules change
+  (the file names its own fields). `docs/DESIGN.md`, "Watching a match".
 - Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"): `scripts/view/replay.gd`
   (`Replay`). Game records every skater's plain fields and the puck's view fields each tick into a ring (5 s; no meshes,
   just values written in place), and 1.2 s into a goal's pause plays back 3 s before the goal to 0.4 s after through the
@@ -782,9 +809,13 @@ Godot gotchas that cost time here:
   note on one branch, one squashed pull request for the batch (Sean's rule, below), no GitHub ticket. `Controls.muted` is on while its window is open: read a device only through `Controls`.
 - `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
   version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
-  quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online".
+  quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online". Two
+  games play together when `Net.PROTO` and the rules' fingerprint match (#350: `Net.RULES`, the files both ends must have
+  the same; `tools/rules_print.py` writes the word into a build). A new file the two ends must agree on goes into `RULES`;
+  what's sent changing still needs a new PROTO, so that older games can be told apart. `docs/DESIGN.md`, "Who can play with whom".
 - `scripts/updater.gd`, `update_install.gd`, `view/update_button.gd`: the in-game updater (#9, from Slampipe's): a
-  release build asks GitHub for the latest release, and UPDATE on the front menu downloads, checks and swaps in the
+  release build asks GitHub for the latest release (at the start, every 20 min on the front menu, and when a join is
+  turned away for its version), and UPDATE on the front menu downloads, checks and swaps in the
   new build (Windows' zip, or the Steam Deck's `.tar.gz`, #237). Off in the editor and `play.bat`. Design: `docs/DESIGN.md`, "Releases and updates".
 - `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
   animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
@@ -1106,14 +1137,21 @@ Godot gotchas that cost time here:
   (render them with `tools/rink/render_shot.py` to `<scene>_<size>_stage.png` and the next step puts the planks over it, #251);
   `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
   `$BLENDER -b --factory-startup --python tools/ui_shot_blender.py -- <out_dir>`. UI pictures live in `docs/ui`.
-- **Windows build and a release**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
+- **The game for friends** (#350): the link to share is https://munkeemann.github.io/fantasy-hockey/play/ . A merge to
+  master that changes the game becomes a release by itself (`.github/workflows/release.yml`: tests, builds, tries the
+  installer, publishes `build-<N>`), and everybody's game then offers UPDATE. So master is what friends play: merge only
+  what's checked. Nothing to upload by hand. An installer fix alone publishes nothing: `gh workflow run release.yml`, which is
+  also how to try a failed one again. **When a change is something players notice, put a line `For players: <what's new, in
+  their words>` in its commit message** (one line a thing; what the screen shows, no ticket talk): only those lines become
+  "What's new" on the release and the page. What friends read (the page, the installer, the game's update words) never
+  says GitHub, zip or build where it can be helped, and never claims more than is so: the installer isn't signed and
+  Windows says so.
+- **A Windows build here**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
   `build/frostbreak/`, `Frostbreak-windows-build-<N>.zip` and `frostbreak-build.json`. N is the commit count, baked in
-  as `build_stamp.txt`; privacy checks run on every build. Publishing is the owner's call: a release tagged
-  `build-<N>` with both files (steps in `docs/DESIGN.md`, "Releases and updates"). Test exported builds headless
-  with a user arg, e.g. `Frostbreak.exe --headless -- --update-check`.
+  with the rules' fingerprint as `build_stamp.txt`; privacy checks run on every build. Test exported builds headless
+  with a user arg, e.g. `Frostbreak.exe --headless -- --update-check`. `docs/DESIGN.md`, "Releases and updates".
 - **Steam Deck build** (#237, as Slampipe's): `python tools/build_deck.py` writes `build/frostbreak-deck/` and
-  `Frostbreak-steamdeck-build-<N>.tar.gz`, and adds it to `frostbreak-build.json`; a release from the same commit
-  carries the zip, the `.tar.gz` and the one JSON. Installing on the Deck: its README (`tools/build_readme_deck.txt`).
+  `Frostbreak-steamdeck-build-<N>.tar.gz`, and adds it to `frostbreak-build.json`; the release workflow builds it too. Installing on the Deck: its README (`tools/build_readme_deck.txt`).
   On the Deck UPDATE installs and then asks to quit (QUIT TO FINISH): the game is started again from Steam. Try the
   Linux build headless in WSL (`./Frostbreak.x86_64 --headless -- --update-check`). `docs/DESIGN.md`, "Releases and
   updates".

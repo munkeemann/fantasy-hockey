@@ -32,11 +32,20 @@ var shot_type := ""                             # VIEW: this shot's type (#217: 
                                                   # "" for a tip, a goalie's clear or no shot)
 var warn := 0.0                                   # this shot: s of wind-up the goalie saw before it left (#217; 0
                                                   # through a screen): Goalie.ai_move reads it that much sooner
+var perfect := false                              # VIEW: a perfect shot in flight (#329), till anything touches it
+var fool := 0.0                                   # this shot: m across the goalie thinks it goes from where it does (#329:
+var fool_t := 0.0                                 # Goalie.fool_by), till this long after it left
 var frozen := 0.0                                 # VIEW: s left frozen by a Sorcerer (#159: Match._freeze); 0: not
 var frozen_by := -1                               # the Sorcerer who froze it (#301: it thaws if she's floored), -1: not frozen
 var guide_t := -1.0                               # VIEW: s since a Cleric's guided shot left (#175: Match._guided), -1: not guided
 var guide_at := Vector3.ZERO                      # VIEW: the net's corner it's bound for (Match.guide_corner)
 var guide_by := -1                                # the Cleric who shot it
+var flown := {}                                   # a guided puck's way to the net, flown ahead once (#347:
+                                                  # Goalie.guided_path): "t" the flight_t it starts at, "pos" and "vel"
+                                                  # a tick apart from there. Never changed once made; not sent
+                                                  # online (NetSnap takes no dictionaries: only the host's goalies read)
+var curve_miss := Vector2.ZERO                    # a guided shot's: how the goalie misjudges its curve, across and up, a
+                                                  # share drawn as it leaves (#347: Goalie.curve_off; not sent either)
 var rocket := false                               # VIEW: the Ranger's rocket in flight (ticket 162: Match._rocket):
 var drag := 1.0                                   # its drag factor (ICE_DRAG, AIR_DRAG) till anything touches it
 var drag_t := 0.0                                 # flight_t as this puck last saw it (a touch resets flight_t)
@@ -72,7 +81,7 @@ func advance(dt: float, events: Array) -> void:
 ## A loose puck's clock, once a tick (advance, Match._puck): flight_t on by dt; a rocket that was touched since the last
 ## tick (a save, a block, a stick: they reset flight_t) is over.
 func fly(dt: float) -> void:
-	if rocket and not is_equal_approx(flight_t, drag_t):
+	if (rocket or perfect) and not is_equal_approx(flight_t, drag_t):
 		end_rocket()
 	flight_t += dt
 	drag_t = flight_t
@@ -86,9 +95,10 @@ func start_rocket(k: float) -> void:
 	drag_t = flight_t
 
 
-## Back to the usual drag: a touch, a bounce off the boards, a post or a net, a new release.
+## Back to the usual drag: a touch, a bounce off the boards, a post or a net, a new release. (A perfect shot's glow too.)
 func end_rocket() -> void:
 	rocket = false
+	perfect = false
 	drag = 1.0
 
 
@@ -148,6 +158,32 @@ func steer(dt: float) -> void:
 		vel.y += GRAVITY * dt          # the magic carries it: no drop (sub_step takes GRAVITY off again)
 	if not airborne() and vel.y > 0.05:
 		pos.y = rest_y() + 0.011       # off the ice (sub_step leaves a puck on it alone while it's flat)
+
+
+## The way a Cleric's guided puck goes from here (#347), as Match._puck will take it with nobody in the way: a copy
+## steered till GUIDE_MAX and flown on with the puck's own physics, to the goal line, a post or the boards, at most
+## FLOWN_MAX s. {"pos", "vel"}: where it is and how fast, a tick apart, the first one now. Costs what would_score does.
+const FLOWN_MAX := 4.0
+func fly_ahead() -> Dictionary:
+	var p := Puck.new()
+	p.pos = pos
+	p.vel = vel
+	p.guide_at = guide_at
+	p.guide_t = guide_t
+	var at := PackedVector3Array([p.pos])
+	var v := PackedVector3Array([p.vel])
+	var ev: Array = []
+	for k in roundi(FLOWN_MAX / Match.DT):
+		if p.guide_t >= 0.0:
+			p.guide_t = p.guide_t + Match.DT if p.guide_t < Match.GUIDE_MAX else -1.0
+			if p.guide_t >= 0.0:
+				p.steer(Match.DT)
+		p.advance(Match.DT, ev)
+		at.append(p.pos)
+		v.append(p.vel)
+		if p.in_goal >= 0 or not ev.is_empty():
+			break
+	return {"pos": at, "vel": v}
 
 
 func sub_step(h: float, events: Array) -> void:

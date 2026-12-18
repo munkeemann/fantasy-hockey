@@ -877,6 +877,8 @@ class Player:
 			it.shoot = true
 		if s.has_puck or it.shoot:
 			_aim_at(it, hole(3), not it.shoot)
+			if not s.has_puck and Match.let_go_now(s, m.puck):
+				it.shoot = false                     # (#348: the one-timer is timed: LT let go as the puck comes, always on time)
 		else:
 			_aim_at(it, Vector3(pk.x, 0.3, pk.z), true)
 
@@ -998,8 +1000,8 @@ class Player:
 				hold = 46
 			_shot_macro(4 if b.target.y > 0.5 else 3, hold + (delay if b.shot_type != Match.SLAP else 0))
 			_do_shot(it)
-		elif b.shoot:
-			it.shoot = true
+		elif b.shoot or b.swing and not s.has_puck:
+			it.shoot = true                          # (a one-timer readied; _hands lets go in time)
 		elif b.pass_held and s.has_puck and b.target != Vector3.ZERO:
 			var best := mates()[0]
 			for o: int in mates():
@@ -1194,6 +1196,8 @@ class Search:
 			if v is Array or v is Dictionary:
 				v = v.duplicate(true)
 			b.set(n, v)
+		for k in a.get_meta_list():      # (the bots' own notes on a skater: Bot's bot_cut, bot_shield)
+			b.set_meta(k, a.get_meta(k))
 
 	static func clone(a: Match, seed_v: int) -> Match:
 		var l := [[], []]

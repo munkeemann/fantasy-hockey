@@ -217,8 +217,8 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Scoreboard (hold, in a match; ticket 295) | Back (Select) | Tab |
 | Puck back (practice only) | Back (Select) | G |
 
-Body checks, stick checks, passes and dekes go where the left stick points (straight ahead when it's centred); the right stick
-aims shots. The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
+Body checks, stick checks, passes and dekes go where the left stick points (straight ahead when it's centred, or when it's
+pulled back while skating backwards, ticket 344); the right stick aims shots. The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
 crosshairs."
 
 ### In goal (ticket 103)
@@ -293,9 +293,11 @@ and X became the stick check, which freed RB.
 - **Sprint** (RT / Shift): harder strides that use stamina. Run out and you can't sprint until about a third is back;
   it refills whenever you aren't sprinting.
 - **Hockey stop** (B / Ctrl): skates across, a spray of snow, stopped in about 0.6 s. The Barbarian takes longest.
-- **Skating backwards** (ticket 216; RB / Z held, without the puck): the skater keeps facing the way it faced when the
-  button went down, and the left stick moves it any way (back, sideways, forwards) without turning it. Slower: 65% of
-  the class's top speed and less than half its push off the mark; no sprint. Let go and it skates and turns as usual.
+- **Skating backwards** (ticket 216; RB / Z held, without the puck): the skater turns to face the other team's end, a little
+  toward the puck when it's up-ice (ticket 344, the owner: "we only really want it for getting back on defense, staying
+  between the puck and the goal so you can still check and poke"), and the left stick moves it any way (back, sideways,
+  forwards) without turning it. Pulled back, straight or at an angle, the stick doesn't send checks at your own net: they go out in front. Slower:
+  65% of the class's top speed and less than half its push off the mark; no sprint. Let go and it skates and turns as usual.
   Bots use it to back off a carrier skating at them in their own half (gap control), facing him. The owner: "is there
   a way we could add backwards skating next? do we have any free buttons?", then on RB: "sure"; and "leave RB as the
   skate backwards button otherwise for now" (with the puck RB is the dangles, ticket 218, below).
@@ -339,6 +341,11 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 | **Wrist shot** | Hold LT and let go part way up the meter, as today | The meter's power; the skater keeps skating at full speed while it charges | Shoot in stride, keep the play moving |
 | **Slap shot** | Hold LT to the top of the meter while gliding or standing | A visible wind-up, the hardest puck (the class's top speed), the skater slows | Power from the point; the goalie sees it coming, so it needs a screen or a tip |
 
+- **Perfect shots** (in the game, ticket 329; Sean: "make a small zone on the shooting bar where if you get it in the
+  'perfect' zone it will do a significantly faster shot"; the owner: "add one for wrist shots in addition to slap shots"):
+  two small gold bands on the meter. The wrist shot's is on the way up: quick, no wind-up, as fast as a slap. The slap's
+  is on the way down: the fastest shot in the game. From far out either can send the goalie the wrong way; aimed at its
+  body it is saved. A plain shot from far out is never read late by luck any more. `docs/DESIGN.md`, "Perfect shots (#329)".
 - **The goalie's read:** its reaction time counts from the start of the wind-up the goalie can see. A snap shot gives
   it almost none, a slap shot the most. This is what makes the three different.
 - **Screens:** a skater between the shooter and the goalie hides the wind-up, so the goalie reacts late. That makes
@@ -346,7 +353,7 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 - **Tips:** a skater in front with the stick on the ice redirects a shot that passes close to the blade, about 20 cm.
   The new direction follows the tipper's crosshair, so a person aims the tip. Goalies react late to a tip. (Built so
   far for the Monk only, his passive, ticket 173: 0.9 m from his blade, exactly to his crosshair on the net.)
-- **One-timers** stay as they are, and pair with the snap shot: no wind-up, straight off a pass.
+- **One-timers** are timed (ticket 348, below), and pair with the snap shot: no wind-up, straight off a pass.
 
 ### The crosshair rule
 
@@ -379,7 +386,12 @@ random spread.
 - The puck bounces off bodies (ticket 338, the owner: "make it so the puck hitting a skaters hitbox deflects off of them"):
   a lifted shot off a chest or a head glances away, either team's, so shoot round people or over the small ones. Off an
   opponent it is a blocked shot for them. The Barbarian's charged shot still blasts the first opponent in its way.
-- Hold LT without the puck and a pass reaching you goes at once, where the crosshair is: a one-timer. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
+- **One-timers** (ticket 348, the owner: "for one timers, make it so you have to actually time the arrival of the puck instead of
+  making it automatic. If the puck is too far away you whiff."): hold LT without the puck to draw the stick back, and let go as
+  the puck gets to you. It goes at once, exactly where the crosshair is; the nearer to the right moment, the harder. You have about
+  a tenth of a second either side, less for a puck faster than a pass; the Monk has half as much again. Outside that, or with the
+  puck out of reach, you swing at nothing and can't play the puck for 0.4 s. Still holding LT as it comes, you just take the pass.
+  Bots time theirs too, and miss some, the easy ones most. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
 
 ### Directional passing (gone)
 
@@ -632,6 +644,11 @@ the goal back. Controls: section 4, "In goal".
   shot. The owner: "they don't handle the puck realistically on dump ins". It stops it dead, then freezes it only if an
   opponent is about a second away and it is in front of its net; otherwise (behind its net or out of its crease too) it
   leaves it for a teammate, passes it where no opponent can step in, or clears it, never into its own net.
+- **In the game** (ticket 347): the computer's goalie follows a curving shot (the Cleric's guided one), but less surely. The
+  owner: "I want a very curvy shot close to the net to be hard to stop. But a shot from the opposite goal should be
+  stoppable". From 4-6 m a hard curve beats a set goalie about three times in four, from 8 m about four in ten; from
+  18 m he stops about nine in ten and from further out every one tried. He also goes for any other puck on its way into the net, so passing (A) the puck at a corner is no
+  longer a goal he watches.
 - It catches high or soft shots and, with an opponent close, covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
   the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.
 - The net is scaled to our big goalies. The owner (ticket 11): "The goal should be larger, with approximately the same
@@ -755,10 +772,11 @@ word says SAVE, GOAL or WIDE after each shot. Not yet: a shooting drill against 
 one-timers. that will help me fine tune those parts of the game." Your own teammates stand in as dummies; each drill
 loops by itself with a count on the HUD and a word after every rep. **Tip-ins**: you stand in the slot; a teammate on
 the blue line winds up (SHOT COMING) and shoots low at your stick. The Monk tips it toward his crosshair; anyone
-holding LT one-times it. The HUD counts tips in, tips saved and misses. **Passing**: two teammates on new spots each
+who lets go of LT as it comes one-times it. The HUD counts tips in, tips saved and misses. **Passing**: two teammates on new spots each
 time, one marked TARGET; pass to it with A. The HUD counts catches and misses and shows the pass's speed, and the
 target passes it back. **One-timers**: a teammate passes across to you from a new spot each time (PASS COMING); hold
-LT as it comes to one-time it. Goals, saves, wide and fumbles are counted.
+LT and let go as it gets to you to one-time it. The word after each says how early or late you were. Goals, saves, wide and fumbles
+(whiffs among them) are counted.
 
 **Puck back.** In practice, Back (the gamepad's Select) or G puts the puck on your stick wherever you are: out of a
 goalie's glove, out of the net, from down the ice. Play goes straight on. The owner (ticket 85): "in practice tool,
@@ -771,7 +789,7 @@ is the scoreboard (ticket 295).
 ### Online
 
 **In the game.** The owner (ticket 17): "add simple multiplayer like we did with slampipe". One PC hosts; others join
-by address, each keeping its couch and split screen. Both need the same build. A PC that goes quiet is replaced by
+by address, each keeping its couch and split screen. Everyone needs the same version (ticket 350). A PC that goes quiet is replaced by
 bots. Setup: the README, "Playing online".
 
 ### Play logs and testing
@@ -839,9 +857,12 @@ replay. Settings has a Voices volume (0 turns them off).
 **In the game.** The first release, build 380, came out on 14 Dec 2026 for Windows and the Steam Deck. The owner (ticket
 9): "create a simple update function so that the game downloads the latest version when out of date with github".
 
-- A Windows build checks GitHub quietly at start. When a newer build is out, the front menu offers UPDATE TO BUILD N:
-  it downloads, checks, swaps in and restarts, never mid-match. If anything fails, the game stays as it was.
-- Publishing a release is the owner's call (steps: [DESIGN.md](DESIGN.md), "Releases and updates").
+- For friends (ticket 350): one page to share, https://munkeemann.github.io/fantasy-hockey/play/ , with an installer. Every
+  merge to master that changes the game is tested, built and published by itself ([DESIGN.md](DESIGN.md), "Releases and
+  updates"). The owner: "I want this to be as friendly as possible to non-technical people."
+- The game looks for a newer version quietly, at the start and now and then on the front menu. When there is one, a board
+  there says so, with UPDATE on it: it downloads, checks, swaps in and restarts, never mid-match. If anything fails, the
+  game stays as it was.
 - The Steam Deck build (ticket 237) has UPDATE too: it swaps the new build in, then the button says QUIT TO FINISH, and
   you press Play in Steam again.
 

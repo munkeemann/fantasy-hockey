@@ -70,6 +70,7 @@ const BURST_SWELL := 0.04              # s: the body swells to 1.12 ...
 const BURST_GONE := 0.08               # ... and is gone by this
 const BURST_G := 12.0                  # m/s/s on the bits
 const BURST_PUFFS := 16               # snow puffs: they balloon out from where it stood and melt away
+const BACK_LEGS := 0.3                 # m/s: how fast he must move back (or ahead) with RB held for the stride to turn round
 const WOOD := Color(0.55, 0.36, 0.18)
 const LEATHER := Color(0.25, 0.16, 0.1)
 const STEEL := Color(0.72, 0.74, 0.78)
@@ -107,6 +108,7 @@ var _hands: StickHands                 # the stickhandling layer (ticket 245: sc
 var puck_shift := Vector3.ZERO         # where this skater's puck is drawn from the sim's this frame (ticket 245; zero without the layer)
 var _last_state := -1
 var _last_action := ""
+var _back_legs := false       # #344: the stride clip is running in reverse now
 
 static var _team_mats := {}
 static var _uniform_mats := {}
@@ -248,7 +250,7 @@ func sync(s: Skater, dt: float) -> void:
 	var lean_to := lean_x if s.state == Skater.State.SKATE else 0.0
 	_lean = move_toward(_lean, lean_to, dt * 4.0)
 	_lean_node.rotation = Vector3(0.0, 0.0, -_lean * LEAN_MAX)
-	if s.wobble > 0.0 and s.state == Skater.State.SKATE:
+	if s.wobble > 0.0 and (s.state == Skater.State.SKATE or s.whiff > 0.0):
 		# rocked by a body check (#75): a quick wobble, back and forth and side to side, dying away
 		var w := s.wobble_amp * minf(s.wobble / 0.35, 1.0) * sin(s.wobble * WOBBLE_HZ)
 		_lean_node.rotation.x += w * 0.7
@@ -318,6 +320,10 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.SHOOT:
 			action = "shoot_release"
 			at = RELEASE_HIT + s.state_t * (_clip_len(action) - RELEASE_HIT) / Match.SHOOT_TIME
+			if s.swing_t >= 0.0:     # #348: a one-timer's swing comes down to the ice as its window runs out ...
+				at = RELEASE_HIT * clampf(s.swing_t / maxf(s.swing_w, 0.01), 0.0, 1.0)
+			elif s.whiff > 0.0:      # ... and, meeting nothing, goes on round slowly while he gets over it
+				at = RELEASE_HIT + s.state_t * (_clip_len(action) - RELEASE_HIT) / maxf(s.state_t + s.whiff, 0.05)
 		Skater.State.CHECK:
 			action = "check"
 			at = _fit(action, s.state_t, Match.CHECK_TIME)
@@ -470,8 +476,15 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	_tree.set(p + "glide_t/seek_request", _t.glide)
 	# the clip's left push starts at 0; seen in the mirror that's the right foot, so it runs half a cycle on
 	var phase := s.stride + (0.5 if _mirror < 0.0 else 0.0)
-	if s.backward:
-		phase = -phase    # #216: skating backwards, the stride clip runs in reverse (the skates push out the other way)
+	# #216: skating backwards, the stride clip runs in reverse (the skates push out the other way), but only while he
+	# really moves backwards (#344: RB held he can also skate up-ice, or still be turning round); sideways it stays as it was
+	var along := s.vel.dot(s.forward())
+	if not s.backward:
+		_back_legs = false
+	elif absf(along) > BACK_LEGS:
+		_back_legs = along < 0.0
+	if _back_legs:
+		phase = -phase
 	_tree.set(p + "stride_t/seek_request", fposmod(phase, 1.0) * _clip_len("skate_stride"))
 	_tree.set(p + "cross_t/seek_request", _t.cross)
 	_tree.set(p + "act0_t/seek_request", _slot_t[0])
