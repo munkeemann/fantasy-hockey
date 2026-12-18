@@ -282,13 +282,14 @@ static func topic(id: String, pad: bool) -> Array:
 				["", "SNAP: a quick tap. The slowest shot, but the goalie gets no warning."],
 				["", "WRIST: let go while the meter fills. The fuller it is, the harder the shot."],
 				["", "SLAP: fill the meter to the top. The hardest shot, but it slows you and the goalie sees it coming."],
-				["", "PERFECT: let go in a gold band. Much faster, and from far out it can fool the goalie."],
+				["", "GREAT / PERFECT: let go in the bronze or gold band. Much faster, and can fool the goalie."],
 				["", "FAKE: keep holding until the meter runs out. Nothing leaves your stick."]]
 		"onetimers":
 			return [[UiText.SHOOT_ROW, "Hold it without the puck to raise your stick. Let go as the puck gets to you: it is shot at once, at your crosshair."],
 				["", "Timing is the power: right on time is hardest. Too early, too late or too far away and you swing at nothing and need a moment to recover."],
 				["", "Keep holding and you just take the pass. The Monk has the most time to hit it."],
 				["", "Goalies need time to slide across. A pass from side to side and a one-timer beats them to it."],
+				["", "Carry the puck across and the goalie slides with you. Brake or cut back, then shoot at the side it left."],
 				["", "TIPS: the Monk turns a teammate's low shot into the net when it passes near his blade."]]
 		"checks":
 			return [["Body check", "Lunge the way %s. Only without the puck." % points],

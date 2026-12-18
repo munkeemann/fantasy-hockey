@@ -53,6 +53,8 @@ The war-cleaver (ticket 27): a sword blade for a shaft, a hockey blade at the en
 hockey stick for the heavy. It's got a sword blade for a shaft but a hockey blade at the end." Of three Gemini
 concepts (a knight's greatsword, an orc war-cleaver, a dwarven runeblade) the owner picked the second: "Do #2 and add
 it to the barbarian". Meshy model: `assets/sticks/war_cleaver_meshy.glb`.
+Since ticket 325 the orc warlord carries it too (Sean: "Barbarian on greenskins should have barbarian weapon");
+he keeps his own lifted carry, the Realm's barbarian his low one.
 
 ![The picked concept: the war-cleaver](../concept/heavy_stick_2.jpg)
 
@@ -93,6 +95,8 @@ Numbers from `scripts/sim/match.gd` (`BLAST_*`), all Claude's.
   crosshair is on the net, not his body, so the shot flies at the net, bursts the defender in its lane, and flies on
   into the net. (Before, the crosshair stopped on his body and the shot climbed at his chest, then sailed on up over
   the net, which looked like a bounce off him.) Teammates and the goalie still catch the crosshair.
+- **Speed:** the blast is his own shot at its own speed (ticket 365: every shot 4.47 m/s faster); let go in a gold band it is a
+  perfect one (ticket 364), up to 47.6 m/s for a perfect slap, 38.1 after a defender (`BLAST_KEEP`).
 - **Goalies** are never blasted: they save it as any shot, and that spends it. So does a teammate's touch, a stick
   check, a freeze, or the puck slowing right down.
 - **Lost:** if he's knocked off the puck, passes it, or is knocked down or killed (concentration, ticket 301) before he
@@ -188,6 +192,7 @@ the match stays hockey".
 - Ticket 301: concentration: floored or killed, the charged shot is lost.
 - Ticket 242: the Bruiser officially renamed the Barbarian, on both sides.
 - Ticket 254: the orc warlord gets the swing, the blast and the rebuff.
+- Ticket 325: the orc warlord carries the war-cleaver too.
 
 ## Open questions
 

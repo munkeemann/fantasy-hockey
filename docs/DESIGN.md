@@ -260,6 +260,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   stands (`shot_line` keeps a depth past 1.4 m). Why 2.4 m: the save % with the step out at 1.6 / 2.0 / 2.4 / 2.8 / 3.2 m
   (20 games, seed 100) was 79 / 75 / 76 / 83 / 85% against 75% without: from about 2.5 m its box covers the whole
   net from where bots shoot, so 2.4 m keeps save % where it was (the owner's target is about 75%).
+  Since #356 the line it steps out along is the one to where the carrier's skating will have the puck ("The goalie reads
+  the skater", below).
   Out for a loose puck (#106, the owner: "goalies can exit the paint briefly to collect a puck that was shot down the
   ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_play`;
   `Match.goalie_roam` per team: 0 home, 1 out, 2 skating back). The puck's path is projected 3 s ahead in 0.1 s steps
@@ -392,6 +394,11 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     the zone, a carrier waits outside while a teammate is still over, and in a delayed offside everyone over skates
     back out to tag up and leaves the puck. With icing on, a bot in its own half doesn't pass to a teammate over the
     red line (missed, that pass ices); the icings left are missed short passes.
+  - No stutter at the line (#324, Sean: "Fix bots spamming hockey stop near the line"): a hockey stop a bot starts
+    runs to the end (`Bot._stopping`; before, it let go a tick later and stopped again, over and over), and near the
+    line it carries only the speed it can glide off before its hold (`ONSIDE_EASE`, a stop only when `ONSIDE_HOT`
+    faster). The same for the point man's spot (`_hold_at`): one stop timed to end on the spot, and close in he pushes
+    only as fast as he can glide in. Hockey stops near the blue lines (within 4 m) went from 1.2 a skater-second (1.6 with offside on) to 0.2.
 
 ## Bots: the point man and the last man back (#209)
 
@@ -407,7 +414,8 @@ different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.
   already there as play moves, so nothing flips back and forth; when he takes the puck in, whoever is now nearest takes
   the point. Without a point man in the play (the puck in the neutral zone or behind) the bots play as before.
 - **Where** (`Bot.point_spot`): `POINT_IN` 1.5 m inside the blue line, across the ice at a third of the puck's x (at most
-  5 m from the middle); he skates there and holds it with a hockey stop rather than circling (`_hold_at`).
+  5 m from the middle); he skates there and holds it with a hockey stop rather than circling (`_hold_at`; one stop,
+  not a stutter of them, since #324).
 - **Against faster teams** (`Bot._fast`: the opponents' average sprint against ours, 0 when even, 1 at 20% faster;
   the usual line-ups 0, HML against LLL 0.6, HHH against LLL 1): up to `POINT_DEEP` 2.5 m further out (on the line's
   near side), and up to `POINT_PRESSED` 3 m more while our carrier is pressed or they will reach a loose puck first: he
@@ -782,7 +790,8 @@ on the meter. All numbers are Claude's (`Match.PERFECT*`, `Goalie.FOOL*`, `BotMi
   way down: 1.10-1.17 s (5 ticks, the bar half empty), just past the least wind-up (`SLAP_WINDUP` ends at 1.05 s), so it
   leaves the moment LT is let go. Between and round them the shots are the plain ones. In the owner's play logs 4% of 439
   let-goes fell in the first and under 1% in the second, so neither comes by accident or by mashing. No band with a guided
-  shot armed (the magic steers that one), nor for a one-timer.
+  shot armed (the magic steers that one), nor for a one-timer. Since #364 the slap's band is the meter's peak and a guided
+  shot has the bands too; since #370 the wrist's is the GREAT shot, bronze (below, "The perfect slap at the peak").
 - **Speeds** (`PERFECT_BOOST`, times the class's slap): the perfect wrist 1.05 (the Ranger 51 m/s, the Rogue 37), the
   perfect slap 1.25 (60 / 45), the fastest shot in the game. Both go exactly where the crosshair is.
 - **The goalie is fooled, never frozen** (`Goalie.fool_by`, rolled once from the match's RNG as the shot leaves). Speed
@@ -823,6 +832,68 @@ same within a few points: what beats the goalie is the wrong way, not the speed.
 
 Bots, 20 games on seed 100, master in brackets: 4.5 goals a game (4.8), save % 75.3 (72.8), problems 0. They hit 45 perfect
 shots (2 a game, 44 of them wrist shots) and 4 went in; 7 of the 90 goals came from 12 m or more, of 168 shots from there.
+
+### The perfect slap at the peak, perfect abilities and faster shots (#364, #365, #370)
+
+Sean: "The perfect shot should be at the very end of the wind up timer. This should be the fastest shot (outside of
+abilities boosting it)", "A perfect shot should also boost the speed of abilities" (#364) and "Bump up the speed of all
+shots by about 10 MPH (not including passes)" (#365).
+
+- **The band** (`Match.PERFECT[SLAP]`): first the wind-up's last 5 ticks before the fake, then (Sean: "I want the
+  "perfect" shot to be at the peak of the triangle, not all the way at the bottom") the meter's peak: LT held 0.77-0.83 s,
+  the 5 ticks after it tops out (starting a tick past the top, so a float's rounding never makes it a wrist shot). Let go
+  there, the slap leaves after its `SLAP_WINDUP` like any slap, the goalie warned for that wind-up. On the bar the gold band
+  shows at the top end once the GREAT band is behind (`CrossHair.band_now`). A bot's perfect slap winds up as long
+  (`_slap_tick`).
+- **GREAT and PERFECT** (#370, Sean: "Make the current "wrist perfect" shot be a "great" shot, and the one at the end be the
+  "perfect" shot. Great should have a slightly different color on the band than perfect. Great should also not go as fast
+  as perfect"): the wrist's band, its burst and its word are GREAT, bronze (`CrossHair.GREAT_BAND`, `CompendiumArt.BRONZE`;
+  Claude's pick: silver would vanish on the filling bar's frost); the slap's PERFECT, gold. The great shot was already the
+  slower (1.05 against 1.25 times the class's slap). In the sim both are still `perfect` (the shot event's `type` says
+  which). The perfect slap was already every class's fastest shot (1.25 times its slap, the perfect wrist 1.05);
+  `_shots_364` pins it.
+- **Abilities** (`Match.boosted`, `shot_speed_of`): let go in a band, the Ranger's rocket leaves at `PERFECT_BOOST` times
+  its own speed at the meter's top (before: the faster of the rocket and the plain perfect shot), the Cleric's guided shot
+  has the bands now (bots' too), the Barbarian's blast had them already. The meter's gold burst shows for all three; a
+  rocket's streak stays green. Her rocket adds little over her slap (its cap is 1.7 m/s above her slap), so a perfect
+  rocket is 0 (10 m in) to 1.6 m/s (26 m out) faster than her plain perfect shot.
+- **Faster shots** (`SHOT_EXTRA` 4.47 m/s, 10 mph, added once as a shot leaves, never multiplied: `shot_speed_for`,
+  `perfect_speed`, `boosted`): snaps, wrist shots, slaps, one-timers, the perfect ones, the rocket (`ROCKET_SPEED` 54.47 and
+  its start), the blast, the guided shot, the Monk's tips' least (`TIP_SLOW` 22.47), the Rogue's tuck
+  (`Wraparound.SHOT_SPEED` 20.47). Passes (A, the drop pass) and the goalie's clear (`Goalie.CLEAR_SPEED` 26: not a shot) as
+  they were.
+
+Speeds in mph (m/s times 2.23694), before / after; the Paladin, Sorcerer and Cleric share the Barbarian's numbers:
+
+| class | snap | wrist, low-high | perfect wrist | slap | perfect slap |
+|---|---|---|---|---|---|
+| Barbarian, Paladin, Sorcerer, Cleric | 55 / 65 | 55-64 / 65-74 | 81 / 91 | 77 / 87 | 96 / 106 |
+| Rogue | 55 / 65 | 55-65 / 65-75 | 84 / 94 | 80 / 90 | 100 / 110 |
+| Monk | 56 / 66 | 56-67 / 66-77 | 86 / 96 | 82 / 92 | 103 / 113 |
+| Druid | 57 / 67 | 57-69 / 67-79 | 89 / 99 | 85 / 95 | 106 / 116 |
+| Ranger | 57 / 67 | 57-71 / 67-81 | 113 / 123 | 108 / 118 | 135 / 145 |
+
+| shot | before | after |
+|---|---|---|
+| rocket from 10 m: snap, wrist (top), slap | 66, 82, 108 | 76, 92, 118 |
+| rocket from 26 m: snap, wrist (top), slap | 71, 91, 111 | 81, 101, 121 |
+| perfect rocket, wrist / slap, 10 m | 113 / 135 | 123 / 145 |
+| perfect rocket, wrist / slap, 26 m | 113 / 135 | 125 / 149 |
+| blast | the Barbarian's row, 80% after a defender (slap 62) | the same (slap 70) |
+| guided, a bot's (75% of the meter) | 61, no perfect | 71; perfect 91 / 106 |
+| the Monk's tip, at least (85% of the shot) | 40 | 50 |
+| the Rogue's wrap-around tuck | 36 | 46 |
+| the goalie's clear | 58 | 58 |
+| passes: tap, full, the meter's bottom; drop pass | 34, 54, 20; 2 | the same |
+
+20 games each on seeds 100 / 200, before (master with this round) / after both tickets: goals a game 3.8 / 3.8 then
+5.0 / 5.0, save % 78.8 / 79.6 then 73.9 / 73.5, shots 24.1 / 25.1 then 25.5 / 25.4 a game, rockets scored 7 / 4 then 7 / 5,
+problems 0. The bots' perfect shots (almost all wrist shots) went 44 / 42 to 60 / 47, 4 / 9 goals then 7 / 5. Shot
+simulator (6 trials, `--both`), save % against a set / moving goalie, before then after: snap 97.6 / 86.4, 95.0 / 84.5;
+wrist at half 99.3 / 87.8, 98.6 / 84.7; wrist at the top 98.1 / 85.4, 97.2 / 84.0; slap 98.0 / 97.8, 98.3 / 97.3; perfect
+wrist 91.2 / 84.0, 90.2 / 83.2; perfect slap 85.6 / 85.5, 85.4 / 86.7 (the goalie has 0.63 s of it now, 0.44 before). The
+snap from 5 m at a set goalie scores 14.6% (7.4%), and one new 6-of-6 cell: a snap from 5 m straight on at its right pad;
+the perfect slap from 18 m straight on at the long side scored 6 of 6 before and after.
 
 ### The crosshair looks through the goalie (#269)
 
@@ -956,6 +1027,59 @@ before).
 
 Bots aim the guided shot at the net and don't pass at corners, so matches don't move: 20 games on seed 100, 4.8 goals a game (4.8),
 save % 73.5 (72.8), problems 0. Tests: `_goalie_347` in sim_tests.
+
+### The goalie reads the skater (#356)
+
+The owner: "I'd prefer if the goalie tried to match or predict the skater like a human. Then the shooter can maybe play a
+mind game, slow down, and shoot the other direction." Before, the goalie followed the puck's position each tick, so it
+trailed a puck carried across by 0.1-0.2 m, and whether he braked or not made no difference: from 5 m a skating carrier
+scored at either low corner 8 or 9 times in 10, from 8 m next to never. The numbers are Claude's (`Goalie.READ_*`).
+- **It goes where he is going** (`read_carrier`, `read_lead`): it sees his skating as it was 0.2 s ago (the mean over 0.07 s),
+  thinks he has kept it up since, and plays the puck's line from 0.1 s ahead of that. Against steady skating it arrives
+  with him. Going across with him (over 1 m/s, within 0.3 m of his line, and he hasn't got further than it thought) it
+  also reads his shot sooner than a goalie caught sliding: 0.035 s from 5.5 m in, none from 8 m out (`READ_CLOSE`: with
+  it there too, shots on the move from 8 m scored 6 / 17%). Not through a screen (#196).
+- **Speed up and it is behind, as before.** A burst across, from standing or out of a straight drive, has it play the
+  puck itself as it did before, not where he was a moment ago, and with no early read.
+- **Brake or cut back and it goes too far** (`bitten`): for that 0.2 s it slides on to where he would have been, 0.15-0.3 m past
+  the puck's line, then pushes back. Sliding, it isn't set, and from 7 m out it reads a shot back to the side it left
+  about 0.045 s later, less closer in and none from 5 m (`READ_BITE_NEAR`: with it from 5 m too, braking and shooting
+  back went in 9 times in 10, low and high). A shot to the side it is sliding to is read as by one going with him. Both
+  reads vary by up to 0.1 s either way, a fresh roll a shot.
+- **Stop dead and it plants** (`held`): once he has stood still for 0.1-0.22 s (rolled for each carrier, from where he got
+  the puck: not the match's dice) it sees he has stopped, plants where it is (no further than its read had taken it) and
+  is back on his line 0.2 s later, sliding no faster than 1.5 m/s and set on the way (`READ_STOP`, `READ_SETTLE`,
+  `READ_SET_V`). Before the owner's "tone it down" it edged back at 0.4 m/s and was set only under 1 m/s: stopping dead
+  and shooting back went in 94% from 5 m (48 before #356), the goalie set one time in five.
+- **His skating, not his hands.** A dangle moves the puck and not him; a deke (X) is read as the way he was going before it.
+  The goalie follows the puck through both, as it did.
+- **It bites once.** Fooled a second time within 1.5 s (short of where it thought again, or now the other way), it stops
+  guessing at once and goes with him as he skates now (0.1 s ahead of the puck, no delay) until that has passed: wiggling
+  the stick doesn't send it from post to post, nor leave it trailing him. Only fakes where it reads him at all count.
+- **Only where it matters:** all of it up to 9 m from the net, fading to none at 15 m, and none within 1.5 m of the goal
+  line. It is never led further across than 1 m from the middle of its net (unless the puck's own line takes it there).
+  Passes across, one-timers, shots in flight and a person in goal are as they were.
+- The read lives in `Match.goalie_read`, on the PC that runs the match: nothing new goes over the network.
+
+Wrist shots at the low corners, the puck 5 / 8 m out, skating across at 6 m/s (goals %, before in brackets; both hands and
+both ways together, 192 shots each):
+
+| he | at the corner he is going to | back at the side he left |
+|---|---|---|
+| stands still | 0 / 0 (0 / 0) | 0 / 0 (0 / 0) |
+| shoots on the move | 56 / 26 (94 / 1) | 53 / 32 (82 / 0) |
+| brakes 0.25 s first | 34 / 22 (86 / 0) | 72 / 53 (83 / 1) |
+| brakes 0.35 s first | 48 / 22 (88 / 0) | 78 / 57 (84 / 1) |
+| cuts back 0.25 s first | 45 / 23 (91 / 1) | 72 / 56 (90 / 1) |
+| cuts back 0.35 s first | 47 / 22 (88 / 0) | 69 / 45 (82 / 0) |
+| stops dead (0.4 s), stands 0.25 s | 32 / 1 (44 / 1) | 60 / 0 (48 / 0) |
+| from standing, bursts across 0.45 s | 47 / 0 (47 / 0) | 43 / 0 (43 / 0) |
+
+From 5 m, stopping dead and shooting back at the side it left goes in 60% (94% before the owner's "tone it down", 48
+before #356): the goalie is set at the shot 59% of the time (21% before, 49 before #356), 0.2 m past his line. The side
+it slid to went from 46 to 32 (44 before #356). Every other row is as it was.
+The whole table, high corners and 12 m too: `docs/goalies/README.md`, "Skating across". Bots: 20 games on seed 100, master in brackets: save % 75.7 (72.6), goals a game 4.7 (5.1), problems 0. Merged with #347, #348 and #352: save % 79.3 (master about 73), goals a game 4.0.
+sim_tests: `_goalie_reads`.
 
 ## Controls (first build)
 
@@ -1746,7 +1870,7 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
   snapshot, 50% for wrist, and 25% for slap shot"): the speed the same shot leaves at without the rocket
   (`shot_speed_for`) plus `ROCKET_SHARE` (snap 0.25, wrist 0.5, slap 0.75) of the rocket's bonus over it, never less than
   0. The whole bonus goes up to `Match.rocket_speed`: her full-power 42 m/s from `RANGE_NEAR` 10 m in, up to 50 m/s
-  (`ROCKET_SPEED`) from `RANGE_FAR` 26 m out, straight between; until #278 every armed shot left at that. From 10 / 26 m:
+  (`ROCKET_SPEED`; both 4.47 m/s more since #365) from `RANGE_FAR` 26 m out, straight between; until #278 every armed shot left at that. From 10 / 26 m:
   a snap 29.7 / 31.7 m/s (25.6 without), a wrist shot at the meter's top 36.8 / 40.8 (31.6), a slap 48.3 / 49.6 (48.3).
   The deadeye is as it was, and from range it is what scores: at a set goalie a bot's armed wrist shot at the corners scores
   32% from 25 m and 29% from 30 m, though it leaves 10 m/s slower than before (16% and 28% then), a snap 31% and 30%, a
@@ -2067,7 +2191,7 @@ outside the far post and `PAST` 0.7 m past the near one, moving across at `MOVIN
 ("behind" or "moving", the HUD's hint) and nothing spent. `start` puts him in `State.WRAP` (`wrap_side` the post's x) and
 `step` skates him along `_path`: `LANE` behind the goal line at `SPEED` 9.5 m/s, round the post at `TURN_SPEED` 8, to `END`
 beside it. So that he arrives as the stick does, `wrap_t` starts `REACH_T` 0.22 s before: the puck (`hand_f`, `hand_z`)
-goes round the post, and at `REACH_T` `_shoot` sends it at `SHOT_SPEED` 16 m/s along the ice to `IN` 0.3 m inside the post
+goes round the post, and at `REACH_T` `_shoot` sends it at `SHOT_SPEED` 20.47 m/s (16 before #365) along the ice to `IN` 0.3 m inside the post
 (shot type `Match.WRAP`). The follow-through ends at `TIME` 0.62 s. `upkeep` ends it when his puck or his feet go
 (`wrap_lost`). The goalie follows the puck behind its own net from `seen_x`, `LOST` 0.36 s late give or take `LOST_MORE`
 0.20, rolled once (`Goalie.step`): that is the knob for how often it scores (0.26 gave 36% from the far side, 0.42 95%).
@@ -2131,7 +2255,7 @@ within `tip_reach` (`TIP_R` 0.6 x 1.5 = 0.9 m) of his blade, or of his body + 0.
 the other net (a person: `Aim.resolve` kind "net"; a bot: `Intent.target`; within `TIP_NET` 3 m of their goal), else, whichever way he faces, `tip_auto` (#253, the owner: "automatically redirects on
 net even if he isn't facing the net"): low inside the post the goalie leaves more open, within `TIP_AUTO` 11 m:
 `release` from where it met it (`release`'s `at`), exactly toward that point, at `TIP_KEEP` 85% of its speed (at least
-`TIP_SLOW` 18 m/s); it's his shot. A person's crosshair whose line from the puck meets the goalie as it stands
+`TIP_SLOW` 22.47 m/s, 18 before #365); it's his shot. A person's crosshair whose line from the puck meets the goalie as it stands
 (`_tip_into_goalie`, `TIP_OFF` 0.1 m) is no aim: `tip_auto` (#276). With LT held (`one_timer`) he leaves the puck to the
 one-timer, which he has to time (#348; `_leaves_to_one_timer`), and tips only one faster than `RECEIVE_MAX` or at its nearest just out of reach. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
 view: the `flurry` clip (`skate_poses.flurry`, baked at 60 fps so its jabs are the sim's: `skater_check` measures the
@@ -2333,6 +2457,26 @@ know nothing of it. Numbers are Claude's (constants at the top of the file):
   stopper, two skate lines leading in).
 - **Checks.** sim_tests' `_skate_tracks`: marks while striding, wider carves and puffs in a turn, wide scrapes in a stop,
   none while down, the fade, the cap, and no skater field touched.
+
+## The skater fill (#327)
+
+Sean: "The lighting on all the characters is very desaturated". Why: every arena's key light is high (the castle's sun
+62 degrees up), so a standing skater's sides got about half the light the ice gets, and much of the rest was the night's
+coloured ambient (the castle's lilac, the elves' blue): the painted colours came out dim and tinted grey-purple. The
+materials were plain (no metal, full roughness, nothing tinting them in `skater_view.gd`), and the tone mapping (filmic,
+white 6) hardly changes saturation at these levels, so neither was the cause.
+
+The fix (Claude's choice): two directional lights, from either end of the rink 35 degrees up, no shadows, a fifth of the
+usual shine, that light only what is on render layer 20 (`SkaterView.LIGHT_LAYER`; every mesh of a SkaterView is put on
+it, `SkaterView.lit_by_fill`). `RinkView.skater_fill(parent, colour)`, `FILL_ENERGY` 1.0 each (0.55 hardly showed, 1.2
+began to flatten the painted shading), `FILL_UP`, `FILL_SPECULAR`; the castle's warm white, the tavern's warmer, the
+elves' pale moonlight. The ice, boards, crowd and sky are untouched, so nothing is blown out. A player's camera sees
+the backs lit by the end behind them, the broadcast camera the sides. The join screen keeps its lamp as well; the
+compendium has its own candlelit world and no fill.
+
+Pictures: `render_shot.py` links lights marked `"skaters"` (the exporters mark them by their cull mask) to the meshes
+under a node named `Skater...` (Blender's light linking). Blender's view transform is not Godot's filmic and glow isn't
+drawn, so how rich it really reads needs a look in the game. rink_check's light budgets don't count the fill.
 
 ## Hats for a hat trick (#300)
 
@@ -2581,7 +2725,8 @@ the crown. Five wins and your lord is king or queen of the realm.
     shooter from range (Ranger, Cleric) and someone who wins pucks (Rogue, Sorcerer, Druid). All three 5; a front man
     and a shooter 4; any other two 3; one 2; the same class twice, one less. It changes no numbers in a match: what it is
     worth there is what the classes do together. The start screen shows your own team's.
-  - The goalies are the same for everyone, and the Bot difficulty setting has no say here: the stars do that job.
+  - The goalies are the same for everyone. The bots' level is the run's own (#330, the start screen's Bots row), on top of
+    the stars (see "The tournament online").
 - **Games nobody plays** are drawn from the stars: the odds of a win are 1 / (1 + e^-d), d the difference of the two teams'
   stars times `WORTH`, set by hand between the matches below (it calls a 1-star team's chance against an average one 21%, the
   matches say 18%; a 5-star team's 79%, the matches say 78%). The score goes with it: wider
@@ -2834,5 +2979,16 @@ take the two teammate places in one person's run. Several teams of people in one
   about it. A guest's own saved run is never read, written or lost: it waits behind the host's (`_tour_own`).
 - **Online version 48.** Checked by net_check's part D (three games: one friend from the start, one joining mid-match, a card
   bought, the second match built the same on all three) and flow_check's "online run" steps.
+- **The bots' level and everyone's class (#330).** Sean: "Players should be able to select bot difficultly and everyone should
+  be able to select characters when in hosted tournament mode". The start screen has a Bots row (Expert, Hard, Normal,
+  Easy, #271; it begins at the Settings level). The level belongs to the run (`Tournament.difficulty`, in the save and in
+  TOUR) and every match of it plays by it; the bracket says it under the title, to the guests too. It comes on top of the
+  stars (Claude's pick): the level is how well every bot aims, teammates and rivals alike, as in any match, and a rival's
+  stars still make it stronger or weaker than the next one. The odds and the gold don't change with it. The bracket's
+  YOUR CLASS row changes the class of the skater the person plays, the host's own or a guest's teammate, between matches;
+  it stays until changed. The team's teamwork stars follow the classes; cards stay with the skater (a borrowed passive
+  the new class has already does nothing more). A guest asks (TOUR_ASK "role", "spot"); the host takes it only from the
+  one who plays that teammate. Bot teammates keep the classes picked at BEGIN. Online version 49; net_check's `tour class`
+  (the host and both friends change class at the camp: the second match has the new classes and Hard bots on all three).
 
-`docs/ui/tournament_host.jpg`, `docs/ui/tournament_guest_camp.jpg` (drawn by ui_shot).
+`docs/ui/tournament_host.jpg`, `docs/ui/tournament_guest.jpg`, `docs/ui/tournament_guest_camp.jpg` (drawn by ui_shot).

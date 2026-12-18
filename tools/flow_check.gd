@@ -2982,11 +2982,16 @@ func _tournament_checks(menus: Menus) -> void:
 			and menus.screen == "tour_start" and str(menus.state().focus) == "tour_row0", "%s, %s" % [under, menus.state().focus])
 	# The rows with left / right, down to the lords (the crest the cursor is on is picked), BEGIN.
 	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
+	var view: TournamentView = menus.tour_view
+	var level_was := view.difficulty
 	for k in 4:
 		await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	var on_bots := str(menus.state().focus)
+	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)   # #330: the bots' level, one step down from the setting's
+	var level := wrapi(level_was, 0, Bot.LEVEL_NAMES.size()) + 1
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
 	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
 	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
-	var view: TournamentView = menus.tour_view
 	var st := view.state()
 	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
 	var on_begin := str(menus.state().focus)
@@ -2994,13 +2999,19 @@ func _tournament_checks(menus: Menus) -> void:
 	var back_up := view.lord
 	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
 	_ok("tournament: the D-pad changes your class, picks the third lord and comes to BEGIN; up again keeps the lord",
-			st.rows == ["Paladin", "Barbarian", "Rogue", "Realm"] and st.lord == 2 and on_begin == "tour_begin" and back_up == 2,
+			st.rows.slice(0, 4) == ["Paladin", "Barbarian", "Rogue", "Realm"] and st.lord == 2 and on_begin == "tour_begin" and back_up == 2,
 			"%s, lord %d, then %d, %s" % [str(st.rows), st.lord, back_up, on_begin])
+	_ok("tournament: the start screen's Bots row (#330) begins at the setting's level and the D-pad steps it",
+			level_was == int(Settings.val("difficulty")) and on_bots == "tour_row4" and st.rows[4] == TournamentView.level_name(level)
+			and view.difficulty == level, "%s on %s, %s" % [str(st.rows), on_bots, TournamentView.level_name(level_was)])
 	await _tap_ui(JOY_BUTTON_A)
 	var t: Tournament = game.tour
 	_ok("tournament: BEGIN draws the bracket: 32 teams, yours with your lord, PLAY in focus", t != null and menus.screen == "tour_bracket"
 			and t.lord_of(0) == 2 and t.my_roles == ["paladin", "heavy", "rogue"] and str(menus.state().focus) == "tour_play"
 			and "ROUND OF 32" in view.state().texts, str(menus.state().focus))
+	_ok("tournament: the run keeps that level and the bracket says it (#330)", t.difficulty == level
+			and ("Bots: %s." % TournamentView.level_name(level)) in view.state().texts and view.state().class == "Paladin",
+			"%d, %s" % [t.difficulty, str(view.state().texts).left(120)])
 	# The first match: you, two bots, the rival's three in the other faction; the round's arena; the rival's stars.
 	var foe: Dictionary = t.teams[t.rival()]
 	await _tap_ui(JOY_BUTTON_A)
@@ -3010,6 +3021,7 @@ func _tournament_checks(menus: Menus) -> void:
 			and game.humans.keys() == [0] and game.factions == ["realm", "greenskins"] and m.skaters[0].form.is_empty()
 			and (foe.strength == 3) == m.skaters[3].form.is_empty() and _arena_kind() == ["castle", "tavern", "elven"][Tournament.ARENAS[0] - 1]
 			and is_equal_approx(m.clock, Match.LENGTH), "%s, humans %s, arena %s" % [str(m.skaters.map(func(s): return s.role)), str(game.humans.keys()), _arena_kind()])
+	_ok("tournament: the match's bots play at the run's level (#330)", m.difficulty == level, str(m.difficulty))
 	_tour_end_match([3, 1])
 	_ok("tournament: won: the final score with CONTINUE, no rematch, and the round is settled already", game.mode == game.Mode.OVER
 			and menus.screen == "over" and (menus._buttons["rematch"] as Button).text == "CONTINUE"
@@ -3047,6 +3059,14 @@ func _tournament_checks(menus: Menus) -> void:
 	_ok("tournament: CONTINUE: the bracket with the round's 16 results, the next opponent", menus.screen == "tour_bracket"
 			and (t.results[0] as Array).size() == 16 and "ROUND OF 16" in view.state().texts and game.m == null and not game.tour_on,
 			menus.screen)
+	# #330: YOUR CLASS under PLAY changes your class for the matches to come (the cards stay with the skater).
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	var on_class := str(menus.state().focus)
+	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
+	var all_classes := UiText.classes()
+	var next_class: String = all_classes[wrapi(all_classes.find("paladin") + 1, 0, all_classes.size())]
+	var class_row := str(view.state().class)
+	var class_focus := str(menus.state().focus)
 	# The keyboard takes the second teammate; the match left midway is there to play again.
 	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
 	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
@@ -3054,6 +3074,11 @@ func _tournament_checks(menus: Menus) -> void:
 	var mates: Array = view.state().mates
 	game.tour_play("pad0")
 	m = game.m
+	_ok("tournament: YOUR CLASS on the bracket changes your class for the next match, the cursor stays on it (#330)",
+			on_class == "tour_class" and class_focus == "tour_class" and t.my_roles[0] == next_class
+			and class_row == UiText.class_name_of(next_class).capitalize() and m.skaters[0].role == next_class
+			and (t.teams[0].roles as Array) == t.my_roles and not t.cards[0].is_empty(),
+			"%s, %s, %s, skater 0 %s" % [on_class, class_row, str(t.my_roles), m.skaters[0].role])
 	var cards_on: bool = not m.skaters[0].form.is_empty() and (m.skaters[1].form.is_empty() != m.skaters[2].form.is_empty())
 	_ok("camp: the next match is played with the cards", cards_on)
 	var two: bool = game.humans.size() == 2 and game.humans.has(0) and game.humans.has(2)
@@ -3148,6 +3173,19 @@ func _tour_online_checks(menus: Menus) -> void:
 		game.tour_asked("net5:pad0", {"buy": page.find(his[0]), "card": his[0][1]})
 	_ok("online run: still hosting at the camp; a friend buys for their own skater only", role == Net.Role.HOST and menus.screen == "tour_camp"
 			and none and (his.is_empty() or mine.cards[1] == [his[0][1]]), str(mine.cards))
+	# #330: a friend picks the class of the teammate they play, nobody else's, and only a class there is.
+	game.tour_asked("net6:kb1", {"role": "monk", "spot": 1})
+	game.tour_asked("net6:kb1", {"role": "no such class", "spot": 2})
+	var roles_mid: Array = mine.my_roles.duplicate()
+	game.tour_asked("net6:kb1", {"role": "monk", "spot": 2})
+	game.tour_asked("net5:pad0", {"role": "cleric", "spot": 1})
+	game.tour_play("kb1")
+	var lineup: Array = game.m.skaters.slice(0, 3).map(func(s): return s.role)
+	var played_by := str(game.match_people.get(2, {}).get("device"))
+	game.enter_menu("tour_bracket")
+	_ok("online run: a friend changes the class of their own teammate only, and plays it next match (#330)",
+			roles_mid == ["ranger", "heavy", "rogue"] and mine.my_roles == ["ranger", "cleric", "monk"]
+			and lineup == ["ranger", "cleric", "monk"] and played_by == "net6:kb1", "%s, then %s, match %s" % [str(roles_mid), str(mine.my_roles), str(lineup)])
 	game.tour_peer_left("net5:")
 	_ok("online run: a friend who leaves gives the teammate back to a bot", game.tour_mates == ["", "net6:kb1"])
 	# A guest: the host's run on this PC's screens, its own run untouched underneath.
@@ -3167,6 +3205,9 @@ func _tour_online_checks(menus: Menus) -> void:
 	var st := view.state()
 	_ok("online run: a guest sees the host's camp and bracket, can't buy the host's cards, and has no PLAY", camp == "tour_camp" and not_mine
 			and kept and menus.screen == "tour_bracket" and st.mates == ["You", "Bot"] and not "PLAY" in st.texts, "%s %s" % [camp, str(st.mates)])
+	_ok("online run: a guest's bracket has YOUR CLASS for the teammate they play and says the host's bots' level (#330)",
+			st.class == "Cleric" and ("Bots: %s (the host's).   The host starts the match. Pick a teammate to play it, again to give it up." % TournamentView.level_name(theirs.difficulty)) in st.texts,
+			"%s, %s" % [st.class, str(st.texts).left(200)])
 	game.net_tour({"run": "rubbish", "mates": 4})
 	game.net_tour({"run": theirs.to_dict(), "mates": ["net5:kb1", ""], "go": "settings"})
 	_ok("online run: nonsense from the other end does nothing", menus.screen == "tour_bracket" and game.tour.gold == 900, menus.screen)

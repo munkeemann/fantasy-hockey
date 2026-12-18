@@ -343,8 +343,10 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 
 - **Perfect shots** (in the game, ticket 329; Sean: "make a small zone on the shooting bar where if you get it in the
   'perfect' zone it will do a significantly faster shot"; the owner: "add one for wrist shots in addition to slap shots"):
-  two small gold bands on the meter. The wrist shot's is on the way up: quick, no wind-up, as fast as a slap. The slap's
-  is on the way down: the fastest shot in the game. From far out either can send the goalie the wrong way; aimed at its
+  two small bands on the meter. The wrist shot's, bronze, is on the way up: the GREAT shot, quick, no wind-up, as fast as
+  a slap (ticket 370). The slap's, gold, is the meter's peak as it turns (ticket 364, Sean: "I want the "perfect" shot to be
+  at the peak of the triangle"): the PERFECT shot, the fastest in the game. Let go in a band, an armed shot (the rocket, the guided shot, the blast) is
+  boosted too (364). Every shot leaves about 10 mph faster since ticket 365, passes as they were. From far out either can send the goalie the wrong way; aimed at its
   body it is saved. A plain shot from far out is never read late by luck any more. `docs/DESIGN.md`, "Perfect shots (#329)".
 - **The goalie's read:** its reaction time counts from the start of the wind-up the goalie can see. A snap shot gives
   it almost none, a slap shot the most. This is what makes the three different.
@@ -633,6 +635,13 @@ the goal back. Controls: section 4, "In goal".
   from 7 to 12 m. It comes out less when a pass across to an open shooter would beat it back, when the carrier is
   skating across too fast to follow, and never within 2.2 m of him; it shuffles back in as he closes, skates by or
   passes. Save % stays near the target (further out, 2.8 m, it covers nearly every shot and saves 83%).
+- **In the game** (ticket 356): it reads the skater. The owner: "I'd prefer if the goalie tried to match or predict the
+  skater like a human. Then the shooter can maybe play a mind game, slow down, and shoot the other direction." It goes
+  across with a carrier, where his skating was taking him a moment ago (0.2 s). Keep going and it is there with him.
+  Brake or cut back and it slides on past him, then pushes back; meanwhile the side it left is open, from close in about
+  three times in four and from 8 m about half the time. Stop dead and it plants where it slid to and edges back. Speed
+  up and it falls behind, as it always did. It falls for a fake once: fake again within 1.5 s and it stops guessing and
+  just goes with you. Moving only the puck (a dangle, a deke) doesn't send it.
 - **In the game** (ticket 106): it leaves its net for a loose puck. The owner: "goalies can exit the paint briefly to
   collect a puck that was shot down the ice. they choose to do this when no other players are near." When a slow
   puck slides into its end (up to 12 m from its net, round the back of the net too) and it would get there before
@@ -721,8 +730,11 @@ them. Anyone can have one, bots and goalies too; own goals don't count, and ther
 on the front menu: pick your class, two teammates, a faction and one of eight lords, then play five rounds through a
 bracket of 32 lords' teams. One loss ends the run; win the final and your lord wears the crown. The bracket shows the next
 rival's classes and its stars, one to five, for strength, skill and teamwork; the other matches are simulated. The run is
-kept between matches, and a match left midway starts over. People on other pads can play the teammates. No levels or
-online play yet. The names, crests, teamwork rule and star strengths are Claude's; how strong the stars are is
+kept between matches, and a match left midway starts over. People on other pads, or friends online (ticket 318), can play
+the teammates. The start screen also picks how good the bots are for the whole run (Expert to Easy, on top of each
+rival's stars), and between matches everyone picks the class of the skater they play (ticket 330, Sean: "Players should
+be able to select bot difficultly and everyone should be able to select characters when in hosted tournament mode").
+The names, crests, teamwork rule and star strengths are Claude's; how strong the stars are is
 only roughly measured. Details: [DESIGN.md](DESIGN.md), "The tournament (#306)".
 
 **The camp** (ticket 312, the owner: "make it like everyone else is betting on games and we make more for winning as the

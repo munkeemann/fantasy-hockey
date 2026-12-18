@@ -169,9 +169,10 @@ static func wind(m: Match, s: Skater, it: Intent) -> void:
 	it.move = to.normalized() * (1.0 if to.length() > 7.0 else 0.5)
 
 
-## Does he hit the meter's gold band with the shot `it` asks for (#329): by his level, from PERFECT_FROM out, never a snap.
+## Does he hit the meter's gold band with the shot `it` asks for (#329): by his level, from PERFECT_FROM out, never a snap;
+## a guided shot too since #364.
 static func perfect(m: Match, s: Skater, it: Intent) -> bool:
-	return it.shot_type != Match.SNAP and not s.guide_armed and s.pos.distance_to(Rink.target_goal(s.team)) >= PERFECT_FROM \
+	return it.shot_type != Match.SNAP and s.pos.distance_to(Rink.target_goal(s.team)) >= PERFECT_FROM \
 			and m.rng.randf() < level(m, s, "perfect")
 
 
