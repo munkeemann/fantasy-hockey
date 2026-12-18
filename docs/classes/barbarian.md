@@ -97,6 +97,12 @@ Numbers from `scripts/sim/match.gd` (`BLAST_*`), all Claude's.
   the net, which looked like a bounce off him.) Teammates and the goalie still catch the crosshair.
 - **Speed:** the blast is his own shot at its own speed (ticket 365: every shot 4.47 m/s faster); let go in a gold band it is a
   perfect one (ticket 364), up to 47.6 m/s for a perfect slap, 38.1 after a defender (`BLAST_KEEP`).
+- **Through a block** (ticket 400, the owner: "barbarian's charged shot isn't blowing people up, it just bounces off"):
+  a defender down on one knee to block it, going down, stumbling or down on the ice is blasted too. Before, the shot
+  bounced off him as a plain shot. Bots kneel when a shooter winds up, so most blasts in matches met one.
+- **The screen** (ticket 400, the owner: "the defender is screening the goalies vision until he explodes"): a defender
+  in the line from the puck to the goalie, at any distance, hides it. The goalie reads it 0.25 s late and 0.15 m worse
+  (`Goalie.blast_screen`, `BLAST_LATE`, `BLAST_ERR`). Before, only the plain screen applied: 0.05 s, and only within 6 m.
 - **Goalies** are never blasted: they save it as any shot, and that spends it. So does a teammate's touch, a stick
   check, a freeze, or the puck slowing right down.
 - **Lost:** if he's knocked off the puck, passes it, or is knocked down or killed (concentration, ticket 301) before he
@@ -190,6 +196,7 @@ the match stays hockey".
 - Ticket 160: Blast, his ability with the puck.
 - Ticket 168: the passive, Rebuff.
 - Ticket 301: concentration: floored or killed, the charged shot is lost.
+- Ticket 400: the blast goes through a kneeling blocker, and a defender in its way screens the goalie until it bursts.
 - Ticket 242: the Bruiser officially renamed the Barbarian, on both sides.
 - Ticket 254: the orc warlord gets the swing, the blast and the rebuff.
 - Ticket 325: the orc warlord carries the war-cleaver too.

@@ -11,6 +11,8 @@ extends "res://tools/balance/kit.gd"
 ##   (class "sniper": a neutral shooter through a Rogue's cloud, to set against the sniper's plain).
 ## - person|...: the same key with a person's aim (_person_spot: the same side, mostly high, two in five off the net).
 ## - through|class|spot|plain/armed: a wrist shot with an opponent standing 3.5 m ahead of him in the lane.
+## - kneel|barbarian|spot|plain/armed (#400): the same with that opponent down on a knee to block it, as bots do when a
+##   shooter winds up (the owner: the blast "isn't blowing people up, it just bounces off").
 ##
 ## THE SPOTS: SPOTS (eight, from 5 to 27 m) and PLACES (#377: the owner's picture, seven more from the rink's marks).
 ## Every spot is shot at a set and a moving goalie; "cross" only from the four close in (MOVING_SPOTS: the pass would
@@ -89,9 +91,9 @@ const NET_EDGE := 0.1          # m: aims stay this far inside the posts and the 
 const GUIDE_WIDE := 2.0        # m outside the post: the Cleric's armed aim (18 Dec, the "guided" drill, below: 0 to 3 m all about 20%, against 9% for her plain shot aimed the same way; 2-3 m low the best, 22-23%)
 # THE GUIDED AIM (#377, the owner: "I'm guessing the cleric bot isn't trying to take advantage of the curve ... let's
 # have the cleric bot aim further from the net"): the Cleric alone, armed, a wrist shot from GUIDE_SPOTS at a set and a
-# moving goalie, aimed as a bot ("bot": Bot._shot_spot picks the corner; a bot's guided shot always leaves at the net's
-# middle, Match._release_intent), or as a person (LT held HOLD s) along a crosshair's ray through the bot's spot just
-# inside the post ("p_post") or w m outside the post on that side at a low or a high corner's height ("w<m>_low|high");
+# moving goalie, aimed as a bot ("bot": since #400 Bot.guided_spot, wide of the post on Bot._shot_spot's side, low;
+# before #400 it left at the net's middle whatever it aimed at), or as a person (LT held HOLD s) along a crosshair's ray
+# through the bot's spot just inside the post ("p_post") or w m outside the post on that side at a low or a high corner's height ("w<m>_low|high");
 # beside them her plain shot, a bot's ("plain") and a person's at the bot's spot ("p_plain").
 const GUIDE_SPOTS := ["slot", "wing_glove", "high", "dot_glove", "top_glove", "point"]
 const HOLD := 0.42             # s a person's LT is held for these (a wrist shot, short of the great band)
@@ -103,7 +105,7 @@ const SETTLE := [60, 20]       # ticks against the carrier standing still first:
 
 func _part_shoot() -> void:
 	var job := 0
-	for goalie in GOALIE:
+	for goalie in (GOALIE if _drill("shoot") else []):
 		for k in reps(SET_N if goalie == "set" else MOVING_N):
 			for spot in (SPOTS.keys() if goalie == "set" else MOVING_SPOTS):
 				for ty in TYPES:
@@ -111,14 +113,14 @@ func _part_shoot() -> void:
 					if mine(job, 1) and (ty != "slap" or goalie == "set" or k % SLAP_EVERY == 0):
 						_shots(job, 1, k, ty, spot, goalie, false)
 	job = 0
-	for k in reps(HOLE_N):
+	for k in (reps(HOLE_N) if _drill("holes") else 0):
 		for spot in SPOTS.keys() + PLACES.keys():
 			for goalie in ["set", "moving", "skating"]:
 				job += 1
 				if mine(job, 5):
 					_holes(job, k, spot, goalie)
 	job = 0
-	for k in reps(GUIDE_N):
+	for k in (reps(GUIDE_N) if _drill("guided") else 0):
 		for spot in GUIDE_SPOTS:
 			for goalie in ["set", "moving"]:
 				job += 1
@@ -134,7 +136,7 @@ func _part_shoot() -> void:
 					_shot_rep("cleric", "wrist", spot, k, goalie, "armed", false, false, a,
 						"guided|cleric|%s|%s|%s" % [spot, goalie, a])
 	job = 0
-	for k in reps(PERSON_N):
+	for k in (reps(PERSON_N) if _drill("person") else 0):
 		for goalie in ["moving", "cross"]:
 			for spot in ["close", "slot"]:
 				for ty in ["snap", "wrist"]:
@@ -142,7 +144,7 @@ func _part_shoot() -> void:
 					if mine(job, 3):
 						_shots(job, 3, k, ty, spot, goalie, true)
 	job = 0
-	for k in reps(THROUGH_N):
+	for k in (reps(THROUGH_N) if _drill("through") else 0):
 		for spot in ["slot", "wing_glove", "point"]:
 			job += 1
 			if not mine(job, 2):
@@ -154,6 +156,22 @@ func _part_shoot() -> void:
 					if how == "plain" or c in RISE or c == "barbarian":
 						mine(job, 2)
 						_shot_rep(c, "wrist", spot, k, "set", how, true)
+					if c == "barbarian":
+						mine(job, 2)
+						_shot_rep(c, "wrist", spot, k, "set", how, true, false, "", "kneel|%s|%s|%s" % [c, spot, how], true)
+
+
+## The kit's tick, with a kneeling defender's A held (#400, the "kneel" reps).
+func _step(m: Match, its: Array) -> void:
+	if m.has_meta("kneel"):
+		(its[int(m.get_meta("kneel"))] as Intent).pass_held = true
+	super(m, its)
+
+
+## Whether drill `d` (shoot, holes, guided, person, through) is played: --drills=a,b plays only those (#400: a
+## measurement of one change); every drill without it. The reps and their seeds are the same either way.
+func _drill(d: String) -> bool:
+	return not args.has("drills") or d in str(args["drills"]).split(",")
 
 
 ## One rep of the holes drill for everyone, from the same seed: hole and shot type by turns.
@@ -192,7 +210,7 @@ func _shots(job: int, salt: int, k: int, ty: String, spot: String, goalie: Strin
 
 
 func _shot_rep(c: String, ty: String, spot: String, k: int, goalie: String, how: String, through := false,
-		person := false, aim := "", key0 := "") -> void:
+		person := false, aim := "", key0 := "", kneel := false) -> void:
 	# Who is where: the shooter skater 0, his teammate 1 (the passer of "cross", the Rogue of "smoke"), the defender 3.
 	var moving := goalie in ["moving", "skating"]     # (skating: in at the net, below)
 	var cross := goalie == "cross"
@@ -251,6 +269,8 @@ func _shot_rep(c: String, ty: String, spot: String, k: int, goalie: String, how:
 	if through:
 		foe.pos = s.pos + _flat(goal - s.pos).normalized() * 3.5 + Vector3(rr.randf_range(-0.25, 0.25), 0.0, 0.0)
 		_face(foe, s.pos)
+		if kneel:
+			m.set_meta("kneel", foe.id)     # (_step: A held, down on a knee in the lane)
 	# The person's misses: thrown here, so every class gets the same.
 	var off := Vector2(rr.randfn(0.85, 0.4), rr.randfn(1.05, 0.4))
 	for i in SETTLE[1 if moving else 0]:
@@ -300,8 +320,7 @@ func _shot_rep(c: String, ty: String, spot: String, k: int, goalie: String, how:
 			its[0].power = 1.0
 			its[0].shot_type = ASKS[ty]
 			if aim.begins_with("p_") or aim.begins_with("w") or aim.begins_with("hole:") and s.guide_armed:
-				# A bot's guided shot always leaves at the net's middle (Match._release_intent), whatever it aims at: aimed
-				# wide, it is a person's, LT held HOLD s (a wrist shot) along a crosshair's ray from behind and above
+				# Aimed wide by hand, it is a person's, LT held HOLD s (a wrist shot) along a crosshair's ray from behind and above
 				# him through the point, then let go.
 				its[0].aim_from = s.pos + Vector3(0.0, 1.6, 0.0) - _flat(goal - s.pos).normalized() * 2.5
 				its[0].aim = (its[0].target - its[0].aim_from).normalized()
@@ -339,7 +358,7 @@ func _shot_rep(c: String, ty: String, spot: String, k: int, goalie: String, how:
 		add(key, "armed", b01(on["armed"] or shot["blast"]))
 
 
-## Where a bot-like shooter aims: "" or "bot" the bots' spot (Bot._shot_spot); "hole:<name>" that opening as it is now
+## Where a bot-like shooter aims: "" or "bot" the bots' spot (Bot._shot_spot; the Cleric armed: Bot.guided_spot, #400); "hole:<name>" that opening as it is now
 ## (the Cleric armed: GUIDE_WIDE outside the post on its side, at its height); "w<m>_low|high" m outside the post on the
 ## bots' side, at the low or the high corner's height (the guided drill).
 func _aimed(m: Match, s: Skater, gk: Skater, aim: String) -> Vector3:
@@ -351,6 +370,8 @@ func _aimed(m: Match, s: Skater, gk: Skater, aim: String) -> Vector3:
 		return p
 	if aim == "p_post":
 		return Bot._shot_spot(m, s)
+	if s.guide_armed and aim in ["", "bot"]:
+		return Bot.guided_spot(m, s)     # #400: a bot's guided shot is aimed wide and leaves that way
 	if aim.begins_with("w"):
 		var bits := aim.substr(1).split("_")
 		return _wide(goal, signf(Bot._shot_spot(m, s).x - goal.x), float(bits[0]), bits[1] == "high")
