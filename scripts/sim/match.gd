@@ -689,6 +689,8 @@ var _last_by_team := [-1, -1]  # who on each team touched the puck last (the sco
 var goalie_roam := [0, 0]      # #106, per goalie (by team): 0 at home, 1 out for a loose puck, 2 skating back (Goalie)
 var goalie_back_t := [0.0, 0.0]   # #328: s it has been skating back (Goalie.ROAM_BACK_MAX)
 var goalie_left := [Vector3.INF, Vector3.INF]   # #328: where it left a dead puck for a teammate (INF: nowhere)
+var goalie_puck_t := [0.0, 0.0]   # #352: s it has had a loose puck dead at its feet (Goalie._at_puck)
+var dead_by := -1               # #352: the goalie who last stopped the puck dead (no pass: a teammate taking it isn't a receive)
 var _shot := {}                # the shot in flight (#55): who, team, on_target, saved; _end_shot closes it
 var _next_type := ""           # #217: the next shot's type and the goalie's warning (_shoot_as; _let_go spends them)
 var _next_warn := 0.0
@@ -3724,6 +3726,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 	puck.last_team = s.team
 	_last_by_team[s.team] = s.id
 	s.no_pick = 0.3
+	dead_by = -1
 	_ice = {}
 	if icing and not practice and not s.is_goalie() and puck.pos.z * Rink.attack_sign(s.team) < 0.0:
 		_ice = {"team": s.team, "who": s.id, "x": puck.pos.x}   # from behind the red line: may ice (#107)
@@ -4420,7 +4423,7 @@ func _pickups() -> bool:
 			events.append({"kind": "block", "who": best.id, "pos": puck.pos})
 		return false
 	var it: Intent = _its[best.id] if best.id < _its.size() and _its[best.id] != null else null
-	var was_pass := puck.last_team == best.team and puck.last_touch != best.id
+	var was_pass := puck.last_team == best.team and puck.last_touch != best.id and puck.last_touch != dead_by
 	give_puck(best)
 	events.append({"kind": "receive", "who": best.id})
 	if was_pass:
