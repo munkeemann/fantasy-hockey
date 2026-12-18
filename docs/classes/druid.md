@@ -43,7 +43,7 @@ not one character's.
 
 ## The stick
 
-Each carries a Meshy staff-stick, the owner's picks of the concept art, fitted by `tools/skaters/prep_druid_stick.py`
+Each carries a Meshy staff-stick, the owner's picks of the concept art, fitted by `tools/skaters/prep_stick.py`
 (stood on the blade, textures cut to 1024 px). Not a leafy staff with a blade stuck on: the blade is part of the wood.
 
 | The Realm (pick 3): peeling birch bound in vine, an antler whose main tine lies flat on the ice as the blade | The Greenskins (pick 1): gnarled swamp wood with moss and mushrooms, a root bent into the blade |
