@@ -5,6 +5,9 @@
                                                 of sessions (its newest: a --log-dir, tools/log_check.gd's)
     python tools/session_report.py --all        every session, oldest first
     python tools/session_report.py --list       every session, newest first, a line each
+    python tools/session_report.py FILE.jsonl.gz [...]   friends' match logs as the game sent them (#399), or a folder
+                                                of them (every one in it, oldest first): see docs/DESIGN.md, "Match logs
+                                                from friends (#399)", for saving them from Discord
     --releases                                  list every release by a person (else only the ones worth a look)
 
 Sessions live in %APPDATA%/Godot/app_userdata/Frostbreak/sessions/<start time>/log.jsonl (one folder per launch of
@@ -21,6 +24,7 @@ target: about 75%). Version 1 logs (before #68) are read too, with what they can
 tell said so.
 """
 import bisect
+import gzip
 import json
 import math
 import os
@@ -59,7 +63,9 @@ SNAP_V1 = 1.0   # version 1 wrote everyone once a second ("all")
 def load(path):
     out = []
     if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
+        # (#399: a friend's match as the game sent it, gzipped; a part cut short reads as far as it goes)
+        opener = gzip.open if path.endswith(".gz") else open
+        with opener(path, "rt", encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if line:
@@ -1395,17 +1401,21 @@ def report(path, show_all=False):
 
 
 def resolve(arg):
-    """A log.jsonl path for a session name, a session folder, its log.jsonl, or a folder of sessions (its newest)."""
+    """The logs to read for an argument: a session name, a session folder, its log.jsonl, a folder of sessions (its
+    newest), a sent match (.jsonl.gz, #399) or a folder of them (every one, by name: oldest first). [] none."""
     for cand in (arg, os.path.join(BASE, arg)):
         if os.path.isfile(cand):
-            return cand
+            return [cand]
         if os.path.isdir(cand):
             if is_session(cand):
-                return os.path.join(cand, "log.jsonl")
+                return [os.path.join(cand, "log.jsonl")]
+            sent = sorted(f for f in os.listdir(cand) if f.endswith(".jsonl.gz"))
+            if sent:
+                return [os.path.join(cand, f) for f in sent]
             inner = sessions(cand)
             if inner:
-                return os.path.join(cand, inner[0], "log.jsonl")
-    return None
+                return [os.path.join(cand, inner[0], "log.jsonl")]
+    return []
 
 
 def main():
@@ -1429,9 +1439,9 @@ def main():
         paths = []
         for a in args:
             p = resolve(a)
-            if p is None:
+            if not p:
                 sys.exit("No such session: %s" % a)
-            paths.append(p)
+            paths.extend(p)
     else:
         names = sessions()
         if not names:

@@ -3950,7 +3950,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		if on_target:
 			stats["on_target"][s.team] += 1
 		_shot = {"who": s.id, "team": s.team, "on_target": on_target, "saved": false}
-		events.append({"kind": "shot", "who": s.id, "power": clampf(v.length() / 38.0, 0.0, 1.0),
+		events.append({"kind": "shot", "who": s.id, "power": clampf(v.length() / 38.0, 0.0, 1.0), "speed": v.length(),
 			"lifted": v.y > 1.0, "one_timer": one_timer, "on_target": on_target, "blast": puck.blast >= 0,
 			"type": type, "warn": warn, "hidden": hidden, "perfect": puck.perfect})
 	else:

@@ -87,6 +87,15 @@ jobs:
           key: godot-4.7.1-stable-windows-templates
       - name: Godot and its export templates
         run: bash tools/installer/get_godot.sh "$RUNNER_TEMP/godot-dl" templates
+      # #399: where the match logs of friends who said yes go (a Discord webhook). A secret, never in the repo: written
+      # here into log_hook.txt (git ignores it; export_presets.cfg packs it), on master only, never printed. Without the
+      # secret (forks, pull requests) the game sends nothing and asks nobody.
+      - name: The log upload's address
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        env:
+          LOG_HOOK: ${{ secrets.FROSTBREAK_LOG_WEBHOOK }}
+        run: |
+          if [ -n "$LOG_HOOK" ]; then printf '%s' "$LOG_HOOK" > log_hook.txt; echo "the log upload: on"; else echo "the log upload: off (no secret)"; fi
       - name: The Windows game
         run: python -u tools/build_win.py "--out=$RUNNER_TEMP/out"
       - name: The Steam Deck's

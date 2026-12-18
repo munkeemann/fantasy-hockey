@@ -4,6 +4,7 @@
 !.claude/commands/
 /.devnotes/
 build_stamp.txt
+log_hook.txt
 /build/
 sound_picks.json
 design_answers.json

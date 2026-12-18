@@ -419,7 +419,9 @@ drawn then). See "The compendium" in `docs/DESIGN.md`; pictures `docs/ui/compend
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink), Shooting (from between the faceoff
 dots in front of the net, put back there with the puck after every shot; the HUD counts the shots; #378: a Spot row
 under Drill, on Shooting only, picks the spot: between the dots, the goal-line corners, the dots, the slot, the points
-or Cycle, `ShotDrill.SPOTS` / `pick`, this run only; `--shooting --spot=left-dot`) or Checking (#87,
+or Cycle, `ShotDrill.SPOTS` / `pick`, this run only; `--shooting --spot=left-dot`; dev note 12-18: the pause menu has the
+Spot row too, `ShotDrill.repick` on resuming, and Y with the puck arms the shot there, `ShotDrill.ARMS`: the Ranger's bow
+shot, the Cleric's guided shot, the Barbarian's blast, ready again after each reset) or Checking (#87,
 the owner: "Put one enemy dummy against the boards so I can practice checking against the boards. have one skating top
 speed back and forth, up and down the rink in a line. have one dummy stationary near center ice."): the other team's
 three skaters stay on as dummies (`scripts/sim/dummy_drill.gd`, `DummyDrill`; Game runs it round `Match.step` like the
@@ -505,6 +507,16 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   older logs each directional pass that went the crosshair's way with the stick pushed, and why), inputs (A's passes
   and blocks; calls for a pass in older logs), goals with the possession
   before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
+  Friends' logs (#399, the owner: "Collect play logs from every friend who installs (ask first)"): `scripts/log_share.gd`
+  (`LogShare`) sends each match's lines, scrubbed of paths, names, emails and IPs and gzipped, to a Discord channel by
+  webhook, only after the person said yes (asked once on the first launch of a build that can send; Settings' "Share
+  match logs" row, last on the screen, changes it; off until answered; DEFAULTS keeps it). Queued in
+  `user://log_outbox/` off the main thread, sent in the background, failures retried next launch, 50 MB at most, a file
+  under 8 MB. Never in runs with user args, never bot-only matches. The webhook's URL is the GitHub Actions secret
+  `FROSTBREAK_LOG_WEBHOOK`, written by the release workflow into the git-ignored `log_hook.txt` that the export packs:
+  never commit, print or log it. The owner downloads the channel's attachments by hand into a folder outside the repo;
+  `python tools/session_report.py <folder or files>` reads `.jsonl.gz` files. `docs/DESIGN.md`, "Match logs from
+  friends (#399)".
   The loss-of-control budget (#393, `Match.control`): seconds each skater spends headless, exploded, down, getting up,
   pinned, rooted or stunned (silenced apart), on the end line's `control`; session_report prints it per person ("Out of
   control", from the snapshots in older logs), selfplay a `CONTROL` table by class (`--mixed` plays all eight classes in

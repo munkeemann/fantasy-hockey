@@ -140,6 +140,47 @@ func _arena_missing() -> String:
 	return ", ".join(miss)
 
 
+## #399, the owner: "Collect play logs from every friend who installs (ask first)": the ask (a build that can send,
+## never answered) over the front menu, YES in focus; Esc leaves it unanswered; NO saves off, not asked again; the
+## Settings screen's "Share match logs" row shows it and turns it on and off. A dev run (no address)
+## never asks. Nothing written (a run with user args), nothing sent.
+func _share_checks(menus: Menus) -> void:
+	_ok("share: a dev run (no address) never asks", not LogShare.should_ask() and menus.screen == "front")
+	LogShare.testing = true
+	LogShare.hook_override = "https://example.invalid/hook"
+	LogShare.outbox = "user://flow_check_outbox"
+	Settings.put("share_asked", false)
+	Settings.put("share_logs", false)
+	_ok("share: a build that can send asks", LogShare.should_ask())
+	menus.ask_share()
+	var st: Dictionary = menus.state()
+	var words := " ".join(PackedStringArray(Menus._texts(menus._screens["share"])))
+	_ok("share: the ask, YES in focus, its words", menus.screen == "share" and st.focus == "share_yes"
+			and words.contains(LogShare.ASK_TEXT) and (menus._buttons["share_yes"] as Button).text == "YES"
+			and (menus._buttons["share_no"] as Button).text == "NO", "%s; %s" % [st.focus, words])
+	menus.back()
+	_ok("share: Esc leaves it unanswered (off, asked next launch)", menus.screen == "front" and LogShare.should_ask()
+			and not bool(Settings.val("share_logs")))
+	menus.ask_share()
+	menus.press("share_no")
+	_ok("share: NO, off and not asked again", menus.screen == "front" and not LogShare.should_ask()
+			and not bool(Settings.val("share_logs")) and Settings.saves == 0)
+	menus.press("settings")
+	var row: UiOption = menus._setting_rows["share_logs"]
+	_ok("share: Settings has a Share match logs row, Off", row.value_text() == "Off"
+			and Settings.ORDER.has(["share_logs", "Share match logs"]), row.value_text())
+	row.stepped.emit(1)
+	_ok("share: the row turns it On", row.value_text() == "On" and bool(Settings.val("share_logs")) and LogShare.on())
+	row.stepped.emit(1)
+	_ok("share: and Off again", row.value_text() == "Off" and not LogShare.on())
+	menus.back()
+	Settings.put("share_asked", false)
+	LogShare.hook_override = ""
+	LogShare.outbox = LogShare.OUTBOX
+	LogShare.testing = false
+	game.apply_settings()
+
+
 ## The settings screen's Arena row (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a
 ## giant tavern with two levels"): the castle by default; a step puts the tavern up behind the menus at once (the
 ## castle's node out of the tree, one "Rink"); DEFAULTS brings the castle back; stepped back from it, the elven
@@ -1272,6 +1313,20 @@ func _spot_checks(menus: Menus, hud: Hud) -> void:
 			s.pos.distance_to(at) < 0.1 and s.has_puck and absf(angle_difference(pc.yaw, ShotDrill.spot_facing(s.team, 3))) < 0.05
 			and hud.match_state().clock == "LEFT DOT  0 SHOTS", "%.2f m off, yaw %.2f / %.2f, HUD %s" % [s.pos.distance_to(at),
 			pc.yaw, ShotDrill.spot_facing(s.team, 3), hud.match_state().clock])
+	# Dev note 2026-12-18 (the owner: "can't ... switch to different shooting spot"): the pause menu's Spot row, there in
+	# the Shooting drill, steps to the Slot; resuming puts the shooter on it, the HUD naming it.
+	game.pause()
+	var row: UiOption = menus._pause_spot
+	var showed := row.visible and row.value_text() == "Left dot"
+	row.stepped.emit(1)
+	row.stepped.emit(1)
+	menus.press("resume")
+	_run(0.3)
+	var slot := ShotDrill.spot(s.team, 5)
+	_ok("shooting drill: the pause menu's Spot row picks the Slot, resuming puts the shooter there (dev note 12-18)",
+			showed and ShotDrill.pick == 5 and s.pos.distance_to(slot) < 0.1 and s.has_puck
+			and hud.match_state().clock == "SLOT  0 SHOTS", "row %s, pick %d, %.2f m off, HUD %s" % [showed, ShotDrill.pick,
+			s.pos.distance_to(slot), hud.match_state().clock])
 	ShotDrill.pick = 0
 	Settings.put("drill", 1)
 	game.pause()
@@ -3543,6 +3598,7 @@ func _main() -> void:
 	_dev_overlay_checks(menus)
 	_easy_pass_checks(menus)
 	_arena_settings_checks(menus)
+	_share_checks(menus)
 	menus.press("play")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
 	# #251, the owner: "let players enter the game, choose a side, select a spot, then cycle between classes". Two devices

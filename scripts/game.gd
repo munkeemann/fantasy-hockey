@@ -335,6 +335,9 @@ func _ready() -> void:
 		start_practice("kb1")
 	else:
 		enter_menu()
+	LogShare.begin(self)   # #399: sends match logs waiting from before (only with the person's yes)
+	if LogShare.should_ask() and menus.screen == "front":
+		menus.ask_share()
 
 
 ## WASD moves the focus in the menus like the arrows do, and A on any gamepad presses the button in focus (Godot's
@@ -664,6 +667,7 @@ func pause() -> void:
 	hud.show_mode("pause")
 	menus.update_online(online_info())
 	menus.tour_labels(tour_on, tour_guest)
+	menus.pause_spot_row(drill != null and drill.resets)   # (dev note 12-18: the Shooting drill's spot)
 	menus.show_screen("pause")
 	_update_mouse()
 
@@ -672,6 +676,13 @@ func resume() -> void:
 	if mode != Mode.PAUSE:
 		return
 	mode = Mode.MATCH
+	if drill != null and drill.resets and m != null:
+		var was := drill.reset_count
+		drill.repick(m, ShotDrill.pick)   # dev note 12-18: a spot picked on the pause menu, the shooter there now
+		if drill.reset_count != was:
+			split.reset_behind(m, true)
+			_mark_prev()
+			_drill_hud()
 	hud.show_mode("match")
 	menus.show_screen("")
 	_mouse_hold = false
