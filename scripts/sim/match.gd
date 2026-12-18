@@ -3750,9 +3750,9 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 		stats["full_shots"][s.team] += 1
 	var guided := s.guide_armed and phase == Phase.PLAY   # #198: the Cleric's armed shot curves to a corner
 	var corner := _guide_corner_for(s, it) if guided else Vector3.ZERO
+	# A bot's guided shot leaves along its aim, as a person's does (#400: it used to leave at the net's middle, so the
+	# curve was wasted; Bot.guided_spot aims it wide of the post, low, and the magic bends it into the corner)
 	var target := it.target
-	if guided and it.aim == Vector3.ZERO:
-		target = Vector3(Rink.target_goal(s.team).x, 0.8, corner.z)   # a bot's: the net's middle; the magic does the rest
 	if it.aim != Vector3.ZERO:
 		# A person's shot (#86: shoot only shoots, the left stick has no say): exactly through the crosshair's point at
 		# shot speed, on a teammate, an opponent or the ice too; on open air a real shot along the ray (shot_velocity).
@@ -3916,6 +3916,16 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 			warn = 0.0
 		elif type == SLAP:
 			puck.read_late = 0.0
+		var gk := goalie(1 - s.team) if not s.is_goalie() else null
+		if gk != null:
+			# #400: a blast hidden behind the goalie's own skater until it blows him up; a Sorcerer shooting while the
+			# goalie guards one of her mirrors
+			if Goalie.blast_screen(self, gk, puck):
+				puck.read_late += Goalie.BLAST_LATE
+				puck.read_err += Goalie.BLAST_ERR
+			if Mirrors.up(s) and Mirrors.fooled(s, gk):
+				puck.read_late += Mirrors.GOALIE_LATE
+				gk.set_t = 0.0         # (set for the mirror it watched, not for her)
 		puck.shot_type = type
 		puck.warn = warn
 		match type:
@@ -4479,7 +4489,8 @@ func _saves() -> bool:
 ## up to BLOCK_HIGH (a higher puck goes over). Slower than BLOCK_KEEP it's taken (and the blocker gets up with it);
 ## faster it bounces off out in front, BLOCK_DEAD of its speed, and the blocker can't take it for BLOCK_NO_PICK. A shot
 ## of the other team counts as blocked (stats blocks, kneel_blocks; the shot's end "block"). This span is all a kneeling
-## skater reaches (_pickups leaves it out); standing, its blade and body reach in _pickups are.
+## skater reaches (_pickups leaves it out); standing, its blade and body reach in _pickups are. A blast shot (#160) of
+## the other team bursts or floors the blocker instead and flies on (#400: it bounced off him as a plain shot).
 func _kneel_blocks() -> bool:
 	if puck.pos.y > BLOCK_HIGH:
 		return false
@@ -4491,6 +4502,8 @@ func _kneel_blocks() -> bool:
 		var along := d.dot(f)
 		if along > BLOCK_FRONT or along < -BLOCK_BACK or absf(d.dot(s.right())) > BLOCK_HALF:
 			continue
+		if _blast_meets(s):
+			return false                              # #400: a blast shot bursts a kneeling blocker too, and flies on
 		var rel := puck.vel - s.vel
 		var n := f if along >= 0.0 else -f          # the face it comes in on: the front, or the back
 		var into := Vector3(rel.x, 0.0, rel.z).dot(n)
@@ -4601,7 +4614,8 @@ static func puck_body_h(s: Skater) -> float:
 ## A loose puck meets the body of a skater who can't take it (#338): one over PICK_HIGH (below it, on their feet, _pickups
 ## has it), or a fast low one at a skater down, stumbling, pinned or barred from it. It glances off, either team's: BODY_BOUNCE
 ## of the speed into the body back, BODY_SLIDE of the rest. Anyone's loose puck then; whoever shot it still gets a goal
-## off a body. A blast shot (#160) has burst or floored the first opponent before this (_blast_high). Never ends the tick.
+## off a body. A blast shot (#160) has burst or floored the first opponent before this (_blast_high), or bursts or floors
+## this one (#400: a skater going down to block, stumbling or down met it as a plain shot). Never ends the tick.
 func _body_hits() -> bool:
 	if puck.holder >= 0 or puck.in_goal >= 0:
 		return false
@@ -4619,6 +4633,8 @@ func _body_hits() -> bool:
 			continue
 		if puck.through == s.id:
 			continue                              # (a blast shot's: just burst or floored by it)
+		if _blast_meets(s):
+			continue                              # #400: one going down on a knee, stumbling or down: blasted, it flies on
 		var was_shot := puck.shot_by >= 0 and puck.last_team != s.team
 		var out := s.vel + (rel - n * into) * BODY_SLIDE - n * into * BODY_BOUNCE
 		puck.vel = Vector3(out.x, puck.vel.y * BODY_SLIDE, out.z)

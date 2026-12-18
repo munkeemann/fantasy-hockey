@@ -98,6 +98,12 @@ Numbers from `scripts/sim/mirrors.gd` (`Mirrors`), ticket 163. Y without the puc
 - **They last 4 s,** or until she shoots, passes or loses the puck, is knocked down or killed (concentration, ticket
   301), or play stops; then the ones left vanish.
 - **No tells:** while they are up her name tag and the gold puck marker over her are hidden (they would give her away).
+- **The goalie guesses too** (ticket 400, the owner: "the goalie has 3 spots to guard instead of 1, at least for a moment
+  until he recognizes the true skater"): it guards one of the three, the real one 40% of the time (each mirror 30%),
+  until 1 s after the cast, when it recognizes her. While it guards a mirror it squares up to that mirror's puck, and a shot
+  she takes then is read 0.15 s late and never counts as one it was set for. `Mirrors.goalie_spot`, `GOALIE_SEES`,
+  `GOALIE_LATE`; `Goalie.seen_puck`. In the balance suite's holes drill, her shots with the mirrors up scored 17% (10%
+  before; 10% plain). In the bots' shooting drill, 61% (25% before; 47% plain).
 - **Cooldown:** 10 s to her next Y, against 15 s after a freeze: one wait for both moves, so spending Y on the attack costs
   her less (ticket 303, the owner: "There needs to be a tradeoff between offensive and defensive use of abilities"). With the puck the icon shows her mirrors (ticket 165).
 
@@ -184,6 +190,7 @@ The owner's picks: the ice flower (look 2) for the freeze, and the ribbon (look 
 - Ticket 163: the mirrors, Y with the puck.
 - Ticket 257: the frozen puck's ice flower.
 - Ticket 301: concentration: floored or killed, her freeze and her mirrors end.
+- Ticket 400: the goalie guards one of the three for a moment.
 - Ticket 123: the Paladin, whose ability bar and Meshy body path she shares.
 
 ## Open questions

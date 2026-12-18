@@ -226,7 +226,7 @@ and body take one under 0.55 m); a slow puck it takes, a hard one bounces back o
 the Barbarian's (both factions', #254) is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
 bumps into him is knocked back a little, on its feet, puck kept, #168; with the puck, Y is his blast, #160: it charges his
 next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
-80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net); his next Y 7 s later, 5.25 s after a swing, which reaches 2.375 m, #282; lost with the puck); Y with the puck is each class's with-the-puck ability
+80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net; #400: a kneeling blocker is blasted too, and a defender in its way screens the goalie until the blast, 0.25 s); his next Y 7 s later, 5.25 s after a swing, which reaches 2.375 m, #282; lost with the puck); Y with the puck is each class's with-the-puck ability
 where one is built (`Skater.PUCK_ABILITIES`, `Match._puck_ability`); the Ranger's an arrow off its bow-stick toward the
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; with the puck the Ranger's Y arms the
 rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
@@ -250,7 +250,7 @@ on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the
 Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 3 m of her (#279) freezes where it is for 1.5 s, its
 carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
 cooldown; her next Y 15 s later (#303), not with the puck, #126; with the puck her mirrors, #163: two copies of her 3.5 m either side, all
-facing the net, the left stick picking her spot, a check popping a copy, 4 s, her next Y 10 s later (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
+facing the net, the left stick picking her spot, a check popping a copy, 4 s (#400: the goalie guards one of the three, her 40% of the time, for 1 s), her next Y 10 s later (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
 Entangling Roots, a line of vines bursting through the ice from him the way he aims, 0.13 s after Y, 12 m long (to the
 boards at most) and 1.5 m wide, holding every opponent skater on it in place (it stops and can't skate, skate backwards
 or sprint for 1.5 s, a heavy 1.1 s, but stays on its feet, turns, keeps the puck, passes, shoots and dangles; never a
@@ -260,7 +260,7 @@ someone; online version 38): Y without the puck always casts, 16.5 s apart, #141
 thorns: a stick check on him tangles the checker, a 0.5 s stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
 crosshair (up to 22.5 m), else the nearest within 11.25 m (#280), never herself or a goalie, nobody there nothing and no cooldown;
 with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
-meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable; 10 s
+meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable (a bot aims it 2.5 m wide of the post, low, #400); 10 s
 apart (her passive, silence: an opponent within 4 m of her can't use Y); the Rogue's smoke bomb, thrown at the
 crosshair's spot (up to 15 m): a cloud 4 m across for 2 s that hides the puck (from people and bots) and makes the
 goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the puck, his sneak attack, since #283 an automatic
