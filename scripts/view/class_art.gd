@@ -15,6 +15,8 @@ const STAND_INS := {
 	"greenskins_bulwark": ["greenskins_medium", Color(0.45, 0.75, 1.0)],
 	"realm_riftweaver": ["realm_light", Color(0.6, 0.35, 1.0)],          # #389: rift violet
 	"greenskins_riftweaver": ["greenskins_light", Color(0.6, 0.35, 1.0)],
+	"realm_bard": ["realm_light", Color(1.0, 0.8, 0.3)],          # #388: song gold
+	"greenskins_bard": ["greenskins_light", Color(1.0, 0.8, 0.3)],
 }
 const GLAZE := 0.3              # how much of the glaze shows over the stand-in's own paint
 

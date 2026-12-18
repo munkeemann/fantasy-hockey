@@ -102,6 +102,7 @@ const HOOKS := {
 	"scorched": ["stop"],   # #386: the Dragon-Knight (sounds the game has)
 	"ward": ["smite", "magic_pull"], "ward_hit": ["post"], "ward_arm": ["magic_pull"], "absorb": ["boards", "receive"],   # #387
 	"blink": ["magic_pull", "ice_shatter"],   # #389
+	"chord": ["bowstring"],   # #388
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -812,6 +813,11 @@ func event(e: Dictionary) -> void:
 		"blink":
 			play_at("magic_pull", e.get("from", at), -3.0, 1.7)
 			play_at("ice_shatter", at, -8.0, 1.5)
+		# The Bard (#388), a sound the game has: the Ranger's bowstring three times at once, a root, its fifth and its
+		# octave, a power chord on a lute's strings.
+		"chord":
+			for p in [0.75, 1.125, 1.5]:
+				play_at("bowstring", at, -3.0, p)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)

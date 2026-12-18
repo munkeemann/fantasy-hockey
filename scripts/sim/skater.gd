@@ -101,6 +101,10 @@ const ROLES := {
 	# of him bend toward him (Riftweaver). Claude's numbers.
 	"riftweaver": {"name": "Riftweaver", "top": 10.7, "sprint": 13.5, "push": 13.4, "turn": 3.4, "weight": 0.7, "shot": 30.5,
 		"stamina": 1.6, "size": 0, "warp": 0.61},
+	# The Bard (#388): a light (size 0), the Cleric's legs; inspire: his passive, teammates within 15 ft +10% (Bard).
+	# Claude's numbers.
+	"bard": {"name": "Bard", "top": 10.8, "sprint": 13.7, "push": 13.5, "turn": 3.5, "weight": 0.7, "shot": 29.5,
+		"stamina": 1.6, "size": 0, "inspire": 0.1},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -130,6 +134,8 @@ const ABILITIES := {
 	"greenskins_bulwark": "ward",
 	"realm_riftweaver": "blink",   # the Riftweaver (#389): a 10 ft teleport the left stick's way, with or without the puck
 	"greenskins_riftweaver": "blink",
+	"realm_bard": "chord",   # the Bard (#388): his power chord; with the puck nothing (no PUCK_ABILITIES entry)
+	"greenskins_bard": "chord",
 }
 # The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
 # character that contacts him"): the looks that rebuff (Match.rebuffs), both factions' Barbarians (#254,
@@ -355,6 +361,9 @@ var absorb_t := 0.0            # VIEW: s left of the flash of a puck dying on hi
 var blink_t := -1.0            # VIEW: s since his blink, -1: none (Riftweaver.BLINK_FX)
 var blink_from := Vector3.ZERO # VIEW: where he blinked from
 var warp_in := false           # a loose puck is in his warp now (counts each pass once)
+# The Bard (#388; Bard).
+var chord_t := 0.0             # s left of his power chord
+var inspire := 0.0             # how much a Bard nearby lifts this skater's stats now (0.1: +10%; Bard.tick)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -382,7 +391,7 @@ const REVERSE := 2.0           # rad (115 degrees): a stick this far from the mo
 const REVERSE_BRAKE := 11.0    # m/s/s (x the class's "reverse", #285)
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
 	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
-	"rogue": 19.5, "monk": 18.0, "dragon": 13.0, "bulwark": 12.5, "riftweaver": 19.0}
+	"rogue": 19.5, "monk": 18.0, "dragon": 13.0, "bulwark": 12.5, "riftweaver": 19.0, "bard": 20.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -433,6 +442,11 @@ func quicken() -> void:
 
 
 func stats() -> Dictionary:
+	var st := _own_stats()
+	return st if inspire <= 0.0 else Bard.lifted(st, inspire)   # #388: a Bard's song nearby
+
+
+func _own_stats() -> Dictionary:
 	if not form.is_empty():
 		return form["penguin" if penguin_t > 0.0 else "own"]   # #306: a tournament team's strength
 	if penguin_t > 0.0:

@@ -448,6 +448,19 @@ static func symbol(what: String) -> Array:
 				var p0 := Vector2(-0.52, 0.38).lerp(Vector2(0.36, -0.3), t0)
 				var p1 := Vector2(-0.52, 0.38).lerp(Vector2(0.36, -0.3), t0 + 0.1)
 				out.append({"pts": [p0, p1], "w": 0.08})
+		"chord":   # the Bard's power chord (#388): a quaver note, and two sound arcs
+			out.append({"pts": [Vector2(-0.1, 0.45), Vector2(-0.1, -0.5), Vector2(0.25, -0.3)], "w": 0.09})
+			var head := []
+			for i in 13:
+				var a := TAU * i / 12.0
+				head.append(Vector2(-0.26 + cos(a) * 0.17, 0.45 + sin(a) * 0.12))
+			out.append({"pts": head, "w": 0.1})
+			for r in [0.32, 0.5]:
+				var arc := []
+				for i in 7:
+					var a := -0.7 + 1.4 * i / 6.0
+					arc.append(Vector2(0.15 + cos(a) * r, 0.05 + sin(a) * r))
+				out.append({"pts": arc, "w": 0.06})
 		"check":   # the body check: a fist, and the knock it lands
 			out.append({"pts": [Vector2(-0.5, -0.14), Vector2(0.26, -0.14), Vector2(0.3, 0.38), Vector2(0.12, 0.5),
 					Vector2(-0.4, 0.5), Vector2(-0.54, 0.3)]})

@@ -18,6 +18,7 @@ const MOUTH_H := 1.45           # m: the breath leaves this high and slopes to t
 const WARD := Color(0.45, 0.75, 1.0)
 const WARD_CORE := Color(0.85, 0.95, 1.0)
 const RIFT := Color(0.6, 0.35, 1.0)
+const SONG := Color(1.0, 0.8, 0.3)
 ## The warp: the screen behind the sphere, pulled in toward its middle (most at the middle, none at its rim), a faint
 ## violet rim. Unshaded, no depth write: it bends what is behind it only.
 const WARP_SHADER := """shader_type spatial;
@@ -47,6 +48,9 @@ var _rim: MeshInstance3D
 var _glow: MeshInstance3D
 var _soak: MeshInstance3D
 var _warp: MeshInstance3D
+var _song: MeshInstance3D
+var _strum: MeshInstance3D
+var _note: MeshInstance3D
 var _gone: MeshInstance3D
 var _come: MeshInstance3D
 static var _mats := {}
@@ -55,7 +59,7 @@ static var _mats := {}
 ## Whether a ClassFx has anything to draw for `s` now.
 static func showing(s: Skater) -> bool:
 	return DragonKnight.is_dragon(s) or s.scorch_t > 0.0 or s.stagger_t > 0.0 or Bulwark.is_bulwark(s) \
-			or Riftweaver.is_riftweaver(s)
+			or Riftweaver.is_riftweaver(s) or Bard.is_bard(s) or s.inspire > 0.0
 
 
 static func mat(c: Color, alpha: float) -> StandardMaterial3D:
@@ -115,6 +119,37 @@ func update(s: Skater, dt: float) -> void:
 	_stagger(s)
 	_bulwark(s)
 	_rift(s)
+	_bard(s)
+
+
+## The Bard (#388): a faint gold ring on the ice as far as his song reaches (wider and brighter through the chord, a
+## second ring sweeping out as he strums), and on an inspired teammate a small gold note turning over its head.
+func _bard(s: Skater) -> void:
+	if _song == null:
+		var t := TorusMesh.new()
+		t.inner_radius = 0.97
+		t.outer_radius = 1.0
+		t.rings = 48
+		t.ring_segments = 3
+		_song = _mesh(t, mat(SONG, 0.35))
+		_strum = _mesh(t, mat(SONG, 0.6))
+		var q := SphereMesh.new()
+		q.radius = 0.09
+		q.height = 0.14
+		_note = _mesh(q, mat(SONG, 0.9))
+	var bard := Bard.is_bard(s) and not s.out_of_play()
+	_song.visible = bard
+	_strum.visible = bard and s.chord_t > 0.0
+	if bard:
+		var r := Bard.reach(s)
+		_song.global_transform = Transform3D(Basis().scaled(Vector3(r, 1.0, r)), s.pos + Vector3(0.0, 0.03, 0.0))
+		if s.chord_t > 0.0:
+			var k := fmod(Bard.CHORD_TIME - s.chord_t, 0.75) / 0.75
+			var rr := maxf(r * k, 0.2)
+			_strum.global_transform = Transform3D(Basis().scaled(Vector3(rr, 1.0, rr)), s.pos + Vector3(0.0, 0.05, 0.0))
+	_note.visible = s.inspire > 0.0 and not s.out_of_play()
+	if _note.visible:
+		_note.global_transform = Transform3D(Basis(), s.pos + Vector3(0.0, 2.15 + 0.05 * sin(Time.get_ticks_msec() * 0.006), 0.0))
 
 
 ## The Riftweaver (#389): the warp, a small sphere round his middle that bends the picture behind it (a screen-space

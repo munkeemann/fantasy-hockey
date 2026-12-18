@@ -266,6 +266,16 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Within " + feet(Riftweaver.WARP_R)])],
 				"good": ["Getting past a defender one on one", "Racing to a loose puck", "Shots from behind the net"],
 				"watch": ["Checks before he blinks: he is light", "Blinking into a crowd", "The wait between blinks"]}
+		"bard":
+			return {"line": "A minstrel on skates. His team plays better with him close by.",
+				"moves": [
+					move("POWER CHORD", "chord", "Strums a power chord: for %s his song reaches %s further and lifts his teammates %s more." % [secs(Bard.CHORD_TIME), feet(Bard.CHORD_R), pct(Bard.CHORD_K)],
+						["Reach " + feet(Bard.INSPIRE_R + Bard.CHORD_R), "Lift " + pct(Bard.INSPIRE_K + Bard.CHORD_K)]),
+					move("NOTHING YET", "", "With the puck his Y does nothing for now.", []),
+					move("INSPIRE", "", "Teammates near him skate, turn, shoot and pass %s better, and hit %s harder." % [pct(Bard.INSPIRE_K), pct(Bard.INSPIRE_K)],
+						["Within " + feet(Bard.INSPIRE_R)])],
+				"good": ["Rushes with a teammate beside him", "Crowds in front of the net", "Making an average team better"],
+				"watch": ["Teammates far away: they get nothing", "Hits: he is light", "His own shot: no better than anyone's"]}
 	return {}
 
 

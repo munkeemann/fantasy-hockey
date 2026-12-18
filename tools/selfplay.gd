@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
 ## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hrg,hrg (the default: the usual line-up, Match.USUAL; h heavy, the Barbarian, r ranger, #115, p paladin, #123,
-## s sorcerer, #126, d druid, #141, c cleric, #175, g rogue, #174, k monk, #173, f the Dragon-Knight, #386, b the Bulwark, #387, w the Riftweaver, #389; the hidden classes of #242: m medium, the Sniper, l light, the Dangler, so hml,hml
+## s sorcerer, #126, d druid, #141, c cleric, #175, g rogue, #174, k monk, #173, f the Dragon-Knight, #386, b the Bulwark, #387, w the Riftweaver, #389, n the Bard, #388; the hidden classes of #242: m medium, the Sniper, l light, the Dangler, so hml,hml
 ## is the line-up every number before #242 was measured with), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 ## --difficulty=expert|hard|normal|easy (#271: the bots' level, Match.difficulty; Expert by default): it prints the level and
@@ -29,6 +29,7 @@ func _init() -> void:
 		codes["f"] = "dragon"   # #386: the Dragon-Knight (f for fire)
 		codes["b"] = "bulwark"  # #387: the Bulwark
 		codes["w"] = "riftweaver"  # #389: the Riftweaver (w for warp)
+		codes["n"] = "bard"  # #388: the Bard (n for note)
 		var parts: PackedStringArray = str(args["lineup"]).split(",")
 		for t in 2:
 			lineup[t] = []

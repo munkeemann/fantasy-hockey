@@ -17,6 +17,7 @@ func run() -> void:
 	_dragon()
 	_bulwark()
 	_riftweaver()
+	_bard()
 
 
 ## A match with `a` for team 0 and `b` for team 1 (three classes each), in play, everyone out of the way at the far end,
@@ -446,3 +447,81 @@ func _riftweaver() -> void:
 			break
 		bi = Bot.think(mt, 0)
 	ok(bi.ability and bi.move.z > 0.8, "#389: a Riftweaver bot blinks to a loose puck an opponent is nearer to")
+
+
+# --- the Bard (#388) -------------------------------------------------------------------------------------------------
+
+## #388, the owner: "Allies within 15 ft gain +10% to all stats" and "Strums a power chord on his lute, increasing his
+## passive range by 15 ft and power by an additional 10% for 3 seconds."
+func _bard() -> void:
+	ok(int(Skater.ROLES["bard"].size) == 0 and "bard" in UiText.classes()
+			and Skater.ABILITIES.get("realm_bard") == "chord" and Skater.ABILITIES.get("greenskins_bard") == "chord"
+			and not Skater.PUCK_ABILITIES.has("realm_bard") and not Skater.PUCK_ABILITIES.has("greenskins_bard")
+			and Match.ability_cooldown("chord") == Bard.CHORD_COOLDOWN and absf(Bard.INSPIRE_R - 4.572) < 0.01
+			and absf(Bard.INSPIRE_K - 0.1) < 0.001 and Tournament.JOBS.has("bard") and BotMind.HABITS.has("bard")
+			and not CompendiumText.page("bard", false).is_empty(),
+			"#388 the Bard: a light, the chord on Y without the puck on both sides, nothing with it, 15 ft and 10%, a job, a habit, a page")
+	# Inspire: a teammate 3 m off lifted 10% (top speed, shot), one 6 m off not, an opponent 3 m off not, the Bard not.
+	var m := kit_match(["bard", "light", "medium"], ["light", "medium", "heavy"])
+	var b := m.skaters[0]
+	b.pos = Vector3(0.0, 0.0, 0.0)
+	m.skaters[1].pos = Vector3(3.0, 0.0, 0.0)
+	m.skaters[2].pos = Vector3(-6.0, 0.0, 0.0)
+	m.skaters[3].pos = Vector3(0.0, 0.0, 3.0)
+	loose(m, Vector3(0.0, Rink.PUCK_H, 20.0), Vector3.ZERO, false)   # (away from him: Y with the puck does nothing)
+	m.step(intents(m))
+	var near := m.skaters[1]
+	var top0 := float(Skater.ROLES["light"]["top"])
+	ok(absf(near.inspire - 0.1) < 0.001 and absf(float(near.stats()["top"]) - top0 * 1.1) < 0.01
+			and absf(float(near.stats()["shot"]) - float(Skater.ROLES["light"]["shot"]) * 1.1) < 0.01
+			and m.skaters[2].inspire == 0.0 and m.skaters[3].inspire == 0.0 and b.inspire == 0.0
+			and float(Skater.ROLES["light"]["top"]) == top0,
+			"#388: a teammate within 15 ft skates and shoots 10% better; one further, an opponent and the Bard himself don't")
+	# The chord: Y, and for 3 s the one 6 m off is lifted 20%, the near one too; after it, back to 10% / none.
+	var its := intents(m)
+	(its[0] as Intent).ability = true
+	m.step(its)
+	var far := m.skaters[2]
+	var during := far.inspire
+	var near_during := near.inspire
+	for k in int(Bard.CHORD_TIME * 60.0) + 2:
+		m.step(intents(m))
+	ok(absf(during - 0.2) < 0.001 and absf(near_during - 0.2) < 0.001 and far.inspire == 0.0 and absf(near.inspire - 0.1) < 0.001
+			and b.ability_cd > 0.0 and int(m.stats["chords"][0]) == 1,
+			"#388: the power chord reaches 30 ft and lifts 20%% for 3 s (%.2f at 6 m), then back to the plain song" % during)
+	# With the puck Y does nothing and spends no wait.
+	var mp := kit_match(["bard", "light", "medium"], ["light", "medium", "heavy"])
+	mp.give_puck(mp.skaters[0])
+	var ip := intents(mp)
+	(ip[0] as Intent).ability = true
+	mp.step(ip)
+	ok(mp.skaters[0].ability_cd <= 0.0 and mp.skaters[0].chord_t <= 0.0 and mp.skaters[0].has_puck,
+			"#388: with the puck the Bard's Y does nothing, no wait spent")
+	# A pass from an inspired skater leaves 10% harder than the same pass without him.
+	var speeds := []
+	for who in ["bard", "rogue"]:
+		var mq := kit_match([who, "light", "medium"], ["light", "medium", "heavy"])
+		mq.skaters[0].pos = Vector3(0.0, 0.0, -2.0)
+		var pa := mq.skaters[1]
+		pa.pos = Vector3(2.0, 0.0, -2.0)
+		pa.facing = 0.0
+		mq.give_puck(pa)
+		mq.step(intents(mq))
+		mq.pass_puck(pa, Vector3(0.0, 0.0, 1.0), 1.0)
+		speeds.append(Vector3(mq.puck.vel.x, 0.0, mq.puck.vel.z).length())
+	ok(float(speeds[1]) > 1.0 and absf(float(speeds[0]) / float(speeds[1]) - 1.1) < 0.02,
+			"#388: an inspired teammate's pass leaves 10%% harder (%.1f against %.1f m/s)" % [speeds[0], speeds[1]])
+	var f := NetSnap.fields()
+	ok("chord_t" in f.skater and "inspire" in f.skater, "#388: the song goes online")
+	# Bots: the chord with two teammates in its reach.
+	var mt := kit_match(["bard", "light", "medium"], ["light", "medium", "heavy"])
+	mt.skaters[0].pos = Vector3(0.0, 0.0, 0.0)
+	mt.skaters[1].pos = Vector3(5.5, 0.0, 0.0)
+	mt.skaters[2].pos = Vector3(-6.0, 0.0, 0.0)
+	loose(mt, Vector3(0.0, Rink.PUCK_H, 15.0), Vector3.ZERO, false)
+	var bi := Bot.think(mt, 0)
+	for k in 20:
+		if bi.ability:
+			break
+		bi = Bot.think(mt, 0)
+	ok(bi.ability, "#388: a Bard bot strums the chord with two teammates in its reach")
