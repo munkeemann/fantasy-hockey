@@ -877,8 +877,6 @@ class Player:
 			it.shoot = true
 		if s.has_puck or it.shoot:
 			_aim_at(it, hole(3), not it.shoot)
-			if not s.has_puck and Match.let_go_now(s, m.puck):
-				it.shoot = false                     # (#348: the one-timer is timed: LT let go as the puck comes, always on time)
 		else:
 			_aim_at(it, Vector3(pk.x, 0.3, pk.z), true)
 

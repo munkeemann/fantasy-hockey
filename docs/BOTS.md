@@ -48,6 +48,74 @@ them as well (`BotMind.LEVELS` "timing") and whiff some: "The one-timer's timing
 Not done: bots still start too many hockey stops standing in front of the net (about 160 a minute of that job) and near the blue
 line (Sean's ticket 324). Whether it is more fun only people playing can say.
 
+## Zone play and the rush (#360, 17 Dec)
+
+The owner (#346): "Very little scoring once you establish offensive control, most scoring comes from breakaway. I want more
+passing and shooting in the offensive zone." The plan came from `docs/ceiling/zone.md`: perfect players pass inward to a
+man in front who hits it first time; the bots passed back out to the point, and their last man back was beaten outside
+his zone with nobody behind him. Two halves, built side by side and merged (`scripts/sim/bot.gd`, each with its own block
+of numbers at the top).
+
+**Offence** (in the zone):
+- The mate a pass is for skates onto its line to meet it (`_meet_pass`), and a pass leads only a mate who is skating.
+- The point is a safety, not a target: a pressed carrier passes back to it only when nothing else is on, and never leads
+  it out over the line. Mates from 3 m count as a pass (4 m before: the man in front was never fed).
+- Mates near the net stand turned to it, open to the puck (`_ready_stance`); the stick goes back only once a pass comes.
+  While a mate's shot is on its way the man in front squares up to the net (`_net_front`), so a rebound off either pad
+  is in his view: opened up, one on his blind side took him 22 ticks longer to put back (sim_tests' #292 cases).
+- A feed to that man (`_feed`) is priced by how far round it turns the goalie, how open he is, how near the net, and his
+  eyes for a one-timer (the Monk first). Bots try it before the usual pass, and from behind the net. Only from where he
+  can see it as he faces the net: the passer within 83 degrees of his way to it (`FEED_SEES`).
+- A one-timer only on a puck coming from within `BotMind.SEES` (100 degrees, the Monk's eyes wider) of the way he
+  faces (`BotMind.can_one_time`): #343 asked that he see it; before, a bot turned to the net still one-timed a pass
+  from behind his shoulder. This holds for every bot one-timer, not only feeds.
+- A set goalie is moved first: from 5.5 m to shooting range with time, the carrier goes across the slot before he shoots
+  (`_move_goalie`; a person in goal counts as set while lined up with the puck and still).
+- Passes are judged with the goalie in them again (sliding at 4 m/s), the last 1.4 m aside (`BotMind.PASS_END`).
+- Tried and taken out: a carrier stopping or turning along their blue line rather than skating out over it
+  (`_keep_in_zone`); with it and without, zone_play's carries out were the same (45 / 41 of 400), and it braked at the line.
+
+**Defence** (against the rush):
+- At our blue line the presser steps up on a carrier wide of the dots (`_step_up`).
+- Tried and taken out: the last man giving ground in time (`_give_ground`: 4 m plus 1 s of the closing speed, straight
+  back, no lunge). The review found the rush deadlier with it; measured (selfplay, 28 games, seed 100) it let in 116 rush
+  goals against 94 without it. `_step_up` stayed: 94 with it, 99 without.
+- The backcheck (`_backcheck`): the defender behind the rush sprints back to 4 m goal side of the attacker nearest our
+  net other than the carrier (`_mark_of`). Not when there is no last man back (the Ranger's rocket ready out wide, #209):
+  then the second man takes the carrier's shooting lane first, as before.
+- Slower levels read the backcheck later (react). None of it runs in practice drills.
+
+**Numbers**, 18 Dec, after the review's fixes and with master's #356 and Sean's round (#363, #364, #365, #370, #324)
+merged in; master the same day in brackets. `zone_play --arm=expert,hard --n=200` (Expert or Hard attackers v Hard defenders):
+
+| | Expert | Hard | aim (Expert) |
+|---|---|---|---|
+| goals | 12% (10%) | 15% (10%) | 25-30% |
+| passes caught | 74% (43%) | 70% (42%) | 75%+ |
+| passes picked off | 13% (8%) | 20% (16%) | |
+| one-timers / feeds a mate in front took | 2 / 17 | 1 / 23 | 0.2 a start |
+| own pass / carry out over the line | 8.5% / 12.5% (31% / 10.5%) | 7.5% / 11% (30.5% / 14%) | under 8% together |
+| goals off a feed, pass or shot | 46% | 30% | 50%+ |
+
+Whole matches, `selfplay --games=20 --seed=100`:
+
+| | master | #360 |
+|---|---|---|
+| goals a game | 5.8 | 6.0 |
+| save % | 67.0 | 71.7 |
+| "breakaway" goals (GOAL KINDS) | 61% | 57% |
+| "pass" goals | 18% | 25% |
+| goals off a rush / in the zone (RUSH OR ZONE) | 79% / 7% | 74% / 8% |
+| one-timers met a game (ONE-TIMERS TIMED) | 1.5 | 2.4 |
+| settled possessions a game, ending in a goal | 2.9, 14% | 3.0, 16% |
+| possessions in their end ending out of it | 9% | 6% |
+
+- Passing in the zone is the clear gain: 74% of passes caught (43%), the pass out over their blue line nearly gone, more
+  pass and one-timer goals. Zone goals are up only a little and still far from the plan's 25-30%.
+- Hard attackers scored more than Expert in this run (15% v 12%, inside each other's ranges at 200 attempts): the new moves
+  are the same at every level, so zone play no longer tells the levels apart.
+- Save % is 71.7 against master's 67.0 on the same seed: master's round (the 0.2 s goalie, faster shots) set the level.
+
 # The diagnosis and the plan (16 Dec)
 
 ## What was measured (16 Dec)

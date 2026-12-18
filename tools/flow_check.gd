@@ -1179,6 +1179,40 @@ func _shooting_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## #378 (the owner: "for the shooting drill, let's add a few more spots for me to test out myself"): on the practice
+## screen the Spot row is hidden on Free skate, there under Drill on Shooting (down from Drill reaches it); left / right
+## step it (Left dot); skating out puts the person on that spot facing the net, the camera with them, the HUD naming it.
+func _spot_checks(menus: Menus, hud: Hud) -> void:
+	menus.press("practice")
+	var hidden: String = menus.state().practice_spot
+	(menus._drill_row as UiOption).stepped.emit(1)
+	var shown: String = menus.state().practice_spot
+	var below := menus._drill_row.get_node_or_null(menus._drill_row.focus_neighbor_bottom)
+	for k in 3:
+		(menus._spot_row as UiOption).stepped.emit(1)
+	(menus._spot_row as UiOption).stepped.emit(-1)
+	(menus._spot_row as UiOption).stepped.emit(1)
+	_ok("practice: the Spot row only on the Shooting drill, under Drill, stepping to Left dot (#378)", hidden == ""
+			and shown == "Between the dots" and below == menus._spot_row and menus.state().practice_spot == "Left dot"
+			and ShotDrill.pick == 3, "Free skate \"%s\", Shooting \"%s\", now \"%s\"" % [hidden, shown,
+			menus.state().practice_spot])
+	menus.press("practice_ranger")
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	_run(0.5)
+	var at := ShotDrill.spot(s.team, 3)
+	var pc: PlayerCam = game.split.cams[me]
+	_ok("shooting drill on Left dot: there with the puck, facing the net, the camera too, the HUD naming it (#378)",
+			s.pos.distance_to(at) < 0.1 and s.has_puck and absf(angle_difference(pc.yaw, ShotDrill.spot_facing(s.team, 3))) < 0.05
+			and hud.match_state().clock == "LEFT DOT  0 SHOTS", "%.2f m off, yaw %.2f / %.2f, HUD %s" % [s.pos.distance_to(at),
+			pc.yaw, ShotDrill.spot_facing(s.team, 3), hud.match_state().clock])
+	ShotDrill.pick = 0
+	Settings.put("drill", 1)
+	game.pause()
+	menus.press("leave")
+
+
 ## Practice's Checking drill (#87, the owner: "Put one enemy dummy against the boards so I can practice checking against
 ## the boards. have one skating top speed back and forth, up and down the rink in a line. have one dummy stationary near
 ## center ice."), from the practice screen: the Drill row steps on to Checking; three dummies of the other team are on
@@ -1469,7 +1503,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 			sd != null and sd.mode == SkillDrill.Mode.TIPS and s.role == "monk" and s.pos.distance_to(sd.start_spot()) < 0.5
 			and game.skater_views[shooter].visible and m.skaters[shooter].team == s.team
 			and _tag_on_view(me, shooter)[0] == "Shooter" and hud.match_state().clock.begins_with("IN 0")
-			and "One-timer (hold, time it)" in hud.match_state().strip_words,
+			and "One-timer (hold)" in hud.match_state().strip_words,
 			"HUD %s, tag %s" % [hud.match_state().clock, str(_tag_on_view(me, shooter)[0])])
 	var aimed := _aim_at_net(m, s, pc, -1.0)
 	var toasts := _run_toasts(12.0, hud)
@@ -1495,7 +1529,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 	var tag: Array = _tag_on_view(me, tgt)
 	_ok("passing: two teammates on their spots, the target's tag says TARGET in gold, the other Dummy; the puck on the stick",
 			sd.ids.size() == 2 and tgt >= 0 and tag[0] == "TARGET" and tag[1] == UiTheme.GOLD
-			and _tag_on_view(me, other)[0] == "Dummy" and s.has_puck and not "One-timer (hold, time it)" in
+			and _tag_on_view(me, other)[0] == "Dummy" and s.has_puck and not "One-timer (hold)" in
 			hud.match_state().strip_words, "tags %s / %s, puck %s" % [str(tag), _tag_on_view(me, other)[0], s.has_puck])
 	var spots_seen := {}
 	toasts = []
@@ -1547,8 +1581,8 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 	aimed = _aim_at_net(m, s, pc, 0.9)
 	toasts = []
 	var held := false
-	for k in int(14.0 / DT):            # #348: Q / LT held, let go in the tick the feed gets to them
-		var want := not Match.let_go_now(s, m.puck) and s.swing_t < 0.0 and not s.has_puck
+	for k in int(14.0 / DT):            # #375: Q / LT held without the puck: the feed goes as it gets to them
+		var want := not s.has_puck
 		if want != held:
 			held = want
 			_key(KEY_Q, held)
@@ -1559,7 +1593,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 	_key(KEY_Q, false)
 	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	var shots := sd.good + sd.saved + sd.wide
-	_ok("one-timers: the feeds come across from different spots (PASS COMING), Q / LT let go in time one-times them, a toast a rep",
+	_ok("one-timers: the feeds come across from different spots (PASS COMING), Q / LT held one-times them, a toast a rep",
 			aimed and shots >= 2 and "PASS COMING" in toasts and hud.match_state().clock.begins_with("GOALS")
 			and toasts.any(func(x: String) -> bool: return x.get_slice("  ", 0) in ["GOAL!", "SAVE", "WIDE", "WHISTLE"]),   # (WHISTLE: he caught it)
 			"%s; toasts %s" % [sd.text(), str(toasts)])
@@ -3241,7 +3275,7 @@ func _recording(secs: float) -> Array:
 	f.begin(m, {"title": "a test"})
 	var seen: Array = []
 	var goal := -1
-	while m.phase != Match.Phase.OVER and seen.size() < 60 * 90:
+	while m.phase != Match.Phase.OVER and seen.size() < 60 * 300:    # (#360: an overtime may run long)
 		if goal < 0 and m.phase == Match.Phase.PLAY and m.phase_t > 6.0:
 			_slide_in(m)
 		var its: Array = []
@@ -3702,6 +3736,7 @@ func _main() -> void:
 	menus.press("leave")
 	await _compendium_checks(menus)
 	await _shooting_checks(menus, hud)
+	_spot_checks(menus, hud)
 	await _checking_checks(menus, hud)
 	await _goalie_checks(menus, hud)
 	await _skill_checks(menus, hud)

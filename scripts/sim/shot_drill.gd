@@ -9,6 +9,12 @@ extends RefCounted
 ## stands at the spot between the two faceoff dots in front of the net they attack, facing it, with the puck: they
 ## can aim and shoot but not skate, and a moment after each shot ends they, the puck and the goalie are put back.
 ## Pure maths on the Match, like the sim: Game calls before_step() and after_step() around Match.step().
+##
+## #378 (the owner: "for the shooting drill, let's add a few more spots for me to test out myself", with a picture of
+## seven): the Spot row on the practice screen picks where (SPOT_NAMES; `pick`, this run only, not saved): between the
+## dots (the default), the two goal-line corners low by the boards, the two faceoff dots, the slot, the two tops of the
+## circles toward the blue line, or Cycle (the next spot after each shot). Left and right are the shooter's, facing the
+## net they attack; on a spot off the middle they face the net, and so do the cameras after each reset.
 
 const SETTLE := 1.0            # seconds the end of a shot (a save, a miss) stays to be seen before the reset
 const GOAL_WAIT := 1.6         # after a goal (the GOAL banner)
@@ -16,6 +22,27 @@ const FLIGHT_MAX := 4.0        # a shot still going after this long is over
 const STOPPED := 0.8           # m/s: a puck on the ice slower than this has stopped
 
 enum State { READY, FLYING, OVER }
+
+const SPOT_NAMES := ["Between the dots", "Left goal line", "Right goal line", "Left dot", "Right dot", "Slot",
+		"Left point", "Right point", "Cycle"]
+const CYCLE := 8               # SPOT_NAMES' last: each spot in turn
+## The spots in the shooter's frame: x across (+ the shooter's right as they face the net), y metres up the ice from
+## centre, measured off the owner's picture and built from the Rink so they follow its SCALE: the goal-line corners
+## 1.75 m out from the goal line, 11.4 m out from the middle (about 2.5 m from the boards there); the dots; the slot
+## between the circles (18.7 m up, 10.5 m out from the goal line); the points between the circles' tops and the blue
+## line (13.5 m up), a little inside the dots.
+static var SPOTS: Array[Vector2] = [
+	Vector2(0.0, Rink.END_DOT.y),                                                     # between the dots
+	Vector2(-(Rink.END_DOT.x + Rink.FACEOFF_R * 0.7), Rink.GOAL_Z - 1.75),           # left goal line
+	Vector2(Rink.END_DOT.x + Rink.FACEOFF_R * 0.7, Rink.GOAL_Z - 1.75),              # right goal line
+	Vector2(-Rink.END_DOT.x, Rink.END_DOT.y),                                         # left dot
+	Vector2(Rink.END_DOT.x, Rink.END_DOT.y),                                          # right dot
+	Vector2(0.0, Rink.END_DOT.y - Rink.FACEOFF_R * 0.75),                             # slot
+	Vector2(-Rink.END_DOT.x * 0.75, (Rink.END_DOT.y - Rink.FACEOFF_R + Rink.BLUE_Z) * 0.5),   # left point
+	Vector2(Rink.END_DOT.x * 0.75, (Rink.END_DOT.y - Rink.FACEOFF_R + Rink.BLUE_Z) * 0.5),    # right point
+]
+
+static var pick := 0           # #378: SPOT_NAMES index, picked on the practice screen (or --spot=); this run only
 
 var who := -1                  # the person's skater (index in Match.skaters)
 var resets := false            # the Shooting drill: back to the spot after each shot
@@ -31,16 +58,45 @@ var arc_id := 0                # counts the shots: a new number means a new arc
 var reset_count := 0           # how many times the drill put everyone back (the cameras go behind the shooter)
 var _t := 0.0                  # seconds in this state
 var _passing := false          # the Shooting drill: what's flying is a pass, not a shot (#67)
+var spot_now := 0              # #378: the spot (SPOTS index) the shooter is on; Cycle moves it on after each shot
+var _cycle := false            # #378: Cycle picked
+var _began := false            # the first reset done (Cycle starts on the first spot)
 
 
-func _init(skater: int, p_resets: bool) -> void:
+func _init(skater: int, p_resets: bool, p_pick: int = -1) -> void:
 	who = skater
 	resets = p_resets
+	var k := pick if p_pick < 0 else p_pick
+	_cycle = k == CYCLE
+	spot_now = 0 if _cycle else clampi(k, 0, SPOTS.size() - 1)
 
 
-## Where the Shooting drill's shooter stands: on the line between the end-zone faceoff dots of the end `team` attacks.
-static func spot(team: int) -> Vector3:
-	return Vector3(0.0, 0.0, Rink.END_DOT.y * Rink.attack_sign(team))
+## Where the Shooting drill's shooter stands on spot `k` (SPOTS; 0, the default: on the line between the end-zone
+## faceoff dots) in the end `team` attacks.
+static func spot(team: int, k: int = 0) -> Vector3:
+	var sg := Rink.attack_sign(team)
+	var v: Vector2 = SPOTS[clampi(k, 0, SPOTS.size() - 1)]
+	return Vector3(-v.x * sg, 0.0, v.y * sg)   # (the shooter's right is -x for team 0, Skater.right)
+
+
+## Which way a shooter on that spot faces: at the middle of the net.
+static func spot_facing(team: int, k: int = 0) -> float:
+	var d := Rink.target_goal(team) - spot(team, k)
+	return atan2(d.x, d.z)
+
+
+## The spot's name (for the HUD).
+func spot_name() -> String:
+	return String(SPOT_NAMES[spot_now])
+
+
+## A spot's name from SPOT_NAMES, any case, spaces or dashes or underscores alike ("left-dot", "cycle"); -1 if none.
+static func spot_of(name: String) -> int:
+	var key := name.to_lower().replace("-", " ").replace("_", " ").strip_edges()
+	for k in SPOT_NAMES.size():
+		if String(SPOT_NAMES[k]).to_lower() == key:
+			return k
+	return -1
 
 
 ## The drill begins: everyone in place, the puck on the shooter's stick, play on (no faceoff).
@@ -127,14 +183,16 @@ func _ended(m: Match) -> String:
 
 ## The shooter back on the spot facing the net with the puck, the goalie back in the crease, play on.
 func reset(m: Match) -> void:
+	if _cycle and _began:
+		spot_now = (spot_now + 1) % SPOTS.size()
+	_began = true
 	var s := m.skaters[who]
-	var sg := Rink.attack_sign(s.team)
 	m.phase = Match.Phase.PLAY
 	m.phase_t = 0.0
 	m.puck = Puck.new()
-	s.pos = spot(s.team)
+	s.pos = spot(s.team, spot_now)
 	s.vel = Vector3.ZERO
-	s.facing = 0.0 if sg > 0.0 else PI
+	s.facing = spot_facing(s.team, spot_now)
 	s.has_puck = false
 	s.set_state(Skater.State.SKATE)
 	s.charge = -1.0

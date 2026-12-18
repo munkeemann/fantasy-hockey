@@ -122,10 +122,10 @@ const GOALIE_SIDES := [
 	["Slide", "Cover / freeze", "Pass (hold)", "Clear", "Pause"],
 	["Glove (top left)", "Blocker (top right)", "Left pad (low left)", "Right pad (low right)", "Five-hole"],
 ]
-## Rows a practice drill adds to the left column (#199: LT without the puck in the Tip-ins and One-timers drills: hold it,
-## let go as the puck gets to you, #348).
+## Rows a practice drill adds to the left column (#199: LT without the puck in the Tip-ins and One-timers drills: hold it
+## and the puck goes as it gets to you, #375).
 const DRILL_CONTROLS := [
-	["One-timer (hold, time it)", "LMB|Q", "LT"],
+	["One-timer (hold)", "LMB|Q", "LT"],
 ]
 ## Practice's own controls (#85), shown in its columns but not on the pause card (a match has none of them): the
 ## owner, "in practice tool, pressing select brings the puck back to you" (Select is the pad's Back).

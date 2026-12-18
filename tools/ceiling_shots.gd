@@ -228,7 +228,7 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 				it.stick = _stick(s, it, w.rotated(Vector3.UP, deg_to_rad(aim_deg * signf(cos(aim_way)) + jit * 2.0 * signf(cos(jit_way)))))
 		elif mode == "ot":
 			if i >= LEAD - hold and int(res["gone"]) < 0:
-				it.shoot = not Match.let_go_now(s, m.puck)   # (#348: let go in time)
+				it.shoot = true   # (#375: LT held, it goes as it comes)
 			if mate.has_puck and i >= LEAD + int(opt.get("dt", 0)):
 				Bot._pass_to(mate, s, its[1])
 		else:      # tip: a teammate's shot at his blade, his crosshair on the net

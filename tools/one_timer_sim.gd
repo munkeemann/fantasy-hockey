@@ -1,17 +1,19 @@
 extends SceneTree
 ## One-timers, staged (#343, #348). Two reports, about two minutes together:
 ##   godot --headless --path . --script res://tools/one_timer_sim.gd -- --x
-## 1. The window (#348): a person waits 4.5 m in front of the net with LT held and lets go a set number of ticks early or late of
-##    the puck's coming to his stick; what came of it, by the pass's speed, where it comes from and the class.
+## 1. The hold (#375; #348's window is the bots' now): a person waits 4.5 m in front of the net with LT held and lets go a set
+##    number of ticks early or late of the puck's coming to his stick (held then: the one-timer as it comes; let go before:
+##    nothing, he takes it); what came of it, by the pass's speed, where it comes from and the class. Online: LT pressed a set
+##    number of ticks after the puck came on the host.
 ## 2. Bots: a passer feeds a bot waiting in front of their net, with only the goalie there and everyone else away in the far
 ##    corner, 150 times a feed for the Barbarian, the Ranger (who has no one-timer there) and the Monk, then the Barbarian and the
 ##    Monk at the four levels. Shows who is best at it, not how often it works in a match (nobody is in the way).
 ##    --window only the first, --bots only the second.
 
 
-## One pass to a person, LT let go `off` ticks after it would come to him (below 0 before). [result, the shot's power, how long LT-held it
-## takes to come (ticks)].
-func _person(role: String, way: Vector2, speed: float, off: int, arrive: int, offset := 0.0, lag := 0) -> Array:
+## One pass to a person, LT let go `off` ticks after it would come to him (below 0 before); `press` >= 0: LT up instead, pressed that
+## many ticks after it came. [result, the shot's power, how long LT-held it takes to come (ticks)].
+func _person(role: String, way: Vector2, speed: float, off: int, arrive: int, offset := 0.0, lag := 0, press := -1) -> Array:
 	var m := Match.new([[role, "ranger", "rogue"], Match.USUAL], ["realm", "greenskins"], {0: 0}, 11)
 	m.phase = Match.Phase.PLAY
 	m.practice = true
@@ -42,7 +44,9 @@ func _person(role: String, way: Vector2, speed: float, off: int, arrive: int, of
 	m.puck.last_team = 0
 	m.puck.last_touch = 1
 	for k in 200:
-		if arrive >= 0 and k == arrive + off + lag:
+		if press >= 0:
+			it.shoot = k >= arrive + press
+		elif arrive >= 0 and k == arrive + off + lag:
 			it.shoot = false
 		m.step(its)
 		for e in m.events:
@@ -58,8 +62,8 @@ func _person(role: String, way: Vector2, speed: float, off: int, arrive: int, of
 
 
 func _window() -> void:
-	print("THE WINDOW (#348): the power of the one-timer by the ticks (1/60 s) LT is let go before (-) or after (+) the puck comes to")
-	print("his stick; e: whiffed early, f: whiffed, too far, s: too late, just an ordinary shot with the puck he took")
+	print("THE HOLD (#375): the power of the one-timer by the ticks (1/60 s) LT is let go before (-) or after (+) the puck comes to")
+	print("his stick; n: nothing (let go before it came: he just took it), e/f: a whiff (should never show), s: an ordinary shot")
 	for role in ["heavy", "monk"]:
 		for w in [["from the side", Vector2(1, 0)], ["from behind the net", Vector2(-0.6, -0.8)], ["from behind him", Vector2(0, 1)]]:
 			for v in [5.0, 10.0, 15.0, 20.0, 24.0, 30.0]:
@@ -72,7 +76,7 @@ func _window() -> void:
 						n += 1
 						row += " %3d" % roundi(float(r[1]) * 100.0)
 					else:
-						row += "   " + {"early": "e", "late": "l", "far": "f", "an ordinary shot": "s"}.get(r[0], "?")
+						row += "   " + {"early": "e", "late": "l", "far": "f", "an ordinary shot": "s", "nothing": "n"}.get(r[0], "?")
 				print("%-6s %-20s %2d m/s: -11%s  +11 | %d ticks, %.2f s" % [role, w[0], int(v), row, n, n / 60.0])
 	print("a pass %s" % ", ".join(PackedStringArray([0.5, 0.7, 1.0, 1.5].map(func(o): return "%.1f m wide: %s" % [o, _person("heavy", Vector2(1, 0), 18.0, -2,
 			int(_person("heavy", Vector2(1, 0), 18.0, 0, -1)[2]), o)[0]]))))
@@ -80,9 +84,9 @@ func _window() -> void:
 		var ar := int(_person("heavy", Vector2(1, 0), 18.0, 0, -1)[2])
 		var row := ""
 		for off in range(-9, 10):
-			var r := _person("heavy", Vector2(1, 0), 18.0, off, ar, 0.0, lag)
-			row += " %3d" % roundi(float(r[1]) * 100.0) if r[0] == "one-timer" else "   " + {"early": "e", "late": "l", "far": "f", "an ordinary shot": "s"}.get(r[0], "?")
-		print("online, %2d ticks behind (%3d ms), 18 m/s from the side: -9%s  +9" % [lag, roundi(lag * 1000.0 / 60.0), row])
+			var r := _person("heavy", Vector2(1, 0), 18.0, off, ar, 0.0, lag, off if off > 0 else -1)
+			row += " %3d" % roundi(float(r[1]) * 100.0) if r[0] == "one-timer" else "   " + {"early": "e", "late": "l", "far": "f", "an ordinary shot": "s", "nothing": "n"}.get(r[0], "?")
+		print("online, %2d ticks behind (%3d ms), 18 m/s from the side, let go -9..0 / pressed 1..9 after: -9%s  +9" % [lag, roundi(lag * 1000.0 / 60.0), row])
 
 
 func _go(role: String, from: Vector2, spot: Vector2, what: String, n: int, level := 1) -> Dictionary:
