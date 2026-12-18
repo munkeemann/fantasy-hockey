@@ -343,9 +343,9 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 
 - **Perfect shots** (in the game, ticket 329; Sean: "make a small zone on the shooting bar where if you get it in the
   'perfect' zone it will do a significantly faster shot"; the owner: "add one for wrist shots in addition to slap shots"):
-  two small gold bands on the meter. The wrist shot's is on the way up: quick, no wind-up, as fast as a slap. The slap's
-  is the wind-up's very end, just before the fake (ticket 364, Sean: "The perfect shot should be at the very end of the wind
-  up timer"): the fastest shot in the game. Let go in a band, an armed shot (the rocket, the guided shot, the blast) is
+  two small bands on the meter. The wrist shot's, bronze, is on the way up: the GREAT shot, quick, no wind-up, as fast as
+  a slap (ticket 370). The slap's, gold, is the meter's peak as it turns (ticket 364, Sean: "I want the "perfect" shot to be
+  at the peak of the triangle"): the PERFECT shot, the fastest in the game. Let go in a band, an armed shot (the rocket, the guided shot, the blast) is
   boosted too (364). Every shot leaves about 10 mph faster since ticket 365, passes as they were. From far out either can send the goalie the wrong way; aimed at its
   body it is saved. A plain shot from far out is never read late by luck any more. `docs/DESIGN.md`, "Perfect shots (#329)".
 - **The goalie's read:** its reaction time counts from the start of the wind-up the goalie can see. A snap shot gives

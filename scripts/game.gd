@@ -2837,7 +2837,7 @@ func _on_event(e: Dictionary) -> void:
 			# #329: LT let go in a gold band: the burst and the word on that person's own meter (the gold streak is the puck view's)
 			var hair: CrossHair = split.hairs.get(int(e.get("who", -1)))
 			if bool(e.get("perfect", false)) and hair != null:
-				hair.perfect_hit()
+				hair.perfect_hit(String(e.get("type", "")) != Match.SLAP)   # #370: the wrist band's is GREAT
 		"rocket":
 			# #198: her armed shot away; from range (the deadeye) a word for her
 			if tags.has(int(e.get("who", -1))) and float(e.get("edge", 0.0)) > 0.5:

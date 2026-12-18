@@ -126,11 +126,12 @@ const SLAP_BRAKE := 8.0        # ... braking this hard (m/s/s)
 # (4 ticks: 0.50 to 0.55 s) is two thirds up the meter, where 4% of people's let-goes in the play logs already fell; the
 # slap's (5 ticks: 1.10 to 1.17 s) on its way down, once the wind-up is past SLAP_WINDUP (under 1%). Claude's numbers.
 # #364 (Sean: "The perfect shot should be at the very end of the wind up timer. This should be the fastest shot (outside of
-# abilities boosting it)"): the slap's band is the wind-up's last 5 ticks (1.42 to 1.48 s), the tick before the fake at
-# FILL * 2. "A perfect shot should also boost the speed of abilities": an armed shot let go in a band (the Ranger's rocket,
+# abilities boosting it)", then "I want the "perfect" shot to be at the peak of the triangle, not all the way at the
+# bottom"): the slap's band is the meter's peak, the 5 ticks after it tops out (0.77 to 0.83 s; the slap then leaves after
+# its SLAP_WINDUP as any does). Since #370 it alone is PERFECT, the wrist's GREAT (a view word). "A perfect shot should also boost the speed of abilities": an armed shot let go in a band (the Ranger's rocket,
 # the Cleric's guided shot, the Barbarian's blast) leaves at PERFECT_BOOST times what that shot would at the meter's top
 # (shot_speed_of; the rocket's by its own speed, the others' are the plain ones).
-const PERFECT := {WRIST: Vector2(0.495, 0.565), SLAP: Vector2(1.415, 1.495)}
+const PERFECT := {WRIST: Vector2(0.495, 0.565), SLAP: Vector2(0.755, 0.84)}
 const PERFECT_BOOST := {WRIST: 1.05, SLAP: 1.25}   # times the class's slap speed (before SHOT_EXTRA): the Ranger 55 and 65 m/s (her slap 53)
 const PERFECT_CLOSE := 0.12    # s the goalie sees a perfect wrist shot drawn back inside PERFECT_NEAR.x m, WRIST_WARN from
 const PERFECT_NEAR := Vector2(8.0, 12.0)   # ... PERFECT_NEAR.y out: close in, where speed alone beats it, it is no sure goal
@@ -1001,8 +1002,8 @@ func _slap_tick(s: Skater, it: Intent, free: bool, dt: float) -> void:
 		s.slap_go = false
 		return
 	s.slap_t += dt
-	# a bot's perfect slap (#364) is held to the wind-up's end, as a person's has to be: its gold band's start
-	var need: float = (PERFECT[SLAP] as Vector2).x - FILL if s.slap_perfect and it.aim == Vector3.ZERO else SLAP_WINDUP
+	# a bot's perfect slap (#364) waits for its gold band's start, as a person's has to (at the peak, the wind-up is longer)
+	var need: float = maxf((PERFECT[SLAP] as Vector2).x - FILL, SLAP_WINDUP) if s.slap_perfect and it.aim == Vector3.ZERO else SLAP_WINDUP
 	if not s.slap_go or s.slap_t < need - 0.0001 or in_legs(s):   # (#218: a puck between the legs waits)
 		return
 	var warn := minf(s.slap_t, SLAP_WARN_MAX)

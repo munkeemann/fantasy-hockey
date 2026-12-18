@@ -592,9 +592,9 @@ func _figure(kind: String) -> CompendiumArt:
 			for type: String in Match.PERFECT:      # #329: beside each gold band's top
 				var held: float = (Match.PERFECT[type] as Vector2).x + 0.035
 				var at := a.meter_at(held, Match.meter(held)) + Vector2(-52, -16)
-				if type == Match.SLAP:   # #364: its band is at the bar's foot, by the right edge: the word above the falling bar
-					at = Vector2(a.meter_at(held, 0.0).x - 32, a.meter_at(held, 0.7).y)
-				a.label_at("PERFECT", at, 90, 19, CompendiumArt.OCHRE)
+				if type == Match.SLAP:   # #364: its band is the peak: the word to the right of it
+					at = a.meter_at(held, Match.meter(held)) + Vector2(66, 8)
+				a.label_at("PERFECT" if type == Match.SLAP else "GREAT", at, 90, 19, CompendiumArt.OCHRE)   # (#370)
 			a.label_at("time you hold the button", Vector2(mid, a.size.y - 30), 330, 21, CompendiumArt.FAINT)
 		"net":
 			a.label_at("YOUR NET, FROM BEHIND", Vector2(mid, 30), 340, 22, CompendiumArt.SEPIA)
