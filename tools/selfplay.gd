@@ -12,6 +12,9 @@ extends SceneTree
 ## --mixed (#393): each game a different line-up, the eight classes taken in turn (MIXED), so every class plays (it
 ## overrides --lineup). The CONTROL lines (#393, Match.control): seconds out of control a player a minute of play, by
 ## class and what took control, the share of skater time, and the share of play a team was a man down or more.
+## --person=N (#396): skater N (0-5) is a stand-in person (Match humans, as --humans makes them in the game; a bot's play
+## for it): the PERSON line, its time with the puck as a share of play and of its team's, and the passes its two bot
+## mates gave it of all theirs.
 
 const ShotKinds := preload("res://tools/shot_kinds.gd")
 const MIXED := ["heavy", "ranger", "rogue", "paladin", "sorcerer", "druid", "cleric", "monk"]   # #393: --mixed's turn
@@ -112,13 +115,16 @@ func _init() -> void:
 	var ctrl_play := 0.0
 	var ctrl_short := 0.0          # s either team was a man down or more
 	var ctrl_out := 0.0            # s anyone was out of play
+	var person := int(args.get("person", "-1"))   # #396: a stand-in person; held, team held, play, passes from mates, to it
+	var pers := {"held": 0.0, "team": 0.0, "play": 0.0, "mate_passes": 0, "fed": 0}
 	for gi in games:
 		if args.has("mixed"):      # #393: eight classes in turn, three a side
 			for t in 2:
 				lineup[t] = []
 				for k in 3:
 					lineup[t].append(MIXED[(gi * 6 + t * 3 + k) % MIXED.size()])
-		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
+		var m := Match.new(lineup, ["realm", "greenskins"], {person: 0} if person >= 0 else {}, seed0 + gi)
+		var last_h := -1
 		m.clock = length
 		m.icing = args.has("icing")      # #107
 		m.offside = args.has("offside")
@@ -342,6 +348,21 @@ func _init() -> void:
 				zone[0 if z < -Rink.BLUE_Z else (2 if z > Rink.BLUE_Z else 1)] += Match.DT
 				if m.puck.holder >= 0:
 					held[m.skaters[m.puck.holder].team] += Match.DT
+				if person >= 0:        # #396
+					pers["play"] += Match.DT
+					if m.puck.holder >= 0 and m.skaters[m.puck.holder].team == m.skaters[person].team \
+							and not m.skaters[m.puck.holder].is_goalie():
+						pers["team"] += Match.DT
+						if m.puck.holder == person:
+							pers["held"] += Match.DT
+			if person >= 0 and m.puck.holder >= 0 and m.puck.holder != last_h:
+				# a mate's puck to another of the team: a pass caught (or one let go and picked up by a mate)
+				if last_h >= 0 and last_h != person and m.skaters[last_h].team == m.skaters[person].team \
+						and not m.skaters[last_h].is_goalie() and m.skaters[m.puck.holder].team == m.skaters[person].team:
+					pers["mate_passes"] += 1
+					if m.puck.holder == person:
+						pers["fed"] += 1
+				last_h = m.puck.holder
 			for s in m.skaters:
 				if not s.pos.is_finite() or Rink.board_sd(s.pos) > 0.05:
 					problems += 1
@@ -393,6 +414,11 @@ func _init() -> void:
 			total[k][1] += st[k][1]
 	var shots: int = total["shots"][0] + total["shots"][1]
 	var goals: int = total["goals"][0] + total["goals"][1]
+	if person >= 0:
+		print("PERSON (#396) skater %d, a stand-in: with the puck %.1f s a game, %.1f%% of play, %.1f%% of its team's puck time; its mates' passes caught by it %d of %d (%.0f%%)" % [
+				person, pers["held"] / maxf(games, 1), 100.0 * pers["held"] / maxf(pers["play"], 0.01),
+				100.0 * pers["held"] / maxf(pers["team"], 0.01), pers["fed"], pers["mate_passes"],
+				100.0 * pers["fed"] / maxf(pers["mate_passes"], 1)])
 	print("TOTAL %d games in %.1f s: goals %d (%.1f a game), shots %d (%.1f a game, %.0f%% scored), saves %d, passes %d (%.0f%% received), checks %d, knockdowns %d, steals %d, blocks %d, posts %d, covers %d, problems %d" % [
 		games, (Time.get_ticks_msec() - t0) / 1000.0, goals, goals / float(games), shots, shots / float(games),
 		100.0 * goals / maxf(shots, 1), total["saves"][0] + total["saves"][1], total["passes"][0] + total["passes"][1],
