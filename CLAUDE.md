@@ -250,7 +250,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
 `--`: `--bots` (watch six bots), `--watch` (the recorded match of two perfect teams, #349; `--watch=FILE` another), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
-(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern|elven` (this run's arena, not saved), `--difficulty=expert|hard|normal|easy` (this run's bots' level, #271, not saved), `--host` /
+(practice's Shooting drill; `--spot=<name>` with it, #378), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern|elven` (this run's arena, not saved), `--difficulty=expert|hard|normal|easy` (this run's bots' level, #271, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 
@@ -493,7 +493,9 @@ flow_check wants every word at 4.5 : 1 on the parchment. The model stands on `Cl
 with one place and a world of its own), which Game owns only while the screen is up (`show_class_stage`; the arena isn't
 drawn then). See "The compendium" in `docs/DESIGN.md`; pictures `docs/ui/compendium_*.jpg`.
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink), Shooting (from between the faceoff
-dots in front of the net, put back there with the puck after every shot; the HUD counts the shots) or Checking (#87,
+dots in front of the net, put back there with the puck after every shot; the HUD counts the shots; #378: a Spot row
+under Drill, on Shooting only, picks the spot: between the dots, the goal-line corners, the dots, the slot, the points
+or Cycle, `ShotDrill.SPOTS` / `pick`, this run only; `--shooting --spot=left-dot`) or Checking (#87,
 the owner: "Put one enemy dummy against the boards so I can practice checking against the boards. have one skating top
 speed back and forth, up and down the rink in a line. have one dummy stationary near center ice."): the other team's
 three skaters stay on as dummies (`scripts/sim/dummy_drill.gd`, `DummyDrill`; Game runs it round `Match.step` like the
@@ -529,7 +531,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1175 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1177 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

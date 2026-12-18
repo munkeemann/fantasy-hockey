@@ -44,6 +44,7 @@ func _init() -> void:
 	_goalie_196()
 	_fivehole_227()
 	_drill()
+	_drill_spots()
 	_goalie_covers()
 	_goalie_gap()
 	_goal_grid()
@@ -1151,6 +1152,51 @@ func _drill() -> void:
 	_drill_run(m2, d2, 120)
 	ok(d2.shots == 1 and d2.arc.size() > 4 and d2.reset_count == 0 and d2.state == ShotDrill.State.READY
 			and s2.pos.distance_to(Vector3(0.0, 0.0, 14.0)) < 1.0, "free practice: the arc kept, nobody put back")
+
+
+## #378: each of the Shooting drill's spots puts the shooter (either team) in the zone they attack, inside the boards,
+## on their own side of the ice for a left / right spot, facing the net with the puck; a save puts them back on it;
+## Cycle moves on to the next spot after each shot, back to the first after the last.
+func _drill_spots() -> void:
+	var bad: Array[String] = []
+	for team in [0, 1]:
+		for k in ShotDrill.SPOTS.size():
+			var m := Match.new(OLD_LINES)
+			var who := 1 if team == 0 else 4
+			var d := ShotDrill.new(who, true, k)
+			d.begin(m)
+			var s := m.skaters[who]
+			var sg := Rink.attack_sign(team)
+			var at := ShotDrill.spot(team, k)
+			var v: Vector2 = ShotDrill.SPOTS[k]
+			var to_net := Rink.target_goal(team) - s.pos
+			var across := -s.pos.x * sg   # + on the shooter's right (facing up the ice, Skater.right)
+			var ok_here := s.pos.distance_to(at) < 0.01 and s.has_puck and s.pos.z * sg > Rink.BLUE_Z + 1.0 \
+					and s.pos.z * sg < Rink.GOAL_Z - 1.0 and Rink.board_sd(s.pos) < -1.5 \
+					and absf(across - v.x) < 0.01 and Vector3(sin(s.facing), 0.0, cos(s.facing)).dot(to_net.normalized()) > 0.999
+			# a save (the shot into the goalie's pads) and back on the spot
+			var g := m.goalie(1 - team)
+			_drill_shot(m, d, g.pos + Vector3(0.0, 0.4, 0.0), 26.0)
+			_drill_run(m, d, int((ShotDrill.SETTLE + ShotDrill.FLIGHT_MAX + 0.2) * 60.0))
+			var back := d.reset_count == 2 and s.pos.distance_to(at) < 0.01 and s.has_puck
+			if not (ok_here and back):
+				bad.append("%s team %d at (%.1f, %.1f) %s, back %s (%s, %d resets)" % [ShotDrill.SPOT_NAMES[k], team,
+						s.pos.x, s.pos.z, ok_here, back, d.result, d.reset_count])
+	ok(bad.is_empty() and ShotDrill.SPOT_NAMES.size() == ShotDrill.SPOTS.size() + 1
+			and ShotDrill.spot(0, 3).x * ShotDrill.spot(0, 4).x < 0.0 and ShotDrill.spot(0, 0) == Vector3(0.0, 0.0, Rink.END_DOT.y),
+			"drill spots (#378): each of the %d spots in the attacking zone, facing the net, back on it after a shot %s"
+			% [ShotDrill.SPOTS.size(), bad])
+	var m := Match.new(OLD_LINES)
+	var d := ShotDrill.new(1, true, ShotDrill.CYCLE)
+	d.begin(m)
+	var seen: Array[int] = [d.spot_now]
+	for k in ShotDrill.SPOTS.size():
+		_drill_shot(m, d, Vector3(9.0, 0.3, Rink.GOAL_Z), 30.0)
+		_drill_run(m, d, int((ShotDrill.SETTLE + ShotDrill.FLIGHT_MAX + 0.2) * 60.0))
+		seen.append(d.spot_now)
+	ok(seen == [0, 1, 2, 3, 4, 5, 6, 7, 0] and m.skaters[1].pos.distance_to(ShotDrill.spot(0, 0)) < 0.01
+			and ShotDrill.spot_of("left-dot") == 3 and ShotDrill.spot_of("Cycle") == ShotDrill.CYCLE and ShotDrill.spot_of("x") == -1,
+			"drill spots (#378): Cycle moves on a spot after each shot and comes round %s" % [seen])
 
 
 ## The body check (LB / E since #75): a heavy coming in at 4 m/s (a lunge of 7) floors a light; a light only rocks a heavy,

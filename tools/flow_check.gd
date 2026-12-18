@@ -1179,6 +1179,40 @@ func _shooting_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## #378 (the owner: "for the shooting drill, let's add a few more spots for me to test out myself"): on the practice
+## screen the Spot row is hidden on Free skate, there under Drill on Shooting (down from Drill reaches it); left / right
+## step it (Left dot); skating out puts the person on that spot facing the net, the camera with them, the HUD naming it.
+func _spot_checks(menus: Menus, hud: Hud) -> void:
+	menus.press("practice")
+	var hidden: String = menus.state().practice_spot
+	(menus._drill_row as UiOption).stepped.emit(1)
+	var shown: String = menus.state().practice_spot
+	var below := menus._drill_row.get_node_or_null(menus._drill_row.focus_neighbor_bottom)
+	for k in 3:
+		(menus._spot_row as UiOption).stepped.emit(1)
+	(menus._spot_row as UiOption).stepped.emit(-1)
+	(menus._spot_row as UiOption).stepped.emit(1)
+	_ok("practice: the Spot row only on the Shooting drill, under Drill, stepping to Left dot (#378)", hidden == ""
+			and shown == "Between the dots" and below == menus._spot_row and menus.state().practice_spot == "Left dot"
+			and ShotDrill.pick == 3, "Free skate \"%s\", Shooting \"%s\", now \"%s\"" % [hidden, shown,
+			menus.state().practice_spot])
+	menus.press("practice_ranger")
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	_run(0.5)
+	var at := ShotDrill.spot(s.team, 3)
+	var pc: PlayerCam = game.split.cams[me]
+	_ok("shooting drill on Left dot: there with the puck, facing the net, the camera too, the HUD naming it (#378)",
+			s.pos.distance_to(at) < 0.1 and s.has_puck and absf(angle_difference(pc.yaw, ShotDrill.spot_facing(s.team, 3))) < 0.05
+			and hud.match_state().clock == "LEFT DOT  0 SHOTS", "%.2f m off, yaw %.2f / %.2f, HUD %s" % [s.pos.distance_to(at),
+			pc.yaw, ShotDrill.spot_facing(s.team, 3), hud.match_state().clock])
+	ShotDrill.pick = 0
+	Settings.put("drill", 1)
+	game.pause()
+	menus.press("leave")
+
+
 ## Practice's Checking drill (#87, the owner: "Put one enemy dummy against the boards so I can practice checking against
 ## the boards. have one skating top speed back and forth, up and down the rink in a line. have one dummy stationary near
 ## center ice."), from the practice screen: the Drill row steps on to Checking; three dummies of the other team are on
@@ -3702,6 +3736,7 @@ func _main() -> void:
 	menus.press("leave")
 	await _compendium_checks(menus)
 	await _shooting_checks(menus, hud)
+	_spot_checks(menus, hud)
 	await _checking_checks(menus, hud)
 	await _goalie_checks(menus, hud)
 	await _skill_checks(menus, hud)
