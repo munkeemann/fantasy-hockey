@@ -119,6 +119,7 @@ func _init() -> void:
 	_own_rebound()
 	_difficulty()
 	_bot_mind()
+	_feeds_person()
 	_low_corners_269()
 	_range_270()
 	_centre_ice_274()
@@ -11293,6 +11294,60 @@ func _bot_mind() -> void:
 	var later := BotMind.left_it(l, l.skaters[0], l.puck.pos, "leftpuck")
 	ok(first == 0 and not soon and later and Bot._quickest_to_puck(l, 0, null, l.skaters[0]).id == 1,
 			"#333: a puck a person leaves for %.2f s is the next bot's" % BotMind.LEFT_T)
+
+
+## #396: a person's bot mates feed them: an open person up the ice gets the pass (soon, from a bot with time), one placed
+## worse only when skating for the net; a covered one, one far back, or a bot mate in the same place doesn't (that rule
+## is the person's only).
+func _feeds_person() -> void:
+	var sg := Rink.attack_sign(0)
+	var mk := func(person: bool) -> Match:
+		var f := _empty_match()
+		for o in f.skaters:
+			if o.team == 1 and not o.is_goalie():
+				o.pos = Vector3(-12.0 + (o.id - 3) * 3.0, 0.0, -24.0 * sg)
+		f.skaters[0].pos = Vector3(0.0, 0.0, -4.0 * sg)
+		f.skaters[0].facing = 0.0 if sg > 0.0 else PI
+		f.skaters[1].pos = Vector3(5.0, 0.0, 8.0 * sg)
+		f.skaters[1].vel = Vector3.ZERO                       # (standing: the pass on his stick, so `to` names him)
+		f.skaters[2].pos = Vector3(-9.0, 0.0, -12.0 * sg)
+		f.skaters[1].human = 0 if person else -1
+		f.give_puck(f.skaters[0])
+		f.skaters[0].had_t = 1.0
+		return f
+	var p: Match = mk.call(true)
+	var open_ok := Bot._person_pass(p, p.skaters[0]) == p.skaters[1]
+	var b: Match = mk.call(false)
+	var bot_none := Bot._person_pass(b, b.skaters[0]) == null
+	var c: Match = mk.call(true)
+	c.skaters[3].pos = c.skaters[1].pos + Vector3(1.5, 0.0, 0.0)
+	var covered := Bot._person_pass(c, c.skaters[0]) == null
+	var k: Match = mk.call(true)
+	k.skaters[1].pos = Vector3(5.0, 0.0, -11.0 * sg)
+	var back := Bot._person_pass(k, k.skaters[0]) == null
+	# Worse placed (wide, level with him): only when skating for the net.
+	var w: Match = mk.call(true)
+	w.skaters[1].pos = Vector3(12.0, 0.0, -5.0 * sg)
+	var wide_still := Bot._person_pass(w, w.skaters[0]) == null
+	w.skaters[1].vel = (Rink.target_goal(0) - w.skaters[1].pos).normalized() * 5.0
+	var wide_going := Bot._person_pass(w, w.skaters[0]) == w.skaters[1]
+	var r: Match = mk.call(true)
+	r.practice = true
+	var practice := Bot._person_pass(r, r.skaters[0]) == null
+	# And in play: the bot carrier gives it to the open person within a second and a half.
+	var q: Match = mk.call(true)
+	var to := -1
+	for n in 90:
+		var its := _intents(q)
+		its[0] = Bot.think(q, 0)
+		q.step(its)
+		for e in q.events:
+			if String(e["kind"]) == "pass" and int(e.get("who", -1)) == 0:
+				to = int(e.get("to", -1))
+		if to >= 0:
+			break
+	ok(open_ok and bot_none and covered and back and wide_still and wide_going and practice and to == 1,
+			"#396: a bot feeds an open person up the ice (passed to %d), one worse placed only going to the net; not one covered, far back, in practice, nor a bot there %s" % [to, str([open_ok, bot_none, covered, back, wide_still, wide_going, practice])])
 
 
 ## #269, Sean: "When I try to make a shot at the left side of the net while it is impossible to shoot low. In addition it

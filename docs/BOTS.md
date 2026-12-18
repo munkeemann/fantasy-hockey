@@ -190,3 +190,28 @@ people's play logs are what they are calibrated to.
 | a loose puck left to a person who isn't going, longest | 3.2 s | 0.5 s |
 
 After each step: the probe, then people play. The goalies may need to be a little weaker once bots miss more.
+
+## Feeding the person (#396, 18 Dec)
+
+The owner: "Teammate bots that feed the human; raise human puck time toward 20%". In the play logs (45 matches with one
+person and two bot mates, 12-17 Dec) the person had the puck 15.1% of play (51% of their team's puck time: a person holds
+it longer, 2.4 s a carry) but caught only 12% of their bot mates' passes (53 of 447), where a third man gets half. In 37%
+of the bot mates' carries the person was open (nobody within 3 m), 3-28 m away and not far back at some point.
+
+`Bot._person_pass`: a bot carrier with the puck `PERSON_LOOK` s (times its hold habit) gives it, `PERSON_CHANCE` a tick, to
+a person mate who is open (`PERSON_OPEN` m), no more than `PERSON_BACK` m back, with a lane that has time to spare
+(`BotMind.pass_ok`, not forced), and is placed as well as the carrier (with `PASS_PERSON`) or skating for the net at
+`PERSON_RUN` m/s. Shots come first, as before. With no person on the team nothing of it runs and `m.rng` is not drawn:
+selfplay `--games=6 --seed=3` prints the same, line for line.
+
+selfplay `--person=N` makes skater N a stand-in person (a bot's play). `--mixed --games=8 --seed=3 --person=1`:
+
+| | before | after |
+|---|---|---|
+| the stand-in's time with the puck, of play | 9.3% | 13.4% |
+| ... of its team's puck time | 33% | 44% |
+| its bot mates' passes it caught | 50% (60 of 120) | 62% (88 of 143) |
+| its team's goals / shots (8 games) | 19 / 67 | 22 / 93 |
+
+About 3.5 more passes a game to the person; at a person's 2.4 s a carry that is 8-9 s of 180, from 15% toward 20%. Read
+the next play logs (`python tools/session_report.py`, time with the puck) to see it.
