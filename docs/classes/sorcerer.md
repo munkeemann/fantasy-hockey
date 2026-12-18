@@ -44,7 +44,7 @@ Both have the freeze and the pull: they are the class's, not one character's.
 ## The stick
 
 Each carries a Meshy staff-stick, the owner's picks of the concept art, fitted by
-`tools/skaters/prep_sorcerer_stick.py` (stood on the blade, textures cut to 1024 px).
+`tools/skaters/prep_stick.py` (stood on the blade, textures cut to 1024 px).
 
 | The Realm: a twisting pale-wood staff, an ice orb in brass coils at the top, an ice blade | The Greenskins: crooked dark wood, a green-white ice shard on top, an ice blade |
 |---|---|

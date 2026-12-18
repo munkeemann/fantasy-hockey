@@ -17,22 +17,46 @@ ABILITIES = {"swing": "barbarian", "smite": "paladin", "flurry": "monk", "freeze
 PUCK = ["blast", "holy_light", "burst", "rocket", "penguin", "mirrors", "sneak", "guided"]
 MOVE = ("moving", "cross")
 QUICK_SHOTS = ("snap", "wrist")
+# tools/balance/shooting.gd's spots: CLOSE (MOVING_SPOTS, the only ones at "cross"), the rest of SPOTS, and PLACES (#377,
+# the owner's picture). The rows from before #377 keep to the spots they had, so old runs still compare.
+CLOSE = ("close", "slot", "wing_glove", "wing_blocker")
+OLD_SPOTS = CLOSE + ("high", "sharp", "point", "long")
+PLACES = ("dot_glove", "dot_blocker", "between", "top_glove", "top_blocker", "corner_glove", "corner_blocker")
+SPOT_ORDER = OLD_SPOTS + PLACES
+
+def armed_hole(k, c):
+    """A holes-drill key that is class c's shot with Y first (the Rogue's: a teammate's through her smoke)."""
+    if c == "rogue":
+        return k[0] == "holes" and k[1] == "sniper" and k[5] == "smoke"
+    return k[0] == "holes" and k[1] == c and k[5] == "armed"
+
 
 # What is asked of each class: (part, label, metric, unit, which keys: a function of the key's pieces and the class).
 # "%" a share, "s" seconds, "" a plain number. Pairs of classes are averaged over the eight others' places, no orc.
 HEAD = [
     ("shoot", "shots scored, goalie on the move", "goal", "%",
-     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[4] in MOVE and k[5] == "plain"),
+     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[3] in CLOSE and k[4] in MOVE and k[5] == "plain"),
     ("shoot", "the same with Y first", "goal", "%",
-     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[4] in MOVE and k[5] == "armed"),
+     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[3] in CLOSE and k[4] in MOVE and k[5] == "armed"),
     ("shoot", "save % against him, on the move", "save", "%",
-     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[4] in MOVE and k[5] == "plain"),
+     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[3] in CLOSE and k[4] in MOVE and k[5] == "plain"),
     ("shoot", "shots scored, goalie set", "goal", "%",
-     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[4] == "set" and k[5] == "plain"),
+     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[3] in OLD_SPOTS and k[4] == "set" and k[5] == "plain"),
     ("shoot", "goalie set, with Y first", "goal", "%",
-     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[4] == "set" and k[5] == "armed"),
+     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[3] in OLD_SPOTS and k[4] == "set" and k[5] == "armed"),
+    ("shoot", "a teammate's shot through her smoke", "goal", "%",
+     lambda k, c: c == "rogue" and k[0] == "shoot" and k[1] == "sniper" and k[2] in QUICK_SHOTS and k[5] == "smoke"),
+    ("shoot", "every spot and opening, goalie set", "goal", "%",
+     lambda k, c: k[0] == "holes" and k[1] == c and k[3] == "set" and k[5] == "plain"),
+    ("shoot", "... with Y first", "goal", "%", lambda k, c: armed_hole(k, c) and k[3] == "set"),
+    ("shoot", "every spot and opening, skating across", "goal", "%",
+     lambda k, c: k[0] == "holes" and k[1] == c and k[3] == "moving" and k[5] == "plain"),
+    ("shoot", "... with Y first", "goal", "%", lambda k, c: armed_hole(k, c) and k[3] == "moving"),
+    ("shoot", "every spot and opening, skating in", "goal", "%",
+     lambda k, c: k[0] == "holes" and k[1] == c and k[3] == "skating" and k[5] == "plain"),
+    ("shoot", "... with Y first", "goal", "%", lambda k, c: armed_hole(k, c) and k[3] == "skating"),
     ("shoot", "slaps scored", "goal", "%",
-     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] == "slap" and k[4] in MOVE and k[5] == "plain"),
+     lambda k, c: k[0] == "shoot" and k[1] == c and k[2] == "slap" and k[3] in CLOSE and k[4] in MOVE and k[5] == "plain"),
     ("shoot", "a person's aim", "goal", "%", lambda k, c: k[0] == "person" and k[1] == c and k[5] == "plain"),
     ("shoot", "a person's aim, with Y first", "goal", "%",
      lambda k, c: k[0] == "person" and k[1] == c and k[5] == "armed"),
@@ -267,6 +291,32 @@ def write(root, name="full"):
         b3 = lambda m, u: "%s [%s, %s]" % tuple(fmt(x, u, u != "%") for x in g(m)[:3])
         md.append("| %s | %s | %s | %s | %s | %s | %s | %d |" % (ab.replace("_", " "), ABILITIES[ab].capitalize(), b3("hit", "%"),
                   b3("d_net", ""), b3("d_out", ""), b3("min_net", ""), fmt(g("used")[0], "%"), g("d_net")[3]))
+    for mode in ("set", "moving", "skating"):
+        if not any(k.startswith("holes|") for k in acc):
+            break
+        md += ["", "## shoot: goals by spot, every opening, goalie %s (plain / Y first)" % mode, "",
+               "Percent. \"moving\": he skates across the spot; \"skating\": in at the net. The Rogue's Y first: a "
+               "teammate's shot through her smoke. A dash: no such shot.", "",
+               "| | " + " | ".join(c.capitalize() for c in NINE) + " |", "|---" * 10 + "|"]
+        for sp in SPOT_ORDER:
+            def by(c, armed, sp=sp, mode=mode):
+                v = cell(acc, "goal", lambda k: (armed_hole(k, c) if armed else k[0] == "holes" and k[1] == c
+                         and k[5] == "plain") and k[2] == sp and k[3] == mode)
+                return fmt(v[0], "%") if v else "-"
+            md.append("| %s | " % sp.replace("_", " ") + " | ".join("%s / %s" % (by(c, False), by(c, True)) for c in NINE)
+                      + " |")
+    gk = sorted({k.split("|")[4] for k in acc if k.startswith("guided|")})
+    if gk:
+        md += ["", "## shoot: the Cleric's guided shot by where she aims (goals %, n)", "",
+               "Wrist shots from %s. \"bot\": a bot's aim, just inside a post; w<m>: m outside the post, at a low or high "
+               "corner's height." % ", ".join(sorted({k.split("|")[2] for k in acc if k.startswith("guided|")})), "",
+               "| aim | goalie set | moving | both |", "|---|---|---|---|"]
+        for a in gk:
+            row = []
+            for mode in (("set",), ("moving",), ("set", "moving")):
+                v = cell(acc, "goal", lambda k, a=a, mode=mode: k[0] == "guided" and k[4] == a and k[3] in mode)
+                row.append("%s (%d)" % (fmt(v[0], "%"), v[3]) if v else "-")
+            md.append("| %s | " % a + " | ".join(row) + " |")
     for title, pre, metric in (("check: the puck freed, attacker (rows) on carrier, open ice", "check", "loose"),
                                ("stick: the puck freed, checker (rows) on carrier", "stick", "loose")):
         md += ["", "## " + title, "", "Percent; a single pair is good to about 11 points.", "",

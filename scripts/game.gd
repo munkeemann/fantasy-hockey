@@ -103,6 +103,7 @@ var split: SplitScreen
 var hud: Hud
 var menus: Menus
 var audio: Audio               # the music, the crowd and the sound effects (scripts/audio.gd)
+var rumble: Rumble             # #394: this PC's people's pads rumble (scripts/view/rumble.gd)
 var stage: JoinStage           # the join screen's skaters at centre ice (#251), while it's up
 var class_stage: ClassStage     # the compendium's turning skater, while it's open
 var stage_now := false          # tools: the stage loads its models at once instead of in the background
@@ -249,6 +250,10 @@ func _ready() -> void:
 	audio.name = "Audio"
 	audio.game = self
 	add_child(audio)
+	rumble = Rumble.new()
+	rumble.name = "Rumble"
+	rumble.game = self
+	add_child(rumble)
 	controls["kb1"] = Controls.new("kb1")
 	for p in Input.get_connected_joypads():
 		controls["pad%d" % p] = Controls.new("pad%d" % p)
@@ -435,6 +440,8 @@ func setting_changed(key: String) -> void:
 		hud.settings_changed()   # (#109: practice's columns show L3 or "L3 off")
 	if key == "display":
 		Settings.apply_display()
+	elif key == "rumble":
+		rumble.sample(String(menus.last_dev))   # #394: the new strength, felt on the pad that changed it
 	elif key == "ice":
 		apply_ice(_ice_wanted())   # #185: at once, mid-match too (a client keeps the host's)
 		if mode == Mode.LOBBY:
@@ -2557,6 +2564,7 @@ func _after_tick(dt: float, evs: Array) -> void:
 	for e in evs:
 		_on_event(e)
 		audio.event(e)
+		rumble.event(e)
 	_points_tick()
 	_dev_events(evs)   # #169 (before _track_charge: the meters as they were let go)
 	audio.tick(dt)
@@ -2652,6 +2660,7 @@ func _client_tick(dt: float, presses: Dictionary, away: bool) -> void:
 		for e in evs:   # (late ones)
 			_on_event(e)
 			audio.event(e)
+			rumble.event(e)
 	if net.host_paused and _run_t - _paused_note > 1.0:
 		_paused_note = _run_t
 		hud.banner("PAUSED BY THE HOST", UiTheme.GOLD, "", UiTheme.TEXT, 1.2)

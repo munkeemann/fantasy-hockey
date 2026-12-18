@@ -226,6 +226,20 @@ func _arena_settings_checks(menus: Menus) -> void:
 	_ok("settings: a Bot difficulty row, Expert by default; it steps Hard, Normal, Easy and round to Expert (#271)",
 			dif_seen == ["Expert", "Hard", "Normal", "Easy", "Expert"] and int(Settings.val("difficulty")) == 1
 			and Settings.saves == 0, str(dif_seen))
+	# The Rumble row (#394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity"): Full by default,
+	# it steps Off, Light and round to Full; stepping it buzzes the pad that stepped it (a pad's sample: Rumble.sample).
+	var rum: UiOption = menus._setting_rows["rumble"]
+	var rum_seen := [rum.value_text()]
+	var sent0: int = game.rumble.sent.size()
+	menus.last_dev = "pad0"
+	for i in 3:
+		rum.stepped.emit(1)
+		rum_seen.append(rum.value_text())
+	var samples: int = game.rumble.sent.size() - sent0
+	menus.last_dev = "kb1"
+	_ok("settings: a Rumble row, Full by default; it steps Off, Light, Full, a sample on the pad at each strength (#394)",
+			rum_seen == ["Full", "Off", "Light", "Full"] and int(Settings.val("rumble")) == 3 and samples == 2
+			and Settings.saves == 0, "%s, %d samples" % [str(rum_seen), samples])
 	menus.back()
 
 

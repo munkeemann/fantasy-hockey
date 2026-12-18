@@ -68,6 +68,9 @@ const SPEC := {
 	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Off by default (Claude's pick,
 	# for that reason): L3 does nothing; F on the keyboard toggles the puck cam either way (Controls.l3_cam).
 	"l3_puck_cam": {"section": "controls", "def": false},
+	# #394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity". Rumble.RUMBLE_NAMES: 1 Off,
+	# 2 Light (half strength), 3 Full (the default: Claude's pick); only this PC's people's own pads (scripts/view/rumble.gd).
+	"rumble": {"section": "controls", "def": 3, "lo": 1, "hi": 3},
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 5},       # which soundtrack option (MUSIC_NAMES)
 	"music_vol": {"section": "audio", "def": 0.7, "lo": 0.0, "hi": 1.0, "step": 0.1},
@@ -99,7 +102,7 @@ const SPEC := {
 ## Kept by DEFAULTS (reset): the person's answer about sharing match logs (#399).
 const KEEP := ["share_logs", "share_asked"]
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
-		["l3_puck_cam", "Puck cam on L3"],
+		["l3_puck_cam", "Puck cam on L3"], ["rumble", "Rumble"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["net_port", "Online port (host and join)"],
 		["share_logs", "Share match logs"]]   # #399
@@ -346,6 +349,8 @@ static func text_of(key: String) -> String:
 			return "%d  %s" % [v, MUSIC_NAMES[clampi(int(v) - 1, 0, MUSIC_NAMES.size() - 1)]]
 		"sound_set":
 			return "Set %d" % v
+		"rumble":
+			return String(Rumble.RUMBLE_NAMES[clampi(int(v) - 1, 0, Rumble.RUMBLE_NAMES.size() - 1)])
 		"arena":
 			return ARENA_NAMES[clampi(int(v) - 1, 0, ARENA_NAMES.size() - 1)]
 		"ice":

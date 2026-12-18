@@ -44,7 +44,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EIGHT = ["barbarian", "paladin", "monk", "ranger", "druid", "sorcerer", "cleric", "rogue"]
 # part -> chunks in the full run (about 3 to 5 minutes each), the long ones first
-CHUNKS = {"match": 48, "uses": 10, "shoot": 10, "tips": 8, "pass": 6, "duel": 4, "check": 4, "stick": 2, "block": 2,
+CHUNKS = {"match": 48, "uses": 10, "shoot": 40, "tips": 8, "pass": 6, "duel": 4, "check": 4, "stick": 2, "block": 2,
           "loose": 2, "factions": 1, "skate": 1}
 # about how long a chunk of each takes, s: what --share deals the chunks out by
 SECS = {"match": 345, "uses": 377, "shoot": 215, "tips": 218, "pass": 237, "duel": 264, "check": 205, "stick": 213,
