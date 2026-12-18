@@ -874,11 +874,9 @@ func tick(_dt: float) -> void:
 			match s.state:
 				Skater.State.DEKE:
 					play_at("deke", s.pos, 0.0, 1.05 * _pitch(s))
-				Skater.State.SPIN:
-					play_at("deke", s.pos, 1.0, 0.92 * _pitch(s))
 				Skater.State.CHECK:
 					play_at("deke", s.pos, -4.0, 0.78 * _pitch(s))
-				Skater.State.POKE, Skater.State.STICK:
+				Skater.State.STICK:
 					play_at("deke", s.pos, -6.0, 1.3)
 		# the bat swing's whoosh (#63): as the stick starts round, big and low
 		if s.state == Skater.State.SWING and s.state_t >= Match.SWING_WINDUP and _was_swing_t[s.id] < Match.SWING_WINDUP:

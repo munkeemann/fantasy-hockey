@@ -27,7 +27,6 @@ func _init() -> void:
 	_checks()
 	_boards()
 	_behind_net()
-	_no_dash()
 	_checks_follow_stick()
 	_stick_button()
 	_stick_aim()
@@ -1582,72 +1581,6 @@ func _goalie_196() -> void:
 	pk.vel = g.forward() * 20.0
 	var away := Goalie.arrive_in(g, pk)
 	ok(absf(t - 0.5) < 0.01 and away == INF, "#196: a puck 10 m out at 20 m/s arrives in %.2f s (0.5); one going away never (%s)" % [t, away])
-
-
-## #86, the owner: "get rid of the dash and switch it with pass". No class has a Dash any more: A never spins, pokes,
-## dashes, power-strides or hip-checks. Each class, with the puck and without, presses A next to an opponent: with the
-## puck it passes (a pass event, nothing else), without it it kneels to block (#154); it never enters a spin or a poke, nobody
-## is checked or stripped, and it doesn't speed up. The fields and numbers the Dash ran on are gone too, and bots in a
-## whole game never spin or poke.
-func _no_dash() -> void:
-	for role in ["heavy", "medium", "light"]:
-		for with_puck in [true, false]:
-			var m := _empty_match()
-			var s := m.skaters[1]
-			s.role = role
-			s.pos = Vector3(0.0, 0.0, 5.0)
-			s.facing = 0.0
-			s.vel = Vector3(0.0, 0.0, 4.0)
-			var o := m.skaters[4]
-			o.pos = Vector3(0.0, 0.0, 6.4)
-			o.facing = PI
-			m.give_puck(s if with_puck else o)
-			var its := _intents(m)
-			var it: Intent = its[1]
-			_person_aim(it, s, s.forward())
-			var states := {}
-			var kinds := {}
-			var top := 0.0
-			for k in 30:
-				it.pass_held = k < 2
-				m.step(its)
-				states[s.state] = true
-				top = maxf(top, s.vel.length())
-				for e in m.events:
-					if int(e.get("who", -1)) == s.id:
-						kinds[String(e["kind"])] = true
-			var want := ["pass"] if with_puck else ["kneel", "kneel_up"]   # (#154: without it, down on a knee and up)
-			var got := kinds.keys()
-			got.sort()
-			ok(not states.has(Skater.State.SPIN) and not states.has(Skater.State.POKE) and not states.has(Skater.State.CHECK)
-					and got == want and top < 4.6 and (with_puck or m.puck.holder == o.id),
-					"#86: a %s pressing A %s: no Dash (states %s, its events %s, top speed %.1f m/s)" % [role,
-					"with the puck" if with_puck else "next to a carrier", str(states.keys()), str(got), top])
-	var sk := Skater.new()
-	var gone := []
-	for f in ["special_cd", "burst", "burst_dir", "spin_shot", "spin_target", "spin_power"]:
-		if f in sk:
-			gone.append(f)
-	var consts := (Match as Script).get_script_constant_map()
-	for c in ["DASH_TIME", "DASH_COOLDOWN", "HIP_RADIUS", "HIP_COOLDOWN", "POWER_TIME", "POWER_COOLDOWN", "SPIN_SWING",
-			"SPIN_COOLDOWN", "SPIN_SHOT_FLOOR"]:
-		if consts.has(c):
-			gone.append(c)
-	ok(gone.is_empty() and not ("special" in Intent.new()), "#86: the Dash's fields and numbers are gone (left: %s)" % str(gone))
-	var bm := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {}, 5)
-	bm.clock = 60.0
-	var dash_states := 0
-	var passes := 0
-	while bm.phase != Match.Phase.OVER:
-		var bits: Array = []
-		for i in bm.skaters.size():
-			bits.append(Bot.think(bm, i))
-		bm.step(bits)
-		for s in bm.skaters:
-			if s.state == Skater.State.SPIN or s.state == Skater.State.POKE:
-				dash_states += 1
-		passes += _count(bm.events, "pass")
-	ok(dash_states == 0 and passes > 5, "#86: bots in a 60 s game never spin or poke, and pass on A (%d passes)" % passes)
 
 
 func _count(evs: Array, kind: String) -> int:

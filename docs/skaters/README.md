@@ -52,7 +52,7 @@ Godot `--headless --import`.
   `UPRIGHT` in `build_all.py` stands a look taller (the barbarian, 20 degrees; the goblin lass, 15, #401). The celebration raises the stick
   high in the top hand with the other fist pumping: held across in both hands, short arms put the shaft over the face.
 - Clip lengths: the view plays each action clip over the sim's time for that state (`Match.CHECK_TIME`, `DEKE_TIME`,
-  `SPIN_TIME`, `POKE_TIME`, `GETUP_TIME`, `SHOOT_TIME` after the blade meets the puck, 0.45 s for a save); the fall
+  `STICK_TIME`, `GETUP_TIME`, `SHOOT_TIME` after the blade meets the puck, 0.45 s for a save); the fall
   plays in real time and stays down for as long as the skater does.
 - The props (`Gear` mesh, skinned): steel runners on dark holders under each boot, a wooden stick with a leather
   grip and team-coloured tape on the blade and knob (material `fb_team`, which the view tints; also the stripes on
@@ -108,5 +108,3 @@ Each stick is fitted from a clean Blender scene, so its output doesn't depend on
   `poses_<look>.jpg` (every state; the black dot is the puck at `Skater.blade()`), `stride_side.jpg` /
   `stride_back.jpg` / `stride_goblin_back.jpg` (eight moments of one stride cycle), `goalies.jpg`,
   `poses_realm_medium_left_shot.jpg` (stick_side -1, the unmirrored model).
-- `blender -b --python tools/skaters/quick_sheet.py -- <look.glb> <out.png> --clips a,b --view side`: a quick look
-  at clips straight from a GLB while editing poses.
