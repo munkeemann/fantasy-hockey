@@ -396,8 +396,8 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `python tools/fetch_logs.py` downloads new `.jsonl.gz` attachments into `frostbreak-logs` in the home folder
   (`--dir=` for another), skipping ones already there; `--report` runs `session_report.py` on the new ones,
   `--all --report` on the whole folder. Setup, once per PC:
-  1. discord.com/developers/applications: New Application, then Bot: Reset Token and copy it. Leave Public Bot off;
-     no privileged intents are needed (attachments come without Message Content).
+  1. discord.com/developers/applications: New Application, then Bot: Reset Token and copy it. Leave Public Bot off.
+     Turn on Message Content Intent (Privileged Gateway Intents): without it Discord blanks the messages' attachments.
   2. OAuth2, URL Generator: scope `bot`, permissions View Channels and Read Message History only. Open the link,
      add the bot to the server. In #logs' permissions, make sure the bot (or its role) can see the channel; take
      View Channels away from it on the other channels if wanted.
