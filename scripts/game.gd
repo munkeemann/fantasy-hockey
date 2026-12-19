@@ -153,6 +153,10 @@ var _goal_n := 0                 # #300: the last goal was its scorer's nth (0: 
 var dummies: DummyDrill = null  # practice's Checking drill (#87): the other team's three skaters as dummies
 var gdrill: GoalieDrill = null  # practice's Goalie drill (#103): the person in goal, the other team's Ranger shooting
 var sdrill: SkillDrill = null   # practice's Tip-ins, Passing and One-timers drills (#199): teammates as dummies
+var tut: Tutorial = null        # the tutorial's lesson on now (#398): a practice match with goals to tick off
+var tut_lesson := -1            # the lesson the next practice match is (-1: not the tutorial) ...
+var tut_all := false            # ... and whether the lessons go on one after another ("All in order")
+var _tut_seen := [0, 0, 0]      # the lesson's ticks, hints and moves already shown
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
 var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
                                # on (Net's START)
@@ -472,6 +476,9 @@ func _on_joy(device: int, connected: bool) -> void:
 func enter_menu(screen: String = "front") -> void:
 	if _tour_leave(screen):
 		return
+	if tut_lesson >= 0 and screen == "front":
+		screen = "tutorial"   # #398: out of a lesson, back to the lessons
+	tut_lesson = -1
 	var with_friends := screen.begins_with("tour_") and net.online()   # #318: the same run goes on, its friends still in it
 	if not with_friends:
 		_tour_guest_end()
@@ -635,12 +642,68 @@ func online_info() -> Dictionary:
 
 ## Practice alone: this device plays team 0's `role`, with the puck and both goalies, no clock.
 func start_practice(dev: String, role: String = "ranger") -> void:
+	tut_lesson = -1
 	practice_role = role if role in UiText.all_classes() else "ranger"   # any class (#115; a hidden one, #242, only from
                                                                   # tools: the practice screen has no card for it)
 	var d := dev if controls.has(dev) else "kb1"
 	var card := "goalie" if int(Settings.val("drill")) == 4 else practice_role   # #103: the Goalie drill puts you in goal
 	joined = [{"device": d, "team": 0, "role": card, "tag": "P1", "hand": Settings.hand(d), "skins": Settings.skins_of(d)}]
 	_start_match(true)
+
+
+## The tutorial (#398): lesson `lesson` (Tutorial.Lesson) as a practice match on `dev`; `all`: the rest follow it.
+func start_tutorial(dev: String, lesson: int, all: bool = false) -> void:
+	tut_lesson = clampi(lesson, 0, Tutorial.NAMES.size() - 1)
+	tut_all = all
+	practice_role = "ranger"   # (Claude's pick: the medium, the usual centre, no aim or timing in its passive)
+	var d := dev if controls.has(dev) else "kb1"
+	joined = [{"device": d, "team": 0, "role": "ranger", "tag": "P1", "hand": Settings.hand(d), "skins": Settings.skins_of(d)}]
+	Settings.change("tut_hint", false)   # (the front menu's "new here?" line has done its job)
+	_start_match(true)
+
+
+## The lesson on now is over (done, or skipped from the pause menu): the next one ("All in order"), else the tutorial menu
+## with the next lesson in focus.
+func tut_next() -> void:
+	var nxt := tut_lesson + 1
+	if tut_all and nxt < Tutorial.NAMES.size():
+		start_tutorial(_tut_dev(), nxt, true)
+		return
+	enter_menu("tutorial")
+	menus.focus_on("tut_%d" % nxt if nxt < Tutorial.NAMES.size() else "tut_all")
+
+
+func _tut_dev() -> String:
+	return String(players[0].device) if not players.is_empty() else "kb1"
+
+
+## A tick of the tutorial's lesson for the HUD: its card, a toast per goal ticked or hint, the camera behind the person
+## when the lesson moved them, and once it's done the banner and then the next lesson.
+func _tut_tick() -> void:
+	var dev := _tut_dev()
+	var pad := dev.begins_with("pad")
+	if tut.moved != _tut_seen[2]:
+		_tut_seen[2] = tut.moved
+		split.reset_behind(m, tut.lesson == Tutorial.Lesson.SHOOTING)
+		_mark_prev()
+	if tut.ticks != _tut_seen[0]:
+		_tut_seen[0] = tut.ticks
+		hud.toast(tut.tick_text, UiTheme.GOLD, 1.2)
+	elif tut.says != _tut_seen[1]:
+		_tut_seen[1] = tut.says
+		var key := ""
+		if tut.say_row != "":
+			var row := UiText.control(tut.say_row)
+			key = String(row[2] if pad else row[1]).get_slice("|", 0).to_upper()
+		hud.toast(tut.say_text % key if tut.say_text.contains("%s") else tut.say_text, UiTheme.TEXT, 1.6)
+	hud.tutorial_card(tut.card(), pad)
+	if tut.done and tut.done_t <= 1.0 / 60.0 + 0.0001:
+		var last := tut_lesson + 1 >= Tutorial.NAMES.size()
+		hud.banner("%s DONE" % String(Tutorial.NAMES[tut.lesson]).to_upper(), UiTheme.GOLD,
+				"Next: " + String(Tutorial.NAMES[tut_lesson + 1]) if tut_all and not last else ("That's the basics. Have fun!"
+				if last else "Nice work."), UiTheme.TEXT, Tutorial.DONE_WAIT)
+	if tut.done and tut.done_t >= Tutorial.DONE_WAIT:
+		tut_next()
 
 
 func pause() -> void:
@@ -653,6 +716,7 @@ func pause() -> void:
 	menus.update_online(online_info())
 	menus.tour_labels(tour_on, tour_guest)
 	menus.pause_spot_row(drill != null and drill.resets)   # (dev note 12-18: the Shooting drill's spot)
+	menus.pause_tutorial(tut != null)   # #398: SKIP LESSON
 	menus.show_screen("pause")
 	_update_mouse()
 
@@ -2051,6 +2115,9 @@ func _leave_match() -> void:
 	dummies = null
 	gdrill = null
 	sdrill = null
+	tut = null
+	_tut_seen = [0, 0, 0]
+	hud.tutorial_card({}, false)
 	if shot_arc != null:
 		shot_arc.queue_free()
 		shot_arc = null
@@ -2138,10 +2205,15 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	if practice:
 		m.practice = true   # the sim's own practice mode: no clock
 		var mine := -1   # the Checking drill (#87): the other team's skaters stay on the ice as dummies
-		if int(Settings.val("drill")) == 3 and not players.is_empty():
+		if tut_lesson >= 0 and not players.is_empty():
+			tut = Tutorial.new(tut_lesson, int(players[0].id))   # #398: the tutorial's lesson instead of a drill
+			tut.begin(m)
+		elif int(Settings.val("drill")) == 3 and not players.is_empty():
 			dummies = DummyDrill.new(int(players[0].id))
 			mine = m.skaters[dummies.who].team
-		if not players.is_empty() and m.skaters[int(players[0].id)].is_goalie():
+		if tut != null:
+			pass
+		elif not players.is_empty() and m.skaters[int(players[0].id)].is_goalie():
 			gdrill = GoalieDrill.new(int(players[0].id))   # #103: the person in goal, the other team's Ranger shooting
 			gdrill.begin(m)
 		elif int(Settings.val("drill")) >= 5 and not players.is_empty():
@@ -2153,9 +2225,11 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 				continue
 			if sdrill != null and sdrill.is_dummy(s.id):
 				continue
+			if tut != null:
+				continue   # (the lesson says who's on the ice, stage by stage: _hold_practice)
 			if not s.is_goalie() and not humans.has(s.id) and not (mine >= 0 and s.team != mine):
 				_parked.append(s.id)   # kept off the ice by hand (_hold_practice)
-	if practice and not players.is_empty() and gdrill == null:
+	if practice and not players.is_empty() and gdrill == null and tut == null:
 		# #35: every practice follows the person's shots and draws their arcs; the Shooting drill also puts them on
 		# the spot between the dots, and back there after each shot.
 		drill = ShotDrill.new(int(players[0].id), int(Settings.val("drill")) == 2)
@@ -2228,6 +2302,11 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		elif dummies != null:
 			hud.drill_text = "CHECKING"   # the HUD names the drill where the clock is (#87)
 			hud.banner("CHECKING", UiTheme.GOLD, "Dummies: on the boards, skating laps, at centre ice", UiTheme.TEXT, 2.2)
+		elif tut != null:
+			hud.drill_text = "TUTORIAL  %d / %d" % [tut_lesson + 1, Tutorial.NAMES.size()]
+			hud.banner(String(Tutorial.NAMES[tut_lesson]).to_upper(), UiTheme.GOLD, String(Tutorial.ABOUT[tut_lesson]),
+					UiTheme.TEXT, 2.2)
+			_tut_tick()
 		elif sdrill != null:
 			hud.drill_text = sdrill.text()
 			hud.banner(String(SkillDrill.NAMES[sdrill.mode]).to_upper(), UiTheme.GOLD, ["Blade on the point shot: tip it in",
@@ -2259,6 +2338,16 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 func _hold_practice() -> void:
 	if not practice or m == null:
 		return
+	if tut != null:
+		_parked.clear()   # #398: the lesson's stage says who's on the ice
+		for s in m.skaters:
+			if not s.is_goalie() and not humans.has(s.id) and not tut.uses(s.id):
+				_parked.append(s.id)
+			elif not s.is_goalie() and m.benched.has(s.id):
+				m.benched.erase(s.id)
+				s.no_pick = 0.0
+		for i in skater_views.size():
+			skater_views[i].visible = not i in _parked
 	for k in _parked.size():
 		var s := m.skaters[_parked[k]]
 		var sz := 1.0 if (k / 2) % 2 == 0 else -1.0
@@ -2424,6 +2513,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		gdrill.before_step(m, intents)    # the shooter (#103)
 	if sdrill != null:
 		sdrill.before_step(m, intents)    # the teammate dummies (#199)
+	if tut != null:
+		tut.before_step(m, intents)       # the lesson's dummies (#398)
 	m.step(intents, dt)
 	if dummies != null:
 		dummies.after_step(m, dt)
@@ -2436,8 +2527,13 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		_goalie_drill_tick(dt)
 	if sdrill != null:
 		_skill_drill_tick(dt)
+	if tut != null:
+		tut.after_step(m, dt, intents)
+		_hold_practice()   # (a new stage may bring a skater on or off)
 	net.host_step(m.events)   # hosting: the snapshot and these events to every PC
 	_after_tick(dt, m.events)
+	if tut != null:
+		_tut_tick()   # (after the events' own toasts: the lesson's tick is the one left up; may start the next lesson)
 
 
 ## Practice's shots after a tick (#35): how the last one ended, the count on the HUD, and after a reset to the spot
@@ -3020,7 +3116,8 @@ func step_frame(dt: float) -> void:
 ## practice (no draw there) or once play is on. (Match.centre, not draw_c: a client's mirror has no line-up of its own.)
 func _draw_takers() -> Array:
 	var out: Array = []
-	if practice or m.phase != Match.Phase.FACEOFF or mode != Mode.MATCH:
+	if (practice and not (tut != null and tut.lesson == Tutorial.Lesson.FACEOFFS)) or m.phase != Match.Phase.FACEOFF \
+			or mode != Mode.MATCH:
 		return out
 	var rects := split.cell_rects()
 	for i in players.size():

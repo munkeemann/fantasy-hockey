@@ -160,7 +160,7 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1232 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1242 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -222,7 +222,8 @@ Godot gotchas that cost time here:
   `rink.gd`, `skater.gd` (skating, `ROLES`, states), `puck.gd`, `goalie.gd`, `aim.gd` (what the crosshair is on),
   `match.gd` (rules, contacts, abilities, events), `bot.gd` (what a bot wants) and `bot_mind.gd` (how well and how
   soon), `box_score.gd`, `mirrors.gd`, `wraparound.gd`, `skins.gd`, the drills (`shot_drill.gd`, `dummy_drill.gd`,
-  `goalie_drill.gd`, `skill_drill.gd`), the tournament (`tournament.gd`, `camp.gd`).
+  `goalie_drill.gd`, `skill_drill.gd`), the tutorial's lessons (`tutorial.gd`), the tournament (`tournament.gd`,
+  `camp.gd`).
 - Rules of the sim: views never change the sim; they read it. Read a passive or a stat through `Skater.stats()`, never
   `Skater.ROLES[role]` (the camp's cards change them). Any new way to put a skater down must call
   `Match._conc_broken`, and a new lasting ability adds itself to `Match.concentration` and `_conc_broken` (#301).
