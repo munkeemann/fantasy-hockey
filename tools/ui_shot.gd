@@ -41,7 +41,8 @@ const SCENES := ["front", "practice", "practice_spot", "compendium", "compendium
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown",   # (#306)
 		"tour_camp", "tour_camp_bought",   # (#312)
 		"tour_host", "tour_guest", "tour_guest_camp",   # (#318)
-		"front_watch", "watch", "watch_goal", "watch_over"]   # (#349)
+		"front_watch", "watch", "watch_goal", "watch_over",   # (#349)
+		"front_new", "tutorial", "tut_skating", "tut_shooting_pad", "tut_defense", "tut_faceoffs_pad", "tut_done", "pause_tut"]   # (#398)
 
 var _out := ""
 var _problems := 0
@@ -158,6 +159,37 @@ func _shoot(scene: String, size: Vector2i) -> void:
 				game.step_frame(DT)
 		"practice":
 			menus.press("practice")
+		"front_new":
+			# #398: a first launch: PLAY's line points at the tutorial
+			Settings.put("tut_hint", true)
+			menus.focus_on("tutorial")
+			menus.focus_on("play")
+			game.step_frame(DT)
+		"tutorial":
+			menus.press("tutorial")
+			menus.focus_on("tut_2")
+		"tut_skating", "tut_shooting_pad", "tut_defense", "tut_faceoffs_pad", "tut_done", "pause_tut":
+			# #398: a lesson a little way in: its card top left, a goal ticked (the toast), on the keyboard or a gamepad
+			var pad := scene.ends_with("_pad")
+			if pad:
+				game.controls["pad0"] = Controls.new("pad0")
+			var lesson: int = {"tut_skating": 0, "tut_shooting_pad": 1, "tut_defense": 4, "tut_faceoffs_pad": 5, "tut_done": 2,
+					"pause_tut": 3}[scene]
+			game.start_tutorial("pad0" if pad else "kb1", lesson, true)
+			var tut: Tutorial = game.tut
+			_run(game, 0.5)
+			hud.tick(5.0)   # (the lesson's banner gone)
+			if scene == "tut_done":
+				tut.have[0] = 3.0
+				tut.have[1] = 1.0
+				tut._count("catch")   # (the last goal: done, the banner up)
+			else:
+				var first := String(tut.GOALS[lesson][0]["id"])
+				tut._count(first, {"sprint": 2.0, "gap": 1.2}.get(first, 1.0))
+			game.step_tick(DT)
+			game.step_frame(DT)
+			if scene == "pause_tut":
+				game.pause()
 		"practice_spot":
 			# #378: the Shooting drill's Spot row, under Drill, on Left dot
 			Settings.put("drill", 2)
@@ -745,8 +777,10 @@ func _views(game, view: Vector2) -> Array:
 func _project(game, cam: Camera3D, cell: Rect2) -> Array:
 	var shapes := []
 	var ice := []
+	var outline: Array[Vector2] = []   # (the boards' line: lost with StandIn in the dead-code ticket, ui_shot didn't parse)
 	for e in RinkView.outline(0.0, 2.0, 8):
 		ice.append(e[0])
+		outline.append(Vector2((e[0] as Vector3).x, (e[0] as Vector3).z))
 	_poly(shapes, cam, cell, ice, Color(0.86, 0.92, 0.98), Color(0, 0, 0, 0))
 	for line in [[0.0, Color(0.85, 0.12, 0.12), 0.3], [Rink.BLUE_Z, Color(0.12, 0.3, 0.9), 0.3],
 			[-Rink.BLUE_Z, Color(0.12, 0.3, 0.9), 0.3], [Rink.GOAL_Z, Color(0.85, 0.12, 0.12), 0.08],

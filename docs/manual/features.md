@@ -404,7 +404,7 @@ file's `[skins]` (`Settings.set_skin`); bots and the compendium wear the default
 is skipped. Online version 56: PRESS "skins", LOBBY's people's picks, START's people's "skin", the snapshots' `skin`;
 `--net-skin=<look>:<skin>`, and `--factions=A,B` for a run's sides (net_check's B). A new skin: a `LOOKS` entry, then
 a row in `Skins.TABLE`. Picture: ui_shot's `lobby_skin`. `docs/DESIGN.md`, "Skins".
-Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
+Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE / TUTORIAL (#398, side by side), HOST / JOIN, WATCH A MATCH, COMPENDIUM, SETTINGS / QUIT.
 The compendium (#284, the owner: "let's also make a compendium on the main menu ... give me 3d models, a spider chart of
 strengths and weaknesses, ability names and descriptions, etc."): `scripts/view/compendium.gd` (`Compendium`, Menus screen
 "compendium"), two sections: Classes (`UiText.classes()`: the model in both factions' bodies, chart, abilities, good against /
@@ -421,6 +421,27 @@ speeds in mph and distances in feet (the compendium, the skill drills' lines, th
 its constants, logs, tools and these docs stay in metres and m/s. The model stands on `ClassStage` (`class_stage.gd`, a `JoinStage`
 with one place and a world of its own), which Game owns only while the screen is up (`show_class_stage`; the arena isn't
 drawn then). See "The compendium" in `docs/DESIGN.md`; pictures `docs/ui/compendium_*.jpg`.
+The tutorial (#398, the owner: "can you set up a quick tutorial then? Just the basics for now. Skating, shooting,
+passing, checking, defense, faceoffs. should only be like 1 minute tops for each of them."; after a friend's log showed
+a new keyboard player who never passed, deked, sprinted or stopped and shot from 35 m): TUTORIAL beside PRACTICE on the
+front menu opens six lessons (Menus screen "tutorial"): ALL IN ORDER, or one alone. Each is a practice match on the
+Ranger (Claude's pick: the medium, the usual centre) run by `scripts/sim/tutorial.gd` (`Tutorial`, round `Match.step`
+like the drills: it only places skaters and the puck, plays the dummies and reads the events; the sim's rules are
+untouched). A card top left (`Hud.tutorial_card`, instead of practice's columns) says the lesson in two lines and lists
+its goals, each with the person's own buttons (keyboard or pad, `UiText.CONTROLS`), its count and DONE in gold; a toast
+as each ticks, a hint toast when a try goes wrong. Skating: sprint 2 s, two hockey stops from 5.5 m/s, 2 s backwards (no
+puck). Shooting: from just inside the blue line, two on net, a wrist shot, a slap, one on net from within 8 m (the puck
+back on the stick after each). Passing: three passes two standing teammates take, two passed back taken. Checking, in
+turn: two body checks on a dummy gliding across, the puck knocked off it with a stick check, a deke that beats a
+defender (the sim's `deke_beat`). Defense, in turn: 2 s skating backwards 1.2-7.5 m in front of a carrier coming at the
+net (the gap), a point shot blocked on one knee (A held; standing, a hint), the puck taken off a carrier. Faceoffs: two
+draws won at centre ice (the other centre taps 0.6 s after the landing; `Match.practice` is off for the faceoff's ticks
+only, or the puck would be open at once), one of them back to the defender (left stick back). Done: a banner, then the
+next lesson (All in order) or the lessons screen with the next in focus. SKIP LESSON on the pause menu; QUIT TO MENU
+goes back to the lessons. The goals, spots, timings and words are Claude's (constants at the top of `tutorial.gd`).
+Until the tutorial is first opened PLAY's line on the front menu says "New here? Try the TUTORIAL first" (Settings
+`tut_hint`). Checks: sim_tests `_tutorial_398` plays every lesson in the pure sim; flow_check plays Skating on the
+keyboard and the rest on a gamepad with real input; ui_shot's `front_new`, `tutorial`, `tut_*`, `pause_tut`.
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink), Shooting (from between the faceoff
 dots in front of the net, put back there with the puck after every shot; the HUD counts the shots; #378: a Spot row
 under Drill, on Shooting only, picks the spot: between the dots, the goal-line corners, the dots, the slot, the points

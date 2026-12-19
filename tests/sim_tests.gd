@@ -136,6 +136,7 @@ func _init() -> void:
 	_shot_fixes_400()
 	_blast_kneel_400()
 	_log_share()
+	_tutorial_398()
 	preload("res://tests/class_kit_tests.gd").new(self).run()   # the December classes (#386 on)
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -12717,3 +12718,164 @@ func _bytes(n: int) -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(n)
 	return b
+
+
+## The tutorial (#398, the owner: "can you set up a quick tutorial then? Just the basics for now. Skating, shooting,
+## passing, checking, defense, faceoffs."): each lesson played by a scripted person in the pure sim, the way Game runs it
+## (the skaters the lesson doesn't use on practice's bench): every goal ticks off from the sim's own events and the
+## lesson ends done; the wrong thing (no tap at a draw, standing at a point shot) ticks nothing and gives a hint.
+func _tutorial_398() -> void:
+	# Skating: sprint, stop, sprint back, stop, then backwards.
+	var tut := Tutorial.new(Tutorial.Lesson.SKATING, 1)
+	var m := _tut_match(tut)
+	var up := Vector3(0.0, 0.0, Rink.attack_sign(m.skaters[1].team))
+	for leg in [[up, "sprint", 2.6], [up, "stop", 1.4], [-up, "sprint", 3.0], [-up, "stop", 1.6], [-up, "back", 3.0]]:
+		for k in int(float(leg[2]) * 60.0):
+			var it := Intent.new()
+			it.move = leg[0] if leg[1] != "stop" else Vector3.ZERO
+			it.sprint = leg[1] == "sprint"
+			it.stop = leg[1] == "stop"
+			it.backward = leg[1] == "back"
+			_tut_step(m, tut, it)
+	ok(tut.done and tut.ticks == 4 and not m.skaters[1].has_puck, "#398 skating: sprint 2 s, two hockey stops, 2 s backwards: done (%s, ticks %d)"
+			% [str(tut.have), tut.ticks])
+	# Shooting: a wrist shot on net from the spot, then one from in close; a slap; a shot wide says so.
+	tut = Tutorial.new(Tutorial.Lesson.SHOOTING, 1)
+	m = _tut_match(tut)
+	var p := m.skaters[1]
+	var net := Rink.target_goal(p.team)
+	ok(p.has_puck and net.distance_to(p.pos) > 15.0, "#398 shooting: inside the blue line with the puck, far from the net")
+	for shot in [[Match.WRIST, 1.1, false], [Match.SLAP, -1.1, false], [Match.WRIST, 6.0, false], [Match.WRIST, 1.0, true]]:
+		for k in 300:
+			if p.has_puck and tut._state == "":
+				break
+			_tut_step(m, tut, Intent.new())
+		if bool(shot[2]):
+			p.pos = net - up * 6.0 + Vector3(0.5, 0.0, 0.0)   # (skated in close)
+			m.puck.pos = m.blade_spot(p)
+			p.facing = atan2(-up.x, -up.z) + PI
+		var it := Intent.new()
+		it.shoot = true
+		it.target = net + Vector3(float(shot[1]), 0.45, 0.0)
+		it.power = 0.9
+		it.shot_type = String(shot[0])
+		_tut_step(m, tut, it)
+		for k in 60:
+			_tut_step(m, tut, Intent.new())
+	ok(tut.done and int(tut.have[tut.goal_index("on_net")]) == 2 and tut.says >= 1, "#398 shooting: two on net, a wrist shot, a "
+			+ "slap, one from in close (a wide one says WIDE): done (%s, says %d)" % [str(tut.have), tut.says])
+	# Passing: three passes the teammates take, two passed back taken.
+	tut = Tutorial.new(Tutorial.Lesson.PASSING, 1)
+	m = _tut_match(tut)
+	p = m.skaters[1]
+	for rep in 3:
+		for k in 300:
+			if p.has_puck and tut._state == "":
+				break
+			_tut_step(m, tut, Intent.new())
+		var mate := m.skaters[int(tut.on_ice[rep % 2])]
+		var it := Intent.new()
+		it.pass_held = true
+		it.target = Vector3(mate.blade().x, 0.0, mate.blade().z)
+		it.power = 0.4
+		_tut_step(m, tut, it)
+		for k in 150:
+			_tut_step(m, tut, Intent.new())
+	ok(tut.done, "#398 passing: three passes taken, the passes back taken: done (%s)" % str(tut.have))
+	# Checking: two body checks on the glider, the puck knocked off it, a deke past the defender.
+	tut = Tutorial.new(Tutorial.Lesson.CHECKING, 1)
+	m = _tut_match(tut)
+	p = m.skaters[1]
+	for k in 60 * 40:
+		if tut.done:
+			break
+		var d := m.skaters[tut._dummy]
+		var to := d.pos - p.pos
+		to.y = 0.0
+		var it := Intent.new()
+		if tut.stage == 2:
+			it.move = up
+			it.check = to.length() < 2.6 and p.has_puck and k % 20 == 0
+		else:
+			it.move = to.normalized()
+			if tut.stage == 0:
+				it.body = to.length() < 2.2 and k % 30 == 0
+			else:
+				it.check = to.length() < 1.9 and k % 30 == 0
+		_tut_step(m, tut, it)
+	ok(tut.done and tut.stage == 2, "#398 checking: body checks, a stick check, a deke past the defender: done (%s)" % str(tut.have))
+	# Defense: backwards in front of the carrier; a point shot taken standing (a hint), then kneeling (blocked); the puck taken.
+	tut = Tutorial.new(Tutorial.Lesson.DEFENSE, 1)
+	m = _tut_match(tut)
+	p = m.skaters[1]
+	for k in 60 * 4:
+		var it := Intent.new()
+		it.backward = true
+		it.move = -up * 0.35
+		_tut_step(m, tut, it)
+	ok(tut.stage == 1, "#398 defense: 2 s backwards in front of the carrier ticks the gap (%s)" % str(tut.have))
+	for k in 60 * 3:
+		_tut_step(m, tut, Intent.new())
+	var standing := tut.says
+	for k in 60 * 4:
+		if tut.stage != 1:
+			break
+		var it := Intent.new()
+		it.pass_held = true
+		_tut_step(m, tut, it)
+	ok(standing >= 1 and tut.stage == 2, "#398 defense: standing, the point shot gives a hint; kneeling (A held) blocks it (%s)"
+			% str(tut.have))
+	for k in 60 * 12:
+		if tut.done:
+			break
+		var d := m.skaters[tut._dummy]
+		var to := m.puck.pos - p.pos   # (at the puck on his blade: the stick check knocks it loose)
+		to.y = 0.0
+		var it := Intent.new()
+		it.move = to.normalized()
+		it.check = d.has_puck and to.length() < 1.9 and k % 30 == 0
+		_tut_step(m, tut, it)
+	ok(tut.done, "#398 defense: the puck taken off the carrier: done (%s)" % str(tut.have))
+	# Faceoffs: no tap, the other centre wins (a hint); a tap as it lands wins; with the stick back it goes to the defender.
+	tut = Tutorial.new(Tutorial.Lesson.FACEOFFS, 1)
+	m = _tut_match(tut)
+	ok(m.phase == Match.Phase.FACEOFF and int(m.draw_c[0]) == 1 and m.practice, "#398 faceoffs: lined up, the person the centre")
+	var wins := []
+	for rep in 3:
+		for k in 60 * 6:
+			if m.phase == Match.Phase.FACEOFF and m.draw_land_t >= 0.05:
+				break
+			_tut_step(m, tut, Intent.new())
+		var it := Intent.new()
+		it.check = rep > 0
+		it.move = -up if rep == 2 else Vector3.ZERO
+		_tut_step(m, tut, it)
+		for k in 60:
+			_tut_step(m, tut, Intent.new())
+		wins.append(int(m.stats["draws"][0]))
+	ok(tut.done and wins == [0, 1, 2] and tut.says >= 1 and m.practice, "#398 faceoffs: no tap loses it (a hint), a tap wins, "
+			+ "stick back sends it back: done (wins %s, %s)" % [str(wins), str(tut.have)])
+
+
+func _tut_match(tut: Tutorial) -> Match:
+	var m := Match.new()
+	m.practice = true
+	tut.begin(m)
+	return m
+
+
+## A tick of a lesson as Game runs it: the skaters it doesn't use on the bench, its dummies, the step, its count.
+func _tut_step(m: Match, tut: Tutorial, pit: Intent) -> void:
+	var its := _intents(m)
+	its[tut.who] = pit
+	for s in m.skaters:
+		if not s.is_goalie() and s.id != tut.who and not tut.uses(s.id):
+			m.benched[s.id] = true
+			s.pos = Match.bench_spot(s.id, 1.0)
+			s.vel = Vector3.ZERO
+			s.no_pick = 1.0
+		elif m.benched.has(s.id):
+			m.benched.erase(s.id)
+	tut.before_step(m, its)
+	m.step(its)
+	tut.after_step(m, Match.DT, its)

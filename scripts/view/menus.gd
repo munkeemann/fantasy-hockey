@@ -26,7 +26,8 @@ extends CanvasLayer
 ##
 ## For tools: show_screen(name), press(id), state().
 
-const SCREENS := ["front", "practice", "compendium", "lobby", "settings", "developer", "pause", "over", "join", "notice",
+const SCREENS := ["front", "practice", "tutorial", "compendium", "lobby", "settings", "developer", "pause", "over", "join",
+		"notice",
 		"tour_home", "tour_start", "tour_bracket", "tour_end",   # (#306: TournamentView)
 		"tour_camp",   # (#312: CampView)
 		"share"]   # (#399: the ask about sending match logs, LogShare)
@@ -73,6 +74,7 @@ var over_board: ScoreBoard         # #295: the box score
 var _over_sub: Label
 var _over_note: Label
 var _pause_note: Label
+var _tut_text: Label           # #398: the tutorial screen's line about the lesson in focus
 var _pause_spot: UiOption      # dev note 12-18: the Shooting drill's Spot row on the pause menu too
 var _footers := {}             # screen name -> its prompts along the bottom
 var _online := {"role": ""}    # update_online's last
@@ -104,6 +106,7 @@ func _ready() -> void:
 	add_child(_root)
 	_build_front()
 	_build_practice()
+	_build_tutorial()
 	_build_compendium()
 	_build_lobby()
 	_build_settings()
@@ -173,6 +176,10 @@ func back() -> bool:
 		"practice":
 			show_screen("front")
 			return true
+		"tutorial":
+			show_screen("front")
+			focus_on("tutorial")
+			return true
 		"compendium":
 			show_screen("front")
 			(_buttons["compendium"] as Button).grab_focus()
@@ -224,6 +231,12 @@ func press(id: String) -> void:
 			game.tour_open()
 		"practice":
 			show_screen("practice")
+		"tutorial":
+			show_screen("tutorial")   # #398
+		"tut_all":
+			game.start_tutorial(last_dev, 0, true)
+		"skip_lesson":
+			game.tut_next()
 		"watch":
 			game.start_watch()
 		"compendium":
@@ -271,6 +284,8 @@ func press(id: String) -> void:
 				tour_view.press(id)
 			elif id.begins_with("practice_"):
 				game.start_practice(last_dev, id.substr(9))
+			elif id.begins_with("tut_"):
+				game.start_tutorial(last_dev, int(id.substr(4)))   # #398: one lesson
 			elif id.begins_with("key_"):
 				_keypad(id.substr(4))
 			elif id.begins_with("recent_"):
@@ -486,14 +501,16 @@ func _build_front() -> void:
 	gap.custom_minimum_size.y = 4
 	v.add_child(gap)
 	var col := UiTheme.vbox(5)
-	for it in [["play", "PLAY"], ["tournament", "TOURNAMENT"], ["practice", "PRACTICE"], ["online", ""], ["watch", "WATCH A MATCH"],
+	for it in [["play", "PLAY"], ["tournament", "TOURNAMENT"], ["learn", ""], ["online", ""], ["watch", "WATCH A MATCH"],
 			["compendium", "COMPENDIUM"], ["settings", ""]]:
 		if it[1] == "":
 			# Online play: Host and Join side by side, together as wide as a button. Settings and Quit too, so Watch a match
 			# (#349) has a row and the column is no longer than it was.
 			var row := UiTheme.hbox(10)
 			row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			var pair: Array = [["host", "HOST"], ["join", "JOIN"]] if it[0] == "online" else [["settings", "SETTINGS"], ["quit", "QUIT"]]
+			# #398: Practice and the Tutorial side by side too (the column stays as long).
+			var pair: Array = {"online": [["host", "HOST"], ["join", "JOIN"]], "learn": [["practice", "PRACTICE"],
+					["tutorial", "TUTORIAL"]]}.get(it[0], [["settings", "SETTINGS"], ["quit", "QUIT"]])
 			for o in pair:
 				var ob := _button(o[0], o[1], 185)
 				ob.custom_minimum_size.y = FRONT_H
@@ -551,6 +568,8 @@ func _link_update() -> void:
 
 func _front_focus(id: String) -> void:
 	_front_text.text = UiText.MENU_TEXT.get(id, "")
+	if id == "play" and bool(Settings.val("tut_hint")):
+		_front_text.text = UiText.TUT_HINT   # #398: till the tutorial has been opened once
 
 
 # --- the compendium ---
@@ -649,6 +668,45 @@ func _build_practice() -> void:
 		(r as UiOption).custom_minimum_size.y = 46   # (54 elsewhere; #378: room for the Spot row)
 	_footer("practice", [["Move", "A D", "D-pad"], ["Skate out", "Enter", "A"], ["Left / right hand", "H", "X"],
 			["Look", "L", "Y"], ["Back", "Esc", "B"]])
+
+
+# --- the tutorial (#398) ---
+
+func _build_tutorial() -> void:
+	var v := _screen("tutorial")
+	var inner := UiTheme.vbox(12)
+	inner.add_child(_title("TUTORIAL"))
+	inner.add_child(_title("Six short lessons, about a minute each. Do them all, or pick one.", "Dim"))
+	var all := _button("tut_all", "ALL IN ORDER", 460)
+	all.focus_entered.connect(func() -> void: _tut_text.text = "Skating, shooting, passing, checking, defense, faceoffs.")
+	inner.add_child(_centered(all))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 10)
+	for i in Tutorial.NAMES.size():
+		var b := _button("tut_%d" % i, "%d   %s" % [i + 1, String(Tutorial.NAMES[i]).to_upper()], 300)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.focus_entered.connect(func() -> void: _tut_text.text = String(Tutorial.ABOUT[i]))
+		grid.add_child(b)
+	inner.add_child(_centered(grid))
+	_tut_text = _title("", "Dim")
+	_tut_text.custom_minimum_size = Vector2(700, 30)
+	inner.add_child(_tut_text)
+	inner.add_child(_centered(_button("tut_back", "BACK", 260, true, "back")))
+	v.add_child(_panel(inner))
+	# Up and down: ALL IN ORDER, the two columns of lessons, BACK; left and right across the columns.
+	var cards := grid.get_children()
+	for i in cards.size():
+		var b: Control = cards[i]
+		b.focus_neighbor_top = b.get_path_to(all if i < 2 else cards[i - 2])
+		if i + 2 < cards.size():
+			b.focus_neighbor_bottom = b.get_path_to(cards[i + 2])
+		b.focus_neighbor_left = b.get_path_to(cards[i - 1] if i % 2 == 1 else b)
+		b.focus_neighbor_right = b.get_path_to(cards[i + 1] if i % 2 == 0 and i + 1 < cards.size() else b)
+	all.focus_neighbor_bottom = all.get_path_to(cards[0])
+	_first["tutorial"] = all
+	_footer("tutorial", [["Move", "W S", "D-pad"], ["Start", "Enter", "A"], ["Back", "Esc", "B"]])
 
 
 func _drill_line() -> String:
@@ -1458,8 +1516,9 @@ func _build_pause() -> void:
 	var inner := UiTheme.vbox(12)
 	inner.add_child(_title("PAUSED"))
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 300))
-	for it in [["resume", "RESUME"], ["settings_p", "SETTINGS"], ["leave", "QUIT TO MENU"]]:
+	for it in [["resume", "RESUME"], ["skip_lesson", "SKIP LESSON"], ["settings_p", "SETTINGS"], ["leave", "QUIT TO MENU"]]:
 		inner.add_child(_button(it[0], it[1], 340))
+	(_buttons["skip_lesson"] as Control).visible = false   # (#398: in a tutorial lesson only)
 	# Dev note 2026-12-18 (the owner: "can't ... switch to different shooting spot"): in the Shooting drill the spot can be
 	# picked here too, under RESUME; the shooter goes there on resuming (Game.resume, ShotDrill.repick).
 	_pause_spot = UiOption.new("Spot", "spot", 440)
@@ -1478,6 +1537,11 @@ func _build_pause() -> void:
 	v.add_child(_panel(cols))
 	_first["pause"] = _buttons["resume"]
 	_footer("pause", [["Resume", "Esc", "Start"], ["Select", "Enter", "A"]])
+
+
+## The pause menu's SKIP LESSON (#398): in a tutorial lesson only (Game.pause).
+func pause_tutorial(on: bool) -> void:
+	(_buttons["skip_lesson"] as Control).visible = on
 
 
 ## The pause menu's Spot row (dev note 12-18): shown in the Shooting drill only (Game.pause).

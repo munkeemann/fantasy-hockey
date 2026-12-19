@@ -89,6 +89,7 @@ const SPEC := {
 	"net_port": {"section": "online", "def": 7777, "lo": 1024, "hi": 65535},   # online play: the port to host on and join
 	"shot_mode": {"section": "developer", "def": 1, "lo": 1, "hi": 2},   # SHOT_MODE_NAMES
 	"drill": {"section": "practice", "def": 1, "lo": 1, "hi": 7},   # DRILL_NAMES (the practice screen)
+	"tut_hint": {"section": "practice", "def": true},   # #398: the front menu points a new player at the tutorial till it's opened
 	"precise_aim": {"section": "developer", "def": 0.4, "lo": 0.1, "hi": 0.9, "step": 0.05},   # Precision: RS speed, LT held
 	# #107, the owner: "add icing and offsides as toggles in developer settings". Both off by default: the arcade game.
 	"icing": {"section": "developer", "def": false},

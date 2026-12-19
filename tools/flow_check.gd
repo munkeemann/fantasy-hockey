@@ -1846,6 +1846,207 @@ func _faceoff_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## The tutorial (#398, the owner: "can you set up a quick tutorial then? Just the basics for now. Skating, shooting,
+## passing, checking, defense, faceoffs. should only be like 1 minute tops for each of them."). The front menu points a
+## new player at it; TUTORIAL beside PRACTICE opens the lessons. Skating alone on the keyboard (the card shows the keys:
+## Shift, Ctrl, Z), played with real keys to the end, back on the lessons with the next one in focus; SKIP LESSON on the
+## pause menu. Then All in order on the first gamepad (the card shows its buttons): skating skipped from the pause menu,
+## every other lesson played to the end with the real stick, triggers and buttons, one after another, under a minute of
+## play each, and back on the lessons at the end.
+func _tutorial_checks(menus: Menus, hud: Hud) -> void:
+	game.enter_menu()
+	Settings.put("tut_hint", true)
+	menus.focus_on("play")
+	var hint := String(menus._front_text.text)
+	var tb := menus._buttons.get("tutorial") as Button
+	_ok("tutorial: on the front menu beside PRACTICE, and PLAY's line points a new player at it", tb != null
+			and tb.get_parent() == (menus._buttons["practice"] as Control).get_parent() and hint == UiText.TUT_HINT, hint)
+	menus.press("tutorial")
+	_ok("tutorial: its screen, ALL IN ORDER in focus, a button a lesson", menus.screen == "tutorial"
+			and menus.state().focus == "tut_all" and range(6).all(func(i: int) -> bool: return menus._buttons.has("tut_%d" % i)),
+			str(menus.state().focus))
+	# Skating on the keyboard.
+	menus.last_dev = "kb1"
+	menus.press("tut_0")
+	var tut: Tutorial = game.tut
+	var lines: Array[String] = hud.tutorial_lines()
+	_ok("tutorial: Skating on the keyboard, its card with the keys (Shift, Ctrl, Z), no practice columns, the hint gone",
+			tut != null and tut.lesson == Tutorial.Lesson.SKATING and lines.size() >= 6 and String(lines[3]).begins_with("Shift")
+			and String(lines[4]).contains("Ctrl") and String(lines[5]).begins_with("Z") and not hud.match_state().strip
+			and Settings.val("tut_hint") == false, str(lines))
+	# (the mouse keeps the camera looking up the ice: W is up it, S down it)
+	var kpc: PlayerCam = game.split.cams[tut.who]
+	var plan := [[KEY_W, "sprint", 3.0], [KEY_CTRL, "", 1.6], [KEY_S, "sprint", 2.6], [KEY_CTRL, "", 1.6], [KEY_S, "back", 3.0]]
+	var shown := []
+	for leg in plan:
+		_key(leg[0], true)
+		_key(KEY_SHIFT, leg[1] == "sprint")
+		_key(KEY_Z, leg[1] == "back")
+		for i in int(float(leg[2]) * 60.0):
+			kpc.set_look(PlayerCam.yaw_for_team(game.m.skaters[tut.who].team), kpc.pitch)
+			for x: String in _run_toasts(DT * 1.1, hud):
+				if shown.is_empty() or shown[-1] != x:
+					shown.append(x)
+		_key(leg[0], false)
+		_key(KEY_SHIFT, false)
+		_key(KEY_Z, false)
+	_ok("tutorial: W + Shift sprints, Ctrl stops (twice), Z + S skates backwards: each ticked on the card and in a toast, done",
+			tut.done and String(hud.tutorial_lines()[3]).ends_with("DONE") and "SPRINT: DONE" in shown
+			and shown.any(func(x: String) -> bool: return x.begins_with("HOCKEY STOP FROM FULL SPEED  2 / 2"))
+			and hud.match_state().banner == "SKATING DONE", "%s; toasts %s" % [str(tut.have), str(shown)])
+	_run(Tutorial.DONE_WAIT + 0.2)
+	_ok("tutorial: a lesson on its own ends back on the lessons, the next one in focus", game.mode == game.Mode.MENU
+			and menus.screen == "tutorial" and menus.state().focus == "tut_1" and game.tut == null, menus.state().focus)
+	menus.press("tut_3")
+	game.pause()
+	var skip := menus._buttons["skip_lesson"] as Button
+	var shown_skip := skip.is_visible_in_tree()
+	menus.press("skip_lesson")
+	_ok("tutorial: the pause menu has SKIP LESSON; it ends the lesson, back on the lessons", shown_skip
+			and menus.screen == "tutorial" and menus.state().focus == "tut_4" and game.tut == null, menus.state().focus)
+	# All in order on the first gamepad.
+	menus.last_dev = "pad0"
+	menus.press("tut_all")
+	tut = game.tut
+	var pad_card: Array[String] = hud.tutorial_lines()
+	_ok("tutorial: All in order on a gamepad: Skating first, its card with the pad's buttons (RT, B, RB)",
+			tut != null and tut.lesson == 0 and game.tut_all and String(pad_card[3]).begins_with("RT")
+			and String(pad_card[4]).begins_with("B ") and String(pad_card[5]).begins_with("RB"), str(pad_card))
+	game.pause()
+	menus.press("skip_lesson")
+	_ok("tutorial: SKIP LESSON in All in order goes on to Shooting", game.tut != null and game.tut.lesson == 1
+			and game.mode == game.Mode.MATCH, str(game.tut.lesson if game.tut != null else -1))
+	var took := {}
+	var lesson := -1
+	var t0 := 0.0
+	var held := {}
+	var k := 0
+	var shots := 0
+	var lt_t := -1.0
+	var tapped := -1
+	while k < 60 * 400 and not (game.mode == game.Mode.MENU and menus.screen == "tutorial"):
+		k += 1
+		tut = game.tut
+		if tut == null:
+			_run(DT)
+			continue
+		if tut.lesson != lesson:
+			lesson = tut.lesson
+			t0 = float(k) / 60.0
+			shots = 0
+			lt_t = -1.0
+			for b in held:
+				if held[b]:
+					_pad_btn(b, false)
+			held.clear()
+			_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+		if tut.done:
+			if not took.has(lesson):
+				took[lesson] = float(k) / 60.0 - t0
+			_pad_axis(JOY_AXIS_LEFT_X, 0.0)
+			_pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+			_run(DT)
+			continue
+		var m: Match = game.m
+		var me: Skater = m.skaters[tut.who]
+		var pc: PlayerCam = game.split.cams[tut.who]
+		var up := Vector3(0.0, 0.0, Rink.attack_sign(me.team))
+		var want := Vector3.ZERO
+		var press := {}   # buttons held this tick
+		var tap := -1      # a button tapped this tick
+		match tut.lesson:
+			Tutorial.Lesson.SHOOTING:
+				# A wrist shot and a slap from the spot, then skate in close and shoot again (the crosshair on the net).
+				if lt_t >= 0.0:
+					lt_t += DT
+					if lt_t >= [0.45, 0.85, 0.45][mini(shots, 2)]:
+						_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+						lt_t = -1.0
+						shots += 1
+				elif me.has_puck and tut._state == "":
+					var net := Rink.target_goal(me.team)
+					if shots >= 2 and net.distance_to(me.pos) > 6.5:
+						want = (net - me.pos).normalized()
+					elif _aim_at_net(m, me, pc, [1.0, -1.0, 0.9][mini(shots, 2)]):
+						_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+						lt_t = 0.0
+			Tutorial.Lesson.PASSING:
+				# The left stick at a teammate, A held a moment and let go (the next time at the other one).
+				if lt_t < 0.0 and me.has_puck and tut._state == "":
+					lt_t = 0.0
+				if lt_t >= 0.0:
+					var mate: Skater = m.skaters[int(tut.on_ice[shots % 2])]
+					want = (mate.blade() - me.pos).normalized()
+					lt_t += DT
+					if lt_t < 0.1:
+						press[JOY_BUTTON_A] = true
+					elif lt_t > 0.15:
+						lt_t = -1.0
+						shots += 1
+			Tutorial.Lesson.CHECKING:
+				var d: Skater = m.skaters[tut._dummy]
+				var to := d.pos - me.pos
+				to.y = 0.0
+				if tut.stage == 2:
+					want = up
+					if to.length() < 2.6 and me.has_puck and k % 20 == 0:
+						tap = JOY_BUTTON_X
+				else:
+					want = to.normalized()
+					if tut.stage == 0 and to.length() < 2.2 and k % 30 == 0:
+						tap = JOY_BUTTON_LEFT_SHOULDER
+					elif tut.stage == 1 and to.length() < 1.9 and k % 30 == 0:
+						tap = JOY_BUTTON_X
+			Tutorial.Lesson.DEFENSE:
+				var d: Skater = m.skaters[tut._dummy]
+				match tut.stage:
+					0:
+						press[JOY_BUTTON_RIGHT_SHOULDER] = true
+						want = -up * 0.35
+					1:
+						press[JOY_BUTTON_A] = true
+					_:
+						var to := m.puck.pos - me.pos   # (at the puck on his blade)
+						to.y = 0.0
+						want = to.normalized()
+						if d.has_puck and to.length() < 1.9 and k % 30 == 0:
+							tap = JOY_BUTTON_X
+			Tutorial.Lesson.FACEOFFS:
+				if m.phase == Match.Phase.FACEOFF:
+					if int(tut.have[0]) >= 1:
+						want = -up   # (the second one back to the defender)
+					if m.draw_land_t >= 0.05 and tapped != tut.moved:
+						tap = JOY_BUTTON_X
+						tapped = tut.moved   # (once a line-up)
+		# The left stick as the person's camera sees the way they want to go.
+		var axes := pc.ground_axes()
+		_pad_axis(JOY_AXIS_LEFT_X, clampf(want.dot(axes[0]), -1.0, 1.0))
+		_pad_axis(JOY_AXIS_LEFT_Y, clampf(-want.dot(axes[1]), -1.0, 1.0))
+		for b in [JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER]:
+			var on := bool(press.get(b, false))
+			if on != bool(held.get(b, false)):
+				_pad_btn(b, on)
+				held[b] = on
+		if tap >= 0:
+			_pad_btn(tap, true)
+			_run(DT)
+			_pad_btn(tap, false)
+		_run(DT)
+	_pad_axis(JOY_AXIS_LEFT_X, 0.0)
+	_pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	for b in [JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER]:
+		_pad_btn(b, false)
+	var all_done := range(1, 6).all(func(i: int) -> bool: return took.has(i))
+	var slowest := 0.0
+	for i in took:
+		slowest = maxf(slowest, float(took[i]))
+	_ok("tutorial: on the gamepad every lesson from Shooting to Faceoffs played to the end, one after another, each under a "
+			+ "minute, then back on the lessons", all_done and slowest < 60.0 and game.mode == game.Mode.MENU
+			and menus.screen == "tutorial", "seconds %s" % str(took))
+	game.enter_menu()
+
+
 ## A Y press and release on the first gamepad, one shell tick each.
 func _tap_y() -> void:
 	_pad_y(true)
@@ -3873,6 +4074,7 @@ func _main() -> void:
 	await _goalie_checks(menus, hud)
 	await _skill_checks(menus, hud)
 	_faceoff_checks(menus, hud)
+	_tutorial_checks(menus, hud)
 	_pass_checks(menus)
 	_ability_checks(menus, hud)
 	_replay_checks()
