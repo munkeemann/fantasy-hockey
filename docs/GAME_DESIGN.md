@@ -869,6 +869,12 @@ Barbarian is a booming Norseman, the Greenskins' Sorcerer a goblin who could not
 shout from the scorer; hits, falls, abilities, steals and saves only now and then, one voice at a time, none in a
 replay. Settings has a Voices volume (0 turns them off).
 
+**The announcer.** The owner (ticket 428): "let's add a few announcers ... One will sound like medieval english, one will
+sound like Elvish and be unintelligible." A herald calls the match in short pieces: "The Ranger shoots... scores!",
+"Passes to the Orc", "Off the post!", "The match is ended! The Greenskins win the day!". Two packs, Medieval English and
+an Elvish nobody understands; Settings picks one, a random one each match, or Off, and a match keeps its pack (online,
+the host's). It never talks over itself or the skaters.
+
 ## 10. Releases and the updater
 
 **In the game.** The first release, build 380, came out on 14 Dec 2026 for Windows and the Steam Deck. The owner (ticket

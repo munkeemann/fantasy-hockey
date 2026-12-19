@@ -10,6 +10,8 @@ down, steals the puck and so on. Who speaks and every word they say is tools/voi
     python tools/make_voices.py --prep                    re-trim and re-level every take, rewrite voices.json (free)
     python tools/make_voices.py --stt [--only=...]        hear them back with speech-to-text and list the odd ones (paid, small)
     python tools/make_voices.py --list | --credits
+    python tools/make_voices.py --lines=announcer ...     any of the above for the announcer packs (#428):
+                                                          tools/announcer_lines.json into assets/audio/announcer/
 
 A line is <skater>_<event>_<n>, n its place in the skater's list for that event. After changing a line's words, --only
 its skater makes it again by itself: a take made from other words doesn't count. --cap=N stops a run that could cost
@@ -45,6 +47,25 @@ LINES = os.path.join(ROOT, "tools", "voice_lines.json")
 TAKES = os.path.join(SRC, "takes.json")
 SCORES = os.path.join(SRC, "scores.json")
 MANIFEST = os.path.join(DIR, "voices.json")
+## --lines=<set>: another list of lines with its own folder and manifest (the skaters' voices are the default).
+LINE_SETS = {
+    "voices": ("voice_lines.json", "voices", "voices.json"),
+    "announcer": ("announcer_lines.json", "announcer", "announcer.json"),   # #428: the announcer packs
+}
+
+
+def use_lines(name: str) -> None:
+    """Points the files at line set `name` (LINE_SETS)."""
+    global DIR, SRC, LINES, TAKES, SCORES, MANIFEST
+    if name not in LINE_SETS:
+        sys.exit("no such line set %r (%s)" % (name, ", ".join(LINE_SETS)))
+    lines, folder, manifest_name = LINE_SETS[name]
+    DIR = os.path.join(ROOT, "assets", "audio", folder)
+    SRC = os.path.join(DIR, "src")
+    LINES = os.path.join(ROOT, "tools", lines)
+    TAKES = os.path.join(SRC, "takes.json")
+    SCORES = os.path.join(SRC, "scores.json")
+    MANIFEST = os.path.join(DIR, manifest_name)
 API = "https://api.elevenlabs.io/v1"
 FORMAT = "mp3_44100_96"
 RATE_PER_CHAR = {"eleven_v4": 0.23, "eleven_v4_turbo": 0.12}   # measured, 411 lines (pay as you go); others: 1
@@ -347,6 +368,8 @@ def manifest(all_lines: dict, takes: dict) -> None:
                 if takes.get(l, {}).get("drop") or not current(l, all_lines, takes) or not os.path.exists(os.path.join(DIR, l + ".ogg")):
                     continue
                 got.append({"file": l + ".ogg", "text": spoken(d["text"])})
+                if d["event"] in c.get("means", {}):
+                    got[-1]["means"] = c["means"][d["event"]]   # (a made-up language's words: what they mean)
                 files.add(l + ".ogg")
             if got:
                 rows.append({"event": ev, "label": src["events"][ev], "takes": got})
@@ -405,13 +428,19 @@ def stt(lines: list, all_lines: dict, takes: dict) -> None:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    os.makedirs(SRC, exist_ok=True)
-    open(os.path.join(SRC, ".gdignore"), "a").close()
+    for a in sys.argv[1:]:
+        if a.startswith("--lines="):
+            use_lines(a.split("=", 1)[1])
+    if not os.path.exists(LINES):
+        sys.exit("no lines file " + LINES)
+    if not {"--dry", "--list", "--credits"} & {x.partition("=")[0] for x in sys.argv[1:]}:
+        os.makedirs(SRC, exist_ok=True)   # (nothing is written for those three: no folders made)
+        open(os.path.join(SRC, ".gdignore"), "a").close()
     all_lines, takes = script(), load(TAKES, {})
     opt = {}
     for a in sys.argv[1:]:
         k, _, v = a.partition("=")
-        if k not in ("--dry", "--all", "--only", "--retake", "--swap", "--drop", "--keep", "--prep", "--stt", "--list", "--credits", "--cap"):
+        if k not in ("--dry", "--all", "--only", "--retake", "--swap", "--drop", "--keep", "--prep", "--stt", "--list", "--credits", "--cap", "--lines"):
             sys.exit("unknown argument %r (see the top of tools/make_voices.py)" % a)
         opt[k] = v
     if "--credits" in opt:

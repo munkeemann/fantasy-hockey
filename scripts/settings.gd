@@ -53,6 +53,11 @@ const ICE_KEYS := ["classic", "polished", "worn", "lake"]
 ## until then; a saved choice is kept). The join screen's BOTS plank and this row cycle it; online the host's; practice ignores it;
 ## --difficulty=expert|hard|normal|easy picks one for a run.
 const DIFFICULTY_KEYS := ["expert", "hard", "normal", "easy"]
+## The announcer, "announcer" 1-4 (#428, the owner: "let's add a few announcers. make sure each game has the same
+## "announcer pack" with the same voices"): 1 the medieval English herald (the default: Claude's pick), 2 the Elvish one
+## (made up, nobody understands it), 3 a random pack each match, 4 Off. A match keeps its pack to the end; online the
+## host's pick (scripts/announcer.gd). Its volume is the Voices volume.
+const ANNOUNCER_NAMES := ["Medieval English", "Elvish", "Random each match", "Off"]
 const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not.",
 		"Hold LT and the right stick aims slower, for small adjustments before you let go."]
 ## (Directional passing, "dir_pass", #52, went with #86: passing is A's now, always by the left stick, and LT only
@@ -80,6 +85,7 @@ const SPEC := {
 	"sound_set": {"section": "audio", "def": 1, "lo": 1, "hi": 4},   # which take of every sound effect plays
 	"sfx_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"voices_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},   # #246: what the skaters say (0 off)
+	"announcer": {"section": "audio", "def": 1, "lo": 1, "hi": 4},   # #428: ANNOUNCER_NAMES
 	"net_port": {"section": "online", "def": 7777, "lo": 1024, "hi": 65535},   # online play: the port to host on and join
 	"shot_mode": {"section": "developer", "def": 1, "lo": 1, "hi": 2},   # SHOT_MODE_NAMES
 	"drill": {"section": "practice", "def": 1, "lo": 1, "hi": 7},   # DRILL_NAMES (the practice screen)
@@ -106,7 +112,7 @@ const KEEP := ["share_logs", "share_asked"]
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["l3_puck_cam", "Puck cam on L3"], ["rumble", "Rumble"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
-		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["net_port", "Online port (host and join)"],
+		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["announcer", "Announcer"], ["net_port", "Online port (host and join)"],
 		["share_logs", "Share match logs"]]   # #399
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
 const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"], ["icing", "Icing"],
@@ -351,6 +357,8 @@ static func text_of(key: String) -> String:
 			return "%d  %s" % [v, MUSIC_NAMES[clampi(int(v) - 1, 0, MUSIC_NAMES.size() - 1)]]
 		"sound_set":
 			return "Set %d" % v
+		"announcer":
+			return ANNOUNCER_NAMES[clampi(int(v) - 1, 0, ANNOUNCER_NAMES.size() - 1)]
 		"rumble":
 			return String(Rumble.RUMBLE_NAMES[clampi(int(v) - 1, 0, Rumble.RUMBLE_NAMES.size() - 1)])
 		"arena":
