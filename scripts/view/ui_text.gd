@@ -70,6 +70,7 @@ const MENU_TEXT := {
 	"play": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
 	"tournament": "32 lords, five rounds, one crown. Pick your three and a lord; lose once and you are out.",
 	"practice": "Alone on the ice with the goalies, no clock: skate free, or pick a drill.",
+	"tutorial": "Six short lessons, a minute each: skating, shooting, passing, checking, defense, faceoffs.",
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
 	"compendium": "Every class up close, what it does and what beats it, and how the game is played.",
@@ -77,6 +78,9 @@ const MENU_TEXT := {
 	"settings": "Display, camera sensitivity, invert Y, puck cam on L3, volume, the online port. Developer: the shooting mode.",
 	"quit": "Close the game.",
 }
+
+## #398: PLAY's line on the front menu till the tutorial has been opened once (Settings "tut_hint").
+const TUT_HINT := "New here? Try the TUTORIAL first: six lessons, a minute each."
 
 ## A recorded match's buttons (#349, WatchBar): what Game does, the words, the keys, the pad. (Left / right, A / D and the d-pad jump too;
 ## up / down change the speed.)

@@ -47,6 +47,11 @@ var _replay_hint: Label        # ... and what skips it
 var _replay_t := 0.0           # (the mark's red dot blinks)
 var _draws: Array[HBoxContainer] = []   # #299: the faceoff's prompt, one over each person taking the draw
 var _draws_for: Array = []     # ... who they're for now, [[their picture (a Rect2), a gamepad], ...] (draw_prompts)
+var _tut: PanelContainer       # #398: the tutorial lesson's card, top left (tutorial_card)
+var _tut_key := ""             # (what it shows now: rebuilt only when that changes)
+var _tut_lines: Array[String] = []   # what it says (tools)
+const TUT_W := 470.0           # the card's width
+const TUT_TOP := 96.0          # its top: under the score panel's row (a 1280 px window's score panel reaches x 315)
 
 
 func _ready() -> void:
@@ -291,6 +296,7 @@ func _fill_strip(pad: bool, ability: String, goalie: bool = false, extra: Array 
 
 
 func _show_sides(on: bool) -> void:
+	on = on and (_tut == null or not _tut.visible)   # (#398: a lesson's card instead)
 	for p in _sides:
 		p.visible = on
 
@@ -415,6 +421,87 @@ func match_state() -> Dictionary:
 			"toast": _toast.text if _toast.visible else "", "strip": _sides[0].visible and _sides[1].visible,
 			"strip_words": _strip_words.duplicate(), "sides": side_rects(), "side_lines": side_lines(), "pad": _strip_pad,
 			"draws": draw_lines(), "replay": _replay.visible, "replay_hint": _replay_hint.text if _replay_hint.visible else ""}
+
+
+## The tutorial's card (#398), top left: the lesson's name, its two lines, and its goals, each with its buttons (this
+## person's device: `pad`), how far along and DONE in gold; goals of a later stage dim; how to skip at the bottom. {}
+## takes it away (practice's control columns come back).
+func tutorial_card(card: Dictionary, pad: bool) -> void:
+	var key := "" if card.is_empty() else "%s|%s" % [str(card), pad]
+	if key == _tut_key:
+		return
+	_tut_key = key
+	if _tut != null:
+		_tut.queue_free()
+		_tut = null
+	_tut_lines.clear()
+	if card.is_empty():
+		_show_sides(practice and _match_ui.visible)
+		return
+	_tut = PanelContainer.new()
+	_tut.theme_type_variation = "HudPanel"
+	_tut.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tut.position = Vector2(SIDE_MARGIN, TUT_TOP)
+	var col := UiTheme.vbox(6)
+	col.custom_minimum_size.x = TUT_W
+	_tut.add_child(col)
+	var title := UiTheme.label(String(card.title), "H2", UiTheme.GOLD)
+	col.add_child(title)
+	_tut_lines.append(String(card.title))
+	for line in card.lines:
+		var l := UiTheme.label(String(line), "", UiTheme.TEXT)
+		l.add_theme_font_size_override("font_size", UiTheme.F_SMALL)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = TUT_W
+		col.add_child(l)
+		_tut_lines.append(String(line))
+	col.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), int(TUT_W)))
+	var g := GridContainer.new()
+	g.columns = 3
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 6)
+	col.add_child(g)
+	for goal in card.goals:
+		var ink: Color = UiTheme.GOLD if goal.done else (UiTheme.TEXT if goal.now else UiTheme.DIM)
+		var keys := []
+		for what in goal.keys:
+			var row := UiText.control(UiText.SHOOT_ROW if what == "Shoot" else String(what))
+			if not row.is_empty():
+				keys.append(UiText.pad_keys(row) if pad else String(row[1]))
+		var caps := UiTheme.keycaps("|".join(keys), pad)
+		caps.custom_minimum_size.x = 96
+		caps.alignment = BoxContainer.ALIGNMENT_END
+		g.add_child(caps)
+		var words := UiTheme.label(String(goal.text), "", ink)
+		words.add_theme_font_size_override("font_size", UiTheme.F_SMALL + 1)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		g.add_child(words)
+		var n := "DONE" if goal.done else ("%.1f / %d s" % [float(goal.have), int(goal.need)] if goal.unit == "s"
+				else "%d / %d" % [int(goal.have), int(goal.need)])
+		var count := UiTheme.label(n, "", ink)
+		count.add_theme_font_size_override("font_size", UiTheme.F_SMALL + 1)
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count.custom_minimum_size.x = 76
+		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		g.add_child(count)
+		_tut_lines.append("%s %s: %s" % ["|".join(keys), goal.text, n])
+	var skip := UiTheme.label("Pause (%s) to skip the lesson" % ("Start" if pad else "Esc"), "", UiTheme.DIM)
+	skip.add_theme_font_size_override("font_size", UiTheme.F_SMALL - 2)
+	col.add_child(skip)
+	_tut_lines.append(skip.text)
+	_match_ui.add_child(_tut)
+	_show_sides(false)
+
+
+## For tools: the tutorial card's lines ([] none) and its rectangle.
+func tutorial_lines() -> Array[String]:
+	return _tut_lines.duplicate()
+
+
+func tutorial_rect() -> Rect2:
+	return _tut.get_global_rect() if _tut != null else Rect2()
 
 
 ## For tools: the faceoff prompts up now (#299), each as [its words, its rectangle].
