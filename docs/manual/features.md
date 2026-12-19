@@ -519,7 +519,8 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   `user://log_outbox/` off the main thread, sent in the background, failures retried next launch, 50 MB at most, a file
   under 8 MB. Never in runs with user args, never bot-only matches. The webhook's URL is the GitHub Actions secret
   `FROSTBREAK_LOG_WEBHOOK`, written by the release workflow into the git-ignored `log_hook.txt` that the export packs:
-  never commit, print or log it. The owner downloads the channel's attachments by hand into a folder outside the repo;
+  never commit, print or log it. `python tools/fetch_logs.py` downloads the channel's attachments with a read-only bot (#425, setup in
+  `docs/manual/pipelines.md`) into a folder outside the repo;
   `python tools/session_report.py <folder or files>` reads `.jsonl.gz` files. `docs/DESIGN.md`, "Match logs from
   friends (#399)".
   The loss-of-control budget (#393, `Match.control`): seconds each skater spends headless, exploded, down, getting up,

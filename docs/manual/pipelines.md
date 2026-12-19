@@ -391,3 +391,17 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   match-ups in the default set (RRR v HHH, MMM, LLL, and HRL v HML: the Ranger in the Sniper's place), alone with
   `--set=ranger`; the style table has Ranger and Rogue columns (G in a line-up: today's usual one is HRG).
   Its 13 Dec `--quick` baseline (seed 1) is in `docs/history.md`, "Class balance".
+- **Friends' logs from Discord** (#425, the owner: "yeah do step 3"): the game posts friends' match logs into the
+  #logs channel by webhook (#399), which can only write. A read-only bot the owner made reads them back:
+  `python tools/fetch_logs.py` downloads new `.jsonl.gz` attachments into `frostbreak-logs` in the home folder
+  (`--dir=` for another), skipping ones already there; `--report` runs `session_report.py` on the new ones,
+  `--all --report` on the whole folder. Setup, once per PC:
+  1. discord.com/developers/applications: New Application, then Bot: Reset Token and copy it. Leave Public Bot off;
+     no privileged intents are needed (attachments come without Message Content).
+  2. OAuth2, URL Generator: scope `bot`, permissions View Channels and Read Message History only. Open the link,
+     add the bot to the server. In #logs' permissions, make sure the bot (or its role) can see the channel; take
+     View Channels away from it on the other channels if wanted.
+  3. Discord, Settings, Advanced: Developer Mode on; right-click #logs, Copy Channel ID.
+  4. In PowerShell, as the owner (the token is a secret: never in the repo, a chat or a log):
+     `setx FROSTBREAK_DISCORD_TOKEN "<token>"` and `setx FROSTBREAK_LOGS_CHANNEL "<channel id>"`, then open a new
+     terminal (and restart Claude Code) so they are seen.
