@@ -7,7 +7,8 @@ extends Node
 ## What there is to say is assets/audio/voices/voices.json (tools/make_voices.py writes it): per look ("realm_paladin")
 ## and per moment ("goal", "oof" ...) a few takes. A look that isn't in it keeps quiet.
 ##
-## Restraint: one voice at a time in the whole rink. Every moment has a priority and a chance (MOMENTS): a goal always
+## Restraint: one voice at a time in the whole rink, the announcer's included (#428: nobody starts while it talks, and
+## it waits for them). Every moment has a priority and a chance (MOMENTS): a goal always
 ## speaks and cuts anybody off; a steal or a bump seldom does, and only when nobody spoke for a while (REST) and that
 ## skater hasn't for longer (OWN_REST). Small moments far from everyone watching are let go. Never the same take twice
 ## running. During a goal's replay nobody starts talking; whoever let the goal in has a word after it.
@@ -144,6 +145,8 @@ func step(dt: float) -> void:
 		for it in _later:
 			it[0] = maxf(float(it[0]), _clock + 0.3)   # (after the replay, after the pause)
 		return
+	if _announcing():
+		return   # (#428: the announcer's call first, then whoever waited)
 	for it in _later:
 		if _clock >= float(it[0]) and (speaking < 0 or int(MOMENTS[it[2]].prio) > _prio):
 			_later.erase(it)
@@ -240,6 +243,11 @@ func _over(m: Match, winner: int) -> void:
 			_later.append([_clock + float(side[2]), who[rng.randi() % who.size()].id, side[1]])
 
 
+## Whether the announcer (#428) is in the middle of a call: nobody starts over it.
+func _announcing() -> bool:
+	return audio.get("announcer") != null and (audio.announcer as Announcer).talking()
+
+
 ## Whether skater s has anything to say at that moment.
 func _can(s: Skater, moment: String) -> bool:
 	return s != null and not s.out_of_play() and not _takes(voice_of(s), moment).is_empty()
@@ -259,7 +267,7 @@ func _takes(look: String, moment: String) -> Array:
 ## A moment in play: speaks if it may (nobody talking, the rests, near enough) and its chance comes up. share: a
 ## smaller chance than the moment's own.
 func _try(s: Skater, moment: String, share: float = 1.0) -> bool:
-	if bool(audio.replay_quiet) or speaking >= 0 or not _can(s, moment):
+	if bool(audio.replay_quiet) or speaking >= 0 or _announcing() or not _can(s, moment):
 		return false
 	var spec: Dictionary = MOMENTS[moment]
 	var p := int(spec.prio)

@@ -182,7 +182,9 @@ extends Node
 ## 58 (#390): the "deke_beat" event (a deke sold to the defenders ahead: Match._deke_beat) and the wider deke.
 ## 59 (#386-#389): the December classes: the Dragon-Knight, the Bulwark, the Riftweaver and the Bard (their skater fields
 ## and Puck.fire / ward ride the snapshots by themselves; an older game knows none of their classes).
-const PROTO := 59
+## 60 (#428): START carries the host's announcer pack ("announcer": "english" or "elvish"), so every PC hears the same
+## one; a host of 59 would send none and its guests would hear their own.
+const PROTO := 60
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
@@ -1000,6 +1002,7 @@ func match_started() -> void:
 			rules_text(game.m), _remote.size(), ", ".join(roster)])
 	_log("match %d hands %s" % [_match_n, hands_text(game.m)])
 	_log("match %d skins %s" % [_match_n, Skins.text(game.m)])   # #361
+	_log("match %d announcer %s" % [_match_n, game.announcer_pack if game.announcer_pack != "" else "none"])   # #428
 
 
 func _start_msg() -> Dictionary:
@@ -1010,6 +1013,7 @@ func _start_msg() -> Dictionary:
 			lines[s.team].append(s.role)
 	return {"n": _match_n, "lines": lines, "factions": (game.m.factions as Array).duplicate(), "arena": int(game.arena),
 			"ice": int(Settings.val("ice")), "difficulty": int(game.m.difficulty),   # #271: the host's bots' level
+			"announcer": String(game.announcer_pack),   # #428: the pack every PC hears this match
 			"rules": {"icing": game.m.icing, "offside": game.m.offside},   # #107: the host's rules rule the match
 			"people": (game.match_people as Dictionary).duplicate(true), "roster": game.joined.duplicate(true),
 			"bots": (game.bot_picks as Array).duplicate(true), "tick": _tick, "key": key,
@@ -1306,6 +1310,7 @@ func _on_start(d: Dictionary) -> void:
 	_log("match %d start at tick %d, my skaters %s, line-ups %s, factions %s, arena %s, ice %s, difficulty %s, clock %.0f, rules %s" % [
 			_match_n, first, str(mine), lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)),
 			arena_text(game.arena), ice_text(), difficulty_text(game.m.difficulty), game.m.clock, rules_text(game.m)])
+	_log("match %d announcer %s" % [_match_n, game.announcer_pack if game.announcer_pack != "" else "none"])   # #428
 	if test and not mine.is_empty():
 		_test_move = {"id": mine[0], "from": -1, "to": -1}
 	if _leave_after > 0.0 and _left_at < 0.0:

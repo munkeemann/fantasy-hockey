@@ -242,6 +242,16 @@ func _arena_settings_checks(menus: Menus) -> void:
 	_ok("settings: a Rumble row, Full by default; it steps Off, Light, Full, a sample on the pad at each strength (#394)",
 			rum_seen == ["Full", "Off", "Light", "Full"] and int(Settings.val("rumble")) == 3 and samples == 2
 			and Settings.saves == 0, "%s, %d samples" % [str(rum_seen), samples])
+	# The Announcer row (#428, the owner: "let's add a few announcers"): Medieval English by default, it steps Elvish,
+	# Random each match, Off and round (sound_check plays the packs).
+	var ann: UiOption = menus._setting_rows["announcer"]
+	var ann_seen := [ann.value_text()]
+	for i in 4:
+		ann.stepped.emit(1)
+		ann_seen.append(ann.value_text())
+	_ok("settings: an Announcer row, Medieval English by default; it steps Elvish, Random each match, Off and round (#428)",
+			ann_seen == ["Medieval English", "Elvish", "Random each match", "Off", "Medieval English"]
+			and int(Settings.val("announcer")) == 1 and Settings.saves == 0, str(ann_seen))
 	menus.back()
 
 

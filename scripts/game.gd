@@ -69,6 +69,8 @@ extends Node3D
 ##                                       goes to its clients)
 ##                           --difficulty=expert|hard|normal|easy  this run's bot level (#271: Settings "difficulty", not
 ##                                       saved; online the host's goes to its clients)
+##                           --announcer=english|elvish|random|off  this run's announcer (#428: Settings "announcer",
+##                                       not saved; online the host's pack goes to its clients)
 ##                           --net-test, --net-build=X, --net-proto=N, --leave-after=S, --net-goal-at=S, --bind=IP
 ##                                       (tools/net_check.py; see scripts/net/net.gd)
 ## F11 / Alt+Enter: full screen, anywhere.
@@ -95,6 +97,9 @@ var arena := 0                 # which one it is (Settings "arena": 1 Castle, 2 
 var host_arena := 1            # a client: the host's arena (its LOBBY and START)
 var host_ice := 1              # a client: the host's ice (#185; Settings "ice", its LOBBY and START)
 var host_difficulty := 1       # a client: the host's bot level (#271; Settings "difficulty", its LOBBY and START)
+var announcer_pack := ""       # #428: the announcer pack this match plays (Announcer.PACKS; "" none, practice); a
+                               # client's is the host's, from START
+var _announcer_rng := RandomNumberGenerator.new()   # (Random each match: never the match's own numbers)
 var cam: BroadcastCam
 var split: SplitScreen
 var hud: Hud
@@ -221,6 +226,11 @@ func _ready() -> void:
 			if lv < 1:
 				push_warning("--difficulty: %s, not \"%s\"" % ["|".join(Settings.DIFFICULTY_KEYS), a.substr(13)])
 			Settings.put("difficulty", maxi(lv, 1))   # (#271) this run's, as --arena
+		elif a.begins_with("--announcer="):
+			var an := ["english", "elvish", "random", "off"].find(a.substr(12)) + 1
+			if an < 1:
+				push_warning("--announcer: english|elvish|random|off, not \"%s\"" % a.substr(12))
+			Settings.put("announcer", maxi(an, 1))   # (#428) this run's, as --arena
 		elif a.begins_with("--bot-classes="):
 			bot_picks = parse_bot_picks(a.substr(14))   # #200: this run's bot picks (tools/net_check.py)
 		elif a.begins_with("--factions="):
@@ -608,7 +618,7 @@ func net_start(d: Dictionary, state: Array) -> void:
 		lines = [ROLES.duplicate(), ROLES.duplicate()]
 	# #107: the host's icing and offside rule the match
 	_start_match(false, {"lines": lines, "people": d.get("people", {}), "rules": d.get("rules", {}),
-			"difficulty": host_difficulty})
+			"difficulty": host_difficulty, "announcer": String(d.get("announcer", ""))})   # #428: the host's pack
 	net.say("match %d built with hands %s" % [int(d.get("n", 0)), Net.hands_text(m)])   # (before the keyframe; tools)
 	net.say("match %d built with skins %s" % [int(d.get("n", 0)), Skins.text(m)])   # #361
 	NetSnap.apply(m, state)
@@ -2187,6 +2197,13 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		# #271: the bots' level, the setting's (a client: the host's, from START); practice keeps Expert (its dummies and
 		# drills never read it)
 		m.difficulty = int(setup.get("difficulty", 1)) if setup.has("lines") else int(Settings.val("difficulty"))
+	# #428: the announcer pack, for the whole match (a client: the host's, from START; practice has none)
+	if practice:
+		announcer_pack = ""
+	elif setup.has("announcer"):
+		announcer_pack = Announcer.clean(setup.announcer)
+	else:
+		announcer_pack = Announcer.pick(int(Settings.val("announcer")), _announcer_rng)
 	if watch != null:
 		watch.jump(m, 0)
 	if tour_on:

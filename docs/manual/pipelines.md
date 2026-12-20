@@ -372,6 +372,11 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   voice at a time, chances, priorities and rests at its top (`MOMENTS`, `REST`); Settings' Voices volume, 0 off. A new
   class: a `cast` entry per body, then `--import`; sound_check asks for every class's. The Sniper and the Dangler have
   none (they are being hidden). `docs/DESIGN.md`, "What the skaters say".
+- **The announcer packs** (#428): every piece each pack says is `tools/announcer_lines.json` (the Elvish with its
+  English in `means`); the same tool with `--lines=announcer` (`--dry` first, `--only=english[:scores]`, `--retake=`,
+  `--prep` ...) writes `assets/audio/announcer/<pack>_<piece>_1.ogg` and `announcer.json`. `scripts/announcer.gd`
+  strings the pieces into calls; a new class or body needs a `who_` piece there (`CLASS_PIECE`, `BODY_PIECE`) and in
+  every pack (sound_check asks). `docs/DESIGN.md`, "The announcer".
 - **Balance, the suite** (#243): every class in every part of the game, each ability on against off, and 3v3 matches with a
   fitted ranking: `tools/balance_suite.py`, the drills in `tools/balance/` (contract: `kit.gd`), report and saved numbers in
   `docs/balance/`. Which command after which change: `docs/balance/README.md`.

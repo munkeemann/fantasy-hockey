@@ -17,7 +17,7 @@ extends Node
 ## Buses (default_bus_layout.tres; made here if the layout is missing): Master (a gentle limiter; Settings
 ## "master_vol", set by Game), Music ("music_vol"), SFX (a small arena reverb; "sfx_vol") and World, which sends into
 ## SFX, and Voices ("voices_vol"), what the skaters say (#246: scripts/voices.gd, a child of this node that gets the
-## same events). Skater and puck sounds play on World; the game-wide ones (GLOBAL: horns, the crowd, the faceoff, menus) on SFX.
+## same events) and the announcer (#428: scripts/announcer.gd, the same). Skater and puck sounds play on World; the game-wide ones (GLOBAL: horns, the crowd, the faceoff, menus) on SFX.
 ## A goal ducks World for a moment (DUCK_DB, DUCK_SECS) so the horn and the cheer have room, and swells the crowd.
 ##
 ## Distance: a sound made on the ice is quieter the further it is from the nearest skater with a camera (each
@@ -154,6 +154,7 @@ var loaded := {}                   # file key -> how it loaded: "import", "file"
 var music: AudioStreamPlayer
 var crowd: AudioStreamPlayer
 var voices: Voices                # what the skaters say (#246)
+var announcer: Announcer          # the play-by-play (#428: scripts/announcer.gd)
 var music_i := -1                  # the option looping now (0-3), -1 none
 var sound_set := 0                 # the set playing now (0-3)
 var _tracks := {}                  # music option index -> AudioStream (loaded on first use)
@@ -213,6 +214,10 @@ func _ready() -> void:
 	voices.name = "Voices"
 	voices.audio = self
 	add_child(voices)
+	announcer = Announcer.new()
+	announcer.name = "Announcer"
+	announcer.audio = self
+	add_child(announcer)
 	SoundPicks.refresh()
 	apply_settings()
 	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void: ui("move"))
@@ -229,6 +234,9 @@ func _exit_tree() -> void:
 	if voices != null:
 		voices.hush()
 		voices._streams.clear()
+	if announcer != null:
+		announcer.hush()
+		announcer._streams.clear()
 	_streams.clear()
 	_tracks.clear()
 	var wi := AudioServer.get_bus_index("World")
@@ -498,6 +506,8 @@ func _process(dt: float) -> void:
 	_crowd(mode, dt)
 	if voices != null:
 		voices.step(dt)
+	if announcer != null:
+		announcer.step(dt)
 
 
 ## The crowd loop: under every match on screen (quieter paused, swelling after a goal), never in the menus.
@@ -564,6 +574,7 @@ func event(e: Dictionary) -> void:
 	if game == null or game.m == null:
 		return
 	voices.event(e)
+	announcer.event(e)
 	var m: Match = game.m
 	var who: Skater = null
 	var wi := int(e.get("who", -1))

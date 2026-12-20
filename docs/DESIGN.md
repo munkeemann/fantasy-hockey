@@ -2890,6 +2890,38 @@ taking a hit, stealing a puck, etc."
   the arena's small reverb, quieter with distance but less than a skate is, since a shout carries. Each line is cut
   (at most 3.2 s, gaps shortened) and levelled to -17 dBFS.
 
+## The announcer (#428)
+
+The owner: "let's add a few announcers. make sure each game has the same "announcer pack" with the same voices. One
+will sound like medieval english, one will sound like Elvish and be unintelligible. Make them simple, for example
+"Passes to the Orc", or "The Ranger shoots, scores!"."
+
+- **The packs** (`tools/announcer_lines.json`, made by `tools/make_voices.py --lines=announcer`): Medieval English, a
+  town crier anyone can follow, and Elvish, a made-up tongue nobody can: the same calls in its own sounds, one fixed
+  word for each piece so a goal always sounds like a goal. One voice a pack, from the ElevenLabs library. 39 pieces a
+  pack: 21 names (13 classes, 6 races, the two sides) and 18 calls. Claude's picks: the words, the voices, English as
+  the default.
+- **One pack a match** (`Game.announcer_pack`): Settings' Announcer row (Medieval English, Elvish, Random each match,
+  Off) is read as the match is made and kept to its end. Online the host picks and START carries it (PROTO 60), so
+  every PC hears the same; a PC set to Off hears nothing, and a host set to Off still sends English to its guests.
+  Practice has none.
+- **The calls** (`scripts/announcer.gd`, `CALLS`), each a few pieces strung together: the opening drop ("Hear ye, hear
+  ye! Let the match begin!"), a draw won ("the Monk wins the draw!"), a pass now and then ("Passes to the Orc"), a shot
+  ("the Ranger shoots...") and its goal ("... scores!", or "the Goblin scores!" when the shot wasn't called, "Goal!" for
+  an own goal, and "A hat trick!" on a third), hard saves ("Saved!", "What a save!"), the post, big hits, steals,
+  blocks, dekes, one minute left, sudden death, and the end ("The match is ended! The Realm wins the day!"). A skater is
+  named by class ("the Ranger") or, now and then, by race where there is one ("the Orc", "the Elf"; humans and the
+  dragonborn by class only).
+- **Restraint**: one call at a time and never over a skater (scripts/voices.gd): the skaters wait while it talks, it
+  waits for them; only a goal or the end cuts a skater's smaller line short (and may run over the goal's replay). A goal
+  and the end always come, the rest by chance after a rest (1 s after a shot-sized call, 3 s for small ones, 5 s for a
+  pass). Nothing else starts in a replay or the pause. On the Voices bus (Settings' Voices volume), not on the ice.
+- **How often** (sound_check, two bot matches, every piece counted as 0.6 s): 55 calls in 508 s, 6.5 a minute, 13% of
+  the time: goals 11 of 11, shots 10, saves 7, passes 6, big hits 5, dekes 4, draws 3, steals 2, the post 1, the openings,
+  last minutes and ends 2 each.
+- **Until the audio is made** (ElevenLabs is paid: the cost waits for a yes), the game calls in silence: a call missing
+  any piece is let go whole, holds nobody up, and sound_check reports the files as EXPECTED-MISSING.
+
 ## Rumble and cues for clarity (#394)
 
 The owner, on the design review's "Feel pass: rumble, hit-stop, distinct save sounds, 'why I lost the puck' callouts":

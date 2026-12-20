@@ -1,0 +1,938 @@
+{
+ "elvish_big_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[wincing] Ai! Drambor ellas!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "elvish_big_save_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[astonished] Ai, varnatho valie!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "elvish_blocked_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sharply] Ostanna!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "elvish_dekes_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[delighted] lirimbe tuva!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[triumphant] Anglaure! Anglaure!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "elvish_hat_trick_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[amazed] Nelde anglauri! Nelde!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "elvish_last_minute_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] Er loomenna lemye!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "elvish_over_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[ringing out] Ilye tellenna!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "elvish_overtime_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gravely] Firith-ann! Anglaure minya tuvo!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "elvish_passes_to_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[briskly] Edhrenna am",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_post_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gasps] Tinco sarn!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "elvish_saved_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sharply] Varnatho!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "elvish_scores_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[triumphant] anglaure!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_shoots_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[rising excitement] lhachar...",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "elvish_start_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[ringing out] Aiya, aiya! Menelvar ithil-lassen!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 11.0
+   }
+  }
+ },
+ "elvish_steals_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sharply] mirithel!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "elvish_team_greenskins_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] Uruvaith",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_team_realm_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] Arnoriel",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_barbarian_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Dravalon",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_bard_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Linnorel",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_bulwark_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Ostharn",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_cleric_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Aerunir",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_dragon_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Loonaure",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_druid_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Galadorn",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_elf_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Quendel",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_gnome_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Nogothen",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_goblin_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Glamlinn",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_halfling_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Perianel",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_keeper_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Benthoron",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "elvish_who_monk_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Silvende",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_orc_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Yrchaul",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_paladin_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Calandrion",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "elvish_who_ranger_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Tirnael",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_riftweaver_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Elenvaith",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "elvish_who_rogue_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Faenlis",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_sorcerer_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Hithmira",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_who_troll_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] ee Torogool",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "elvish_wins_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[triumphant] aranie eneth!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "elvish_wins_draw_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] talathren ee luin!",
+    "voice_id": "ksryVoNAGZT8GxWCTiVm",
+    "voice": "Elariel X - Epic Queen Ethereal",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "english_big_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[wincing] Ooh, a mighty hit!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "english_big_save_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[astonished] What a save!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_blocked_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Blocked!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "english_dekes_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[delighted] dances past him!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "english_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting triumphantly] Goal! A goal!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "english_hat_trick_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[amazed] Three goals! A hat trick!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "english_last_minute_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] One minute remains!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "english_over_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting, a town crier] The match is ended!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 10.0
+   }
+  }
+ },
+ "english_overtime_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming gravely] Sudden death! The next goal wins!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 12.0
+   }
+  }
+ },
+ "english_passes_to_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[briskly] Passes to",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "english_post_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gasps] Off the post!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_saved_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Saved!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "english_scores_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting triumphantly] scores!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "english_shoots_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[rising excitement] shoots...",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "english_start_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting, a town crier] Hear ye, hear ye! Let the match begin!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 14.0
+   }
+  }
+ },
+ "english_steals_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] steals it!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_team_greenskins_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Greenskins",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "english_team_realm_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Realm",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_barbarian_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Barbarian",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "english_who_bard_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Bard",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_bulwark_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Bulwark",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_cleric_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Cleric",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_dragon_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Dragon Knight",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "english_who_druid_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Druid",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_elf_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Elf",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_gnome_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Gnome",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_goblin_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Goblin",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_halfling_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Halfling",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "english_who_keeper_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the keeper",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_monk_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Monk",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_orc_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Orc",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_paladin_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Paladin",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_ranger_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Ranger",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_riftweaver_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Riftweaver",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "english_who_rogue_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Rogue",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_who_sorcerer_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Sorcerer",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "english_who_troll_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] the Troll",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "english_wins_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[triumphant] wins the day!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "english_wins_draw_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proclaiming] wins the draw!",
+    "voice_id": "fGIZlgPQ75MMlvQ6WxgY",
+    "voice": "Gerald - Exciting Older Character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ }
+}

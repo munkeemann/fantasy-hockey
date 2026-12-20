@@ -63,6 +63,8 @@ Checks:
               same eight, the Greenskins' bot Rogue in the default (the tavern lass when her model is in the build, else
               the cutpurse); in B the client's person, on the Greenskins' Rogue (the host: --factions=greenskins,realm,
               its centre's bot a Rogue), joined having picked the cutpurse (--net-skin) and wears it on both PCs
+  announcer   (#428) every PC hears the same announcer pack: in A both the host's (Medieval English, the default); in B
+              the host picked Elvish (--announcer=elvish) and the client Off: START carries Elvish to it all the same
   arena       (#51) the host plays in the elven galleries (--arena=elven, #203: arena 3; the tavern before it), the
               client was left on the castle: the client's join screen and its match stand in the host's arena
   ice         (#185) the host plays on the frozen lake (--ice=lake), the client was left on Classic: the client's
@@ -517,10 +519,10 @@ def main():
 
     # --- B: leaving mid-match, then other builds ---
     host_b = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=75", "--factions=greenskins,realm",
-                            "--bot-classes=auto,rogue,auto/auto,auto,auto"] + common, logs["host_b"])
+                            "--bot-classes=auto,rogue,auto/auto,auto,auto", "--announcer=elvish"] + common, logs["host_b"])
     wait_for(logs["host_b"], "hosting on port", 30)
     client_b = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-draw", "--leave-after=10", "--quit-after=60",
-                                                    "--net-skin=greenskins_rogue:greenskins_rogue",
+                                                    "--net-skin=greenskins_rogue:greenskins_rogue", "--announcer=off",
                                                     stamp(1, "1", "same")] + common, logs["client_b"])
     finish(client_b, 70)
     for name, pose in [("older", stamp(1, "2", "0" * 12)), ("newer", stamp(999999, "3", "0" * 12)),
@@ -582,6 +584,11 @@ def main():
           "host %s, client %s" % (hs.group(1).strip() if hs else "-", cs.group(1).strip() if cs else "-", default,
                                   b_skins[1] if len(b_skins) == 8 else "-", hsb.group(1).strip() if hsb else "-",
                                   csb.group(1).strip() if csb else "-"))
+
+    # announcer (#428)
+    an = [m.group(1) if m else "-" for m in (find(x, r"match 1 announcer (\w+)") for x in (H, C, HB, CB))]
+    check("announcer", an == ["english", "english", "elvish", "elvish"],
+          "A: host %s, client %s; B: host %s (picked Elvish), client %s (set to Off)" % tuple(an))
 
     # draw (#299)
     dh = [m.group(1) for m in find_all(HB, r"event draw at host tick \d+: (.*)")]

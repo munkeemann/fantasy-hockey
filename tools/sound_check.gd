@@ -28,7 +28,14 @@ extends SceneTree
 ##   - the voices (#246, scripts/voices.gd): every class body has one, every take in voices.json is there and loads, the
 ##     events they listen for are ones the sim sends; the Voices volume; who speaks at a goal, a goal cutting a grunt
 ##     off, quiet in a replay, far away and right after somebody spoke; no take twice running; and two bot matches of
-##     voiced classes: how often they spoke, by moment (printed), never two at once, every goal answered.
+##     voiced classes: how often they spoke, by moment (printed), never two at once, every goal answered;
+##   - the announcer (#428, scripts/announcer.gd): tools/announcer_lines.json has every pack and, in each, exactly the
+##     pieces the game calls (every class and body named, the Elvish with its meanings); the events it listens for are
+##     ones the sim sends; the pack's files, or EXPECTED-MISSING while nothing has been generated (then the game runs
+##     silent: no call heard, nobody held up); the Announcer settings row; the pack picked per match (Random both ways,
+##     practice none); the calls by hand (shoots then scores, a goal unseen, an own goal, the end); and, with every piece
+##     counted as if it were there, two bot matches: how often it calls (printed), never over itself or a skater, every
+##     goal called, and Off silent.
 ##
 ##   Godot_console --headless --path . --script res://tools/sound_check.gd -- --check
 
@@ -83,6 +90,7 @@ func _main() -> void:
 	_check_files()
 	await _check_game()
 	await _check_voices()
+	await _check_announcer()
 	_report("no engine or script errors (%d warnings)" % _log.warnings, _log.count == 0,
 			"%d errors, first: %s" % [_log.count, _log.first])
 	print("ALL PASS" if _fails == 0 else "FAILED: %d check(s)" % _fails)
@@ -921,3 +929,260 @@ func _check_rumble_and_cues(game, au, m: Match) -> void:
 			% [cue_cases.size(), ", ".join(Audio.CUES.keys()), rings], cbad.is_empty() and layers and rings == 1, "; ".join(cbad))
 	game.players = players_was
 
+
+
+# --- the announcer (#428) ---
+
+func _check_announcer() -> void:
+	var game = GAME.new()
+	root.add_child(game)
+	game.set_process(false)
+	game.set_physics_process(false)
+	await process_frame
+	var au = game.audio
+	var an: Announcer = au.announcer
+	var vo: Voices = au.voices
+	# --- the lines file: every pack, exactly the pieces the game calls
+	var src: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/announcer_lines.json"))
+	var want := {}
+	for d in [Announcer.CLASS_PIECE, Announcer.BODY_PIECE, Announcer.TEAM_PIECE]:
+		for k in d:
+			want[String(d[k])] = true
+	for p in Announcer.PHRASES:
+		want[p] = true
+	var bad := []
+	for k in want:
+		if not (src.events as Dictionary).has(k):
+			bad.append("events lacks " + k)
+	for k in src.events:
+		if not want.has(k):
+			bad.append("never called: " + k)
+	var ids := []
+	for c in src.cast:
+		ids.append(String(c.id))
+		for k in want:
+			if (c.lines as Dictionary).get(k, []).size() != 1:
+				bad.append("%s %s: not one line" % [c.id, k])
+			if String(c.id) == "elvish" and not (c.get("means", {}) as Dictionary).has(k):
+				bad.append("elvish %s: no meaning" % k)
+		for k in c.lines:
+			if not want.has(k):
+				bad.append("%s: never called %s" % [c.id, k])
+	if ids != Announcer.PACKS:
+		bad.append("packs %s" % str(ids))
+	_report("announcer_lines.json: packs %s, each the %d pieces the game calls and no other, the Elvish with its meanings" % [
+			str(ids), want.size()], bad.is_empty(), str(bad))
+	var unnamed := []
+	for role in Skater.ROLES:
+		if Skater.ROLES[role].get("hidden", false):
+			continue
+		for f in UiText.faction_ids():
+			for look in Skins.listed("%s_%s" % [f, role]):
+				if not Announcer.CLASS_PIECE.has(role) and not Announcer.BODY_PIECE.has(look):
+					unnamed.append(look)
+	_report("every class's every body has a name to be called by", unnamed.is_empty(), str(unnamed))
+	var deaf := []
+	for k in Announcer.HEARS:
+		if not _sent.has(k):
+			deaf.append(k)
+	_report("every event the announcer listens for is one the sim sends", deaf.is_empty(), str(deaf))
+	# --- the files: the pack's takes, or none yet (expected: the audio costs money and waits for a yes)
+	if an.packs.is_empty():
+		var stray := []
+		if DirAccess.dir_exists_absolute(Announcer.DIR):
+			for f in DirAccess.get_files_at(Announcer.DIR):
+				if f.ends_with(".ogg"):
+					stray.append(f)
+		print("      EXPECTED-MISSING  no announcer audio yet (%s announcer.json): the game calls the match in silence" % Announcer.DIR)
+		_report("no announcer audio, and no stray files either", stray.is_empty(), str(stray))
+	else:
+		var gone := []
+		var files := {}
+		for p in Announcer.PACKS:
+			for k in want:
+				var f := String((an.packs.get(p, {}) as Dictionary).get(k, ""))
+				var st: AudioStream = an._stream(f) if f != "" else null
+				files[f] = true
+				if st == null or st.get_length() < 0.15 or st.get_length() > 4.0:
+					gone.append("%s %s" % [p, k])
+		for f in DirAccess.get_files_at(Announcer.DIR):
+			if f.ends_with(".ogg") and not files.has(f):
+				gone.append("not in announcer.json: " + f)
+		_report("every pack has every piece, loads, 0.15 to 4 s (%d files), and no file is left over" % files.size(),
+				gone.is_empty(), str(gone))
+	# --- the settings row
+	var menus: Menus = game.menus
+	menus.show_screen("settings")
+	var row: UiOption = menus._setting_rows.get("announcer")
+	var seen := []
+	if row != null:
+		seen.append(row.value_text())
+		for i in 4:
+			row.stepped.emit(1)
+			seen.append(row.value_text())
+	_report("settings: an Announcer row, Medieval English by default; it steps Elvish, Random each match, Off and round (%s)" % str(seen),
+			seen == ["Medieval English", "Elvish", "Random each match", "Off", "Medieval English"] and Settings.saves == 0)
+	menus.back()
+	# --- the pack, once a match
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var randoms := {}
+	for i in 40:
+		randoms[Announcer.pick(3, r)] = true
+	game.joined.clear()
+	game.bot_picks = VOICED[0].duplicate(true)
+	Settings.put("announcer", 2)
+	game._start_match()
+	var elvish: String = game.announcer_pack
+	game._start_match(true)
+	var practice: String = game.announcer_pack
+	Settings.put("announcer", 4)
+	game._start_match()
+	var off_sent: String = game.announcer_pack
+	game._start_match(false, {"lines": VOICED[0].duplicate(true), "announcer": "elvish"})
+	var from_host: String = game.announcer_pack
+	_report("the pack once a match: Elvish %s, Random picks both (%s), practice none (%s), Off still sends %s for guests, a guest plays the host's (%s)" % [
+			elvish, str(randoms.keys()), practice, off_sent, from_host],
+			elvish == "elvish" and randoms.size() == 2 and Announcer.pick(1, r) == "english" and practice == ""
+			and off_sent == "english" and from_host == "elvish" and Announcer.clean("klingon") == "")
+	# --- the calls by hand: with no files, every call is let go and nobody is held up
+	Settings.put("announcer", 1)
+	game._start_match()
+	var m: Match = game.m
+	m.phase = Match.Phase.PLAY
+	for s in m.skaters:
+		s.pos = m.puck.pos + Vector3(2, 0, 0)
+	var calls := []
+	an.called.connect(func(call: String, pieces: Array, heard: bool) -> void:
+		calls.append([au._clock, call, pieces, heard, an._until - an._clock]))
+	var said := []
+	vo.spoke.connect(func(who: int, moment: String, _file: String) -> void:
+		said.append([au._clock, moment, vo._until - vo._clock, who]))
+	an.rng.seed = 3
+	au._process(DT)
+	var a: Skater = m.skaters[0]
+	var b: Skater = m.skaters[3]
+	if an.packs.is_empty():
+		an.event({"kind": "goal", "team": 0, "who": a.id, "n": 1})
+		for i in 30:
+			au._process(DT)
+		_report("with no files a call is let go whole (%s) and holds nobody up (talking %s)" % [str(calls.back() if not calls.is_empty() else []), an.talking()],
+				not calls.is_empty() and not bool(calls.back()[3]) and not an.talking())
+	an.fake_len = 0.6   # (from here every piece counts as there, 0.6 s long)
+	var by_hand := []
+	an.hush()
+	for i in 400:
+		an._clock += 10.0
+		an.rng.seed = i
+		calls.clear()
+		an.event({"kind": "shot", "who": a.id, "power": 0.8, "speed": 30.0})
+		if not calls.is_empty() or not an._queue.is_empty():
+			break
+	au._process(DT)
+	an.event({"kind": "goal", "team": 0, "who": a.id, "n": 3})
+	for i in 60 * 4:
+		au._process(DT)
+	by_hand.append(calls.map(func(c: Array) -> String: return "+".join(PackedStringArray(c[2]))))
+	an.hush()
+	an._clock += 10.0
+	_shot_reset(an)
+	calls.clear()
+	an.event({"kind": "goal", "team": 0, "who": a.id, "n": 1})
+	an.event({"kind": "goal", "team": 1, "who": a.id, "n": 1})
+	m.factions = ["realm", "greenskins"]
+	an.event({"kind": "over", "winner": 1})
+	for i in 60 * 12:
+		au._process(DT)
+	var names := calls.map(func(c: Array) -> String: return "+".join(PackedStringArray(c[2])))
+	by_hand.append(names)
+	var scored: String = by_hand[0][-1] if not (by_hand[0] as Array).is_empty() else ""
+	_report("by hand: a called shot then its goal %s; the end cuts what waited and says %s" % [str(by_hand[0]), str(names)],
+			(by_hand[0] as Array).size() == 2 and String(by_hand[0][0]).ends_with("+shoots") and scored == "scores+hat_trick"
+			and names.size() == 1 and names[0] == "over+team_greenskins+wins")
+	an.hush()
+	an._clock += 10.0
+	calls.clear()
+	an.event({"kind": "goal", "team": 0, "who": a.id, "n": 1})
+	for i in 60 * 3:
+		au._process(DT)
+	an.event({"kind": "goal", "team": 0, "who": b.id, "n": 1})   # (b is team 1's: an own goal)
+	for i in 60 * 3:
+		au._process(DT)
+	names = calls.map(func(c: Array) -> String: return "+".join(PackedStringArray(c[2])))
+	_report("a goal with no shot called names its scorer (%s); an own goal is just Goal! (%s)" % [names[0] if names.size() > 0 else "-",
+			names[1] if names.size() > 1 else "-"], names.size() == 2 and String(names[0]).ends_with("+scores")
+			and String(names[0]).begins_with("who_") and names[1] == "goal")
+	# --- two bot matches, every piece counted as there
+	var by := {}
+	var clash := 0
+	var over_voice := 0
+	var goals := 0
+	var goal_calls := 0
+	var play_s := 0.0
+	var talk := 0.0
+	for lu in VOICED:
+		game.joined.clear()
+		game.bot_picks = (lu as Array).duplicate(true)
+		game._start_match()
+		m = game.m
+		calls.clear()
+		said.clear()
+		var ticks := 0
+		while game.mode == game.Mode.MATCH and ticks < 60 * 500:
+			game.step_tick(DT)
+			au._process(DT)
+			if ticks % 4 == 0:
+				game.step_frame(DT * 4.0)
+			ticks += 1
+			if ticks % 900 == 0:
+				await process_frame
+		for i in 60 * 8:
+			au._process(DT)
+		play_s += ticks / 60.0
+		goals += m.score[0] + m.score[1]
+		for i in calls.size():
+			var c: Array = calls[i]
+			by[c[1]] = int(by.get(c[1], 0)) + 1
+			talk += float(c[4])
+			goal_calls += int(c[1] == "goal")
+			if i > 0 and float(c[0]) < float(calls[i - 1][0]) + float(calls[i - 1][4]) - 0.001 and c[1] != "over":
+				clash += 1
+			for v in said:   # a skater's line and a call never overlap (a goal or the end may cut a small line short)
+				var v0 := float(v[0])
+				var v1 := v0 + float(v[2])
+				var c0 := float(c[0])
+				var c1 := c0 + float(c[4])
+				if v0 < c1 - 0.001 and c0 < v1 - 0.001:
+					if not (v0 < c0 and int(Announcer.CALLS[c[1]].prio) >= 5 and int(Voices.MOMENTS[v[1]].prio) < 5):
+						over_voice += 1
+	var total := 0
+	for k in by:
+		total += int(by[k])
+	var rate := total / (play_s / 60.0)
+	print("      announcer in %.0f s of two bot matches (%d goals): %d calls, %.1f a minute, talking %.0f%% of the time: %s" % [
+			play_s, goals, total, rate, 100.0 * talk / play_s, str(by)])
+	_report("in bot matches the announcer calls %.1f times a minute (3 to 16), never over itself (%d) or a skater (%d), %d of %d goals called" % [
+			rate, clash, over_voice, goal_calls, goals],
+			rate >= 3.0 and rate <= 16.0 and clash == 0 and over_voice == 0 and goal_calls == goals and by.get("start", 0) == 2
+			and by.get("over", 0) == 2)
+	# --- Off: nothing
+	Settings.put("announcer", 4)
+	game.joined.clear()
+	game.bot_picks = VOICED[0].duplicate(true)
+	game._start_match()
+	calls.clear()
+	for i in 60 * 40:
+		game.step_tick(DT)
+		au._process(DT)
+	_report("Off: 40 s of a match, no call (%d)" % calls.size(), calls.is_empty())
+	Settings.put("announcer", 1)
+	an.fake_len = 0.0
+	game.queue_free()
+	await process_frame
+	await process_frame
+
+
+func _shot_reset(an: Announcer) -> void:
+	an._shot_t = -99.0
+	an._shot_who = -1
+	an._shot_called = false
