@@ -65,6 +65,10 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
 | `rogue` (ticket 174) | 10.9 / 13.8 | 13.8 | 3.5 | 0.7 | 31 | 1.6 | 0 |
 | `cleric` (ticket 175) | 10.8 / 13.7 | 13.5 | 3.5 | 0.7 | 30 | 1.6 | 0 |
 | `monk` (ticket 173) | 10.3 / 12.9 | 12.5 | 3.1 | 0.95 | 32 | 1.4 | 1 |
+| `dragon` (ticket 386) | 9.7 / 12.1 | 9.0 | 2.5 | 1.55 | 30.5 | 1.0 | 2 |
+| `bulwark` (ticket 387) | 9.4 / 11.7 | 8.6 | 2.3 | 1.7 | 29.5 | 0.95 | 2 |
+| `riftweaver` (ticket 389) | 10.7 / 13.5 | 13.4 | 3.4 | 0.7 | 30.5 | 1.6 | 0 |
+| `bard` (ticket 388) | 10.8 / 13.7 | 13.5 | 3.5 | 0.7 | 29.5 | 1.6 | 0 |
 
 (Push: the stride's mean thrust, m/s/s. Stamina: the tank; a sprint drains 0.3 a second divided by it, so a Barbarian
 sprints about 3 s from full, a Rogue about 5.3. The two heavies also stop longer. The Sniper and the Dangler are hidden, ticket 242.)
