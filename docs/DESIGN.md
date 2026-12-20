@@ -2692,7 +2692,8 @@ crowd throws its hats on the ice. The rest is Claude's: `scripts/view/hat_shower
   goal); over the last 0.35 s they shrink away, so they are gone when the skaters line up. The whole pause is 2.5 s longer
   than another goal's, only for a hat trick (`HatShower.hold`, into `Match.goal_hold`). Online that is the host's
   pause for everyone; a client that skips its replay sees the hats lie there until the host's pause ends, and a skip
-  never holds anyone up. The replay's ring stops recording once it has the goal, so the late start still shows all 3 s.
+  never holds anyone up. The replay's ring stops recording once it has the goal and the 2.2 s after it (#434), so the late start still shows
+  all 2.8 s before it. A hat trick's pause is about 11.5 s since #434 (9.8 before).
 - **How they fly.** 120 hats, each thrown from where that arena's crowd is (the castle's stands, the tavern's floor and
   gallery rail, the elven terraces and upper galleries, not the avenue of trees), high enough to come over the glass,
   most toward the goal's end and round the goal, some all round the rink. They tumble, land the way they will lie (on the
