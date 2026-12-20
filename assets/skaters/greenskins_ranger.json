@@ -24,11 +24,18 @@
   "fall",
   "getup",
   "celebrate",
+  "celebrate_slide",
+  "celebrate_knee",
   "swing",
   "bow",
   "cast",
   "smite",
   "roots",
+  "throw",
+  "wrap",
+  "wrap_b",
+  "bless",
+  "flurry",
   "block"
  ]
 }

@@ -6,9 +6,12 @@ extends Node3D
 ## the puck's view fields go into a ring of KEEP ticks, written in place (no meshes, no new objects: a few hundred
 ## numbers a tick). A goal marks its tick (mark_goal). LEAD seconds into the goal's pause (the GOAL! banner on the live
 ## ice first) Game starts the replay: the views are posed from the ring, from BEFORE seconds before the goal to AFTER
-## seconds after it, at full speed until it eases down to SLOW (a third) for the last second, the puck going in. A
-## camera of its own (cam) watches from low on the side of the ice, a little up the rink from the net, following the
-## puck, and moves in closer as it slows. Nothing reruns the sim: the replay only reads what was recorded.
+## seconds after it, at full speed until it eases down to SLOW (a third) for the last second, the puck going in, then
+## back up to full speed for the scorer's celebration. A camera of its own (cam) watches from low on the side of the
+## ice, a little up the rink from the net, following the puck, and moves in closer as it slows; once the puck is in it
+## pans to the scorer and frames them as GoalCam does (#434, the owner: "the replay goes on a little longer, panning to
+## the shooters celebration as well"). Nothing reruns the sim: the replay only reads what was recorded, and the
+## recording goes on after the goal (also while the replay plays) until AFTER seconds of it are in.
 ##
 ## The sim's goal pause is GOAL_TIME + Match.goal_hold; Game sets goal_hold to hold() on the PC that steps the match
 ## (offline or hosting), so the faceoff comes TAIL seconds after the replay ends. A client's mirror is the host's, so
@@ -16,12 +19,17 @@ extends Node3D
 ##
 ## Also used by tools/match_shot.gd (--moment=replay) without a Game: setup, record, mark_goal, start, advance, pose.
 
-const KEEP := 300              # ticks remembered (5 s): BEFORE + LEAD and some room
-const BEFORE := 3.0            # s of play before the goal
-const AFTER := 0.4             # s after it: the puck in the net
+const KEEP := 360              # ticks remembered (6 s): BEFORE + AFTER and some room
+const BEFORE := 2.8            # s of play before the goal
+const AFTER := 2.2             # s after it: the puck in the net, then the scorer celebrating (#434; 0.4 before)
+const READY := 0.4             # s recorded after the goal before the replay may start (it records on while it plays)
 const SLOW_AT := -0.5          # s before the goal: slow from here on (about the last second shown)
 const EASE := 0.35             # s of play over which it eases from full speed down to SLOW
 const SLOW := 0.3              # the slow motion's speed
+const SLOW_END := 0.3          # s after the goal: back up to full speed from here (#434) ...
+const EASE_UP := 0.4           # ... over this much play
+const PAN_FROM := 0.3          # s after the goal the camera starts panning from the puck to the scorer (#434) ...
+const PAN_TIME := 0.8          # ... over this much play
 const LEAD := 1.2              # s of the live goal (GOAL!, the scorers celebrating) before the replay starts
 const TAIL := 0.3              # s of live ice after it before the faceoff line-up
 const TELEPORT := 4.0          # m in one tick: a line-up, not skating (not slid there; a respawn never is, #131)
@@ -41,6 +49,10 @@ var _from := 0.0               # the first u shown (BEFORE, or less when less wa
 var _net := Vector3.ZERO       # the net it went into
 var _focus := Vector3.ZERO
 var _cam_pos := Vector3.ZERO
+var scorer := -1               # who scored the marked goal (an index in the skaters; -1 an own goal: no pan)
+var _scorer: Skater = null     # their drawn copy, as pose() left it
+var _pan_yaw := 0.0            # the scorer's way, smoothed, and the side it frames them from (GoalCam)
+var _pan_side := 0.0           # (0: not panning yet)
 
 
 func _init() -> void:
@@ -83,15 +95,18 @@ static func hold() -> float:
 	return maxf(LEAD + length() + TAIL - Match.GOAL_TIME, 0.0)
 
 
-## The replay's speed at x seconds of play from the goal: 1 until it eases down to SLOW by SLOW_AT.
+## The replay's speed at x seconds of play from the goal: 1 until it eases down to SLOW by SLOW_AT, SLOW until
+## SLOW_END, then easing back up to 1 by SLOW_END + EASE_UP (the celebration at full speed).
 static func speed_at(x: float) -> float:
 	var k := clampf((x - (SLOW_AT - EASE)) / EASE, 0.0, 1.0)
-	return lerpf(1.0, SLOW, k * k * (3.0 - 2.0 * k))
+	var s := lerpf(1.0, SLOW, k * k * (3.0 - 2.0 * k))
+	var j := clampf((x - SLOW_END) / EASE_UP, 0.0, 1.0)
+	return lerpf(s, 1.0, j * j * (3.0 - 2.0 * j))
 
 
 ## After every sim tick (not while the replay plays: what it shows stays put).
 func record(m: Match) -> void:
-	if active or (pending and ready_to_start()):   # (enough of this goal: a late start, #300, keeps all of BEFORE)
+	if (active or pending) and recorded_all():   # (all of this goal: a late start, #300, keeps all of BEFORE)
 		return
 	var n := m.skaters.size()
 	if _ring.is_empty():
@@ -121,10 +136,11 @@ func record(m: Match) -> void:
 	_n += 1
 
 
-## The tick just recorded scored: its replay waits for start().
-func mark_goal() -> void:
+## The tick just recorded scored (by `who`, an index in the skaters; -1 an own goal): its replay waits for start().
+func mark_goal(who: int = -1) -> void:
 	if _n <= 0:
 		return
+	scorer = who
 	_goal_at = _n - 1
 	pending = true
 	var pv: Array = _ring[_goal_at % KEEP][_ring[0].size() - 1]
@@ -132,9 +148,14 @@ func mark_goal() -> void:
 	_net = Vector3(0.0, 0.0, signf(at.z) * Rink.GOAL_Z) if absf(at.z) > 0.1 else Vector3(0.0, 0.0, Rink.GOAL_Z)
 
 
-## Whether the goal's replay can start: enough recorded after the goal.
+## Whether the goal's replay can start: READY s recorded after the goal (the rest comes in while it plays).
 func ready_to_start() -> bool:
-	return pending and _goal_at >= 0 and _n - 1 >= _goal_at + roundi(AFTER * 60.0)
+	return pending and _goal_at >= 0 and _n - 1 >= _goal_at + roundi(READY * 60.0)
+
+
+## Whether all AFTER s after the goal are recorded (then the recording stops until the replay is over).
+func recorded_all() -> bool:
+	return _goal_at >= 0 and _n - 1 >= _goal_at + roundi(AFTER * 60.0) + 1
 
 
 ## Starts the replay of the marked goal (from as far back as was recorded, up to BEFORE).
@@ -148,6 +169,8 @@ func start() -> void:
 	speed = speed_at(u)
 	active = true
 	_focus = Vector3.INF
+	_scorer = null
+	_pan_side = 0.0
 
 
 ## Ends it (time up, skipped, the pause over).
@@ -205,6 +228,7 @@ func pose(draw: Array, puck: Puck) -> void:
 			d.facing = lerp_angle(float(v0[at_facing]), float(v1[at_facing]), a)
 			if int(v0[at_state]) == int(v1[at_state]) and float(v1[at_state_t]) >= float(v0[at_state_t]):
 				d.state_t = lerpf(float(v0[at_state_t]), float(v1[at_state_t]), a)   # (slow motion: no stepped clips)
+	_scorer = draw[scorer] if scorer >= 0 and scorer < n else null
 	var q0: Array = s0[n]
 	var q1: Array = s1[n]
 	puck.vel = q0[1]
@@ -222,10 +246,11 @@ func pose(draw: Array, puck: Puck) -> void:
 
 
 ## The camera, after pose(): low on the side of the ice a little up the rink from the net, looking at the puck (and,
-## as it slows, the net too), in closer as it slows. dt 0 puts it straight there.
+## as it slows, the net too), in closer as it slows; after the goal, panning over to the scorer (#434). dt 0 puts it
+## straight there.
 func place_cam(puck_pos: Vector3, dt: float) -> void:
 	var s := signf(_net.z) if _net.z != 0.0 else 1.0
-	var slow := clampf((1.0 - speed) / (1.0 - SLOW), 0.0, 1.0)
+	var slow := 1.0 if u > 0.0 else clampf((1.0 - speed) / (1.0 - SLOW), 0.0, 1.0)   # (stays in close after the goal)
 	var aim := puck_pos.lerp(_net + Vector3(0.0, 0.7, 0.0), 0.3 * slow)
 	aim.y = clampf(aim.y, 0.4, 1.6)
 	var back := lerpf(8.0, 4.5, slow)          # up the rink from the play
@@ -234,6 +259,17 @@ func place_cam(puck_pos: Vector3, dt: float) -> void:
 	var want := Vector3(aim.x - side, high, aim.z - s * back)
 	want.x = maxf(want.x, -Rink.HALF_W + 1.0)
 	want.z = clampf(want.z, -Rink.HALF_L + 2.0, Rink.HALF_L - 2.0)
+	var w := pan()
+	if w > 0.0 and _scorer != null:
+		var dir := GoalCam.heading(_scorer)
+		if _pan_side == 0.0:
+			_pan_yaw = atan2(dir.x, dir.z)
+			_pan_side = GoalCam.pick_side(_scorer.pos, dir)
+		else:
+			_pan_yaw = lerp_angle(_pan_yaw, atan2(dir.x, dir.z), 1.0 - exp(-GoalCam.DIR_FOLLOW * maxf(dt, 0.0)))
+		var f := GoalCam.frame(_scorer.pos, Vector3(sin(_pan_yaw), 0.0, cos(_pan_yaw)), _pan_side, GoalCam.down(_scorer))
+		aim = aim.lerp(f[1], w)
+		want = want.lerp(f[0], w)
 	if dt <= 0.0 or _focus == Vector3.INF:
 		_focus = aim
 		_cam_pos = want
@@ -243,3 +279,11 @@ func place_cam(puck_pos: Vector3, dt: float) -> void:
 		_cam_pos = _cam_pos.lerp(want, k)
 	cam.global_position = _cam_pos
 	cam.look_at(_focus, Vector3.UP)
+
+
+## How far the camera has panned from the puck to the scorer, 0..1 (0 for an own goal).
+func pan() -> float:
+	if scorer < 0:
+		return 0.0
+	var k := clampf((u - PAN_FROM) / PAN_TIME, 0.0, 1.0)
+	return k * k * (3.0 - 2.0 * k)

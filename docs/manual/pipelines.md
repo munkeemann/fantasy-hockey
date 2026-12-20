@@ -295,14 +295,14 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|penguin [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
+  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|goalcam|cut|roam|goalie|penguin [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
   camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the
   angle on a carrier, #105, with `cut.json` (side on) and `cut_top.json` (from above); roam: team 1's goalie out of
   its net reaching a loose puck, #106, with `roam.json` and `roam_top.json`; swing: a head
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Rogue, #75, with
   `burst.json`; blast: the barbarian's charged shot, #160, `--at=charge|hit --tier=explode|down`, with `blast.json`; pin: one that pins a Rogue to the boards, #76, with `pin.json`; stick: a stick check that knocks a
   Rogue's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
-  `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103; tracks: the skate tracks, #184,
+  `replay.json`; goalcam: the goal camera on the scorer `--after` s into the pause, #434, with `goalcam.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103; tracks: the skate tracks, #184,
   after a team 0 hockey stop, with `tracks.json` and `tracks_top.json`) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of

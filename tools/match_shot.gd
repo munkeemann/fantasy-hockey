@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry|wrap|hattrick]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|goalcam|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry|wrap|hattrick]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern|elven] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -41,7 +41,10 @@ extends SceneTree
 ##   (--after 0 by default; 0.6 for the pass away). roam.json and roam_top.json as for cut.
 ## replay: a goal's replay (#89; scripts/view/replay.gd): the first goal after --min seconds is recorded as the game
 ##   does, its replay played through the views up to --at seconds of play from the goal (-0.15 by default: slow motion,
-##   the puck about to go in; -2 for the full-speed part) and replay.json is the replay camera there.
+##   the puck about to go in; -2 for the full-speed part; up to Replay.AFTER, 2.2: the pan to the scorer celebrating,
+##   #434) and replay.json is the replay camera there.
+## goalcam (#434): the first goal after --min seconds (not an own goal), --after s into its pause (1.0 by default: the
+##   goal camera eased in on the scorer, scripts/view/goal_cam.gd); goalcam.json is that camera.
 ## flurry (#173): the Monk in team 0's middle place flurries at team 1's Ranger crossing 2 m ahead of him with the
 ##   puck; --after s into the flurry (0.2 by default: the blade mid-jab, its trail across the half circle). The player
 ##   camera behind him; flurry.json from his other side (the carrier's on his stick side), a little in front,
@@ -164,7 +167,7 @@ func _run() -> void:
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
 			"roam": "0.0", "goalie": "0.2", "freeze": "0.5", "attract": "0.15", "roots": "0.35",
-			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2", "wrap": "0.2", "conc": "0.3", "hattrick": "1.9"}.get(moment, "0.12")))
+			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2", "wrap": "0.2", "conc": "0.3", "hattrick": "1.9", "goalcam": "1.0"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -271,6 +274,11 @@ func _run() -> void:
 	var rp: Replay = null
 	var replay_cam := []
 	var box_pop := -9          # mirrors --pop (#163): the spot of the copy that popped
+	var gc: GoalCam = null
+	var goal_cam := []
+	if moment == "goalcam":
+		gc = GoalCam.new()
+		world.add_child(gc)
 	if moment == "replay":
 		rp = Replay.new()
 		world.add_child(rp)
@@ -1043,11 +1051,28 @@ func _run() -> void:
 				for e in m.events:
 					if e.kind == "goal":
 						shot_at = t
-						rp.mark_goal()
-			if shot_at >= 0.0 and m.phase_t >= Replay.LEAD and rp.ready_to_start():
+						rp.mark_goal(m.last_scorer)
+						who = maxi(m.last_scorer, 0)
+			if shot_at >= 0.0 and m.phase_t >= Replay.LEAD and rp.ready_to_start() and rp.recorded_all():
 				replay_cam = _replay_to(rp, views, pv, float(_flag("at", "-0.15")))
 				found = true
 				break
+			continue
+		if gc != null:
+			if shot_at < 0.0 and t >= min_t and m.phase == Match.Phase.GOAL and m.last_scorer >= 0:
+				shot_at = t
+				who = m.last_scorer
+				gc.begin(cam, m.skaters[who])
+			elif shot_at >= 0.0:
+				gc.follow(m.skaters[who], DT)
+				if m.phase_t >= after:
+					var hf := rad_to_deg(2.0 * atan(tan(deg_to_rad(gc.fov) * 0.5) * 16.0 / 9.0))
+					goal_cam = [gc.global_position, gc.global_position - gc.global_basis.z * 10.0, hf]
+					print("GOALCAM %.2f s into the goal, scorer %d at (%.1f, %.1f), camera (%.1f, %.1f, %.1f), %.1f m away"
+							% [m.phase_t, who, m.skaters[who].pos.x, m.skaters[who].pos.z, gc.global_position.x,
+							gc.global_position.y, gc.global_position.z, gc.global_position.distance_to(m.skaters[who].pos)])
+					found = true
+					break
 			continue
 		if moment == "smite":
 			continue     # (#123: staged above; the camera stays behind the Paladin)
@@ -1408,6 +1433,8 @@ func _run() -> void:
 		cams["penguin"] = [s0.pos + s0.forward() * 3.4 + pr * 1.8 + Vector3(0.0, 1.3, 0.0), s0.pos + Vector3(0.0, 0.75, 0.0), 45.0]
 	if not replay_cam.is_empty():
 		cams["replay"] = replay_cam
+	if not goal_cam.is_empty():
+		cams["goalcam"] = goal_cam
 	for nm in cams:
 		var c: Array = cams[nm]
 		var p: Vector3 = c[0]
@@ -1447,6 +1474,10 @@ func _replay_to(rp: Replay, views: Array[SkaterView], pv: PuckView, at: float) -
 	print("REPLAY at %.2f s from the goal, speed %.2f, %.0f%% through; puck (%.2f, %.2f, %.2f); camera (%.1f, %.1f, %.1f)"
 			% [rp.u, rp.speed, rp.progress() * 100.0, puck.pos.x, puck.pos.y, puck.pos.z, c.global_position.x,
 			c.global_position.y, c.global_position.z])
+	if rp.scorer >= 0:   # #434: the pan to the scorer
+		var sp: Vector3 = draw[rp.scorer].pos
+		print("REPLAY panned %.0f%% to the scorer %d at (%.1f, %.1f), %.1f m from the camera" % [rp.pan() * 100.0,
+				rp.scorer, sp.x, sp.z, c.global_position.distance_to(sp)])
 	var hfov := rad_to_deg(2.0 * atan(tan(deg_to_rad(c.fov) * 0.5) * 16.0 / 9.0))
 	return [c.global_position, c.global_position - c.global_basis.z * 10.0, hfov]
 

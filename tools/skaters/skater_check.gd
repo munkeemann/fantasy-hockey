@@ -300,6 +300,7 @@ func _check_look(root: Node3D, look: String) -> void:
 		want.append("flurry")  # the Monk's jabs across the half circle (#173)
 	if not goalie:
 		want.append("block")   # down on one knee to block (#154)
+		want += ["celebrate_slide", "celebrate_knee"]   # the scorer's belly slide and one-knee fist pump (#433)
 	var missing := []
 	for c in want:
 		if not v._len.has(c):
@@ -367,6 +368,9 @@ func _check_look(root: Node3D, look: String) -> void:
 		if not goalie:
 			runs.insert(runs.size() - 2, ["block", Skater.State.BLOCK, {}])      # #154: down, then held
 			runs.insert(runs.size() - 2, ["block_up", Skater.State.BLOCK_UP, {}])
+			# the scorer's celebrations (#433): the belly slide from its dive, the knee from the goal
+			runs.insert(runs.size() - 2, ["slide", Skater.State.CELEBRATE, {"cheer": Skater.CHEER_SLIDE, "cheer_t": 0.0}])
+			runs.insert(runs.size() - 2, ["knee", Skater.State.CELEBRATE, {"cheer": Skater.CHEER_KNEE}])
 		if goalie:
 			runs += [
 				["goalie", Skater.State.GOALIE, {}],

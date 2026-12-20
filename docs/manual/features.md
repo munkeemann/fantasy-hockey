@@ -496,18 +496,30 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   The match is `assets/matches/perfect_v_perfect.fbmatch`, made by `tools/perfect_match.gd`; it needs no new recording when the rules change
   (the file names its own fields). `docs/DESIGN.md`, "Watching a match".
 - Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"): `scripts/view/replay.gd`
-  (`Replay`). Game records every skater's plain fields and the puck's view fields each tick into a ring (5 s; no meshes,
-  just values written in place), and 1.2 s into a goal's pause plays back 3 s before the goal to 0.4 s after through the
-  same views (clips stepped at the replay's speed), easing to 0.3 speed for the last 0.9 s, from a camera of its own low
-  on the side of the ice; HUD "REPLAY", "Any button skips" (any press but pause and stick nudges). A new Skater field
+  (`Replay`). Game records every skater's plain fields and the puck's view fields each tick into a ring (6 s; no meshes,
+  just values written in place), and 1.2 s into a goal's pause plays back 2.8 s before the goal to 2.2 s after through
+  the same views (clips stepped at the replay's speed), easing to 0.3 speed from 0.5 s before the goal to 0.3 s after,
+  then back to full speed for the scorer's celebration, from a camera of its own low on the side of the ice that pans
+  from the puck to the scorer once it is in (#434, the owner: "the replay goes on a little longer, panning to the
+  shooters celebration as well"); the ring records on after the goal, also while the replay plays, until it has the
+  2.2 s; HUD "REPLAY", "Any button skips" (any press but pause and stick nudges). A new Skater field
   or state (the explode, the pin...) is replayed by itself, as long as the view draws it from the skater's fields. The
-  sim waits in its GOAL phase for `Match.goal_hold` (`Replay.hold()`, about 3.8 s on top of `GOAL_TIME`; 0 in tools and
-  selfplay), set by the PC that steps the match; offline a skip sets it so the faceoff comes 0.3 s later. Online each PC
+  sim waits in its GOAL phase for `Match.goal_hold` (`Replay.hold()`, about 5.5 s on top of `GOAL_TIME`: a 9.0 s pause,
+  7.3 s before #434; 0 in tools and selfplay), set by the PC that steps the match; offline a skip sets it so the faceoff comes 0.3 s later. Online each PC
   replays its own recording during the host's pause (a client's skip ends only its own replay; the host never stops
   stepping). Split screen: the replay camera full screen, the cells paused. The ice's sounds are hushed meanwhile
   (`Audio.replay_quiet`); the crowd and music go on. Never in practice (a practice goal, or G / Back putting the puck back, #85, starts none). Checks: flow_check's
   `replay:` steps,
-  net_check's `replay`; pictures with `match_shot.gd --moment=replay --at=-0.15` and its `replay.json`.
+  net_check's `replay`; pictures with `match_shot.gd --moment=replay --at=-0.15` and its `replay.json` (`--at=2.15`: the
+  scorer at the end).
+- The goal camera (#434, the owner: "after scoring a goal, the camera zooms in on the shooter so we can see the
+  celebration"): `scripts/view/goal_cam.gd` (`GoalCam`). From the goal until its replay starts (1.2 s; 3 s for a hat
+  trick) one camera full screen (as the replay's, `SplitScreen.show_replay`) eases in over 0.9 s from the camera this PC
+  was looking through to 4 m from the scorer, a little from their front and side (37 degrees round, to the side with
+  more room before the boards), at 1.5 m, looking at the middle of the body, and follows their drawn copy (so a client
+  sees the same). Not for an own goal (the views stay as they were) nor in practice. The replay's pan uses
+  `GoalCam.frame` too. Checks: flow_check's `goal camera:` step; pictures with `match_shot.gd --moment=goalcam
+  --after=1.0` and its `goalcam.json`.
 - The skater fill (#327, Sean: "The lighting on all the characters is very desaturated"): two directional lights from
   the rink's ends light only render layer 20 (`SkaterView.LIGHT_LAYER`, every skater mesh is on it), so the high key
   light and the coloured ambient no longer grey the characters out. `RinkView.skater_fill`, `FILL_*`; every arena calls
