@@ -12,6 +12,8 @@ const EASE_IN := 0.9           # s from the person's camera to the close-up
 const DIST := 4.0              # m out from the scorer: a body about 2 m tall fills half the picture
 const HIGH := 1.5              # m over the ice
 const AIM_UP := 1.0            # m: looks a little over the middle of the body (room for a stick held up)
+const HIGH_DOWN := 2.6         # m over the ice while the scorer is down (the belly slide, the knee, #433): looking
+const AIM_DOWN := 0.4          # down on them, over any skater between
 const ANGLE := 0.65            # rad off the scorer's front (about 37 degrees): their face and a side
 const DIR_FOLLOW := 2.5        # 1/s: how fast the picture turns with the way the scorer goes (a spin doesn't swing it)
 const FOLLOW := 6.0            # 1/s: how fast the camera follows
@@ -44,15 +46,20 @@ static func heading(s: Skater) -> Vector3:
 	return s.forward()
 
 
+## Whether a skater is down on the ice celebrating (#433: on the belly once dived, or on one knee).
+static func down(s: Skater) -> bool:
+	return s.state == Skater.State.CELEBRATE and (s.cheer == Skater.CHEER_KNEE or (s.cheer == Skater.CHEER_SLIDE and s.cheer_t >= 0.0))
+
+
 ## Where a camera framing a skater at pos, going dir, goes ([place, the point it looks at]): DIST out, ANGLE round to
-## `side` (+1 or -1) from their front, kept inside the boards.
-static func frame(pos: Vector3, dir: Vector3, side: float) -> Array:
+## `side` (+1 or -1) from their front, kept inside the boards; higher and looking lower while they're `low` (down()).
+static func frame(pos: Vector3, dir: Vector3, side: float, low := false) -> Array:
 	var off := dir.rotated(Vector3.UP, ANGLE * side)
 	var at := pos + off * DIST
 	at.x = clampf(at.x, -Rink.HALF_W + IN_W, Rink.HALF_W - IN_W)
 	at.z = clampf(at.z, -Rink.HALF_L + IN_L, Rink.HALF_L - IN_L)
-	at.y = HIGH
-	return [at, Vector3(pos.x, AIM_UP, pos.z)]
+	at.y = HIGH_DOWN if low else HIGH
+	return [at, Vector3(pos.x, AIM_DOWN if low else AIM_UP, pos.z)]
 
 
 ## Which side of the front to frame from: the one with more room before the boards (kept for the whole shot).
@@ -71,7 +78,7 @@ func begin(from: Camera3D, s: Skater) -> void:
 	var dir := heading(s)
 	_yaw = atan2(dir.x, dir.z)
 	_side = pick_side(s.pos, dir)
-	var f := frame(s.pos, dir, _side)
+	var f := frame(s.pos, dir, _side, down(s))
 	_pos = f[0]
 	_aim = f[1]
 	_from = from.global_transform if from != null else Transform3D(Basis.IDENTITY, _pos).looking_at(_aim, Vector3.UP)
@@ -84,7 +91,7 @@ func follow(s: Skater, dt: float) -> void:
 	_t += dt
 	var dir := heading(s)
 	_yaw = lerp_angle(_yaw, atan2(dir.x, dir.z), 1.0 - exp(-DIR_FOLLOW * dt))
-	var f := frame(s.pos, Vector3(sin(_yaw), 0.0, cos(_yaw)), _side)
+	var f := frame(s.pos, Vector3(sin(_yaw), 0.0, cos(_yaw)), _side, down(s))
 	var k := 1.0 - exp(-FOLLOW * dt)
 	_pos = _pos.lerp(f[0], k)
 	_aim = _aim.lerp(f[1], k)

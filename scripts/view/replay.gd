@@ -267,7 +267,7 @@ func place_cam(puck_pos: Vector3, dt: float) -> void:
 			_pan_side = GoalCam.pick_side(_scorer.pos, dir)
 		else:
 			_pan_yaw = lerp_angle(_pan_yaw, atan2(dir.x, dir.z), 1.0 - exp(-GoalCam.DIR_FOLLOW * maxf(dt, 0.0)))
-		var f := GoalCam.frame(_scorer.pos, Vector3(sin(_pan_yaw), 0.0, cos(_pan_yaw)), _pan_side)
+		var f := GoalCam.frame(_scorer.pos, Vector3(sin(_pan_yaw), 0.0, cos(_pan_yaw)), _pan_side, GoalCam.down(_scorer))
 		aim = aim.lerp(f[1], w)
 		want = want.lerp(f[0], w)
 	if dt <= 0.0 or _focus == Vector3.INF:
