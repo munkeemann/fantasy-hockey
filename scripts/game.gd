@@ -79,7 +79,9 @@ extends Node3D
 ## replay.gd) records what the views draw every tick; Replay.LEAD s into a goal's pause the views play the last few
 ## seconds before it back through a replay camera, slowing down as the puck goes in, while the sim waits in its GOAL
 ## phase (Match.goal_hold, set here on the PC that steps the match). Any button but pause skips it (offline, straight on
-## to the faceoff; online only this PC's replay, the match keeps the host's time). Not in practice.
+## to the faceoff; online only this PC's replay, the match keeps the host's time). Not in practice. Before the replay,
+## the goal camera (#434, scripts/view/goal_cam.gd) zooms in on the scorer for the live celebration, and the replay runs
+## on after the puck goes in, panning to the scorer.
 
 enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
 
@@ -111,6 +113,7 @@ var class_stage: ClassStage     # the compendium's turning skater, while it's op
 var stage_now := false          # tools: the stage loads its models at once instead of in the background
 var _lobby_shown: Array = []   # what the join screen was last drawn from (_refresh_lobby runs every tick)
 var replay: Replay             # the goal replay (#89): the recording and its camera
+var goal_cam: GoalCam          # #434: the close-up on the scorer from the goal to the replay
 var puck_view: Node3D
 var skater_views: Array[Node3D] = []
 var m: Match
@@ -277,6 +280,9 @@ func _ready() -> void:
 	add_child(replay)
 	replay.setup(_skater_props)
 	replay.cam.cull_mask = DevOverlay.mask_for(-1)
+	goal_cam = GoalCam.new()
+	goal_cam.cull_mask = DevOverlay.mask_for(-1)
+	add_child(goal_cam)
 	net = Net.new()
 	net.name = "Net"
 	net.game = self
@@ -2692,9 +2698,11 @@ func _replay_tick() -> void:
 		return
 	replay.record(m)
 	if scored and m.phase == Match.Phase.GOAL:
-		replay.mark_goal()
+		replay.mark_goal(m.last_scorer)
 		if not net.is_client():
 			m.goal_hold = HatShower.hold(_goal_n)   # (Replay.hold(), longer for a hat trick, #300)
+		if mode == Mode.MATCH and m.last_scorer >= 0 and m.last_scorer < m.skaters.size():
+			_start_goal_cam()
 	if m.phase != Match.Phase.GOAL:
 		if replay.active:
 			_end_replay()
@@ -2705,7 +2713,19 @@ func _replay_tick() -> void:
 		_start_replay()
 
 
+## The goal camera (#434): from the camera this PC was looking through (the first person's, else the broadcast's) in
+## close on the scorer, full screen as the replay is, until the replay starts (or the pause ends: _end_replay).
+func _start_goal_cam() -> void:
+	var from: Camera3D = get_viewport().get_camera_3d()
+	var cs := split.cells()
+	if not cs.is_empty() and cs[0].cam is Camera3D:
+		from = cs[0].cam
+	goal_cam.begin(from, m.skaters[m.last_scorer])
+	split.show_replay(goal_cam)
+
+
 func _start_replay() -> void:
+	goal_cam.stop()
 	replay.start()
 	replay.pose(_draw, _draw_puck)
 	replay.place_cam(_draw_puck.pos, 0.0)
@@ -2726,6 +2746,7 @@ func _end_replay(skipped: bool = false) -> void:
 				if replay.u >= Replay.AFTER else "cut"), m.phase_t if m != null else -1.0, Match.Phase.keys()[m.phase]
 				if m != null else "-"])
 	replay.stop()
+	goal_cam.stop()
 	split.end_replay()
 	hud.show_replay(false)
 	audio.replay_quiet = false
@@ -3112,6 +3133,8 @@ func step_frame(dt: float) -> void:
 	if shot_arc != null and drill != null:
 		shot_arc.sync(drill.arc, drill.arc_id)
 	cam.follow(_draw_puck.pos, real)
+	if goal_cam.active and replay.scorer >= 0 and replay.scorer < _draw.size():
+		goal_cam.follow(_draw[replay.scorer], real if live else 0.0)   # #434 (the drawn copy: smooth, a client's too)
 	if live:
 		for p in players:
 			var pc: PlayerCam = split.cams.get(p.id)

@@ -2232,10 +2232,26 @@ func _replay_checks() -> void:
 	_ok("replay: a goal (the puck slid in), its pause held for the replay", goal_i >= 0 and is_equal_approx(m.goal_hold,
 			Replay.hold()) and rp.pending and not rp.active, "goal %s, hold %.2f s (the pause %.2f s)" % [goal_i >= 0,
 			m.goal_hold, Match.GOAL_TIME + m.goal_hold])
+	# #434: the goal camera, full screen at once, eased in close on the scorer (skater 0) a second later.
+	var gc: GoalCam = game.goal_cam
+	var gc_on: bool = gc.active and game.split.replaying and vp.get_camera_3d() == gc and not game.hud.match_state().replay
+	var gc_dist := -1.0
+	var gc_dot := -1.0
 	var waited := 0
 	while not rp.active and waited < 240:
 		game.step_tick(DT)
 		waited += 1
+		if rp.active:
+			break   # (its first frame not drawn yet: the checks below see where it starts)
+		game.step_frame(DT)
+		if gc_dist < 0.0 and m.phase_t >= 1.0:
+			var sp: Vector3 = game._draw[0].pos + Vector3(0.0, 0.9, 0.0)
+			gc_dist = gc.global_position.distance_to(sp)
+			gc_dot = (-gc.global_basis.z).dot((sp - gc.global_position).normalized())
+			gc_on = gc_on and vp.get_camera_3d() == gc
+	_ok("goal camera: full screen from the goal, in close on the scorer a second later (#434)", gc_on and gc_dist > 2.5
+			and gc_dist < 6.0 and gc_dot > 0.97, "on %s, %.1f m from the scorer, looking %.3f at them" % [gc_on, gc_dist,
+			gc_dot])
 	var hs: Dictionary = game.hud.match_state()
 	var first: Vector3 = game._draw[1].pos
 	var want: Vector3 = seen[goal_i - roundi(Replay.BEFORE * 60.0)]
@@ -2251,6 +2267,10 @@ func _replay_checks() -> void:
 	var speeds: Array[float] = []
 	var puck_end := Vector3.ZERO
 	var still := true
+	var end_u := 0.0
+	var end_pan := 0.0
+	var end_dist := -1.0
+	var end_dot := -1.0
 	while rp.active and t < 15.0:
 		speeds.append(rp.speed)
 		game.step_tick(DT)
@@ -2258,18 +2278,27 @@ func _replay_checks() -> void:
 		t += DT
 		if rp.active:
 			puck_end = game._draw_puck.pos
-			if rp.u > Replay.SLOW_AT:
+			if rp.u > Replay.SLOW_AT and rp.u < Replay.SLOW_END:
 				slow_t += DT
+			end_u = rp.u
+			end_pan = rp.pan()
+			var sp: Vector3 = game._draw[0].pos + Vector3(0.0, 0.9, 0.0)
+			end_dist = rp.cam.global_position.distance_to(sp)
+			end_dot = (-rp.cam.global_basis.z).dot((sp - rp.cam.global_position).normalized())
 			var now: Dictionary = game.hud.match_state()
 			still = still and [now.score, now.clock] == score
 	var in_net := Rink.in_net(puck_end, Rink.target_goal(0))
-	_ok("replay: ends on the puck in the net, %.1f s after the goal" % Replay.AFTER, in_net and not rp.active,
-			"the drawn puck at (%.2f, %.2f, %.2f), in the net %s" % [puck_end.x, puck_end.y, puck_end.z, in_net])
-	_ok("replay: slows down near the end (%.1f s of play in %.1f s), full speed before" % [Replay.AFTER - Replay.SLOW_AT,
-			slow_t], speeds.size() > 10 and is_equal_approx(speeds[0], 1.0) and absf(speeds[-1] - Replay.SLOW) < 0.01
-			and slow_t > (Replay.AFTER - Replay.SLOW_AT) / Replay.SLOW * 0.9 and absf(t - Replay.length()) < 0.1,
-			"%.2f s in all (%.2f s planned), speed %.2f at the start, %.2f at the end" % [t, Replay.length(), speeds[0],
-			speeds[-1]])
+	_ok("replay: runs on %.1f s after the goal, the puck still in the net" % Replay.AFTER, in_net and not rp.active
+			and end_u >= Replay.AFTER - 0.02, "at %.2f s; the drawn puck at (%.2f, %.2f, %.2f), in the net %s" % [end_u,
+			puck_end.x, puck_end.y, puck_end.z, in_net])
+	_ok("replay: ends panned to the scorer, in close (#434)", end_pan > 0.99 and end_dist > 2.5 and end_dist < 6.5
+			and end_dot > 0.95, "panned %.2f, %.1f m from the scorer, looking %.3f at them" % [end_pan, end_dist, end_dot])
+	var slow_need := (Replay.SLOW_END - Replay.SLOW_AT) / Replay.SLOW
+	_ok("replay: slows down as the puck goes in (%.1f s of play in %.1f s), full speed before and after" % [
+			Replay.SLOW_END - Replay.SLOW_AT, slow_t], speeds.size() > 10 and is_equal_approx(speeds[0], 1.0)
+			and speeds.min() < Replay.SLOW + 0.01 and is_equal_approx(speeds[-1], 1.0) and slow_t > slow_need * 0.9
+			and absf(t - Replay.length()) < 0.1, "%.2f s in all (%.2f s planned), speed %.2f at the start, %.2f slowest, %.2f at the end"
+			% [t, Replay.length(), speeds[0], speeds.min(), speeds[-1]])
 	_ok("replay: the score and the clock stand still meanwhile", still and m.phase == Match.Phase.GOAL, "%s" % str(score))
 	var back: bool = not game.split.replaying and vp.disable_3d and not game.hud.match_state().replay
 	var after := 0.0
