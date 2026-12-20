@@ -49,17 +49,17 @@ SCORES = os.path.join(SRC, "scores.json")
 MANIFEST = os.path.join(DIR, "voices.json")
 ## --lines=<set>: another list of lines with its own folder and manifest (the skaters' voices are the default).
 LINE_SETS = {
-    "voices": ("voice_lines.json", "voices", "voices.json"),
-    "announcer": ("announcer_lines.json", "announcer", "announcer.json"),   # #428: the announcer packs
+    "voices": ("voice_lines.json", "voices", "voices.json", 3.2),
+    "announcer": ("announcer_lines.json", "announcer", "announcer.json", 5.0),   # #428: the announcer packs; a call may run longer than a bark
 }
 
 
 def use_lines(name: str) -> None:
     """Points the files at line set `name` (LINE_SETS)."""
-    global DIR, SRC, LINES, TAKES, SCORES, MANIFEST
+    global DIR, SRC, LINES, TAKES, SCORES, MANIFEST, MAX_S
     if name not in LINE_SETS:
         sys.exit("no such line set %r (%s)" % (name, ", ".join(LINE_SETS)))
-    lines, folder, manifest_name = LINE_SETS[name]
+    lines, folder, manifest_name, MAX_S = LINE_SETS[name]
     DIR = os.path.join(ROOT, "assets", "audio", folder)
     SRC = os.path.join(DIR, "src")
     LINES = os.path.join(ROOT, "tools", lines)
@@ -70,7 +70,7 @@ API = "https://api.elevenlabs.io/v1"
 FORMAT = "mp3_44100_96"
 RATE_PER_CHAR = {"eleven_v4": 0.23, "eleven_v4_turbo": 0.12}   # measured, 411 lines (pay as you go); others: 1
 LOUD = -17.0      # dBFS, the loud part's RMS
-MAX_S = 3.2       # the longest a line may be
+MAX_S = 3.2       # the longest a line may be (each line set has its own: LINE_SETS)
 GAP_S = 0.16      # the longest silence kept inside a line
 BITRATE = 48000
 
@@ -78,11 +78,11 @@ BITRATE = 48000
 # ---------------------------------------------------------------- inside Blender: cut, level, measure, encode
 
 def cook(job_file: str) -> None:
-    """jobs: [[line, raw mp3, ogg out], ...]; writes the Ogg files and the numbers (job_file + ".out")."""
+    """jobs: [[line, raw mp3, ogg out, longest s], ...]; writes the Ogg files and the numbers (job_file + ".out")."""
     import aud
     import numpy as np
     out = {}
-    for line, raw, ogg in json.load(open(job_file)):
+    for line, raw, ogg, max_s in json.load(open(job_file)):
         snd = aud.Sound(raw)
         rate = int(snd.specs[0])
         x = snd.data().astype(np.float64)
@@ -109,7 +109,7 @@ def cook(job_file: str) -> None:
             x[lo - fade:lo] *= np.linspace(1, 0, fade)
             x[hi:hi + fade] *= np.linspace(0, 1, fade)
         y = x[a:b][keep[a:b]]
-        n = int(rate * MAX_S)
+        n = int(rate * max_s)
         m["cut"] = len(y) > n
         y = y[:n].copy()
         f = min(len(y), int(rate * (0.15 if m["cut"] else 0.05)))
@@ -315,7 +315,7 @@ def blender() -> str:
 
 def prep(lines: list, all_lines: dict, takes: dict) -> None:
     """Cuts, levels and measures these lines' playing takes."""
-    jobs = [[l, os.path.join(SRC, "%s.%d.mp3" % (l, current(l, all_lines, takes))), os.path.join(DIR, l + ".ogg")]
+    jobs = [[l, os.path.join(SRC, "%s.%d.mp3" % (l, current(l, all_lines, takes))), os.path.join(DIR, l + ".ogg"), MAX_S]
             for l in lines if current(l, all_lines, takes)]
     if not jobs:
         return

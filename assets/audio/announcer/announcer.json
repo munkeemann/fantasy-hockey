@@ -1,0 +1,839 @@
+{
+ "voices": [
+  {
+   "id": "english",
+   "class": "Announcer",
+   "faction": "",
+   "voice": "Raspy, colourful old British herald",
+   "lines": [
+    {
+     "event": "who_barbarian",
+     "label": "the Barbarian",
+     "takes": [
+      {
+       "file": "english_who_barbarian_1.ogg",
+       "text": "the Barbarian"
+      }
+     ]
+    },
+    {
+     "event": "who_ranger",
+     "label": "the Ranger",
+     "takes": [
+      {
+       "file": "english_who_ranger_1.ogg",
+       "text": "the Ranger"
+      }
+     ]
+    },
+    {
+     "event": "who_paladin",
+     "label": "the Paladin",
+     "takes": [
+      {
+       "file": "english_who_paladin_1.ogg",
+       "text": "the Paladin"
+      }
+     ]
+    },
+    {
+     "event": "who_sorcerer",
+     "label": "the Sorcerer",
+     "takes": [
+      {
+       "file": "english_who_sorcerer_1.ogg",
+       "text": "the Sorcerer"
+      }
+     ]
+    },
+    {
+     "event": "who_druid",
+     "label": "the Druid",
+     "takes": [
+      {
+       "file": "english_who_druid_1.ogg",
+       "text": "the Druid"
+      }
+     ]
+    },
+    {
+     "event": "who_rogue",
+     "label": "the Rogue",
+     "takes": [
+      {
+       "file": "english_who_rogue_1.ogg",
+       "text": "the Rogue"
+      }
+     ]
+    },
+    {
+     "event": "who_cleric",
+     "label": "the Cleric",
+     "takes": [
+      {
+       "file": "english_who_cleric_1.ogg",
+       "text": "the Cleric"
+      }
+     ]
+    },
+    {
+     "event": "who_monk",
+     "label": "the Monk",
+     "takes": [
+      {
+       "file": "english_who_monk_1.ogg",
+       "text": "the Monk"
+      }
+     ]
+    },
+    {
+     "event": "who_dragon",
+     "label": "the Dragon-Knight",
+     "takes": [
+      {
+       "file": "english_who_dragon_1.ogg",
+       "text": "the Dragon Knight"
+      }
+     ]
+    },
+    {
+     "event": "who_bulwark",
+     "label": "the Bulwark",
+     "takes": [
+      {
+       "file": "english_who_bulwark_1.ogg",
+       "text": "the Bulwark"
+      }
+     ]
+    },
+    {
+     "event": "who_riftweaver",
+     "label": "the Riftweaver",
+     "takes": [
+      {
+       "file": "english_who_riftweaver_1.ogg",
+       "text": "the Riftweaver"
+      }
+     ]
+    },
+    {
+     "event": "who_bard",
+     "label": "the Bard",
+     "takes": [
+      {
+       "file": "english_who_bard_1.ogg",
+       "text": "the Bard"
+      }
+     ]
+    },
+    {
+     "event": "who_keeper",
+     "label": "the keeper (a goalie)",
+     "takes": [
+      {
+       "file": "english_who_keeper_1.ogg",
+       "text": "the keeper"
+      }
+     ]
+    },
+    {
+     "event": "who_orc",
+     "label": "the Orc",
+     "takes": [
+      {
+       "file": "english_who_orc_1.ogg",
+       "text": "the Orc"
+      }
+     ]
+    },
+    {
+     "event": "who_goblin",
+     "label": "the Goblin",
+     "takes": [
+      {
+       "file": "english_who_goblin_1.ogg",
+       "text": "the Goblin"
+      }
+     ]
+    },
+    {
+     "event": "who_elf",
+     "label": "the Elf",
+     "takes": [
+      {
+       "file": "english_who_elf_1.ogg",
+       "text": "the Elf"
+      }
+     ]
+    },
+    {
+     "event": "who_gnome",
+     "label": "the Gnome",
+     "takes": [
+      {
+       "file": "english_who_gnome_1.ogg",
+       "text": "the Gnome"
+      }
+     ]
+    },
+    {
+     "event": "who_halfling",
+     "label": "the Halfling",
+     "takes": [
+      {
+       "file": "english_who_halfling_1.ogg",
+       "text": "the Halfling"
+      }
+     ]
+    },
+    {
+     "event": "who_troll",
+     "label": "the Troll",
+     "takes": [
+      {
+       "file": "english_who_troll_1.ogg",
+       "text": "the Troll"
+      }
+     ]
+    },
+    {
+     "event": "team_realm",
+     "label": "the Realm",
+     "takes": [
+      {
+       "file": "english_team_realm_1.ogg",
+       "text": "the Realm"
+      }
+     ]
+    },
+    {
+     "event": "team_greenskins",
+     "label": "the Greenskins",
+     "takes": [
+      {
+       "file": "english_team_greenskins_1.ogg",
+       "text": "the Greenskins"
+      }
+     ]
+    },
+    {
+     "event": "start",
+     "label": "The match begins",
+     "takes": [
+      {
+       "file": "english_start_1.ogg",
+       "text": "Hear ye, hear ye! Let the match begin!"
+      }
+     ]
+    },
+    {
+     "event": "wins_draw",
+     "label": "... wins the draw",
+     "takes": [
+      {
+       "file": "english_wins_draw_1.ogg",
+       "text": "wins the draw!"
+      }
+     ]
+    },
+    {
+     "event": "passes_to",
+     "label": "Passes to ...",
+     "takes": [
+      {
+       "file": "english_passes_to_1.ogg",
+       "text": "Passes to"
+      }
+     ]
+    },
+    {
+     "event": "shoots",
+     "label": "... shoots",
+     "takes": [
+      {
+       "file": "english_shoots_1.ogg",
+       "text": "shoots..."
+      }
+     ]
+    },
+    {
+     "event": "scores",
+     "label": "... scores!",
+     "takes": [
+      {
+       "file": "english_scores_1.ogg",
+       "text": "scores!"
+      }
+     ]
+    },
+    {
+     "event": "goal",
+     "label": "Goal! (no scorer named)",
+     "takes": [
+      {
+       "file": "english_goal_1.ogg",
+       "text": "Goal! A goal!"
+      }
+     ]
+    },
+    {
+     "event": "hat_trick",
+     "label": "A hat trick",
+     "takes": [
+      {
+       "file": "english_hat_trick_1.ogg",
+       "text": "Three goals! A hat trick!"
+      }
+     ]
+    },
+    {
+     "event": "saved",
+     "label": "Saved!",
+     "takes": [
+      {
+       "file": "english_saved_1.ogg",
+       "text": "Saved!"
+      }
+     ]
+    },
+    {
+     "event": "big_save",
+     "label": "What a save!",
+     "takes": [
+      {
+       "file": "english_big_save_1.ogg",
+       "text": "What a save!"
+      }
+     ]
+    },
+    {
+     "event": "post",
+     "label": "Off the post!",
+     "takes": [
+      {
+       "file": "english_post_1.ogg",
+       "text": "Off the post!"
+      }
+     ]
+    },
+    {
+     "event": "big_hit",
+     "label": "A big hit!",
+     "takes": [
+      {
+       "file": "english_big_hit_1.ogg",
+       "text": "Ooh, a mighty hit!"
+      }
+     ]
+    },
+    {
+     "event": "steals",
+     "label": "... steals it",
+     "takes": [
+      {
+       "file": "english_steals_1.ogg",
+       "text": "steals it!"
+      }
+     ]
+    },
+    {
+     "event": "blocked",
+     "label": "Blocked!",
+     "takes": [
+      {
+       "file": "english_blocked_1.ogg",
+       "text": "Blocked!"
+      }
+     ]
+    },
+    {
+     "event": "dekes",
+     "label": "... dances past",
+     "takes": [
+      {
+       "file": "english_dekes_1.ogg",
+       "text": "dances past him!"
+      }
+     ]
+    },
+    {
+     "event": "last_minute",
+     "label": "One minute left",
+     "takes": [
+      {
+       "file": "english_last_minute_1.ogg",
+       "text": "One minute remains!"
+      }
+     ]
+    },
+    {
+     "event": "overtime",
+     "label": "Sudden death",
+     "takes": [
+      {
+       "file": "english_overtime_1.ogg",
+       "text": "Sudden death! The next goal wins!"
+      }
+     ]
+    },
+    {
+     "event": "over",
+     "label": "The match is over",
+     "takes": [
+      {
+       "file": "english_over_1.ogg",
+       "text": "The match is ended!"
+      }
+     ]
+    },
+    {
+     "event": "wins",
+     "label": "... wins the day",
+     "takes": [
+      {
+       "file": "english_wins_1.ogg",
+       "text": "wins the day!"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "elvish",
+   "class": "Announcer",
+   "faction": "",
+   "voice": "Ethereal, commanding elf queen",
+   "lines": [
+    {
+     "event": "who_barbarian",
+     "label": "the Barbarian",
+     "takes": [
+      {
+       "file": "elvish_who_barbarian_1.ogg",
+       "text": "ee Dravalon",
+       "means": "the Barbarian"
+      }
+     ]
+    },
+    {
+     "event": "who_ranger",
+     "label": "the Ranger",
+     "takes": [
+      {
+       "file": "elvish_who_ranger_1.ogg",
+       "text": "ee Tirnael",
+       "means": "the Ranger"
+      }
+     ]
+    },
+    {
+     "event": "who_paladin",
+     "label": "the Paladin",
+     "takes": [
+      {
+       "file": "elvish_who_paladin_1.ogg",
+       "text": "ee Calandrion",
+       "means": "the Paladin"
+      }
+     ]
+    },
+    {
+     "event": "who_sorcerer",
+     "label": "the Sorcerer",
+     "takes": [
+      {
+       "file": "elvish_who_sorcerer_1.ogg",
+       "text": "ee Hithmira",
+       "means": "the Sorcerer"
+      }
+     ]
+    },
+    {
+     "event": "who_druid",
+     "label": "the Druid",
+     "takes": [
+      {
+       "file": "elvish_who_druid_1.ogg",
+       "text": "ee Galadorn",
+       "means": "the Druid"
+      }
+     ]
+    },
+    {
+     "event": "who_rogue",
+     "label": "the Rogue",
+     "takes": [
+      {
+       "file": "elvish_who_rogue_1.ogg",
+       "text": "ee Faenlis",
+       "means": "the Rogue"
+      }
+     ]
+    },
+    {
+     "event": "who_cleric",
+     "label": "the Cleric",
+     "takes": [
+      {
+       "file": "elvish_who_cleric_1.ogg",
+       "text": "ee Aerunir",
+       "means": "the Cleric"
+      }
+     ]
+    },
+    {
+     "event": "who_monk",
+     "label": "the Monk",
+     "takes": [
+      {
+       "file": "elvish_who_monk_1.ogg",
+       "text": "ee Silvende",
+       "means": "the Monk"
+      }
+     ]
+    },
+    {
+     "event": "who_dragon",
+     "label": "the Dragon-Knight",
+     "takes": [
+      {
+       "file": "elvish_who_dragon_1.ogg",
+       "text": "ee Loonaure",
+       "means": "the Dragon Knight"
+      }
+     ]
+    },
+    {
+     "event": "who_bulwark",
+     "label": "the Bulwark",
+     "takes": [
+      {
+       "file": "elvish_who_bulwark_1.ogg",
+       "text": "ee Ostharn",
+       "means": "the Bulwark"
+      }
+     ]
+    },
+    {
+     "event": "who_riftweaver",
+     "label": "the Riftweaver",
+     "takes": [
+      {
+       "file": "elvish_who_riftweaver_1.ogg",
+       "text": "ee Elenvaith",
+       "means": "the Riftweaver"
+      }
+     ]
+    },
+    {
+     "event": "who_bard",
+     "label": "the Bard",
+     "takes": [
+      {
+       "file": "elvish_who_bard_1.ogg",
+       "text": "ee Linnorel",
+       "means": "the Bard"
+      }
+     ]
+    },
+    {
+     "event": "who_keeper",
+     "label": "the keeper (a goalie)",
+     "takes": [
+      {
+       "file": "elvish_who_keeper_1.ogg",
+       "text": "ee Benthoron",
+       "means": "the keeper"
+      }
+     ]
+    },
+    {
+     "event": "who_orc",
+     "label": "the Orc",
+     "takes": [
+      {
+       "file": "elvish_who_orc_1.ogg",
+       "text": "ee Yrchaul",
+       "means": "the Orc"
+      }
+     ]
+    },
+    {
+     "event": "who_goblin",
+     "label": "the Goblin",
+     "takes": [
+      {
+       "file": "elvish_who_goblin_1.ogg",
+       "text": "ee Glamlinn",
+       "means": "the Goblin"
+      }
+     ]
+    },
+    {
+     "event": "who_elf",
+     "label": "the Elf",
+     "takes": [
+      {
+       "file": "elvish_who_elf_1.ogg",
+       "text": "ee Quendel",
+       "means": "the Elf"
+      }
+     ]
+    },
+    {
+     "event": "who_gnome",
+     "label": "the Gnome",
+     "takes": [
+      {
+       "file": "elvish_who_gnome_1.ogg",
+       "text": "ee Nogothen",
+       "means": "the Gnome"
+      }
+     ]
+    },
+    {
+     "event": "who_halfling",
+     "label": "the Halfling",
+     "takes": [
+      {
+       "file": "elvish_who_halfling_1.ogg",
+       "text": "ee Perianel",
+       "means": "the Halfling"
+      }
+     ]
+    },
+    {
+     "event": "who_troll",
+     "label": "the Troll",
+     "takes": [
+      {
+       "file": "elvish_who_troll_1.ogg",
+       "text": "ee Torogool",
+       "means": "the Troll"
+      }
+     ]
+    },
+    {
+     "event": "team_realm",
+     "label": "the Realm",
+     "takes": [
+      {
+       "file": "elvish_team_realm_1.ogg",
+       "text": "Arnoriel",
+       "means": "the Realm"
+      }
+     ]
+    },
+    {
+     "event": "team_greenskins",
+     "label": "the Greenskins",
+     "takes": [
+      {
+       "file": "elvish_team_greenskins_1.ogg",
+       "text": "Uruvaith",
+       "means": "the Greenskins"
+      }
+     ]
+    },
+    {
+     "event": "start",
+     "label": "The match begins",
+     "takes": [
+      {
+       "file": "elvish_start_1.ogg",
+       "text": "Aiya, aiya! Menelvar ithil-lassen!",
+       "means": "Hear ye, hear ye! Let the match begin!"
+      }
+     ]
+    },
+    {
+     "event": "wins_draw",
+     "label": "... wins the draw",
+     "takes": [
+      {
+       "file": "elvish_wins_draw_1.ogg",
+       "text": "talathren ee luin!",
+       "means": "wins the draw!"
+      }
+     ]
+    },
+    {
+     "event": "passes_to",
+     "label": "Passes to ...",
+     "takes": [
+      {
+       "file": "elvish_passes_to_1.ogg",
+       "text": "Edhrenna am",
+       "means": "Passes to"
+      }
+     ]
+    },
+    {
+     "event": "shoots",
+     "label": "... shoots",
+     "takes": [
+      {
+       "file": "elvish_shoots_1.ogg",
+       "text": "lhachar...",
+       "means": "shoots..."
+      }
+     ]
+    },
+    {
+     "event": "scores",
+     "label": "... scores!",
+     "takes": [
+      {
+       "file": "elvish_scores_1.ogg",
+       "text": "anglaure!",
+       "means": "scores!"
+      }
+     ]
+    },
+    {
+     "event": "goal",
+     "label": "Goal! (no scorer named)",
+     "takes": [
+      {
+       "file": "elvish_goal_1.ogg",
+       "text": "Anglaure! Anglaure!",
+       "means": "Goal! Goal!"
+      }
+     ]
+    },
+    {
+     "event": "hat_trick",
+     "label": "A hat trick",
+     "takes": [
+      {
+       "file": "elvish_hat_trick_1.ogg",
+       "text": "Nelde anglauri! Nelde!",
+       "means": "Three goals! Three!"
+      }
+     ]
+    },
+    {
+     "event": "saved",
+     "label": "Saved!",
+     "takes": [
+      {
+       "file": "elvish_saved_1.ogg",
+       "text": "Varnatho!",
+       "means": "Saved!"
+      }
+     ]
+    },
+    {
+     "event": "big_save",
+     "label": "What a save!",
+     "takes": [
+      {
+       "file": "elvish_big_save_1.ogg",
+       "text": "Ai, varnatho valie!",
+       "means": "Ah, what a save!"
+      }
+     ]
+    },
+    {
+     "event": "post",
+     "label": "Off the post!",
+     "takes": [
+      {
+       "file": "elvish_post_1.ogg",
+       "text": "Tinco sarn!",
+       "means": "Off the post!"
+      }
+     ]
+    },
+    {
+     "event": "big_hit",
+     "label": "A big hit!",
+     "takes": [
+      {
+       "file": "elvish_big_hit_1.ogg",
+       "text": "Ai! Drambor ellas!",
+       "means": "Ah! A mighty hit!"
+      }
+     ]
+    },
+    {
+     "event": "steals",
+     "label": "... steals it",
+     "takes": [
+      {
+       "file": "elvish_steals_1.ogg",
+       "text": "mirithel!",
+       "means": "steals it!"
+      }
+     ]
+    },
+    {
+     "event": "blocked",
+     "label": "Blocked!",
+     "takes": [
+      {
+       "file": "elvish_blocked_1.ogg",
+       "text": "Ostanna!",
+       "means": "Blocked!"
+      }
+     ]
+    },
+    {
+     "event": "dekes",
+     "label": "... dances past",
+     "takes": [
+      {
+       "file": "elvish_dekes_1.ogg",
+       "text": "lirimbe tuva!",
+       "means": "dances past!"
+      }
+     ]
+    },
+    {
+     "event": "last_minute",
+     "label": "One minute left",
+     "takes": [
+      {
+       "file": "elvish_last_minute_1.ogg",
+       "text": "Er loomenna lemye!",
+       "means": "One minute remains!"
+      }
+     ]
+    },
+    {
+     "event": "overtime",
+     "label": "Sudden death",
+     "takes": [
+      {
+       "file": "elvish_overtime_1.ogg",
+       "text": "Firith-ann! Anglaure minya tuvo!",
+       "means": "Sudden death! The next goal wins!"
+      }
+     ]
+    },
+    {
+     "event": "over",
+     "label": "The match is over",
+     "takes": [
+      {
+       "file": "elvish_over_1.ogg",
+       "text": "Ilye tellenna!",
+       "means": "The match is ended!"
+      }
+     ]
+    },
+    {
+     "event": "wins",
+     "label": "... wins the day",
+     "takes": [
+      {
+       "file": "elvish_wins_1.ogg",
+       "text": "aranie eneth!",
+       "means": "wins the day!"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
