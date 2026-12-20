@@ -184,7 +184,9 @@ extends Node
 ## and Puck.fire / ward ride the snapshots by themselves; an older game knows none of their classes).
 ## 60 (#428): START carries the host's announcer pack ("announcer": "english" or "elvish"), so every PC hears the same
 ## one; a host of 59 would send none and its guests would hear their own.
-const PROTO := 60
+## 61 (#433): the scorer's celebration rides the snapshots (Skater.cheer, cheer_t: the belly slide or the knee); a game
+## of 60 would draw every scorer with the team's cheer while the host's slid him across the ice.
+const PROTO := 61
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and

@@ -3313,3 +3313,23 @@ take the two teammate places in one person's run. Several teams of people in one
   (the host and both friends change class at the camp: the second match has the new classes and Hard bots on all three).
 
 `docs/ui/tournament_host.jpg`, `docs/ui/tournament_guest.jpg`, `docs/ui/tournament_guest_camp.jpg` (drawn by ui_shot).
+
+## The scorer's celebrations (#433)
+
+The owner: "make me some animations for celebrating a score. one will be skating towards center ice and sliding on the
+belly like a penguin. the other is dropping to one knee and pumping a fist. look up references to these for help."
+
+- Who: the scorer (`Match.last_scorer`, not an own goal). `Match._goal` sets his `Skater.cheer`: `CHEER_SLIDE` on the
+  match's odd goals (the first one too), `CHEER_KNEE` on the even ones (Claude's pick: alternating, so both are seen,
+  and deterministic for online games and replays). His teammates keep the team's cheer (`CHEER_TEAM`, the old clip).
+  `set_state` puts `cheer` back, so a celebration lasts exactly as long as its CELEBRATE.
+- The belly slide (references: Theo Fleury's 1991 overtime slide from centre ice, Ovechkin's head-first slide at goal
+  895, a penguin tobogganing): `Skater._cheer` skates him toward centre ice (his way turns `SLIDE_TURN`, braking while
+  it's far round, then striding), and he dives once the slide would carry him to centre ice, between `SLIDE_RUN_MIN`
+  (0.5 s) and `SLIDE_RUN_MAX` (1.5 s), with `SLIDE_LUNGE`; then `cheer_t` counts from the dive and the ice slows him
+  `SLIDE_DRAG`. The view strides underneath until the dive, then plays `celebrate_slide` from `cheer_t` (dive 0.4 s,
+  arms swept back, kicks and a wiggle that settle by 2.6 s, held).
+- The knee (Ovechkin's one-knee fist pump: down on the back knee, gliding a few feet, the fist yanked down): he drops at
+  once and glides on, slowed `KNEE_DRAG`; `celebrate_knee` is down by 0.3 s, pumps at 0.62, 1.07 and 1.52 s and ends
+  with the fist punched high, held. The stick stays in the top hand in both.
+- Online version 61: `cheer` and `cheer_t` are skater fields, so they ride the snapshots and recorded matches.

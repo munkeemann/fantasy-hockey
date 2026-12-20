@@ -364,6 +364,9 @@ var warp_in := false           # a loose puck is in his warp now (counts each pa
 # The Bard (#388; Bard).
 var chord_t := 0.0             # s left of his power chord
 var inspire := 0.0             # how much a Bard nearby lifts this skater's stats now (0.1: +10%; Bard.tick)
+# The scorer's celebration (#433): which one, and the belly slide's dive. Plain fields, so they go online and into replays.
+var cheer := CHEER_TEAM        # VIEW: CELEBRATE: CHEER_TEAM (the team's cheer), CHEER_SLIDE or CHEER_KNEE (Match._goal)
+var cheer_t := -1.0            # VIEW: CHEER_SLIDE: s since he dived onto his belly, -1 still skating in
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the stick check (X, #77) can be used again
@@ -398,6 +401,19 @@ const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
 const SPRINT_DRAIN := 0.3      # stamina a second (/ the class's stamina)
 const STAMINA_BACK := 0.16     # a second
 const SPRINT_BACK := 0.3       # out of breath: no sprint again until this much is back
+# The scorer's celebrations (#433, the owner: "one will be skating towards center ice and sliding on the belly like a
+# penguin. the other is dropping to one knee and pumping a fist"). Match._goal picks one by the match's goals.
+# The belly slide (Theo Fleury's 1991 overtime slide, Ovechkin's at goal 895): a few hard strides toward centre ice,
+# a dive, then the long slide on the belly. He dives once the slide would carry him to centre ice (or at SLIDE_RUN_MAX),
+# never before SLIDE_RUN_MIN; on the belly the ice slows him SLIDE_DRAG. The knee (Ovechkin's one-knee fist pump): down
+# on one knee at once, gliding a few metres on it (KNEE_DRAG) while the fist pumps (the clip's alone). Claude's numbers.
+enum { CHEER_TEAM, CHEER_SLIDE, CHEER_KNEE }
+const SLIDE_RUN_MIN := 0.5     # s of skating in before he can dive
+const SLIDE_RUN_MAX := 1.5     # s: he dives by here wherever he is (the slide fits the GOAL_TIME pause)
+const SLIDE_TURN := 3.2        # rad/s his way comes round toward centre ice
+const SLIDE_LUNGE := 0.8       # m/s the dive adds
+const SLIDE_DRAG := 2.2        # m/s/s on the belly
+const KNEE_DRAG := 3.5         # m/s/s on one knee
 const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going (or the aim, winding up)
 # Backwards skating (#216, the owner: "is there a way we could add backwards skating next? do we have any free
 # buttons?", then RB, "sure"; without the puck only: rb_backward). Held, the body turns to face the other team's end, whichever way
@@ -580,6 +596,9 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 			set_state(State.SKATE)
 		_turn_face(_face_target(it, heading, want, amount, back), back, dt)
 		lean = move_toward(lean, 0.0, dt * 4.0)
+		return
+	if state == State.CELEBRATE and cheer != CHEER_TEAM:
+		_cheer(dt, st, heading, v, events)
 		return
 	if state == State.DOWN or out_of_play():
 		# Sliding on the ice after a hit (or headless, #63; what's left of an explode just stops, #75).
@@ -855,6 +874,46 @@ func back_top() -> float:
 	return top_speed(false) * BACK_TOP
 
 
+## The scorer's own celebration (#433; Match._goal): the belly slide skates in toward centre ice, then dives and slides
+## (cheer_t); the knee glides on, slowing. No input moves him: it's the sim's, so cameras and online games see it.
+func _cheer(dt: float, st: Dictionary, heading: Vector3, v: float, events: Array) -> void:
+	lean = move_toward(lean, 0.0, dt * 4.0)
+	push = 0.0
+	crossover = false
+	if cheer == CHEER_KNEE:
+		v = maxf(v - KNEE_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		return
+	if cheer_t >= 0.0:
+		cheer_t += dt
+		v = maxf(v - SLIDE_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		return
+	# Skating in: the way he goes comes round to centre ice (slowing while it's far round), striding hard.
+	var to := Vector3(-pos.x, 0.0, -pos.z)
+	var dist := to.length()
+	var want := to / dist if dist > 0.5 else heading
+	var ang := heading.signed_angle_to(want, Vector3.UP)
+	heading = heading.rotated(Vector3.UP, clampf(ang, -SLIDE_TURN * dt, SLIDE_TURN * dt))
+	var top := top_speed(false)
+	if absf(ang) > PI * 0.5 and v > 3.0:
+		v = maxf(v - REVERSE_BRAKE * 0.5 * dt, 0.0)
+	else:
+		v = minf(v + float(st["push"]) * maxf(1.0 - v / top, 0.3) * dt, maxf(v, top))
+	var before := stride
+	stride = fmod(stride + dt * STRIDE_RATE_TOP, 1.0)
+	if (before < 0.5 and stride >= 0.5) or stride < before:
+		events.append({"kind": "stride", "who": id, "foot": 1.0 if stride >= 0.5 else -1.0, "power": 1.0})
+	push = 1.0
+	vel = heading * v
+	_turn_body(heading, dt)
+	var reach := v * v / (2.0 * SLIDE_DRAG)    # how far the slide would carry him
+	if state_t >= SLIDE_RUN_MAX or (state_t >= SLIDE_RUN_MIN and absf(ang) < 0.5 and reach >= dist - 1.0):
+		cheer_t = 0.0
+		push = 0.0
+		vel = heading * (v + SLIDE_LUNGE)
+
+
 func _turn_body(to: Vector3, dt: float, rate := BODY_TURN) -> void:
 	if to.length_squared() < 0.01:
 		return
@@ -947,3 +1006,5 @@ func out_of_play() -> bool:
 func set_state(s: State) -> void:
 	state = s
 	state_t = 0.0
+	cheer = CHEER_TEAM     # (#433) a celebration lasts as long as its CELEBRATE
+	cheer_t = -1.0

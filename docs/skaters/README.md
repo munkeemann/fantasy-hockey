@@ -59,7 +59,9 @@ Godot `--headless --import`.
   a goalie's pads), and a goalie's pads, catching glove and blocker (`fb_pad`).
 
 Clips: idle, skate_stride, skate_glide, crossover, crossover_r, hockey_stop, shoot_windup, shoot_release,
-one_timer_ready, check, deke, deke_l, spin, spin_r, poke, fall, getup, celebrate; goalies also goalie_stance,
+one_timer_ready, check, deke, deke_l, spin, spin_r, poke, fall, getup, celebrate, celebrate_slide and celebrate_knee
+(#433: the scorer's belly slide from its dive, flat on the belly with the arms back like flippers, the `prone` pose key
+keeping `UPRIGHT` off it; and his one-knee fist pump; skaters only); goalies also goalie_stance,
 goalie_butterfly, goalie_save (glove side, high), goalie_save_r (blocker side, pad stacked).
 
 ## Modelled sticks

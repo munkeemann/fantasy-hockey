@@ -9,6 +9,7 @@ extends SceneTree
 ##       [--cells=deke@0.06,deke@0.18,dekel@0.18]   (any moment of a deke with the puck, #390: deke@ deke_dir -1, dekel@ +1)
 ##       [--cells=toe@0.06,across@0.1,shield@0.3,shieldb@0.3]   (any moment of a dangle, #218, #414)
 ##       [--cells=burst_start,burst,burst_end]   (the Monk's burst, #173)
+##       [--cells=slide@0.2,slide@1.0,knee@0.62,knee@2.3]   (the scorer's belly slide and one-knee fist pump, #433)
 ##       [--cells=flurry@0.1,flurry@0.2]   (any moment of the Monk's flurry, #173: a puck where the sim's blade is)
 ##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
 ##       [--cells=throw_pouch,throw_back,throw_let_go,throw_follow,wrap@0.10,wrap@0.22,wrapb@0.22]   (the Rogue's smoke bomb, #174, and wrap-around, #283)
@@ -137,6 +138,15 @@ func _cell(what: String) -> Array:
 		"g_pad_r": return ["bottom right: pad", Skater.State.SAVE, {"save_move": Goalie.Move.PAD_R, "move_t": 0.25, "save_dir": 1.0}]
 		"g_five": return ["five-hole", Skater.State.SAVE, {"save_move": Goalie.Move.FIVE, "move_t": 0.25}]
 		"g_glove_out": return ["glove 0.05 s", Skater.State.SAVE, {"save_move": Goalie.Move.GLOVE, "move_t": 0.05, "save_dir": -1.0}]
+	# the scorer's celebrations (#433): slide@0.3 is 0.3 s after the belly slide's dive (cheer_t), knee@1.0 1 s into the
+	# one-knee fist pump
+	if what.begins_with("slide@"):
+		var st2 := float(what.get_slice("@", 1))
+		return ["belly slide %.2f s" % st2, Skater.State.CELEBRATE, {"state_t": 1.0 + st2, "cheer": Skater.CHEER_SLIDE,
+				"cheer_t": st2}]
+	if what.begins_with("knee@"):
+		var kt := float(what.get_slice("@", 1))
+		return ["knee %.2f s" % kt, Skater.State.CELEBRATE, {"state_t": kt, "cheer": Skater.CHEER_KNEE}]
 	# any moment of the Monk's flurry (#173): flurry@0.2 is 0.2 s into it (a puck where the sim's blade is: Match.flurry_at)
 	if what.begins_with("flurry@"):
 		var ft := float(what.get_slice("@", 1))

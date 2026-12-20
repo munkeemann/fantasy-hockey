@@ -137,9 +137,110 @@ func _init() -> void:
 	_blast_kneel_400()
 	_log_share()
 	_tutorial_398()
+	_celebrations_433()
 	preload("res://tests/class_kit_tests.gd").new(self).run()   # the December classes (#386 on)
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
+
+
+## #433, the owner: "make me some animations for celebrating a score. one will be skating towards center ice and sliding
+## on the belly like a penguin. the other is dropping to one knee and pumping a fist." The scorer does one of the two
+## (the slide on the match's odd goals, the knee on the even ones), moved by the sim; his teammates keep the cheer.
+func _celebrations_433() -> void:
+	var runs := []
+	for rep_i in 2:
+		var m := _empty_match()
+		var sc := m.skaters[1]
+		var mate := m.skaters[0]
+		var net := Rink.target_goal(0)
+		var sg := signf(net.z)
+		sc.pos = Vector3(3.0, 0.0, net.z - sg * 6.0)     # just scored from the slot, still going at the net
+		sc.vel = Vector3(0.0, 0.0, sg * 7.0)
+		sc.facing = atan2(0.0, sg)
+		mate.pos = Vector3(-6.0, 0.0, net.z - sg * 12.0)
+		mate.vel = Vector3(0.0, 0.0, sg * 5.0)
+		m._last_by_team[0] = sc.id
+		m.puck.last_touch = sc.id
+		m.puck.last_team = 0
+		m._goal(1)
+		ok(m.last_scorer == sc.id and sc.state == Skater.State.CELEBRATE and sc.cheer == Skater.CHEER_SLIDE
+				and mate.state == Skater.State.CELEBRATE and mate.cheer == Skater.CHEER_TEAM,
+				"#433: the first goal's scorer does the belly slide, his teammate the team's cheer (%d, %d)" % [sc.cheer, mate.cheer])
+		var d0 := Vector2(sc.pos.x, sc.pos.z).length()
+		var dive_at := -1.0
+		var turned := false
+		var slow_on_belly := true
+		var v_prev := 99.0
+		var mate_v0 := mate.vel.length()
+		var t := 0.0
+		while m.phase == Match.Phase.GOAL and t < Match.GOAL_TIME - 0.05:
+			m.step(_intents(m))
+			t += Match.DT
+			if sc.cheer_t >= 0.0:
+				if dive_at < 0.0:
+					dive_at = t
+				else:
+					slow_on_belly = slow_on_belly and sc.vel.length() <= v_prev + 0.001
+				v_prev = sc.vel.length()
+			turned = turned or sc.vel.dot(Vector3(-sc.pos.x, 0.0, -sc.pos.z)) > 0.0
+		var d1 := Vector2(sc.pos.x, sc.pos.z).length()
+		ok(turned and dive_at >= Skater.SLIDE_RUN_MIN - 0.02 and dive_at <= Skater.SLIDE_RUN_MAX + 0.02 and slow_on_belly
+				and d1 < d0 - 5.0 and sc.cheer == Skater.CHEER_SLIDE and sc.state == Skater.State.CELEBRATE,
+				"#433: he skates in toward centre ice, dives between %.1f and %.1f s (at %.2f) and slides on, slowing (%.1f m from centre ice, then %.1f)"
+				% [Skater.SLIDE_RUN_MIN, Skater.SLIDE_RUN_MAX, dive_at, d0, d1])
+		ok(mate.vel.length() < mate_v0, "#433: the teammate only glides on (%.1f m/s, from %.1f)" % [mate.vel.length(), mate_v0])
+		runs.append([sc.pos, dive_at])
+		# The next goal (the match's second): the knee. He drops at once and glides a few metres on it, slowing.
+		m.phase = Match.Phase.PLAY
+		for o in m.skaters:
+			if not o.is_goalie():
+				o.set_state(Skater.State.SKATE)
+		ok(sc.cheer == Skater.CHEER_TEAM and sc.cheer_t < 0.0, "#433: a new state ends the celebration")
+		sc.pos = Vector3(-2.0, 0.0, net.z - sg * 7.0)
+		sc.vel = Vector3(0.0, 0.0, sg * 6.0)
+		m._last_by_team[0] = sc.id
+		m.puck = Puck.new()
+		m.puck.last_touch = sc.id
+		m.puck.last_team = 0
+		m._goal(1)
+		var from := sc.pos
+		var slowing := true
+		var vp := sc.vel.length()
+		for k in 60:
+			m.step(_intents(m))
+			slowing = slowing and sc.vel.length() <= vp + 0.001
+			vp = sc.vel.length()
+		var went := from.distance_to(sc.pos)
+		ok(sc.cheer == Skater.CHEER_KNEE and slowing and went > 1.0 and went < 6.0 and sc.cheer_t < 0.0,
+				"#433: the second goal's scorer drops to one knee and glides %.1f m on it, slowing (cheer %d)" % [went, sc.cheer])
+		# The faceoff after it: everyone is themselves again.
+		for k in int((Match.GOAL_TIME + 0.2) / Match.DT):
+			m.step(_intents(m))
+		ok(m.phase == Match.Phase.FACEOFF and sc.cheer == Skater.CHEER_TEAM and sc.state != Skater.State.CELEBRATE,
+				"#433: lined up for the faceoff, the celebration is over")
+	ok((runs[0][0] as Vector3).is_equal_approx(runs[1][0]) and is_equal_approx(float(runs[0][1]), float(runs[1][1])),
+			"#433: the same goal slides the same way every time (deterministic: online and replays agree)")
+	var names: Array = NetSnap.fields()["skater"]
+	ok(names.has(&"cheer") and names.has(&"cheer_t"), "#433: which celebration, and the dive, go online and into replays")
+	# An own goal: no scorer, nobody slides.
+	var og := _empty_match()
+	og.skaters[3].pos = Vector3(0.0, 0.0, 5.0)
+	og.puck.last_touch = og.skaters[3].id
+	og.puck.last_team = 1
+	og._last_by_team[0] = og.skaters[1].id
+	og._goal(1)
+	var any := false
+	for o in og.skaters:
+		any = any or o.cheer != Skater.CHEER_TEAM
+	ok(og.last_scorer == -1 and not any, "#433: an own goal has no scorer's celebration")
+	# Practice: the drills go on where he is (the scorer only cheers).
+	var pm := _empty_match()
+	pm.practice = true
+	pm._last_by_team[0] = pm.skaters[1].id
+	pm.puck.last_touch = pm.skaters[1].id
+	pm.puck.last_team = 0
+	pm._goal(1)
+	ok(pm.last_scorer == pm.skaters[1].id and pm.skaters[1].cheer == Skater.CHEER_TEAM, "#433: no slide or knee in practice")
 
 
 ## #154, Sean: "Currently pressing the pass button when you don't have the puck doesn't do anything. Implement a blocking
@@ -1240,6 +1341,7 @@ func _drill() -> void:
 	ok(s.has_puck and d.reset_count == 4 and d.shots == 3 and d.goals == 1, "drill: after the miss, back; 1 goal from 3 shots")
 	# Free practice: the arc is kept, nobody is moved.
 	var m2 := _empty_match()
+	m2.practice = true   # as Game makes it (#433: a match's scorer would slide off to centre ice)
 	var d2 := ShotDrill.new(1, false)
 	d2.begin(m2)
 	var s2 := m2.skaters[1]

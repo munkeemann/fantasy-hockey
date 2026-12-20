@@ -4690,6 +4690,10 @@ func _goal(team_net: int) -> void:
 		if s.team == scoring and not s.is_goalie() and not s.out_of_play():
 			s.set_state(Skater.State.CELEBRATE)
 		s.charge_t = -1.0
+	# The scorer's own celebration (#433): the belly slide on the match's odd goals (the first one too), the knee on the
+	# even ones; his teammates keep the team's cheer. Not in practice: the drills go on where he is.
+	if last_scorer >= 0 and not practice and skaters[last_scorer].state == Skater.State.CELEBRATE:
+		skaters[last_scorer].cheer = Skater.CHEER_SLIDE if (score[0] + score[1]) % 2 == 1 else Skater.CHEER_KNEE
 
 
 ## A goalie caught or covered the puck (Goalie.save, Goalie._cover): the whistle. Play stops; the faceoff will be at the

@@ -163,7 +163,7 @@ def flat_back(pose, P=None):
     up = getattr(P, "upright", 0.0) if P is not None else 0.0
     hp0 = out.get("hips_rot", (0, 0, 0))[0]
     if up and hp0 > 0:
-        cut = min(up, hp0 * 0.8)
+        cut = min(up, hp0 * 0.8) * (1.0 - out.get("prone", 0.0))   # (#433: not on the belly)
         hp, hr, hy = out["hips_rot"]
         out["hips_rot"] = (hp - cut, hr, hy)
         hd = out.get("head", (0, 0, 0))
@@ -545,6 +545,143 @@ def celebrate(t, P):
                  feet(P, P.W * 0.95, -P.W * 0.95, yl=0.12 * P.L, yr=-0.08 * P.L),
                  {"stick": {"T": T, "B": B, "anchor": "hand"}, "grip": "top",
                   "hand_l": {"pos": fist, "f": (0.25, 0.1, 1.0), "p": (0.0, 1.0, 0.0), "pole": (0.7, -0.3, -1.0)}})
+
+
+# ---------------------------------------------------------------- the scorer's celebrations (#433)
+# The owner: "make me some animations for celebrating a score. one will be skating towards center ice and sliding on
+# the belly like a penguin. the other is dropping to one knee and pumping a fist."
+# References read (#433): Theo Fleury's 1991 overtime goal, the classic centre-ice belly slide (Calgary v Edmonton, game
+# 6), copied by Nail Yakupov in 2013, and Ovechkin's head-first slide after goal 895: a few hard strides, a dive with
+# the arms thrown forward, then a long slide on the belly, chest and head up, legs straight out behind. Penguins
+# toboggan the same way: on the belly, flippers held back at the sides, little kicks of the feet. Ovechkin's one-knee
+# celebration ("drops to one knee, glides a few feet while giving a little fist pump"): down on the back knee at
+# speed, the front skate planted, the stick kept in one hand, the other fist cocked and yanked down two or three times,
+# then raised. The sim (Skater._cheer) skates him in and starts the slide's clip at the dive (cheer_t); the knee's
+# clip runs from the goal. Both fit Match.GOAL_TIME (3.5 s) and are held at their end through a longer pause.
+SLIDE_DIVE = 0.40      # s: from the skate into the dive, flat on the belly by here
+SLIDE_LEN = 2.6        # s: the clip; the wiggle settles by its end, held after
+KNEE_DOWN = 0.30       # s: down on the knee by here
+KNEE_PULLS = (0.62, 1.07, 1.52)   # s: each fist pump's yank down
+KNEE_LEN = 2.4         # s: the clip, the fist raised high at its end and held
+
+
+def belly_pose(P, flap=0.0, kick=0.0, roll=0.0, arms=1.0):
+    """Flat on the belly, sliding head first: the hips just off the ice, the chest and head up, the legs straight out
+    behind, the skates' toes down. arms 1: the flippers back at the sides (a penguin), the free hand palm down, the
+    stick in the top hand trailing back along the body; 0: both arms thrown forward (the dive). flap lifts the flippers
+    (m, x s), kick the skates (one up, the other down), roll tips the body (degrees)."""
+    s = P.s
+    hz = -(P.hip_z - 0.15 * s)
+    sx = getattr(P, "sh_x", 0.2 * s)
+    L = getattr(P, "stick_len", 1.4)
+    back_l = (sx + 0.14 * s, 0.02 * s, 0.20 * s + flap * s)            # the free flipper, out and back by the hips
+    back_r = (-(sx + 0.14 * s), 0.02 * s, 0.20 * s + flap * s)         # the top hand, the stick in it
+    fore_l = (sx * 0.8, 0.95 * s, 0.30 * s)
+    fore_r = (-sx * 0.8, 0.95 * s, 0.30 * s)
+    hl, hr = lerp(fore_l, back_l, arms), lerp(fore_r, back_r, arms)
+    d_back = norm((-0.22, -1.0, -0.10))                                 # the stick trailing back, out a little
+    d_fore = norm((-0.10, 1.0, -0.30))                                  # the stick thrown ahead, its blade to the ice
+    d = norm(lerp(d_fore, d_back, arms))
+    B = add(hr, scale(d, L))
+    if B[2] < 0.03 * s:                                                 # never through the ice
+        B = (B[0], B[1], 0.03 * s)
+    # the ankles a little above the hips' height, the skates' toes down on the ice, their blades out behind; the target
+    # past the legs' reach (the thighs swing back with the hips), so they lie straight
+    az = 0.19 * s - getattr(P, "ank_z", 0.1 * s)
+    return {"prone": 1.0, "hips": (0, 0.0, hz), "hips_rot": (88, roll, 0), "spine": (-7, -roll * 0.4, 0),
+            "chest": (-10, 0, 0), "head": (-50, 0, 0),
+            "foot_l": {"pos": (P.W + 0.04 * P.L, -1.15 * P.L, az + kick * P.L), "rot": (85, 0, 4), "pole": (0.1, 0.0, -1)},
+            "foot_r": {"pos": (-P.W - 0.04 * P.L, -1.15 * P.L, az - kick * P.L), "rot": (85, 0, -4), "pole": (-0.1, 0.0, -1)},
+            "stick": {"T": hr, "B": B, "anchor": "hand"}, "grip": "top",
+            "hand_l": {"pos": hl, "f": lerp((0.1, 1.0, 0.0), (0.25, -1.0, 0.0), arms), "p": (0.0, 0.0, -1.0),
+                       "pole": lerp((0.6, -0.2, -0.6), (0.6, 0.3, 1.0), arms)}}
+
+
+def dive_pose(P):
+    """Halfway into the dive: low over the knees, the body tipping forward past the skates, one skate kicking back,
+    both arms reaching ahead."""
+    hz = -0.50 * P.L
+    sx = getattr(P, "sh_x", 0.2 * P.s)
+    L = getattr(P, "stick_len", 1.4)
+    T = (-sx * 0.9, 0.70 * P.s, P.hip_z + hz + 0.25 * P.s)
+    return merge({"prone": 1.0, "hips": (0, 0.10 * P.L, hz), "hips_rot": (62, 0, 0), "spine": (0, 0, 0),
+                  "chest": (0, 0, 0), "head": (-48, 0, 0)},
+                 {"foot_l": {"pos": (P.W + 0.05 * P.L, 0.10 * P.L, 0.0), "rot": (10, 0, 6), "pole": (0.1, 1, -0.2)},
+                  "foot_r": {"pos": (-P.W - 0.05 * P.L, -0.75 * P.L, 0.25 * P.L), "rot": (40, 0, -6),
+                             "pole": (-0.1, 0.2, -1)}},
+                 {"stick": {"T": T, "B": add(T, scale(norm((-0.1, 1.0, -0.55)), L)), "anchor": "hand"}, "grip": "top",
+                  "hand_l": {"pos": (sx * 0.9, 0.70 * P.s, P.hip_z + hz + 0.25 * P.s), "f": (0.1, 1.0, -0.2),
+                             "p": (0.0, 0.0, -1.0), "pole": (0.6, -0.2, -0.6)}})
+
+
+def celebrate_slide(t, P):
+    """The belly slide (#433), from the dive (the sim's cheer_t): skating, low, the dive with the arms thrown ahead,
+    flat on the belly by SLIDE_DIVE, the arms swept back to the sides like a penguin's flippers, then sliding on with
+    little kicks, flaps and a wiggle that settle by SLIDE_LEN."""
+    if t < SLIDE_DIVE * 0.45:
+        return blend(glide(0, P), dive_pose(P), ease(t / (SLIDE_DIVE * 0.45)))
+    if t < SLIDE_DIVE:
+        return blend(dive_pose(P), belly_pose(P, arms=0.0), ease((t - SLIDE_DIVE * 0.45) / (SLIDE_DIVE * 0.55)))
+    arms = ease(min(1.0, (t - SLIDE_DIVE) / 0.35))
+    k = max(0.0, 1.0 - max(0.0, t - 1.9) / (SLIDE_LEN - 1.9 - 0.05))   # the wiggle settles at the end
+    w = 2 * math.pi * (t - SLIDE_DIVE) / 0.45
+    on = min(1.0, (t - SLIDE_DIVE) / 0.3) * k
+    return belly_pose(P, flap=0.05 * on * (0.5 - 0.5 * math.cos(w)), kick=0.05 * on * math.sin(w),
+                      roll=6.0 * on * math.sin(w * 0.5), arms=arms)
+
+
+def knee_pose(P, fist, chest=0.0, head=0.0, bounce=0.0):
+    """Down on the back (right) knee, the front skate planted, the stick held in the top hand like a cane, its blade on
+    the ice ahead out to that side, the butt standing up past the hand; the free fist at `fist` (0 down at the hip,
+    1 cocked by the head, 2 punched high at the sky). chest: degrees more forward (the yank), head: degrees down."""
+    hz = -(P.hip_z - 0.46 * P.L - 0.07 * P.s) - bounce * P.s
+    hk = P.hip_z + hz
+    sx = getattr(P, "sh_x", 0.2 * P.s)
+    shz = P.sh_z - (P.hip_z - hk)                          # the shoulders' height kneeling
+    B = (-0.58 * P.s, 0.62 * P.s, 0.0)
+    T = (-(sx + 0.10 * P.s), 0.26 * P.s, hk + 0.06 * P.s)
+    L = getattr(P, "stick_len", 1.0)
+    slide = max(0.0, L - math.dist(T, B))
+    low = (sx + 0.02 * P.s, 0.26 * P.s, shz - 0.32 * P.s)
+    cock = (sx + 0.14 * P.s, 0.12 * P.s, shz + 0.22 * P.s)
+    sky = (sx + 0.10 * P.s, 0.10 * P.s, shz + 0.50 * P.s)
+    if fist <= 1.0:
+        f_pos = lerp(low, cock, fist)
+        f_f, f_p, f_pole = lerp((-0.3, 0.6, 0.5), (0.1, 0.2, 1.0), fist), (-1.0, 0.0, 0.0), \
+            lerp((0.4, -1.0, -0.5), (1.0, -0.2, -0.5), fist)
+    else:
+        u = fist - 1.0
+        f_pos = lerp(cock, sky, u)
+        f_f, f_p, f_pole = (0.1, 0.2, 1.0), lerp((-1.0, 0.0, 0.0), (0.0, 1.0, 0.0), u), \
+            lerp((1.0, -0.2, -0.5), (0.8, -0.3, -0.4), u)
+    return merge({"hips": (0, 0.02 * P.L, hz), "hips_rot": (14 + chest * 0.4, 0, -6), "spine": (2 + chest * 0.3, 0, -4),
+                  "chest": (chest * 0.3, -3, -4), "head": (-22 + head, 0, 4)},
+                 {"foot_l": {"pos": (P.W + 0.10 * P.L, 0.40 * P.L, 0.0), "rot": (0, 0, 12), "pole": (0.25, 1, 0.3)},
+                  "foot_r": {"pos": (-P.W - 0.04 * P.L, -0.52 * P.L, 0.10 * P.L), "rot": (70, 0, 0),
+                             "pole": (-0.1, 0.3, -1)}},
+                 {"stick": {"T": T, "B": B, "anchor": "blade"}, "grip": "top", "top_slide": slide,
+                  "hand_l": {"pos": f_pos, "f": f_f, "p": f_p, "pole": f_pole}})
+
+
+def celebrate_knee(t, P):
+    """Down on one knee (#433) over KNEE_DOWN, the fist cocked on the way down, yanked down to the hip at each of
+    KNEE_PULLS with the chest crunching over it and the head dropping (a yell), then punched high and held."""
+    fist_keys = [(0.0, 0.0), (KNEE_DOWN, 1.0)]
+    chest_keys = [(0.0, 0.0), (KNEE_DOWN, 0.0)]
+    head_keys = [(0.0, 0.0), (KNEE_DOWN, -8.0)]
+    for pt in KNEE_PULLS:
+        fist_keys += [(pt - 0.14, 1.0), (pt, 0.0), (pt + 0.16, 0.6)]
+        chest_keys += [(pt - 0.14, -4.0), (pt, 16.0), (pt + 0.16, 4.0)]
+        head_keys += [(pt - 0.14, -12.0), (pt, 14.0), (pt + 0.16, 0.0)]
+    end = KNEE_PULLS[-1]
+    fist_keys += [(end + 0.42, 2.0), (KNEE_LEN, 2.0)]
+    chest_keys += [(end + 0.42, -6.0), (KNEE_LEN, -6.0)]
+    head_keys += [(end + 0.42, -18.0), (KNEE_LEN, -18.0)]
+    pose = knee_pose(P, smooth_keys(t, fist_keys), smooth_keys(t, chest_keys), smooth_keys(t, head_keys),
+                     bounce=0.015 * max(0.0, 1.0 - abs(t - KNEE_DOWN) / 0.12))
+    if t < KNEE_DOWN:
+        return blend(glide(0, P), pose, ease(t / KNEE_DOWN))
+    return pose
 
 
 # ---------------------------------------------------------------- the barbarian's swing (#63)
@@ -1347,7 +1484,7 @@ def goalie_move(pose_fn):
 
 
 # ---------------------------------------------------------------- blending
-BLEND_DEFAULT = {"top_slide": 0.0, "grip_gap": 0.36, "stick_roll": 0.0}     # what a pose without these keys means (build_skater.solve)
+BLEND_DEFAULT = {"top_slide": 0.0, "grip_gap": 0.36, "stick_roll": 0.0, "prone": 0.0}     # what a pose without these keys means (build_skater.solve)
 
 
 def blend(a, b, u):
@@ -1404,6 +1541,8 @@ CLIPS = {
     "fall": (fall, 0.9, False),
     "getup": (getup, 0.8, False),
     "celebrate": (celebrate, 1.2, True),
+    "celebrate_slide": (celebrate_slide, SLIDE_LEN, False),   # the scorer's belly slide (#433), from the dive
+    "celebrate_knee": (celebrate_knee, KNEE_LEN, False),      # the scorer's one-knee fist pump (#433)
     "swing": (swing, 1.0, False),
     "bow": (bow, BOW_TIME, False),
     "cast": (cast, CAST_TIME, False),   # the Sorcerer's ice wall (#126)

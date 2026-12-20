@@ -10,7 +10,7 @@ extends Node3D
 ## Clips: idle, skate_glide and skate_stride (phase-locked to Skater.stride, blended in by push), crossover /
 ## crossover_r (carving to its left / right), and one action at a time over the top (the state's clip, cross-faded):
 ## hockey_stop, shoot_windup (scrubbed by charge; also as a spin with a shot queued ends, #29), shoot_release,
-## one_timer_ready, check, deke / deke_l, spin / spin_r, poke, fall, getup, celebrate, goalie_stance, goalie_butterfly,
+## one_timer_ready, check, deke / deke_l, spin / spin_r, poke, fall, getup, celebrate (celebrate_slide, celebrate_knee: #433), goalie_stance, goalie_butterfly,
 ## goalie_save / goalie_save_r, the save moves goalie_glove, goalie_blocker, goalie_pad_l, goalie_pad_r and goalie_five
 ## (#104: Skater.save_move at move_t), and the barbarian's swing (#63).
 ## Head off (#63): a HEADLESS skater's head is hidden and a copy of it flies off, tumbling (_head).
@@ -413,6 +413,14 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			else:
 				action = "goalie_save" if s.save_dir * sim_x * _mirror > 0.0 else "goalie_save_r"
 			at = _fit(action, s.state_t, SAVE_TIME) if action != "goalie_butterfly" else s.state_t
+		Skater.State.CELEBRATE when s.cheer == Skater.CHEER_SLIDE and _len.has("celebrate_slide"):
+			# the scorer's belly slide (#433): skating in underneath (no action) until the sim's dive, then the clip, held
+			if s.cheer_t >= 0.0:
+				action = "celebrate_slide"
+				at = minf(s.cheer_t, _clip_len(action) - 0.001)
+		Skater.State.CELEBRATE when s.cheer == Skater.CHEER_KNEE and _len.has("celebrate_knee"):
+			action = "celebrate_knee"   # the scorer down on one knee pumping a fist (#433), held at its end
+			at = minf(s.state_t, _clip_len(action) - 0.001)
 		Skater.State.CELEBRATE:
 			action = "celebrate"
 			at = fmod(s.state_t, _clip_len("celebrate"))
