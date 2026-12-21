@@ -281,6 +281,12 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   Until a class's look is built, `scripts/view/class_art.gd` (`ClassArt.STAND_INS`) can draw a stand-in for it.
   Sheets: `scene_shot.gd -- <out> --looks=realm_bard,greenskins_bard --cells=glide,stride,carry,windup,release
   --view=side --cols=5` (`carry`: skating with the puck), and `--swap=1` for each in the other side's colour.
+- **The Dragon-Knight's fire** (#439): `python tools/make_fire_flipbook.py` (free, background Blender, about 15 min:
+  Mantaflow burns one ball of fuel, Cycles renders its flame, smoke and heat each frame into `build/fire_frames/`;
+  `--pack-only` re-packs those for free) writes `assets/fx/fire_puff.png` (1024 px, 8 x 8 frames of the flame),
+  `smoke_puff.png` (512 px, its smoke) and `scorch.png` (the burnt-ice mark); `--import` after. They are drawn by
+  `scripts/view/dragon_fire.gd` (puffs played through the flipbook; numbers at its top). Pictures:
+  `match_shot.gd --moment=breath|fireshot|trail` and render `<moment>_fire.json` (the fire's quads face that camera).
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in

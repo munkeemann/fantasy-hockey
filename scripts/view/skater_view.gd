@@ -40,6 +40,8 @@ const LEAN_MAX := 0.30                 # radians the body tips into a full carve
 const FADE := 9.0                      # blend weights move this fast (per second)
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
+const MOUTH_AHEAD := 0.26              # m: a Dragon-Knight's mouth, ahead of his head bone (mouth_at, #439) ...
+const MOUTH_UP := 0.06                 # ... and above it
 const WRIST_DRAW := 0.4                # #217: how far through shoot_windup a wrist shot draws the stick at the meter's top
 const SAVE_TIME := 0.45                # a goalie's SAVE before it settles again (goalie.gd)
 const KNEEL_AT := 0.2                  # s: the block clip (#154) is down on the knee by here, held after (skate_poses.KNEEL_AT)
@@ -451,6 +453,11 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 				var way := (-1.0 if back else 1.0) * s.stick_side
 				action = "deke_l" if way * sim_x * _mirror > 0.0 else "deke"
 				at = asin(clampf(k, 0.0, 1.0)) / PI * 0.42 / 0.45 * _clip_len(action)
+			elif s.breath_t >= 0.0 and _len.has("breath"):
+				# the Dragon-Knight's breath (#439): rears back, then head and chest thrown forward as the fire lands at
+				# DragonKnight.BREATH_HIT, back by BREATH_FX (he skates on underneath: the clip's legs glide)
+				action = "breath"
+				at = minf(_fit(action, s.breath_t, DragonKnight.BREATH_FX), _clip_len(action) - 0.001)
 	if not _len.has(action):
 		action = ""
 	# the action: a new clip goes into the other slot and fades in
@@ -1283,6 +1290,16 @@ static func uniform_material(p_look: String, side: int, body: BaseMaterial3D) ->
 			u.albedo_texture = _uniform_pics[key]
 		_uniform_mats[key] = u
 	return _uniform_mats[key]
+
+
+## Where a Dragon-Knight's flames leave his helm (#439, DragonFire): a little in front of and above the head bone in the
+## pose it's in (the breath clip throws it forward), toward the way he breathes.
+func mouth_at(s: Skater) -> Vector3:
+	var way := s.breath_dir if s.breath_dir != Vector3.ZERO and s.breath_t >= 0.0 else s.forward()
+	if _skel == null or _head_bone < 0:
+		return s.pos + Vector3(0.0, ClassFx.MOUTH_H, 0.0) + way * 0.3
+	var h := _skel.global_transform * _skel.get_bone_global_pose(_head_bone).origin
+	return h + way * MOUTH_AHEAD + Vector3(0.0, MOUTH_UP, 0.0)
 
 
 ## How high the top of the head (a helmet's horns too, roughly) is in the pose it's in: where the join screen hangs a

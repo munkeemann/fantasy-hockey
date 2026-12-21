@@ -21,6 +21,9 @@ const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"realm_rogue", "greenskins_rogue",   # the Rogue (#174)
 		"greenskins_rogue_lass",   # the Greenskins Rogue's second look, the goblin lass (#361)
 		"realm_monk", "greenskins_monk"]   # the Monk (#173)
+## Looks whose model and clips are checked (#439: the Dragon-Knight's breath clip) but not the stickhandling: his
+## two-handed battle-axe hold (#438) has the bottom hand under the shaft, not the photo's carry _check_carry holds to.
+const CLIP_ONLY_LOOKS := ["realm_dragon", "greenskins_dragon"]
 const ROLE_OF := {"penguin": "druid"}    # a look's class when its name doesn't say it (ticket 164: the Druid's penguin)
 const SKATER_CLIPS := ["idle", "skate_stride", "skate_glide", "crossover", "crossover_r", "hockey_stop", "shoot_windup",
 		"shoot_release", "one_timer_ready", "check", "deke", "deke_l", "spin", "spin_r", "poke", "fall", "getup",
@@ -44,7 +47,7 @@ func _process(_delta: float) -> bool:
 func _run() -> void:
 	var root := Node3D.new()
 	get_root().add_child(root)
-	for look in LOOKS:
+	for look in LOOKS + CLIP_ONLY_LOOKS:
 		_check_look(root, look)
 	# a look that does not exist: the capsule, and sync still runs
 	var v := SkaterView.new()
@@ -298,6 +301,8 @@ func _check_look(root: Node3D, look: String) -> void:
 		want.append("bless")   # the Cleric's stick raised to a teammate (#175)
 	if ability == "flurry":
 		want.append("flurry")  # the Monk's jabs across the half circle (#173)
+	if ability == "breath":
+		want.append("breath")  # the Dragon-Knight rears back and throws his head forward breathing fire (#439)
 	if not goalie:
 		want.append("block")   # down on one knee to block (#154)
 		want += ["celebrate_slide", "celebrate_knee"]   # the scorer's belly slide and one-knee fist pump (#433)
@@ -365,6 +370,8 @@ func _check_look(root: Node3D, look: String) -> void:
 			runs.insert(runs.size() - 2, ["bless", Skater.State.BLESS, {}])
 		if ability == "flurry":
 			runs.insert(runs.size() - 2, ["flurry", Skater.State.FLURRY, {}])
+		if ability == "breath":
+			runs.insert(runs.size() - 2, ["breath", Skater.State.SKATE, {"breath_dir": Vector3(0, 0, 1)}])
 		if not goalie:
 			runs.insert(runs.size() - 2, ["block", Skater.State.BLOCK, {}])      # #154: down, then held
 			runs.insert(runs.size() - 2, ["block_up", Skater.State.BLOCK_UP, {}])
@@ -397,6 +404,9 @@ func _check_look(root: Node3D, look: String) -> void:
 			s.hand_z = Skater.HAND_Z
 			s.wrap_side = 0.0
 			s.wrap_t = -1.0
+			s.breath_t = -1.0
+			s.breath_dir = Vector3.ZERO
+			var heads := {}
 			for k in run[2]:
 				s.set(k, run[2][k])
 			for i in 50:
@@ -411,7 +421,12 @@ func _check_look(root: Node3D, look: String) -> void:
 					var wk := clampf(s.wrap_t / Wraparound.REACH_T, 0.0, 1.0)
 					s.hand_f = lerpf(Skater.HAND_F, 0.78 if Wraparound.forehand(s) else -0.78, wk * wk)
 					s.hand_z = lerpf(Skater.HAND_Z, 1.07, wk)
+				if run[0] == "breath":
+					s.breath_t = i * DT if i * DT < DragonKnight.BREATH_FX else -1.0
 				v.sync(s, DT)
+				if run[0] == "breath" and i in [6, 15, 24]:
+					# #439: where the mouth is (SkaterView.mouth_at): reared back, then thrown forward at the flames
+					heads[i] = v.mouth_at(s)
 				if wrapping and s.state_t <= Wraparound.REACH_T + 0.001:
 					var bpw := skel.get_bone_global_pose(stick)
 					var gtw := skel.global_transform
@@ -472,6 +487,17 @@ func _check_look(root: Node3D, look: String) -> void:
 				# #63: the head is off (its bone shrunk to nothing) and its copy is flying
 				_expect(v._head_bone >= 0 and v._head_fly != null and skel.get_bone_pose_scale(v._head_bone).x < 0.01
 						and v._head_fly.get_parent() == v, "%s side %+d: headless, the head is off and flying" % [look, int(side)])
+			if run[0] == "breath" and heads.size() == 3:
+				# #439: reared back at 0.1 s, the head thrown forward and down by the flames (0.25 s), still out at 0.4 s
+				var fw := s.forward()
+				var rear: Vector3 = heads[6]
+				var out: Vector3 = heads[15]
+				var hold: Vector3 = heads[24]
+				var gain := (out - rear).dot(fw)
+				print("BREATH %-16s side %+d: mouth %.2f m up reared, %.2f m up and %.2f m further forward thrown, %.2f held" % [
+						look, int(side), rear.y, out.y, gain, (hold - rear).dot(fw)])
+				_expect(gain > 0.12 and out.y < rear.y, "%s side %+d: the breath throws the head forward and down (%.2f m)" % [
+						look, int(side), gain])
 			if run[0] == "back on" and not goalie and v._head_bone >= 0:
 				_expect(skel.get_bone_pose_scale(v._head_bone).is_equal_approx(Vector3.ONE) and v._head_fly.get_parent() == null,
 						"%s side %+d: back on the ice, the head is back on" % [look, int(side)])

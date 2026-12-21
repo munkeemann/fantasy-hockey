@@ -87,8 +87,13 @@ func _process(_delta: float) -> bool:
 ## #386 on, the December classes' moments: --moment=<one> puts that class in team 0's middle place (`--after` s past Y).
 ## breath: the Dragon-Knight breathes fire on three of team 1 in front of him (the Rogue bursts, the Ranger bursts, the
 ## Barbarian is floored), his scorched ice behind him. Cameras <moment>.json from his left, <moment>_top.json from above.
+## --alone: the three of team 1 kept out of the way (the fire seen whole). #439: fireshot: the Dragon-Knight arms the
+## fire puck and shoots it up the ice (--after s past Y; the shot leaves at FIRE_SHOOT), the camera fireshot.json beside
+## the puck's flight; trail: he skates fast in a long curve, laying his scorched ice (--after s past the start).
 ## ward: the Bulwark's ward up, team 1's Ranger shooting at it from 7 m ahead (--after s past Y: 0.45, the puck coming off).
-const KIT_MOMENTS := {"breath": "dragon", "ward": "bulwark", "blink": "riftweaver", "chord": "bard"}
+const KIT_MOMENTS := {"breath": "dragon", "fireshot": "dragon", "trail": "dragon", "ward": "bulwark", "blink": "riftweaver",
+		"chord": "bard"}
+const FIRE_SHOOT := 0.25        # s after Y (fireshot) the armed shot leaves
 
 
 ## Stages a KIT_MOMENTS moment: everyone out of the way, its class (team 0's middle) skating up the ice, Y pressed.
@@ -120,6 +125,17 @@ func _kit_stage(m: Match, moment: String, intents: Array) -> int:
 			foes[0].pos = k.pos + Vector3(1.0, 0.0, 3.4)    # the Barbarian
 			for f in foes:
 				f.facing = PI
+			if "--alone" in OS.get_cmdline_user_args():
+				for f in foes:
+					f.pos = Vector3(9.0 - 2.0 * (f.id % 3), 0.0, -12.0)
+		"fireshot":
+			m.give_puck(k)
+			k.vel = Vector3(0.0, 0.0, 3.0)
+		"trail":
+			k.pos = Vector3(-6.0, 0.0, -6.0)
+			k.vel = Vector3(0.0, 0.0, 8.0)
+			(intents[k.id] as Intent).ability = false
+			return k.id
 		"ward":
 			k.vel = Vector3(0.0, 0.0, 0.5)
 			foes[1].pos = k.pos + Vector3(0.4, 0.0, 7.0)    # the Ranger, the puck on her stick
@@ -145,11 +161,43 @@ func _kit_stage(m: Match, moment: String, intents: Array) -> int:
 
 
 ## Each tick after the stage: what the class keeps doing (ward: the Ranger shoots at the ward once it is up).
+var _kit_t := 0.0
+
+
 func _kit_hold(m: Match, moment: String, intents: Array, who: int) -> void:
+	var k: Skater = m.skaters[who]
+	if moment == "fireshot" and k.has_puck and k.fire_armed and k.state_t >= 0.0:
+		_kit_t += DT
+		if _kit_t >= FIRE_SHOOT:
+			m.release(k, Rink.target_goal(0) + Vector3(0.6, 0.25, 0.0), 22.0, true)
+	elif moment == "fireshot":
+		_kit_t += DT
+	if moment == "trail":   # a long curve to his left at speed
+		(intents[k.id] as Intent).move = Vector3(0.55, 0.0, 1.0).normalized().rotated(Vector3.UP, -_kit_t * 0.9)
+		_kit_t += DT
 	if moment == "ward":
 		var r: Skater = m.team_skaters(1)[1]
 		if r.has_puck and m.skaters[who].ward_t > 0.0 and m.skaters[who].ward_t < Bulwark.WARD_TIME - 0.15:
 			m.release(r, m.skaters[who].pos + Vector3(0.0, 0.7, 0.0), 22.0, true)
+
+
+## #439: where the Dragon-Knight's fire is seen from close up (its baked quads face it), and what it looks at.
+func _fire_cam(moment: String, k: Skater, puck: Vector3) -> Vector3:
+	match moment:
+		"fireshot":
+			return Vector3(puck.x, 0.0, puck.z) - k.right() * 4.0 - k.forward() * 2.0 + Vector3(0.0, maxf(puck.y, 0.3) + 0.8, 0.0)
+		"trail":
+			return k.pos - k.forward() * 5.5 - k.right() * 3.5 + Vector3(0.0, 3.2, 0.0)
+	return k.pos + k.forward() * 2.2 - k.right() * 4.6 + Vector3(0.0, 1.9, 0.0)
+
+
+func _fire_look(moment: String, k: Skater, puck: Vector3) -> Vector3:
+	match moment:
+		"fireshot":
+			return puck - k.forward() * 1.6
+		"trail":
+			return k.pos - k.forward() * 1.5 + Vector3(0.0, 0.4, 0.0)
+	return k.pos + k.forward() * 1.9 + Vector3(0.0, 0.9, 0.0)
 
 
 func _flag(name: String, default: String) -> String:
@@ -1275,6 +1323,22 @@ func _run() -> void:
 		world.add_child(HatShower.row(Vector3(0.0, 0.0, 6.0)))
 	if baked != null:
 		world.add_child(baked)
+	# #439: the Dragon-Knight's fire as plain quads turned to the moment's camera (the exporter carries neither its
+	# MultiMeshes nor particle billboards; its lights were taken above)
+	var fire_cam := cp
+	if KIT_MOMENTS.has(moment):
+		var kc: Skater = m.skaters[who]
+		fire_cam = _fire_cam(moment, kc, m.puck.pos)
+	for n in world.find_children("KitFx", "ClassFx", true, false):
+		var fb := (n as ClassFx).bake_fire(fire_cam)
+		for d in n.find_children("*", "DragonFire", true, false):
+			var ks: Skater = m.skaters[who] if KIT_MOMENTS.has(moment) else m.skaters[0]
+			print("FIRE: %s puffs/embers/scorch %s; breath flames reach %s m ahead, either side (the sim: %.1f, %.2f)" % [
+					n.get_parent().name, (d as DragonFire).counts(), (d as DragonFire).breath_reach(ks.pos, ks.breath_dir),
+					DragonKnight.BREATH_LEN, DragonKnight.BREATH_LEN * tan(DragonKnight.BREATH_HALF)])
+			(d as Node3D).visible = false
+		if fb != null:
+			world.add_child(fb)
 	var doc := GLTFDocument.new()
 	doc.visibility_mode = GLTFDocument.VISIBILITY_MODE_EXCLUDE
 	var state := GLTFState.new()
@@ -1332,6 +1396,8 @@ func _run() -> void:
 		var kr := kz.right()
 		cams[moment] = [kz.pos + kf * 3.0 - kr * 6.5 + Vector3(0.0, 2.6, 0.0), kz.pos + kf * 2.0 + Vector3(0.0, 0.8, 0.0), 55.0]
 		cams[moment + "_top"] = [kz.pos - kf * 4.5 + Vector3(0.0, 8.0, 0.0), kz.pos + kf * 2.5, 55.0]
+		if moment in ["breath", "fireshot", "trail"]:   # #439: the fire close up (the GLB's fire faces this camera)
+			cams[moment + "_fire"] = [_fire_cam(moment, kz, m.puck.pos), _fire_look(moment, kz, m.puck.pos), 50.0]
 		victim = -1
 	if victim >= 0:
 		var a := m.skaters[who].pos

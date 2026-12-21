@@ -81,7 +81,21 @@ when the owner asks.
 
 ## The view
 
-`scripts/view/class_fx.gd` (`ClassFx`): the breath's cone of fire, flames on the armed and burning puck, the scorched
-ice's little flames where he skated, embers at a scorched skater's skates, sparks round a staggered goalie's head. Sounds
+His fire (#439, the owner: "can you use the claude 3d modeling to create better animations for his fire breath and
+fire trail?") is `scripts/view/dragon_fire.gd` (`DragonFire`, a child of his `ClassFx`): every flame is a puff of a real
+fire simulation, one ball of fuel burnt by Blender's Mantaflow in the background (`python tools/make_fire_flipbook.py`)
+and baked into two 8 x 8 flipbooks, `assets/fx/fire_puff.png` (the flame) and `assets/fx/smoke_puff.png` (its
+smoke); each puff plays it over its life, so it ignites, rolls, breaks up and goes to smoke. The breath is a gout of
+them from his mouth (`SkaterView.mouth_at`, the head bone) spread across the cone, reaching its end by `BREATH_HIT`,
+sloping to the ice there and licking along it, with embers and a flickering light, done by `BREATH_FX`; the fire puck
+sheds puffs that stay where they were shed (a trail of fire behind it in flight) and has a light of its own; the scorched
+ice burns low from every point of his trail, dying out over `TRAIL_LIFE`, and leaves a scorch mark
+(`assets/fx/scorch.png`) that fades over 3 s. Drawn as four MultiMeshes with the engine's particle billboards (a few
+draw calls per Dragon-Knight); `DragonFire.bake` makes plain quads of it for the pictures. His clip `breath`
+(`skate_poses.breath`): rears back, then throws the head and chest forward and down at `BREATH_HIT`, held till 0.48 s,
+back by `BREATH_FX`; the legs glide and the stick stays in his carry. Pictures: `match_shot.gd --moment=breath
+[--alone] --after=0.08|0.18|0.35|0.6`, `--moment=fireshot --after=0.6`, `--moment=trail --after=1.0` (each with a
+`<moment>_fire.json` close camera). `ClassFx` itself: embers at a scorched skater's skates, sparks round a staggered
+goalie's head. Sounds
 are the game's own (`scripts/audio.gd`: the smite's boom and the stop's hiss for the breath, the boards for the fire
 puck off a goalie). Icons: a cone of fire, and a puck with flames (`CooldownIcons`).

@@ -5,11 +5,10 @@ extends Node3D
 ## each frame, so replays and online clients draw them too. Simple meshes in the style of the other effects (unshaded,
 ## glowing, see-through); world-placed (its transform undoes the view's each frame, so the skater's turning doesn't
 ## swing them; not top_level, so a GLB export of the scene places them right too).
-## - The Dragon-Knight: his breath, a cone of fire along breath_dir that reaches out over DragonKnight.BREATH_HIT and
-##   fades by BREATH_FX; his fire shot, flames round the puck (SkaterView.puck_at) while it is armed on his blade or
-##   burning in flight (fire_out); scorched ice, little flames where he skated in the last TRAIL_LIFE (this view's own
-##   history of him, as the sim's trail); on anyone scorched, embers at the skates; on a staggered goalie, three sparks
-##   circling its head.
+## - The Dragon-Knight: his breath, his fire shot and his scorched ice are a DragonFire child (#439: puffs of a baked
+##   fire simulation, scripts/view/dragon_fire.gd), fed from his fields and this view's own history of where he skated
+##   fast in the last TRAIL_LIFE (as the sim's trail); on anyone scorched, embers at the skates; on a staggered goalie,
+##   three sparks circling its head.
 
 const FIRE := Color(1.0, 0.45, 0.08)
 const FIRE_CORE := Color(1.0, 0.85, 0.3)
@@ -36,10 +35,7 @@ void fragment() {
 const WALL_H := 1.7             # m: how tall the ward stands (the sim's WARD_HIGH is a little more: pucks just over it)
 
 var _t := 0.0
-var _cone: MeshInstance3D
-var _core: MeshInstance3D
-var _puck_fire: Array[MeshInstance3D] = []
-var _flames: Array[MeshInstance3D] = []
+var _fire: DragonFire          # the Dragon-Knight's breath, fire shot and scorched ice (#439: scripts/view/dragon_fire.gd)
 var _hist: Array = []           # [pos, age]
 var _embers: MeshInstance3D
 var _sparks: Array[MeshInstance3D] = []
@@ -88,27 +84,6 @@ func _mesh(m: Mesh, material: Material) -> MeshInstance3D:
 	mi.visible = false
 	add_child(mi)
 	return mi
-
-
-## A cone along +y, its tip at the origin, 1 m long, radius 1 at its end.
-static func _cone_mesh() -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = 1.0
-	c.bottom_radius = 0.02
-	c.height = 1.0
-	c.radial_segments = 20
-	c.rings = 1
-	return c
-
-
-static func _flame_mesh() -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = 0.0
-	c.bottom_radius = 0.12
-	c.height = 0.35
-	c.radial_segments = 8
-	c.rings = 1
-	return c
 
 
 func update(s: Skater, dt: float) -> void:
@@ -236,73 +211,33 @@ func _bulwark(s: Skater) -> void:
 func _dragon(s: Skater, dt: float) -> void:
 	if not DragonKnight.is_dragon(s):
 		return
-	if _cone == null:
-		_cone = _mesh(_cone_mesh(), mat(FIRE, 0.55))
-		_core = _mesh(_cone_mesh(), mat(FIRE_CORE, 0.7))
-		for i in 3:
-			_puck_fire.append(_mesh(_flame_mesh(), mat(FIRE if i != 1 else FIRE_CORE, 0.8)))
-		for i in TRAIL_N:
-			_flames.append(_mesh(_flame_mesh(), mat(FIRE, 0.75)))
-	# the breath
-	var on := s.breath_t >= 0.0 and s.breath_dir != Vector3.ZERO
-	_cone.visible = on
-	_core.visible = on
-	if on:
-		var reach := clampf(s.breath_t / DragonKnight.BREATH_HIT, 0.0, 1.0)
-		var fade := clampf((DragonKnight.BREATH_FX - s.breath_t) / 0.3, 0.0, 1.0)
-		var length := DragonKnight.BREATH_LEN * reach
-		var from := s.pos + Vector3(0.0, MOUTH_H, 0.0) + s.breath_dir * 0.3
-		var to := s.pos + s.breath_dir * (DragonKnight.BREATH_LEN * reach) + Vector3(0.0, 0.35, 0.0)
-		var axis := (to - from).normalized()
-		var r := maxf(length, 0.05) * tan(DragonKnight.BREATH_HALF) * maxf(fade, 0.05)
-		var flick := 1.0 + 0.08 * sin(_t * 40.0)
-		_cone.global_transform = _along(from, axis, (to - from).length(), r * flick)
-		_core.global_transform = _along(from, axis, (to - from).length() * 0.75, r * 0.45 * flick)
-
-	# the fire puck: armed on his blade, or burning in flight
-	var burn := s.fire_armed or s.fire_out
-	for i in _puck_fire.size():
-		var f := _puck_fire[i]
-		f.visible = burn
-		if burn:
-			var at := SkaterView.puck_at if s.fire_out or s.has_puck else s.pos + s.blade()
-			var off := Vector3(cos(_t * 9.0 + i * 2.1), 0.0, sin(_t * 9.0 + i * 2.1)) * 0.05
-			var h := 1.0 + 0.35 * sin(_t * 23.0 + i * 1.7)
-			f.global_transform = Transform3D(Basis().scaled(Vector3(1.0, h * (1.4 if i == 1 else 1.0), 1.0)),
-					at + off + Vector3(0.0, 0.17 * h, 0.0))
-	# scorched ice: where he has skated fast lately
+	if _fire == null:
+		_fire = DragonFire.new()
+		_fire.build(s.id)
+		add_child(_fire)
+	# scorched ice: where he has skated fast lately (this view's own history of him, as the sim's trail)
 	var v := Vector2(s.vel.x, s.vel.z).length()
 	var flat := Vector3(s.pos.x, 0.0, s.pos.z)
 	for h in _hist:
 		h[1] += dt
 	while not _hist.is_empty() and float(_hist[0][1]) > DragonKnight.TRAIL_LIFE:
 		_hist.pop_front()
+	var laid := false
 	if v > DragonKnight.TRAIL_SPEED and not s.out_of_play() and (_hist.is_empty()
 			or (_hist[_hist.size() - 1][0] as Vector3).distance_to(flat) >= DragonKnight.TRAIL_GAP):
 		_hist.append([flat, 0.0])
+		laid = true
 		if _hist.size() > TRAIL_N:
 			_hist.pop_front()
-	for i in _flames.size():
-		var f := _flames[i]
-		f.visible = i < _hist.size()
-		if f.visible:
-			var age: float = _hist[i][1]
-			var k := clampf(1.0 - age / DragonKnight.TRAIL_LIFE, 0.0, 1.0)
-			var wob := 1.0 + 0.3 * sin(_t * 19.0 + i * 1.3)
-			f.global_transform = Transform3D(Basis().scaled(Vector3(k + 0.2, (k + 0.1) * wob * 1.3, k + 0.2)),
-					(_hist[i][0] as Vector3) + Vector3(0.0, 0.17 * (k + 0.1) * wob * 1.3, 0.0))
+	var view := get_parent() as SkaterView
+	var mouth := view.mouth_at(s) if view != null else s.pos + Vector3(0.0, MOUTH_H, 0.0) + s.forward() * 0.3
+	var at := SkaterView.puck_at if s.fire_out or s.has_puck else s.pos + s.blade()
+	_fire.update(s, dt, mouth, at, _hist, laid)
 
 
-## A transform that lays _cone_mesh's tip at `from`, its axis along `axis`, `length` long and `r` wide at its end.
-static func _along(from: Vector3, axis: Vector3, length: float, r: float) -> Transform3D:
-	var y := axis
-	var x := y.cross(Vector3.UP)
-	if x.length() < 0.01:
-		x = Vector3.RIGHT
-	x = x.normalized()
-	var z := x.cross(y).normalized()
-	var b := Basis(x * r, y * length, z * r)
-	return Transform3D(b, from + axis * length * 0.5)
+## The fire as plain quads for a GLB picture (DragonFire.bake), turned to face `cam`; null when there is none.
+func bake_fire(cam: Vector3) -> MeshInstance3D:
+	return _fire.bake(cam) if _fire != null else null
 
 
 func _scorched(s: Skater) -> void:
