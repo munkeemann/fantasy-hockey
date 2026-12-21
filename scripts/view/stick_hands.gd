@@ -51,6 +51,10 @@ const ELBOW_BOTTOM := Vector3(0.6, -0.7, -0.3)   # build_skater.solve's default
 # palm across (ticket 263, the owner, with a photo: "the bottom hand is too far under. Use this as your gold standard")
 const OUT_TOP := Vector3(-0.87, -0.31, 0.38)
 const OUT_BOTTOM := Vector3(0.0, -0.62, -0.78)
+# ... and the Dragon-Knights' (the look's .json says "top_grip": "under"): skate_poses.UNDER_OUT_*, the lower hand over
+# the shaft, the top hand beneath it, palm up
+const UNDER_TOP := Vector3(0.87, -0.40, -0.20)
+const UNDER_BOTTOM := Vector3(0.45, -0.62, -0.62)
 
 static var _info := {}         # look -> its .json (or {})
 static var try_phase := PHASE  # the picture tools' knob (carry_strip.gd --phase=): the game never changes it
@@ -63,6 +67,7 @@ var _stick := -1
 var _chest := -1
 var _head := -1
 var _arm := {}                 # "r" (top) / "l" (bottom): {up, lo, hand, a, b, d0u, d0f, h0, palm0, rest_*}
+var _under := false             # the top hand holds the stick from beneath
 var _len := 1.0                # the stick's length, m
 var _size := 1.0               # the body against a 1.8 m person
 var _carry := 0.0              # 0..1: carrying, faded
@@ -91,6 +96,7 @@ static func make(look: String, model: Node3D) -> StickHands:
 		return null
 	var h := StickHands.new()
 	h._skel = found[0] as Skeleton3D
+	h._under = String(info.get("top_grip", "")) == "under"
 	h._len = float(info.get("stick_len", 1.3))
 	h._size = float(info.get("height", 1.8)) / 1.8
 	var rel := Transform3D.IDENTITY     # the skeleton in the model's space (walking up to the model's root)
@@ -238,8 +244,8 @@ func apply(s: Skater, dt: float, free: float) -> Vector3:
 	# the hands onto the shaft
 	var off := HAND_OFF * _size * k
 	var want_gap := (GAP + GAP_SLIDE * out) * L
-	_hand("r", t_f, d_f, 0.0, 0.0, 0.2 * L, _ms * OUT_TOP, _ms * ELBOW_TOP, off)
-	_hand("l", t_f, d_f, want_gap, 0.14 * L, 0.5 * L, _ms * OUT_BOTTOM, _ms * ELBOW_BOTTOM, off)
+	_hand("r", t_f, d_f, 0.0, 0.0, 0.2 * L, _ms * (UNDER_TOP if _under else OUT_TOP), _ms * ELBOW_TOP, off)
+	_hand("l", t_f, d_f, want_gap, 0.14 * L, 0.5 * L, _ms * (UNDER_BOTTOM if _under else OUT_BOTTOM), _ms * ELBOW_BOTTOM, off)
 	return puck_shift
 
 

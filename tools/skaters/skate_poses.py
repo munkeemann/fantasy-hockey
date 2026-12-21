@@ -109,6 +109,11 @@ HIP_GAP = 0.33       # the bottom hand this share of the stick's length below th
 # up). StickHands has the same (OUT_TOP, OUT_BOTTOM).
 HIP_OUT_TOP = (-0.87, 0.38, -0.31)
 HIP_OUT_BOTTOM = (0.0, -0.78, -0.62)
+# The Dragon-Knights' (the owner, 21 Dec: "make sure his dominant hand is lower on the shaft, with the hand on top. his off
+# hand is near the top of the shaft, beneath the stick"): the lower hand rolled further over the shaft, the top hand's
+# palm up under it, the fingers coming round from outside. StickHands has the same (UNDER_TOP, UNDER_BOTTOM).
+UNDER_OUT_TOP = (0.87, -0.20, -0.40)
+UNDER_OUT_BOTTOM = (0.45, -0.62, -0.62)
 HIP_ELBOW = (-0.9, -0.7, 0.1)   # where the top arm's elbow points: back past the hip, a little out (build_skater.solve)
 LOW_CARRIES = ("low", "hip")
 

@@ -30,8 +30,11 @@ The concept's look 3 for both sides, made by Meshy and rigged by Meshy (`assets/
 `greenskins_dragon_anims.glb`; `tools/skaters/build_all.py` `LOOKS` `realm_dragon` / `greenskins_dragon`), one size,
 2.1 m: the Realm's a blue dragonborn in plate under a blue lion tabard and cape, the Greenskins' a green one in spiked
 orange plate with a skull tabard, his tail out behind. Team colour shades the Realm's tabard and cape (his blue head
-left alone: `team_shade.py`'s "keep") and the Greenskins' orange plate. No stick of his own yet (the owner: "don't
-give them sticks yet"): both carry the plain built stick; the battle-axe stick goes in `STICK_MODELS` when it is made.
+left alone: `team_shade.py`'s "keep") and the Greenskins' orange plate. Each carries half a battle axe, its cutting edge the blade,
+bitten by a gold dragon (Realm) or a horned dragon skull (Greenskins): modelled in code by
+`tools/skaters/make_dragon_sticks.py`. Both use the hip carry (`CARRY`, arms `ARM_SCALE` 1.25) with the lower hand over
+the shaft and the top hand beneath it (`GRIP_UNDER`; the owner: "make sure his dominant hand is lower on the shaft, with
+the hand on top. his off hand is near the top of the shaft, beneath the stick").
 
 ## Active (Y, without the puck): Fire breath
 
