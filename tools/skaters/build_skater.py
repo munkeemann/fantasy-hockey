@@ -58,6 +58,7 @@ ARM_SCALE = float(opt("--arm-scale", "1"))     # longer arms, for a body too sho
 CARRY = opt("--carry")                  # "low": the top hand at the hip, the owner's photo (#38)
 STICK_MODEL = opt("--stick-model")     # a modelled stick (assets/sticks/*.glb) in place of the built one (#27)
 FRAMES = opt("--frames")
+UNDER = "--grip-under" in argv    # the hip carry with the top hand beneath the stick (skate_poses.UNDER_OUT_*)
 BOW = "--bow" in argv          # the Ranger (#115): fb_string and fb_arrow bones, the string drawn and an arrow nocked
 CLOAK = "--cloak" in argv      # a hooded cloak and a quiver modelled onto the body (#115: the Greenskins' ranger)
 CLOAK_CLOTH = opt("--cloak-cloth")     # "earth": the cloak in the body's brown leather, not its uniform cloth (#141)
@@ -485,8 +486,8 @@ def solve(pose):
             p = -p          # both thumbs toward the blade: the top hand over the stick, the bottom one under it
         return {"W": at - f * HAND_OFF, "f": f, "p": p, "on_stick": True}
 
-    hands["r"] = grip_hand(T + d * slide, qs @ c2b(SP.HIP_OUT_TOP if CARRY == "hip" else (-0.35, 0.6, -0.6)), "r")
-    both_hand = grip_hand(T + d * gap, qs @ c2b(SP.HIP_OUT_BOTTOM if CARRY == "hip" else (0.3, 0.7, -0.6)), "l")
+    hands["r"] = grip_hand(T + d * slide, qs @ c2b((SP.UNDER_OUT_TOP if UNDER else SP.HIP_OUT_TOP) if CARRY == "hip" else (-0.35, 0.6, -0.6)), "r")
+    both_hand = grip_hand(T + d * gap, qs @ c2b((SP.UNDER_OUT_BOTTOM if UNDER else SP.HIP_OUT_BOTTOM) if CARRY == "hip" else (0.3, 0.7, -0.6)), "l")
     free = None
     if "hand_l" in pose:
         h = pose["hand_l"]
@@ -1566,6 +1567,8 @@ info = {"height": HEIGHT, "stick_len": STICK_LEN, "lie_deg": math.degrees(LIE), 
         "clips": made}
 if CARRY:
     info["carry"] = CARRY       # skater_view.gd: a look with the hip carry gets the stickhandling layer (ticket 245)
+    if UNDER:
+        info["top_grip"] = "under"      # stick_hands.gd: the top hand beneath the stick
 with open(os.path.splitext(os.path.abspath(OUT))[0] + ".json", "w") as fh:
     json.dump(info, fh, indent=1)
 print("SKATER saved", OUT, "clips", len(made))

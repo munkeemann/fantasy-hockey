@@ -9,7 +9,8 @@ is lit by the old flat night fill, every material gets the game's fog (Godot's f
 plus height fog below env.fog.height, mixed toward the fog colour), the far plane is the game's, and the meshes the game
 draws without a shadow cast none here either. Lights marked "skaters" (the skater fill, #327: in the game only what is on
 SkaterView.LIGHT_LAYER) light only the meshes under a node whose name has "Skater" in it (Blender's light linking).
-Emissive materials come through glTF. Not reproduced: glow/bloom, decals
+Emissive materials come through glTF; materials named FireAdd_<k %>_ (the Dragon-Knight's fire, #439) are added, as the
+game draws them. Not reproduced: glow/bloom, decals
 (the ball's shadow), labels, particles. The ice's shader looks (#185, RinkView.ICE_LOOKS) come through ice_bake.py.
 """
 import bpy, json, math, os, re, sys
@@ -219,6 +220,37 @@ if fog:
         nt.links.new(src, mix.inputs[1])
         nt.links.new(fog_shader, mix.inputs[2])
         nt.links.new(mix.outputs[0], mout.inputs["Surface"])
+
+# The game's added (glowing) fire (#439, DragonFire.bake: materials named FireAdd_<strength %>_): glTF only blends, so it is
+# rebuilt here as the game draws it, its texture's colour times its alpha times the strength added to what is behind.
+for mat in bpy.data.materials:
+    mm = re.match(r"FireAdd_(\d+)_", mat.name)
+    if not mm or not mat.use_nodes:
+        continue
+    nt = mat.node_tree
+    tex = next((n for n in nt.nodes if n.type == "TEX_IMAGE"), None)
+    mout = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None)
+    if tex is None or mout is None:
+        continue
+    mul = nt.nodes.new("ShaderNodeMix")
+    mul.data_type = "RGBA"
+    mul.blend_type = "MULTIPLY"
+    mul.inputs["Factor"].default_value = 1.0
+    nt.links.new(tex.outputs["Color"], mul.inputs[6])
+    nt.links.new(tex.outputs["Alpha"], mul.inputs[7])
+    em = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(mul.outputs[2], em.inputs["Color"])
+    em.inputs["Strength"].default_value = float(mm.group(1)) / 100.0
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    add = nt.nodes.new("ShaderNodeAddShader")
+    nt.links.new(em.outputs[0], add.inputs[0])
+    nt.links.new(tr.outputs[0], add.inputs[1])
+    nt.links.new(add.outputs[0], mout.inputs["Surface"])
+    for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+        try:
+            setattr(mat, attr, val)
+        except (AttributeError, TypeError):
+            pass
 
 engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
 scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else ("BLENDER_EEVEE" if "BLENDER_EEVEE" in engines else engines[0])

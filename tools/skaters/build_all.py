@@ -145,8 +145,10 @@ STICK_MODELS = {
     # Realm's a plain dark wooden stick with a rope-wrapped grip and heel; the Greenskins' green bamboo, leather-wrapped
     "realm_monk": "realm_monk_stick.glb",
     "greenskins_monk": "greenskins_monk_stick.glb",
-    # the December classes' sticks (Meshy, look 1; fitted by tools/skaters/prep_stick.py). The Dragon-Knights keep the
-    # plain built stick for now (the owner: "don't give them sticks yet")
+    # the December classes' sticks (Meshy, look 1; fitted by tools/skaters/prep_stick.py); the
+    # Dragon-Knights' are modelled in code (tools/skaters/make_dragon_sticks.py)
+    "realm_dragon": "realm_dragon_stick.glb",              # #386: a gold dragon biting half a battle axe
+    "greenskins_dragon": "greenskins_dragon_stick.glb",    # a horned dragon skull on a chipped iron one
     "realm_bulwark": "realm_bulwark_stick.glb",            # #387: a blue crystal in gold claws
     "greenskins_bulwark": "greenskins_bulwark_stick.glb",  # a green crystal on crooked wood, an iron-shod blade
     "realm_riftweaver": "realm_riftweaver_stick.glb",      # #389: a gold sun over a rune-written blue shaft
@@ -176,7 +178,12 @@ CARRY = {
     # ticket 245, the trial: "hip", the owner's second photo: the top hand at the butt out beside the hip, the bottom
     # hand a third of the way down the shaft (skate_poses.carry_body); the view adds the stickhandling (skater_view.gd)
     "realm_monk": "hip",
+    # the owner, 21 Dec: "his arms aren't holding his stick": held at the sternum, the hands sank into the breastplates
+    "realm_dragon": "hip",
+    "greenskins_dragon": "hip",
 }
+# looks whose top hand holds the stick from beneath, the lower one over it (the owner, 21 Dec; hip carry only)
+GRIP_UNDER = {"realm_dragon", "greenskins_dragon"}
 # look -> its arms made longer by this much (#38): the barbarian's arms are a quarter of his height where a person's
 # are a third, too short to hold the stick low with both hands
 ARM_SCALE = {
@@ -184,6 +191,8 @@ ARM_SCALE = {
     # ticket 245: the Monk's arms are 26% of his height, a person's about 32%: 1.25 gives him a person's arms, which
     # reach a stick held at the hip with the hands a third of its length apart
     "realm_monk": 1.25,
+    "realm_dragon": 1.25,
+    "greenskins_dragon": 1.25,
 }
 
 
@@ -197,6 +206,7 @@ def build(look):
         (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \
         (["--carry", CARRY[look]] if look in CARRY else []) + \
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \
+        (["--grip-under"] if look in GRIP_UNDER else []) + \
         (["--bow"] if look in BOW else []) + (["--cloak"] if look in CLOAK else []) + \
         (["--cloak-cloth", CLOAK_CLOTH[look]] if look in CLOAK_CLOTH else []) + \
         (["--no-quiver"] if look in NO_QUIVER else [])

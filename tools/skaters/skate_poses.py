@@ -109,6 +109,11 @@ HIP_GAP = 0.33       # the bottom hand this share of the stick's length below th
 # up). StickHands has the same (OUT_TOP, OUT_BOTTOM).
 HIP_OUT_TOP = (-0.87, 0.38, -0.31)
 HIP_OUT_BOTTOM = (0.0, -0.78, -0.62)
+# The Dragon-Knights' (the owner, 21 Dec: "make sure his dominant hand is lower on the shaft, with the hand on top. his off
+# hand is near the top of the shaft, beneath the stick"): the lower hand rolled further over the shaft, the top hand's
+# palm up under it, the fingers coming round from outside. StickHands has the same (UNDER_TOP, UNDER_BOTTOM).
+UNDER_OUT_TOP = (0.87, -0.20, -0.40)
+UNDER_OUT_BOTTOM = (0.45, -0.62, -0.62)
 HIP_ELBOW = (-0.9, -0.7, 0.1)   # where the top arm's elbow points: back past the hip, a little out (build_skater.solve)
 LOW_CARRIES = ("low", "hip")
 
@@ -1176,6 +1181,41 @@ def roots(t, P):
     return pose
 
 
+# ---------------------------------------------------------------- the Dragon-Knight's breath (#439)
+BREATH_REAR, BREATH_THRUST, BREATH_HOLD, BREATH_TIME = 0.10, 0.18, 0.48, 0.7   # DragonKnight.BREATH_HIT, BREATH_FX
+
+
+def breath(t, P):
+    """The Dragon-Knight's fire breath (#386, #439, the owner: "Fire breath in a 45 degree cone towards cursor"): he
+    rears back to draw breath, then throws his head and chest forward and down the way he aims as the fire pours out,
+    timed on the sim: the flames land at BREATH_THRUST (DragonKnight.BREATH_HIT, 0.18 s) and show until BREATH_TIME
+    (DragonKnight.BREATH_FX, 0.7 s). Only the body moves: the legs glide and the stick stays in his carry (his
+    under-hand grip and the battle-axe as they are).
+    0-0.10 s rearing back: the chest lifts and opens, the head tipped back, the hips a little down.
+    0.10-0.18 s the thrust: chest and head driven forward and down, the hips pushing in behind them.
+    0.18-0.48 s held there, the head shaking a little as the fire pours. 0.48-0.7 s back to the glide."""
+    g = glide(0, P)
+    if t <= 0.0 or t >= BREATH_TIME:
+        return g
+    L = P.L
+    base = {k: g[k] for k in ("hips", "hips_rot", "spine", "chest", "head")}
+
+    def body(dh, hr, sp, ch, hd):
+        return {"hips": add(g["hips"], (0.0, dh[0] * L, dh[1] * L)), "hips_rot": add(g["hips_rot"], hr),
+                "spine": add(g["spine"], sp), "chest": add(g["chest"], ch), "head": add(g["head"], hd)}
+    rear = body((-0.02, -0.03), (-6, 0, 0), (-6, 0, 0), (-10, 0, 0), (-20, 0, 0))
+    thrust = body((0.07, -0.05), (8, 0, 0), (8, 0, 0), (16, 0, 0), (30, 0, 0))
+    hold = body((0.06, -0.05), (7, 0, 0), (7, 0, 0), (14, 0, 0), (27, 0, 0))
+    pose = keyed(t, [(0.0, base), (BREATH_REAR, rear), (BREATH_THRUST, thrust), (BREATH_HOLD, hold), (BREATH_TIME, base)])
+    if BREATH_THRUST < t < BREATH_HOLD:
+        u = (t - BREATH_THRUST) / (BREATH_HOLD - BREATH_THRUST)
+        shake = math.sin(u * math.pi) * 3.0
+        pose["head"] = add(pose["head"], (shake * math.sin(t * 90.0), shake * math.sin(t * 70.0 + 1.0), 0.0))
+    out = dict(g)
+    out.update(pose)
+    return out
+
+
 # ---------------------------------------------------------------- the Rogue's smoke bomb (#174)
 THROW_POUCH, THROW_BACK, THROW_AT, THROW_TIME = 0.10, 0.22, 0.30, 0.6   # Match.SMOKE_THROW, SMOKE_TIME
 
@@ -1549,6 +1589,7 @@ CLIPS = {
     "smite": (smite, SMITE_TIME, False),     # the Paladin (#123)
     "roots": (roots, ROOTS_TIME, False),     # the Druid (#141)
     "throw": (throw, THROW_TIME, False),     # the Rogue's smoke bomb (#174)
+    "breath": (breath, BREATH_TIME, False),  # the Dragon-Knight's fire breath (#439)
     "wrap": (lambda t, P: wrap(t, P, 1), WRAP_TIME, False, 60),      # the Rogue's wrap-around (#283), forehand ...
     "wrap_b": (lambda t, P: wrap(t, P, -1), WRAP_TIME, False, 60),   # ... and backhand
     "bless": (bless, BLESS_TIME, False),     # the Cleric (#175)
