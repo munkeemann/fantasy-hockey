@@ -9,7 +9,7 @@ extends Node3D
 ## The timing, in seconds of the goal's pause (Match.phase_t):
 ##   0      GOAL!, the horn; from FIRST the hats leave the stands (Hud.hat_trick: HAT TRICK! at 0.9 s)
 ##   1.3 on they come down, most of them by LEAD
-##   LEAD   the goal replay (later than any other goal's, Replay.LEAD): no hats in it, they weren't there yet
+##   LEAD   the goal replay (or once the scorer's celebration is over, when that's later: Replay.lead, #436): no hats in it, they weren't there yet
 ##   after it (or after a person skips it) TAIL s of live ice with the hats lying about, the last FADE s of them
 ##          shrinking away: gone when the skaters line up for the faceoff
 ## So a hat trick's pause is longer than another goal's (hold()); online the host's pause is everyone's, as always.
@@ -23,7 +23,7 @@ const EVERY := 3               # a hat trick: this many goals by one skater (and
 const CAP := 120               # hats, shared out evenly over KINDS
 const KINDS := ["wizard", "cap", "straw", "jester", "kettle"]
 const SIZE := 1.5              # drawn this much bigger than life (a brim 0.8-1.1 m across): seen from the player's camera
-const LEAD := 3.0              # s of the live goal before a hat trick's replay (another goal's: Replay.LEAD) ...
+const LEAD := 3.0              # s of the live goal before a hat trick's replay, at least (another goal's: Replay.lead) ...
 const TAIL := 1.0              # ... and of live ice after it (Replay.TAIL)
 const FADE := 0.35             # s at the very end over which the hats shrink away
 const A_FRAME := 8             # flights worked out a frame
@@ -63,17 +63,18 @@ static func is_trick(n: int) -> bool:
 	return n > 0 and n % EVERY == 0
 
 
-## A goal's replay starts this long into its pause; live ice after it; Match.goal_hold for it (n: the scorer's goal).
-static func lead(n: int) -> float:
-	return LEAD if is_trick(n) else Replay.LEAD
+## A goal's replay starts this long into its pause; live ice after it; Match.goal_hold for it (n: the scorer's goal,
+## how: their celebration, Skater.cheer).
+static func lead(n: int, how: int) -> float:
+	return maxf(LEAD, Replay.lead(how)) if is_trick(n) else Replay.lead(how)
 
 
 static func tail(n: int) -> float:
 	return TAIL if is_trick(n) else Replay.TAIL
 
 
-static func hold(n: int) -> float:
-	return Replay.hold() + lead(n) - Replay.LEAD + tail(n) - Replay.TAIL
+static func hold(n: int, how: int) -> float:
+	return Replay.hold(how) + lead(n, how) - Replay.lead(how) + tail(n) - Replay.TAIL
 
 
 func _init() -> void:

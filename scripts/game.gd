@@ -76,7 +76,7 @@ extends Node3D
 ## F11 / Alt+Enter: full screen, anywhere.
 ##
 ## Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"): Replay (scripts/view/
-## replay.gd) records what the views draw every tick; Replay.LEAD s into a goal's pause the views play the last few
+## replay.gd) records what the views draw every tick; Replay.lead() s into a goal's pause the views play the last few
 ## seconds before it back through a replay camera, slowing down as the puck goes in, while the sim waits in its GOAL
 ## phase (Match.goal_hold, set here on the PC that steps the match). Any button but pause skips it (offline, straight on
 ## to the faceoff; online only this PC's replay, the match keeps the host's time). Not in practice. Before the replay,
@@ -2688,7 +2688,7 @@ func _after_tick(dt: float, evs: Array) -> void:
 
 
 ## The goal replay after a tick (#89): record it; a goal (the score went up) marks it, and on the PC that steps the
-## match makes the pause long enough for the replay; Replay.LEAD s into the pause the replay starts; it ends with the
+## match makes the pause long enough for the replay; Replay.lead() s into the pause the replay starts; it ends with the
 ## pause (the faceoff line-up, the final score) if it hasn't already. Never in practice.
 func _replay_tick() -> void:
 	var goals: int = m.score[0] + m.score[1]
@@ -2698,9 +2698,9 @@ func _replay_tick() -> void:
 		return
 	replay.record(m)
 	if scored and m.phase == Match.Phase.GOAL:
-		replay.mark_goal(m.last_scorer)
+		replay.mark_goal(m.last_scorer, Replay.cheer_of(m))
 		if not net.is_client():
-			m.goal_hold = HatShower.hold(_goal_n)   # (Replay.hold(), longer for a hat trick, #300)
+			m.goal_hold = HatShower.hold(_goal_n, replay.cheer)   # (Replay.hold(), longer for a hat trick, #300)
 		if mode == Mode.MATCH and m.last_scorer >= 0 and m.last_scorer < m.skaters.size():
 			_start_goal_cam()
 	if m.phase != Match.Phase.GOAL:
@@ -2709,7 +2709,7 @@ func _replay_tick() -> void:
 		replay.pending = false
 		if hats != null:
 			hats.clear()
-	elif replay.pending and mode == Mode.MATCH and m.phase_t >= HatShower.lead(_goal_n) and replay.ready_to_start():
+	elif replay.pending and mode == Mode.MATCH and m.phase_t >= HatShower.lead(_goal_n, replay.cheer) and replay.ready_to_start():
 		_start_replay()
 
 
@@ -2734,7 +2734,7 @@ func _start_replay() -> void:
 	audio.replay_quiet = true
 	if net.test:
 		net.say("test: replay start at %.2f s into the goal's pause, score %d-%d, hold %.2f" % [m.phase_t, m.score[0],
-				m.score[1], HatShower.hold(_goal_n)])
+				m.score[1], HatShower.hold(_goal_n, replay.cheer)])
 
 
 ## The replay is over (its end, the pause's end, leaving the match), or skipped: then, offline, the faceoff comes
@@ -2743,7 +2743,7 @@ func _end_replay(skipped: bool = false) -> void:
 	var was := replay.active
 	if was and net.test:
 		net.say("test: replay end (%s) at %.2f s into the goal's pause, phase %s" % ["skipped" if skipped else ("done"
-				if replay.u >= Replay.AFTER else "cut"), m.phase_t if m != null else -1.0, Match.Phase.keys()[m.phase]
+				if replay.u >= Replay.after(replay.cheer) else "cut"), m.phase_t if m != null else -1.0, Match.Phase.keys()[m.phase]
 				if m != null else "-"])
 	replay.stop()
 	goal_cam.stop()
@@ -3128,7 +3128,7 @@ func step_frame(dt: float) -> void:
 	if tracks != null:
 		tracks.sync(_draw, dt if live else 0.0)
 	if hats != null:   # #300: gone by the faceoff (a client's pause is the host's, as long as hold() says)
-		hats.sync(dt if live else 0.0, Match.GOAL_TIME + (HatShower.hold(_goal_n) if net.is_client() else m.goal_hold)
+		hats.sync(dt if live else 0.0, Match.GOAL_TIME + (HatShower.hold(_goal_n, replay.cheer) if net.is_client() else m.goal_hold)
 				- m.phase_t)
 	if shot_arc != null and drill != null:
 		shot_arc.sync(drill.arc, drill.arc_id)

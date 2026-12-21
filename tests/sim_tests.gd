@@ -8264,8 +8264,11 @@ func _hat_tricks() -> void:
 	ok(g["who"] == 6 and g["n"] == 1, "#300: a goalie's goal counts like anyone's")
 	m.practice = true
 	ok(goal.call(1, 1)["n"] == 6 and m.goals_by[1] == 6, "#300: practice goals don't count")
-	ok(is_equal_approx(HatShower.hold(1), Replay.hold()) and HatShower.hold(3) > Replay.hold() + 2.0,
-			"#300: only a hat trick's pause is longer (%.1f s, %.1f s)" % [HatShower.hold(1), HatShower.hold(3)])
+	for how in [Skater.CHEER_SLIDE, Skater.CHEER_KNEE]:
+		ok(is_equal_approx(HatShower.hold(1, how), Replay.hold(how)) and HatShower.hold(3, how) > Replay.hold(how) + 0.5,
+				"#300: only a hat trick's pause is longer (%.1f s, %.1f s)" % [HatShower.hold(1, how), HatShower.hold(3, how)])
+	ok(Replay.lead(Skater.CHEER_SLIDE) >= Skater.SLIDE_RUN_MAX + 3.25 and Replay.hold(Skater.CHEER_TEAM) < Replay.hold(Skater.CHEER_KNEE),
+			"#436: the longest belly slide is seen out before the replay, an own goal's pause stays short")
 
 
 ## #300: the hats themselves (a view only), in every arena: they come over the glass, come down off the boards and out of
@@ -8294,7 +8297,7 @@ func _hat_shower() -> void:
 			most = maxi(most, hs.flying())
 		ok(most >= 40 and hs.on_ice() >= HatShower.CAP * 0.8, "#300: %d in the air at once, %d down as the replay starts (arena %d)"
 				% [most, hs.on_ice(), arena])
-		hs.hide_for_replay(Replay.length())
+		hs.hide_for_replay(Replay.length(Skater.CHEER_SLIDE))
 		ok(not hs.visible, "#300: none in the replay")
 		hs.sync(Match.DT, HatShower.TAIL)
 		var still := hs.now[0]

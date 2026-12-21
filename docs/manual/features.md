@@ -497,15 +497,17 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   (the file names its own fields). `docs/DESIGN.md`, "Watching a match".
 - Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"): `scripts/view/replay.gd`
   (`Replay`). Game records every skater's plain fields and the puck's view fields each tick into a ring (6 s; no meshes,
-  just values written in place), and 1.2 s into a goal's pause plays back 2.8 s before the goal to 2.2 s after through
+  just values written in place), and once the scorer has celebrated plays back 2.8 s before the goal to the end of the celebration through
   the same views (clips stepped at the replay's speed), easing to 0.3 speed from 0.5 s before the goal to 0.3 s after,
   then back to full speed for the scorer's celebration, from a camera of its own low on the side of the ice that pans
   from the puck to the scorer once it is in (#434, the owner: "the replay goes on a little longer, panning to the
-  shooters celebration as well"); the ring records on after the goal, also while the replay plays, until it has the
-  2.2 s; HUD "REPLAY", "Any button skips" (any press but pause and stick nudges). A new Skater field
+  shooters celebration as well"; #436: "hold the replay until we see the player finish celebrating, and extend the
+  replay for the same": `Replay.CHEER_TIME`, both 4.8 s for the belly slide, 3.2 s for the knee; after an own goal 1.2 s
+  live and 2.2 s in the replay); the ring records on after the goal, also while the replay plays, until it has
+  all of it; HUD "REPLAY", "Any button skips" (any press but pause and stick nudges). A new Skater field
   or state (the explode, the pin...) is replayed by itself, as long as the view draws it from the skater's fields. The
-  sim waits in its GOAL phase for `Match.goal_hold` (`Replay.hold()`, about 5.5 s on top of `GOAL_TIME`: a 9.0 s pause,
-  7.3 s before #434; 0 in tools and selfplay), set by the PC that steps the match; offline a skip sets it so the faceoff comes 0.3 s later. Online each PC
+  sim waits in its GOAL phase for `Match.goal_hold` (`Replay.hold()`, a pause of about 15 s
+  for the slide, 12 s for the knee, 9 s for an own goal; 0 in tools and selfplay), set by the PC that steps the match; offline a skip sets it so the faceoff comes 0.3 s later. Online each PC
   replays its own recording during the host's pause (a client's skip ends only its own replay; the host never stops
   stepping). Split screen: the replay camera full screen, the cells paused. The ice's sounds are hushed meanwhile
   (`Audio.replay_quiet`); the crowd and music go on. Never in practice (a practice goal, or G / Back putting the puck back, #85, starts none). Checks: flow_check's
@@ -513,8 +515,8 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   net_check's `replay`; pictures with `match_shot.gd --moment=replay --at=-0.15` and its `replay.json` (`--at=2.15`: the
   scorer at the end).
 - The goal camera (#434, the owner: "after scoring a goal, the camera zooms in on the shooter so we can see the
-  celebration"): `scripts/view/goal_cam.gd` (`GoalCam`). From the goal until its replay starts (1.2 s; 3 s for a hat
-  trick) one camera full screen (as the replay's, `SplitScreen.show_replay`) eases in over 0.9 s from the camera this PC
+  celebration"): `scripts/view/goal_cam.gd` (`GoalCam`). From the goal until its replay starts (the whole celebration,
+  #436) one camera full screen (as the replay's, `SplitScreen.show_replay`) eases in over 0.9 s from the camera this PC
   was looking through to 4 m from the scorer, a little from their front and side (37 degrees round, to the side with
   more room before the boards), at 1.5 m, looking at the middle of the body, and follows their drawn copy (so a client
   sees the same). Not for an own goal (the views stay as they were) nor in practice. The replay's pan uses
@@ -526,7 +528,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   it in its own colour. `docs/DESIGN.md`, "The skater fill".
 - Hats for a hat trick (#300): `scripts/view/hat_shower.gd` (`HatShower`), a view only: a skater's third goal (and every
   third after; the sim counts in `Match.goals_by`, the goal event's `n`) and the crowd throws 120 hats on the ice, HAT
-  TRICK! on the HUD (`Hud.hat_trick`); that goal's replay starts at `HatShower.LEAD` (3 s) and its pause is 2.5 s longer
+  TRICK! on the HUD (`Hud.hat_trick`); that goal's replay starts at `HatShower.LEAD` (3 s) or when the celebration is over, if later, and its pause is 0.7 s longer
   (`HatShower.hold`, which Game puts in `goal_hold` for every goal). Their paint is `python tools/make_hats.py`, then
   `--import`; pictures `match_shot.gd --moment=hattrick [--after=1.9|3.0] [--kinds]`; `docs/DESIGN.md`, "Hats for a hat
   trick".
