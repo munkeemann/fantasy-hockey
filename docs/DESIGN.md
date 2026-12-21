@@ -2687,13 +2687,13 @@ crowd throws its hats on the ice. The rest is Claude's: `scripts/view/hat_shower
   the same hats: the seed is the scorer and `n`).
 - **When** (seconds of the goal's pause). 0: GOAL!, the horn and cheer, the first hats leave the stands at 0.1, a gasp.
   0.8: a second, louder cheer. 0.9: HAT TRICK! in gold, the scorer and their goals under it (`Hud.hat_trick`). 1.3 to 3:
-  the hats come down. 3.0: the goal replay, 1.8 s later than another goal's (`HatShower.LEAD`), without the hats (they
+  the hats come down. Then the goal replay (`HatShower.LEAD`, 3.0, or once the scorer's celebration is over, #436), without the hats (they
   weren't there yet). After it, or after a skip, 1.0 s of live ice with the hats lying on it (`TAIL`, 0.3 for another
-  goal); over the last 0.35 s they shrink away, so they are gone when the skaters line up. The whole pause is 2.5 s longer
+  goal); over the last 0.35 s they shrink away, so they are gone when the skaters line up. The whole pause is 0.7 s longer
   than another goal's, only for a hat trick (`HatShower.hold`, into `Match.goal_hold`). Online that is the host's
   pause for everyone; a client that skips its replay sees the hats lie there until the host's pause ends, and a skip
-  never holds anyone up. The replay's ring stops recording once it has the goal and the 2.2 s after it (#434), so the late start still shows
-  all 2.8 s before it. A hat trick's pause is about 11.5 s since #434 (9.8 before).
+  never holds anyone up. The replay's ring stops recording once it has the goal and the celebration after it (#436), so the late start still shows
+  all 2.8 s before it. A hat trick's pause is about 16 s with the belly slide, 13 s with the knee, since #436 (11.5 before).
 - **How they fly.** 120 hats, each thrown from where that arena's crowd is (the castle's stands, the tavern's floor and
   gallery rail, the elven terraces and upper galleries, not the avenue of trees), high enough to come over the glass,
   most toward the goal's end and round the goal, some all round the rink. They tumble, land the way they will lie (on the

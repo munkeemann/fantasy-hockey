@@ -2230,7 +2230,7 @@ func _replay_checks() -> void:
 			goal_i = seen.size() - 1
 			break
 	_ok("replay: a goal (the puck slid in), its pause held for the replay", goal_i >= 0 and is_equal_approx(m.goal_hold,
-			Replay.hold()) and rp.pending and not rp.active, "goal %s, hold %.2f s (the pause %.2f s)" % [goal_i >= 0,
+			Replay.hold(rp.cheer)) and rp.pending and not rp.active, "goal %s, hold %.2f s (the pause %.2f s)" % [goal_i >= 0,
 			m.goal_hold, Match.GOAL_TIME + m.goal_hold])
 	# #434: the goal camera, full screen at once, eased in close on the scorer (skater 0) a second later.
 	var gc: GoalCam = game.goal_cam
@@ -2238,7 +2238,7 @@ func _replay_checks() -> void:
 	var gc_dist := -1.0
 	var gc_dot := -1.0
 	var waited := 0
-	while not rp.active and waited < 240:
+	while not rp.active and waited < 400:
 		game.step_tick(DT)
 		waited += 1
 		if rp.active:
@@ -2252,11 +2252,14 @@ func _replay_checks() -> void:
 	_ok("goal camera: full screen from the goal, in close on the scorer a second later (#434)", gc_on and gc_dist > 2.5
 			and gc_dist < 6.0 and gc_dot > 0.97, "on %s, %.1f m from the scorer, looking %.3f at them" % [gc_on, gc_dist,
 			gc_dot])
+	var slide_len: float = game.skater_views[0].call("_clip_len", "celebrate_slide")
+	_ok("goal camera: holds until the scorer's belly slide is over (#436)", m.skaters[0].cheer == Skater.CHEER_SLIDE
+			and m.skaters[0].cheer_t >= slide_len, "%.2f s on the belly, the clip %.2f s" % [m.skaters[0].cheer_t, slide_len])
 	var hs: Dictionary = game.hud.match_state()
 	var first: Vector3 = game._draw[1].pos
 	var want: Vector3 = seen[goal_i - roundi(Replay.BEFORE * 60.0)]
-	_ok("replay: starts %.1f s into the goal's pause, full screen in split screen, REPLAY on the HUD" % Replay.LEAD,
-			rp.active and absf(m.phase_t - Replay.LEAD) < 0.05 and game.split.replaying and vp.get_camera_3d() == rp.cam
+	_ok("replay: starts %.1f s into the goal's pause, full screen in split screen, REPLAY on the HUD" % Replay.lead(rp.cheer),
+			rp.active and absf(m.phase_t - Replay.lead(rp.cheer)) < 0.05 and game.split.replaying and vp.get_camera_3d() == rp.cam
 			and not vp.disable_3d and hs.replay and hs.replay_hint != "", "after %.2f s; camera %s; %s" % [m.phase_t,
 			vp.get_camera_3d().name if vp.get_camera_3d() else "none", hs.replay_hint])
 	_ok("replay: from %.1f s before the goal (a bot where it was then)" % Replay.BEFORE, rp.u <= -Replay.BEFORE + 0.01
@@ -2269,6 +2272,7 @@ func _replay_checks() -> void:
 	var still := true
 	var end_u := 0.0
 	var end_pan := 0.0
+	var end_cheer := -1.0
 	var end_dist := -1.0
 	var end_dot := -1.0
 	while rp.active and t < 15.0:
@@ -2282,23 +2286,25 @@ func _replay_checks() -> void:
 				slow_t += DT
 			end_u = rp.u
 			end_pan = rp.pan()
+			end_cheer = game._draw[0].cheer_t
 			var sp: Vector3 = game._draw[0].pos + Vector3(0.0, 0.9, 0.0)
 			end_dist = rp.cam.global_position.distance_to(sp)
 			end_dot = (-rp.cam.global_basis.z).dot((sp - rp.cam.global_position).normalized())
 			var now: Dictionary = game.hud.match_state()
 			still = still and [now.score, now.clock] == score
 	var in_net := Rink.in_net(puck_end, Rink.target_goal(0))
-	_ok("replay: runs on %.1f s after the goal, the puck still in the net" % Replay.AFTER, in_net and not rp.active
-			and end_u >= Replay.AFTER - 0.02, "at %.2f s; the drawn puck at (%.2f, %.2f, %.2f), in the net %s" % [end_u,
+	_ok("replay: runs on %.1f s after the goal, the puck still in the net" % Replay.after(rp.cheer), in_net and not rp.active
+			and end_u >= Replay.after(rp.cheer) - 0.02, "at %.2f s; the drawn puck at (%.2f, %.2f, %.2f), in the net %s" % [end_u,
 			puck_end.x, puck_end.y, puck_end.z, in_net])
 	_ok("replay: ends panned to the scorer, in close (#434)", end_pan > 0.99 and end_dist > 2.5 and end_dist < 6.5
 			and end_dot > 0.95, "panned %.2f, %.1f m from the scorer, looking %.3f at them" % [end_pan, end_dist, end_dot])
+	_ok("replay: shows the belly slide to its end (#436)", end_cheer >= slide_len, "%.2f s on the belly at the end" % end_cheer)
 	var slow_need := (Replay.SLOW_END - Replay.SLOW_AT) / Replay.SLOW
 	_ok("replay: slows down as the puck goes in (%.1f s of play in %.1f s), full speed before and after" % [
 			Replay.SLOW_END - Replay.SLOW_AT, slow_t], speeds.size() > 10 and is_equal_approx(speeds[0], 1.0)
 			and speeds.min() < Replay.SLOW + 0.01 and is_equal_approx(speeds[-1], 1.0) and slow_t > slow_need * 0.9
-			and absf(t - Replay.length()) < 0.1, "%.2f s in all (%.2f s planned), speed %.2f at the start, %.2f slowest, %.2f at the end"
-			% [t, Replay.length(), speeds[0], speeds.min(), speeds[-1]])
+			and absf(t - Replay.length(rp.cheer)) < 0.1, "%.2f s in all (%.2f s planned), speed %.2f at the start, %.2f slowest, %.2f at the end"
+			% [t, Replay.length(rp.cheer), speeds[0], speeds.min(), speeds[-1]])
 	_ok("replay: the score and the clock stand still meanwhile", still and m.phase == Match.Phase.GOAL, "%s" % str(score))
 	var back: bool = not game.split.replaying and vp.disable_3d and not game.hud.match_state().replay
 	var after := 0.0
@@ -2312,11 +2318,15 @@ func _replay_checks() -> void:
 	_run(3.5)   # (#167: past the draw, a person's centre not tapping: the old rule after DRAW_WAIT s)
 	_slide_in(m)
 	waited = 0
-	while not rp.active and waited < 240:
+	while not rp.active and waited < 400:
 		game.step_tick(DT)
 		game.step_frame(DT)
 		waited += 1
 	var started := rp.active
+	var knee_len: float = game.skater_views[0].call("_clip_len", "celebrate_knee")
+	_ok("goal camera: holds until the scorer's fist pumps are over (#436)", rp.cheer == Skater.CHEER_KNEE
+			and m.skaters[0].state_t >= knee_len and Replay.after(rp.cheer) >= knee_len, "%.2f s on the knee, the clip %.2f s" % [
+			m.skaters[0].state_t, knee_len])
 	_run(0.5)
 	_tap_key(KEY_Q)
 	var skipped: bool = started and not rp.active and not game.split.replaying and not game.hud.match_state().replay
@@ -2347,8 +2357,8 @@ func _replay_checks() -> void:
 	_ok("hat trick: none for the first two goals, hats in the air for the third, GOAL! then HAT TRICK!", none_yet
 			and m.goals_by == {0: 3} and air >= 40 and banners.has("HAT TRICK!") and banners.find("GOAL!") >= 0
 			and banners.find("GOAL!") < banners.find("HAT TRICK!"), "%d in the air at once, banners %s" % [air, banners])
-	_ok("hat trick: its replay waits for the hats, and shows none", rp.active and absf(m.phase_t - HatShower.LEAD) < 0.05
-			and rp.u <= -Replay.BEFORE + 0.05 and not hats.visible and is_equal_approx(m.goal_hold, HatShower.hold(3)),
+	_ok("hat trick: its replay waits for the hats, and shows none", rp.active and absf(m.phase_t - HatShower.lead(3, rp.cheer)) < 0.05
+			and rp.u <= -Replay.BEFORE + 0.05 and not hats.visible and is_equal_approx(m.goal_hold, HatShower.hold(3, rp.cheer)),
 			"after %.2f s from %.2f s, hold %.2f" % [m.phase_t, rp.u, m.goal_hold])
 	_run(0.5)
 	_tap_key(KEY_Q)
@@ -3646,7 +3656,7 @@ func _recording(secs: float) -> Array:
 		for e in m.events:
 			kinds.append(String(e["kind"]))
 			if kinds[-1] == "goal":
-				m.goal_hold = HatShower.hold(int(e.get("n", 0)))
+				m.goal_hold = HatShower.hold(int(e.get("n", 0)), Replay.cheer_of(m))
 				goal = seen.size() if goal < 0 else goal
 		f.add(m)
 		seen.append([m.puck.pos, m.score.duplicate(), m.clock, kinds])
@@ -3706,7 +3716,7 @@ func _watch_checks(menus: Menus, hud: Hud) -> void:
 	var replayed := false
 	var goal_at: int = rec[2]
 	game.event_counts.clear()
-	while w.at < goal_at + 200:
+	while w.at < goal_at + 330:   # (past the longest celebration: Replay.CHEER_TIME)
 		var want: Array = seen[w.at]
 		if m.puck.pos.distance_to(want[0]) > 0.001 or m.score != want[1] or absf(m.clock - float(want[2])) > 0.001:
 			off += 1
@@ -3766,7 +3776,7 @@ func _watch_checks(menus: Menus, hud: Hud) -> void:
 	_ok("watch: LB goes back 10 s, the right arrow on again; everything stands as it did then", at - back in range(596, 601) and w.at - back in range(600, 605)
 			and shown and m.puck.pos.distance_to(seen[w.at][0]) < 0.001 and not hud.match_state().replay, "%d > %d > %d" % [at, back, w.at])
 	game._watch_jump(goal_at - 5)
-	_run(2.0)
+	_run(5.5)
 	var mid: bool = game.replay.active
 	await _tap_pad(JOY_BUTTON_LEFT_SHOULDER)
 	_ok("watch: back out of a goal's replay: live again, the goal not scored yet", mid and not game.replay.active and m.score == seen[w.at][1]

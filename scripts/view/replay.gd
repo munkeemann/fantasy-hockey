@@ -4,7 +4,7 @@ extends Node3D
 ##
 ## Every sim tick Game hands the match to record(): each skater's plain fields (as Game's drawn copies take them) and
 ## the puck's view fields go into a ring of KEEP ticks, written in place (no meshes, no new objects: a few hundred
-## numbers a tick). A goal marks its tick (mark_goal). LEAD seconds into the goal's pause (the GOAL! banner on the live
+## numbers a tick). A goal marks its tick (mark_goal). lead() seconds into the goal's pause (the GOAL! banner on the live
 ## ice first) Game starts the replay: the views are posed from the ring, from BEFORE seconds before the goal to AFTER
 ## seconds after it, at full speed until it eases down to SLOW (a third) for the last second, the puck going in, then
 ## back up to full speed for the scorer's celebration. A camera of its own (cam) watches from low on the side of the
@@ -19,9 +19,14 @@ extends Node3D
 ##
 ## Also used by tools/match_shot.gd (--moment=replay) without a Game: setup, record, mark_goal, start, advance, pose.
 
-const KEEP := 360              # ticks remembered (6 s): BEFORE + AFTER and some room
+const KEEP := 480              # ticks remembered (8 s): BEFORE + the longest celebration and some room
 const BEFORE := 2.8            # s of play before the goal
-const AFTER := 2.2             # s after it: the puck in the net, then the scorer celebrating (#434; 0.4 before)
+const AFTER := 2.2             # s after it, a goal nobody celebrates (an own goal); a celebrated one: CHEER_TIME
+## s from the goal until the scorer's celebration is over (by Skater.cheer; #436, the owner: "hold the replay until we see
+## the player finish celebrating, and extend the replay for the same"): the live goal is held this long before the
+## replay, and the replay runs on this long after the goal. The slide: Skater.SLIDE_RUN_MAX and its clip as built
+## (3.25 s); the knee: its clip (3.0 s).
+const CHEER_TIME := {Skater.CHEER_SLIDE: 4.8, Skater.CHEER_KNEE: 3.2}
 const READY := 0.4             # s recorded after the goal before the replay may start (it records on while it plays)
 const SLOW_AT := -0.5          # s before the goal: slow from here on (about the last second shown)
 const EASE := 0.35             # s of play over which it eases from full speed down to SLOW
@@ -30,7 +35,7 @@ const SLOW_END := 0.3          # s after the goal: back up to full speed from he
 const EASE_UP := 0.4           # ... over this much play
 const PAN_FROM := 0.3          # s after the goal the camera starts panning from the puck to the scorer (#434) ...
 const PAN_TIME := 0.8          # ... over this much play
-const LEAD := 1.2              # s of the live goal (GOAL!, the scorers celebrating) before the replay starts
+const LEAD := 1.2              # s of the live goal (GOAL!) before the replay starts; a celebrated one: CHEER_TIME
 const TAIL := 0.3              # s of live ice after it before the faceoff line-up
 const TELEPORT := 4.0          # m in one tick: a line-up, not skating (not slid there; a respawn never is, #131)
 const FOV := 48.0
@@ -50,6 +55,7 @@ var _net := Vector3.ZERO       # the net it went into
 var _focus := Vector3.ZERO
 var _cam_pos := Vector3.ZERO
 var scorer := -1               # who scored the marked goal (an index in the skaters; -1 an own goal: no pan)
+var cheer := 0                 # how they celebrate (Skater.cheer): how long the live goal and the replay last
 var _scorer: Skater = null     # their drawn copy, as pose() left it
 var _pan_yaw := 0.0            # the scorer's way, smoothed, and the side it frames them from (GoalCam)
 var _pan_side := 0.0           # (0: not panning yet)
@@ -80,19 +86,34 @@ func reset() -> void:
 
 
 ## The replay's length in real seconds (from its first frame to its last, BEFORE seconds of play shown).
-static func length() -> float:
+static func length(how: int) -> float:
 	var t := 0.0
 	var x := -BEFORE
 	var step := 1.0 / 240.0
-	while x < AFTER:
+	var end := after(how)
+	while x < end:
 		x += step * speed_at(x)
 		t += step
 	return t
 
 
 ## How much longer than Match.GOAL_TIME the goal pause must be for the live goal, the replay and the tail.
-static func hold() -> float:
-	return maxf(LEAD + length() + TAIL - Match.GOAL_TIME, 0.0)
+static func hold(how: int) -> float:
+	return maxf(lead(how) + length(how) + TAIL - Match.GOAL_TIME, 0.0)
+
+
+## How the match's last scorer celebrates (Skater.cheer; CHEER_TEAM for an own goal).
+static func cheer_of(m: Match) -> int:
+	return m.skaters[m.last_scorer].cheer if m.last_scorer >= 0 and m.last_scorer < m.skaters.size() else Skater.CHEER_TEAM
+
+
+## The live goal before the replay, and the play after the goal in it, for that celebration (#436).
+static func lead(how: int) -> float:
+	return CHEER_TIME.get(how, LEAD)
+
+
+static func after(how: int) -> float:
+	return CHEER_TIME.get(how, AFTER)
 
 
 ## The replay's speed at x seconds of play from the goal: 1 until it eases down to SLOW by SLOW_AT, SLOW until
@@ -136,11 +157,12 @@ func record(m: Match) -> void:
 	_n += 1
 
 
-## The tick just recorded scored (by `who`, an index in the skaters; -1 an own goal): its replay waits for start().
-func mark_goal(who: int = -1) -> void:
+## The tick just recorded scored (by `who`, an index in the skaters, -1 an own goal; `how` they celebrate): its replay waits for start().
+func mark_goal(who: int = -1, how: int = 0) -> void:
 	if _n <= 0:
 		return
 	scorer = who
+	cheer = how
 	_goal_at = _n - 1
 	pending = true
 	var pv: Array = _ring[_goal_at % KEEP][_ring[0].size() - 1]
@@ -153,9 +175,9 @@ func ready_to_start() -> bool:
 	return pending and _goal_at >= 0 and _n - 1 >= _goal_at + roundi(READY * 60.0)
 
 
-## Whether all AFTER s after the goal are recorded (then the recording stops until the replay is over).
+## Whether all after(cheer) s after the goal are recorded (then the recording stops until the replay is over).
 func recorded_all() -> bool:
-	return _goal_at >= 0 and _n - 1 >= _goal_at + roundi(AFTER * 60.0) + 1
+	return _goal_at >= 0 and _n - 1 >= _goal_at + roundi(after(cheer) * 60.0) + 1
 
 
 ## Starts the replay of the marked goal (from as far back as was recorded, up to BEFORE).
@@ -185,8 +207,8 @@ func advance(dt: float) -> bool:
 		return false
 	speed = speed_at(u)
 	u += dt * speed
-	if u >= AFTER:
-		u = AFTER
+	if u >= after(cheer):
+		u = after(cheer)
 		return false   # (still active: the caller ends it, stop())
 	return true
 
@@ -198,7 +220,7 @@ static func _out(state: int) -> bool:
 
 ## How far through it is, 0..1 (tools).
 func progress() -> float:
-	return clampf((u - _from) / maxf(AFTER - _from, 0.001), 0.0, 1.0)
+	return clampf((u - _from) / maxf(after(cheer) - _from, 0.001), 0.0, 1.0)
 
 
 ## Poses the drawn skaters and puck (Game's copies) at the replay's moment, interpolated between its two ticks.

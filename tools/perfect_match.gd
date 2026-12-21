@@ -97,7 +97,7 @@ func play(kind: String, out: String) -> Dictionary:
 		n += 1
 		for e in m.events:
 			if String(e["kind"]) == "goal":         # as Game does: the pause leaves room for the goal's replay
-				m.goal_hold = HatShower.hold(int(e.get("n", 0)))
+				m.goal_hold = HatShower.hold(int(e.get("n", 0)), Replay.cheer_of(m))
 		count.tick()
 		if file:
 			file.add(m)

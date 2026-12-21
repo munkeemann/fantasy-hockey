@@ -41,7 +41,7 @@ extends SceneTree
 ##   (--after 0 by default; 0.6 for the pass away). roam.json and roam_top.json as for cut.
 ## replay: a goal's replay (#89; scripts/view/replay.gd): the first goal after --min seconds is recorded as the game
 ##   does, its replay played through the views up to --at seconds of play from the goal (-0.15 by default: slow motion,
-##   the puck about to go in; -2 for the full-speed part; up to Replay.AFTER, 2.2: the pan to the scorer celebrating,
+##   the puck about to go in; -2 for the full-speed part; up to Replay.after(), 4.8 for a belly slide, 3.2 for a knee: the pan to the scorer celebrating,
 ##   #434) and replay.json is the replay camera there.
 ## goalcam (#434): the first goal after --min seconds (not an own goal), --after s into its pause (1.0 by default: the
 ##   goal camera eased in on the scorer, scripts/view/goal_cam.gd); goalcam.json is that camera.
@@ -1051,9 +1051,9 @@ func _run() -> void:
 				for e in m.events:
 					if e.kind == "goal":
 						shot_at = t
-						rp.mark_goal(m.last_scorer)
+						rp.mark_goal(m.last_scorer, Replay.cheer_of(m))
 						who = maxi(m.last_scorer, 0)
-			if shot_at >= 0.0 and m.phase_t >= Replay.LEAD and rp.ready_to_start() and rp.recorded_all():
+			if shot_at >= 0.0 and m.phase_t >= Replay.lead(rp.cheer) and rp.ready_to_start() and rp.recorded_all():
 				replay_cam = _replay_to(rp, views, pv, float(_flag("at", "-0.15")))
 				found = true
 				break
