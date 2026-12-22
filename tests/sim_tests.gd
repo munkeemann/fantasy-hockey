@@ -13308,9 +13308,11 @@ func _ward_match(team: int) -> Match:
 	m.phase = Match.Phase.PLAY
 	m.puck = Puck.new()
 	for s in m.skaters:
+		if s.is_goalie():
+			continue                               # (in his net, as Match puts him)
 		s.pos = Vector3(-10.0 + s.id * 2.5, 0.0, -20.0 * Rink.attack_sign(team))    # out of the way, at his own end
 		s.vel = Vector3.ZERO
-		s.state = Skater.State.GOALIE if s.is_goalie() else Skater.State.SKATE
+		s.state = Skater.State.SKATE
 	return m
 
 
