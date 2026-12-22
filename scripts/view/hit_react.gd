@@ -37,6 +37,7 @@ const STEP := 0.22             # m the skate steps out, at a stumble; a knock-ba
 const RISE := 3.0              # m/s at most he is lifted (or let down) getting up: a leg of that clip swings low for a frame
 const LEGS_DOWN := 0.25        # s his legs take to sink onto the ice, once he is down
 const LET_GO := 0.2            # s a ragdoll takes to give way when his fall is cut short (his side scored: up he gets)
+const GO_LIMP := 0.12          # s he takes to go over to the ragdoll from what he was at (a shot, a check, getting up)
 const RAG_ROUND := 0.8         # of GETUP_TIME one sent flying takes to come round (his head may lie any way) ...
 const RAG_FADE := 0.8          # ... and to go from lying as he fell to the getup clip
 const LIE_STICK := 0.05        # m the stick's butt lies above the ice
@@ -55,6 +56,7 @@ var _lead := ""                # the skate that steps out in this stagger
 var _rag: Ragdoll              # the fall of one sent flying (#455), null without the bones for it
 var _limp := 0.0               # how much of the ragdoll was drawn the frame before (getting up, it gives way to the clip)
 var _limp_at := Vector3.ZERO   # and where
+var _rose := []                # getting up: as last drawn: the lean, the hips' place, the hand on the stick and every bone's turn (_again)
 
 
 ## The layer over a model's `ik` (its DekeHands, which every look has), or null without one. `fall`, `up`: its fall and getup clips.
@@ -152,6 +154,7 @@ func apply(s: Skater, lean: Node3D, acting: float, spray: CPUParticles3D) -> voi
 			_thrown(s, lean, acting)
 		else:
 			_floored(s, lean, acting)
+		_again(s, lean)
 		var land := s.air_time()
 		var down := s.state == Skater.State.GETUP or land <= 0.0 or s.state_t >= land
 		if down and not _landed and spray != null:
@@ -160,9 +163,36 @@ func apply(s: Skater, lean: Node3D, acting: float, spray: CPUParticles3D) -> voi
 		_landed = down
 		return
 	_landed = true
+	_rose = []
 	_let_go(s, lean)
 	if s.wobble > 0.0 and s.down_dir != Vector3.ZERO and s.state == Skater.State.SKATE:
 		_stagger(s, lean)
+
+
+## Floored again while he was getting up: he goes down from how he was drawn, over GO_LIMP, not from a standing start.
+func _again(s: Skater, lean: Node3D) -> void:
+	if s.state == Skater.State.GETUP:
+		_rose = [lean.transform, _skel.get_bone_pose_position(_ik._hips), _grip()]
+		for b in _skel.get_bone_count():
+			_rose.append(_skel.get_bone_pose_rotation(b))
+		return
+	if _rose.is_empty() or s.state_t >= GO_LIMP:
+		_rose = []
+		return
+	var k := smoothstep(0.0, GO_LIMP, s.state_t)
+	lean.transform = (_rose[0] as Transform3D).interpolate_with(lean.transform, k)
+	var grip := (_rose[2] as Vector3).lerp(_grip(), k)
+	_skel.set_bone_pose_position(_ik._hips, (_rose[1] as Vector3).lerp(_skel.get_bone_pose_position(_ik._hips), k))
+	for b in _skel.get_bone_count():
+		_skel.set_bone_pose_rotation(b, (_rose[3 + b] as Quaternion).slerp(_skel.get_bone_pose_rotation(b), k))
+	_skel.set_bone_pose_position(_ik._stick, _skel.get_bone_global_pose(_ik._arm["r"].hand).origin
+			+ _skel.get_bone_pose_rotation(_ik._stick) * grip)
+
+
+## The stick (which hangs on no bone) from the top hand, as if the stick were not turned.
+func _grip() -> Vector3:
+	return _skel.get_bone_pose_rotation(_ik._stick).inverse() * (_skel.get_bone_pose_position(_ik._stick)
+			- _skel.get_bone_global_pose(_ik._arm["r"].hand).origin)
 
 
 # ---------------------------------------------------------------- sent flying: the ragdoll (#455)
@@ -175,6 +205,8 @@ func _thrown(s: Skater, lean: Node3D, acting: float) -> void:
 	_rag.run(s, _skeleton_in(view))
 	_limp_at = s.pos
 	if not getup:
+		# (hit in the middle of a move, or getting up, the clips' fade is not to be cut short: he snapped into the fall)
+		acting *= smoothstep(0.0, GO_LIMP, s.state_t)
 		_limp = acting
 		lean.basis = Basis(stood.get_rotation_quaternion().slerp(Quaternion.IDENTITY, acting))
 		_rag.pose(s.state_t, acting, _skeleton_in(view))

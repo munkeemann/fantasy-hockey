@@ -54,6 +54,7 @@ const LEASH_FAR := 0.5         # m
 const OWN := 0.5               # of the way from the clips to the ragdoll: under it the clips' own twist comes in
 const STILL := 0.12            # m/s: slower than this (every point, for STILL_FOR steps) he has come to rest
 const STILL_FOR := 10
+const TURNED := 0.05           # s into a fall till which it starts over if he turns out to be turned another way
 const LIMBS := [["LeftArm", LS, LE, "LeftForeArm", LW, "LeftHand"], ["RightArm", RS, RE, "RightForeArm", RW, "RightHand"],
 		["LeftUpLeg", LH, LK, "LeftLeg", LA, "LeftFoot"], ["RightUpLeg", RH, RK, "RightLeg", RA, "RightFoot"]]
 const MID := [Vector3(1.0, 0.0, 0.6), Vector3(0.6, 0.0, 1.0), Vector3(-1.0, 0.0, 0.6), Vector3(-0.6, 0.0, 1.0),   # the way round a limb
@@ -73,7 +74,8 @@ var _up0 := Basis.IDENTITY     # the hips' turn at the start of the getup clip
 var _b := PackedInt32Array()   # the points' bones
 var _hips := -1
 var _hand := -1                # the top hand's bone
-var _key := []                 # the fall these points are (what it was started from)
+var _key := []                 # the fall these points are (what it was started from) ...
+var _way := 0                  # ... and which way it drove him, as he was turned (_way_of)
 var _p := PackedVector3Array()     # where the points are, ...
 var _q := PackedVector3Array()     # ... were a step ago (what moves them), ...
 var _was := PackedVector3Array()   # ... and were drawn a step ago
@@ -218,16 +220,27 @@ func _stand(at: Transform3D) -> void:
 		_way0[e[0] * N + e[1]] = (_p0[e[1]] - _p0[e[0]]).normalized()
 
 
-## The fall `s` is in, as every game has it: a client's numbers come rounded, so they are rounded here.
+## The fall `s` is in, as every game has it: a client's numbers come rounded, so they are rounded here. The way of the hit is
+## the rink's, not his: how he is turned as drawn can be off for a moment (_way_of).
 static func _fall_of(s: Skater) -> Array:
-	var d := HitReact.way(s)
-	return [s.id, roundi(rad_to_deg(atan2(d.x, d.z)) / 2.0), roundi(s.hit_force * 100.0), roundi(s.hold_t * 100.0)]
+	return [s.id, _deg(s.down_dir), roundi(s.hit_force * 100.0), roundi(s.hold_t * 100.0)]
+
+
+## Which way the hit drives him, as he is turned. Drawn between two ticks he is still turning at the start, and a person's
+## own skater online is drawn turned a little off, less and less (OwnSkater): it is taken anew until TURNED only.
+static func _way_of(s: Skater) -> int:
+	return _deg(HitReact.way(s))
+
+
+## Degrees / 2, one number for straight back whichever side of it.
+static func _deg(d: Vector3) -> int:
+	return posmod(roundi(rad_to_deg(atan2(d.x, d.z)) / 2.0), 180)
 
 
 func _begin(s: Skater, key: Array, at: Transform3D) -> void:
 	_stand(at)
 	_key = key
-	var deg: int = key[1]
+	_way = _way_of(s)
 	var force := clampf(float(key[2]) * 0.01, 0.0, 1.0)
 	_hold = float(key[3]) * 0.01
 	_air = s.air_time()
@@ -236,8 +249,8 @@ func _begin(s: Skater, key: Array, at: Transform3D) -> void:
 	_was = _p0.duplicate()
 	_q = _p0.duplicate()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = int(key[0]) * 7919 + int(key[2]) * 31 + (deg + 90) * 977
-	var d := Vector3(sin(deg_to_rad(deg * 2.0)), 0.0, cos(deg_to_rad(deg * 2.0)))
+	rng.seed = int(key[0]) * 7919 + int(key[2]) * 31 + int(key[1]) * 977
+	var d := Vector3(sin(deg_to_rad(_way * 2.0)), 0.0, cos(deg_to_rad(_way * 2.0)))
 	var com := _middle()
 	_com0 = com.y
 	_axis = Vector3.UP.cross(d)
@@ -277,7 +290,8 @@ func run(s: Skater, at: Transform3D) -> void:
 	var t0 := Time.get_ticks_usec()
 	var key := _fall_of(s)
 	var t := s.hold_t if s.state == Skater.State.GETUP else minf(s.state_t, s.hold_t)
-	if key != _key or signf(at.basis.determinant()) != _side or t < (steps - 2) * H:
+	if key != _key or signf(at.basis.determinant()) != _side or t < (steps - 2) * H \
+			or (t < TURNED and _way_of(s) != _way):
 		_begin(s, key, at)
 	var to := ceili(t / H - 0.001)
 	var from := steps

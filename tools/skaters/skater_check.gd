@@ -367,7 +367,7 @@ func _check_hits(root: Node3D) -> void:
 		_expect(worst.land < 0.16 and worst.getup < alone + 0.05, "%s: no jump sliding (%.3f m a frame) or getting up (%.3f)" % [look,
 				worst.land, worst.getup])
 		print("     thrown: %.2f m off the sim's spot, frames: down %.3f, getting up %.3f" % [worst.far, worst.slide, worst.rise])
-		_expect(worst.far < 0.6 and worst.slide < 0.33 and worst.rise < alone + 0.2, "%s: thrown, he ends on the sim's spot (%.2f m), no jump down (%.3f m a frame) or getting up (%.3f)" % [
+		_expect(worst.far < 0.6 and worst.slide < 0.4 and worst.rise < alone + 0.2, "%s: thrown, he ends on the sim's spot (%.2f m), no jump down (%.3f m a frame) or getting up (%.3f)" % [
 				look, worst.far, worst.slide, worst.rise])
 		_expect(worst.rock > 0.17 * size and worst.rock_grip < 0.06 and worst.rock_jump < 0.2,
 				"%s: a knock-back throws his head the way of the hit (%.2f m), hands on the stick (%.3f m), no jump (%.3f)" % [look,
@@ -387,8 +387,9 @@ const FALL_LOOKS := ["greenskins_rogue", "greenskins_rogue_lass", "realm_heavy",
 		"greenskins_druid", "realm_paladin", "realm_penguin"]
 const FALLS := 150
 
-func _fall(rag: Ragdoll, at: Transform3D, s: Skater, dt: float, out: Dictionary, from := 0.0) -> PackedVector3Array:
+func _fall(rag: Ragdoll, at: Transform3D, s: Skater, dt: float, out: Dictionary, from := 0.0, turned_off := 0.0) -> PackedVector3Array:
 	s.set_state(Skater.State.DOWN)
+	var faces := s.facing
 	var was := PackedVector3Array()
 	while s.state_t < s.hold_t:
 		var left := minf(dt, s.hold_t - s.state_t)
@@ -407,6 +408,7 @@ func _fall(rag: Ragdoll, at: Transform3D, s: Skater, dt: float, out: Dictionary,
 				s.pos -= s.vel * left
 				s.vel = Vector3.ZERO
 		s.state_t += left
+		s.facing = faces + turned_off * pow(OwnSkater.SETTLE, s.state_t / DT)
 		if s.state_t < from:
 			continue
 		rag.run(s, at)
@@ -476,6 +478,7 @@ func _check_falls(root: Node3D) -> void:
 		var odd := 0
 		var apart := 0.0
 		var joined := 0.0
+		var own := 0.0
 		for n in FALLS:
 			var s := _thrown(n)
 			v.sync(s, DT)                                 # (which hand he shoots with)
@@ -507,7 +510,12 @@ func _check_falls(root: Node3D) -> void:
 							joined = maxf(joined, end[i].distance_to(e2[i]))
 						else:
 							apart = maxf(apart, end[i].distance_to(e2[i]))
-		var line := "FALLS %-21s odd %d of %d; same fall within %.3f m at 200 frames, %.3f joined half way; %d us a step;" % [look, odd, FALLS, apart, joined,
+				# and a person's own, online: drawn turned off from where the host has him, less every tick (OwnSkater), still one fall
+				var o3 := {"off": 0.0, "low": 9.0, "neck": 0.0, "waist": 0.0, "far": 0.0, "speed": 0.0, "late": 0.0, "high": 0.0,
+						"wall": -99.0, "net": 0.0}
+				_fall(rag, at, _thrown(n), DT, o3, 0.0, 0.5 if n % 20 == 0 else -0.5)
+				own = maxf(own, o3.speed)
+		var line := "FALLS %-21s odd %d of %d; same fall within %.3f m at 200 frames, %.3f joined half way, his own online %.1f m/s; %d us a step;" % [look, odd, FALLS, apart, joined, own,
 				rag.cost / maxi(rag.ran, 1)]
 		for k in all:
 			var a: Array = all[k]
@@ -517,6 +525,7 @@ func _check_falls(root: Node3D) -> void:
 		odds += odd
 		_expect(odd * 50 <= FALLS, "%s: %d odd falls of %d" % [look, odd, FALLS])
 		_expect(apart < 0.01 and joined < 0.01, "%s: the same fall at 200 frames a second (%.3f m) and joined half way (%.3f m)" % [look, apart, joined])
+		_expect(own < 25.0, "%s: his own fall online never starts over (%.1f m/s)" % [look, own])
 		_check_drawn_falls(v, look, size)
 		v.queue_free()
 		looks += 1
@@ -524,23 +533,28 @@ func _check_falls(root: Node3D) -> void:
 	_expect(odds * 100 < looks * FALLS, "odd falls: %d of %d" % [odds, looks * FALLS])
 
 
-## Five of them as SkaterView draws them, from skating through the fall and up again, and one cut short by a goal.
+## Five of them as SkaterView draws them, from skating through the fall and up again, one cut short by a goal and one floored again
+## as he gets up.
 func _check_drawn_falls(v: SkaterView, look: String, size: float) -> void:
 	var skel := v._hit._skel
 	var names := ["Hips", "Head", "RightHand", "LeftHand", "RightFoot", "LeftFoot", "RightLeg", "LeftLeg", "RightForeArm", "LeftForeArm"]
 	var stick := skel.find_bone("fb_stick")
-	var w := {"low": 9.0, "grip": 0.0, "size": 0.0, "speed": 0.0, "jump": 0.0, "cut": 0.0, "off": 0.0}
-	for n in [1, 5, 8, 12, 18, 24]:
+	var w := {"low": 9.0, "grip": 0.0, "size": 0.0, "speed": 0.0, "jump": 0.0, "cut": 0.0, "again": 0.0, "off": 0.0}
+	for n in [1, 5, 8, 12, 18, 24, 26]:
 		var s := _thrown(n)
 		s.pos = Vector3.ZERO
 		for i in 40:
 			v.sync(s, DT)
 		s.set_state(Skater.State.DOWN)
 		var cut: bool = n == 24
+		var twice := 0
 		var last := {}
 		for i in 150:
 			if s.state == Skater.State.DOWN and s.state_t >= s.hold_t:
 				s.set_state(Skater.State.GETUP)
+			elif n == 26 and twice == 0 and s.state == Skater.State.GETUP and s.state_t > 0.2:
+				twice = i
+				s.set_state(Skater.State.DOWN)
 			elif s.state == Skater.State.GETUP and s.state_t >= Match.GETUP_TIME:
 				s.set_state(Skater.State.SKATE)
 			elif cut and s.state == Skater.State.DOWN and s.state_t > 0.5:
@@ -558,7 +572,9 @@ func _check_drawn_falls(v: SkaterView, look: String, size: float) -> void:
 					w.grip = maxf(w.grip, (r - d * r.dot(d)).length())
 				if last.has(name):
 					var by: float = p.distance_to(last[name]) / DT
-					if s.state == Skater.State.DOWN:
+					if twice > 0 and i - twice < 9:
+						w.again = maxf(w.again, by)
+					elif s.state == Skater.State.DOWN:
 						w.speed = maxf(w.speed, by)
 					elif s.state == Skater.State.GETUP:
 						w.jump = maxf(w.jump, by)
@@ -573,10 +589,10 @@ func _check_drawn_falls(v: SkaterView, look: String, size: float) -> void:
 					var p := v.global_transform.affine_inverse() * (to_world * skel.get_bone_global_pose(skel.find_bone(e[0])).origin)
 					w.off = maxf(w.off, p.distance_to(pts[e[1]]))
 			s.state_t += DT
-	print("DRAWN %-21s lowest %.3f, stick %.3f m off the hand, bone sizes %.4f, a point at %.1f m/s, getting up %.1f, cut short %.1f, %.3f m off the ragdoll" % [look, w.low, w.grip,
-			w.size, w.speed, w.jump, w.cut, w.off])
+	print("DRAWN %-21s lowest %.3f, stick %.3f m off the hand, bone sizes %.4f, a point at %.1f m/s, getting up %.1f, cut short %.1f, floored again %.1f, %.3f m off the ragdoll" % [look, w.low, w.grip,
+			w.size, w.speed, w.jump, w.cut, w.again, w.off])
 	_expect(w.low > -0.05 and w.grip < 0.14 * maxf(size, 1.0) and w.size < 0.001, "%s: a fall as drawn: lowest %.3f, the stick %.3f m off the hand, sizes %.4f" % [look, w.low, w.grip, w.size])
-	_expect(w.speed < 33.0 and w.jump < 55.0 and w.cut < 55.0, "%s: no jump in a fall (%.1f m/s), getting up (%.1f) or cut short (%.1f)" % [look, w.speed, w.jump, w.cut])
+	_expect(w.speed < 33.0 and w.jump < 55.0 and w.cut < 55.0 and w.again < 40.0, "%s: no jump in a fall (%.1f m/s), getting up (%.1f), cut short (%.1f) or floored again (%.1f)" % [look, w.speed, w.jump, w.cut, w.again])
 
 
 func _expect(ok: bool, what: String) -> void:

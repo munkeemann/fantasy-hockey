@@ -3388,7 +3388,9 @@ sends you flying. It would be fun to see barbarian yeet someone". Numbers are Cl
   him; he lies flat by 0.42 s after landing and gets up from the way he lies, the shortest way round. The stick stays in his
   top hand. It is only drawn: nothing in the sim or in what is sent knows of it. It runs in steps of 1/120 s on
   `Skater.state_t` from the start of the fall, with no random numbers, so a client, a replay, slow motion and one who joins
-  half way see the same fall (against the boards nearly the same: where he was hit is worked back from where he is now).
+  half way see the same fall (one who joins half way through a fall against the boards or a net may see him land another
+  way: where he was hit is only worked back from where he is now). Hit in the middle of a move, or floored again while he
+  gets up, he goes over to the fall from how he was drawn, over 0.12 s.
 - **Down when his side scores** (#455): a teammate of the scorer who is down finishes the fall, gets up and then cheers. The
   scorer himself cheers at once; if he was down the ragdoll lets go over 0.2 s.
 - **Staggered** (a stumble, a knock-back; `Skater.rock`): the back bends away from the hit, the head follows late, one
