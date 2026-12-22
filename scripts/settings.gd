@@ -32,13 +32,14 @@ const SHOT_MODE_NAMES := ["Classic", "Precision"]
 ## dummies, scripts/sim/skill_drill.gd). The skater drills draw each shot's arc
 ## (scripts/view/shot_arc.gd).
 const DRILL_NAMES := ["Free skate", "Shooting", "Checking", "Goalie", "Tip-ins", "Passing", "One-timers"]
+## (Words in {} here, in SHOT_MODE_TEXT, DEV_TEXT, ORDER and DEVELOPER are the device in use: UiText.by_device, #465.)
 const DRILL_TEXT := ["The whole rink, the puck and both goalies. Each shot's arc is drawn.",
 		"From between the dots in front of the net, or the Spot below, back there after every shot. Arcs drawn.",
 		"Three dummies to hit: one on the boards, one skating laps flat out, one at centre ice. They get back up.",
 		"You in goal: a shooter fires from all over the zone. Saves and goals are counted.",   # #103
-		"In the slot: a teammate shoots low from the point. Get your blade on it (the Monk tips; hold LT to one-time it).",
+		"In the slot: a teammate shoots low from the point. Get your blade on it (the Monk tips; hold {shoot} to one-time it).",
 		"Two teammates move each rep: pass to the one marked TARGET. Catches, misses and the pass's speed.",
-		"A teammate passes across to you: hold LT and it goes as the puck gets to you."]   # #199
+		"A teammate passes across to you: hold {shoot} and it goes as the puck gets to you."]   # #199
 ## The arenas, "arena" 1-3 (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a giant tavern
 ## with two levels"): 1 Castle (scripts/view/rink_view.gd), 2 Tavern, the Rowdy Alehouse (scripts/view/tavern_view.gd),
 ## 3 Elven, the lantern galleries (#203, scripts/view/elven_view.gd; the owner: "i love the river running under the
@@ -62,8 +63,8 @@ const DIFFICULTY_KEYS := ["expert", "hard", "normal", "easy"]
 ## (made up, nobody understands it), 3 a random pack each match, 4 Off. A match keeps its pack to the end; online the
 ## host's pick (scripts/announcer.gd). Its volume is the Voices volume.
 const ANNOUNCER_NAMES := ["Medieval English", "Elvish", "Random each match", "Off"]
-const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not.",
-		"Hold LT and the right stick aims slower, for small adjustments before you let go."]
+const SHOT_MODE_TEXT := ["{The right stick aims at the same speed, LT held or not.|A gamepad setting: its aim keeps its speed while a shot is held. The mouse never changes.}",
+		"{Hold LT and the right stick aims slower, for small adjustments before you let go.|A gamepad setting: its aim slows while a shot is held. The mouse never changes.}"]
 ## (Directional passing, "dir_pass", #52, went with #86: passing is A's now, always by the left stick, and LT only
 ## shoots. An old settings file's dir_pass is left alone and never read.)
 
@@ -116,17 +117,25 @@ const SPEC := {
 ## Kept by DEFAULTS (reset): the person's answer about sharing match logs (#399).
 const KEEP := ["share_logs", "share_asked"]
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
-		["l3_puck_cam", "Puck cam on L3"], ["rumble", "Rumble"], ["practice_keys", "Practice controls"],
+		["l3_puck_cam", "Puck cam on {L3|gamepad L3}"], ["rumble", "Rumble"], ["practice_keys", "Practice controls"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["announcer", "Announcer"], ["net_port", "Online port (host and join)"],
 		["share_logs", "Share match logs"]]   # #399
+## The settings screen's pages (#465: 17 rows on one screen left them 30 units each, the words over their borders): the
+## name on its tab and ORDER's rows on it. Every ORDER row is on one page (the flow check makes sure); PAGE_ROWS is the
+## most a page may have.
+const PAGES := [["GAME", ["display", "arena", "ice", "difficulty"]],
+		["CONTROLS", ["cam_sens", "invert_y", "l3_puck_cam", "rumble", "practice_keys"]],
+		["SOUND", ["master_vol", "music", "music_vol", "sound_set", "sfx_vol", "voices_vol", "announcer"]],
+		["ONLINE", ["net_port", "share_logs"]]]
+const PAGE_ROWS := 7
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
-const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"], ["icing", "Icing"],
+const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim {speed (LT held)|(gamepad)}"], ["icing", "Icing"],
 		["offside", "Offside"], ["easy_pass", "Easy passing"], ["dev_overlays", "Developer overlays"]]
 ## What the Developer page says under its rows about icing and offside (#107), as set.
 const RULES_TEXT := "Icing and offside: the real rules, simplified for 3v3 (never in practice; online, the host's)."
 ## ... and about the Developer overlays (#169).
-const DEV_TEXT := "Developer overlays: the pass arrow, the shot's arc while LT is held, and a log of your plays."
+const DEV_TEXT := "Developer overlays: the pass arrow, the shot's arc while {shoot} is held, and a log of your plays."
 ## Which side each person shoots from (#44, the owner: "Let players choose if they want to be left or right handed in
 ## the pregame screen"), by device: each device ("kb1", "pad0" ...) is a person. +1.0 right, -1.0 left; a device that
 ## never chose has no entry and plays each card's usual side (Match.usual_hand). The join screen and practice change it

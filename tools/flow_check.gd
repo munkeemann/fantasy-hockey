@@ -102,7 +102,9 @@ func _rs_rate(c: Controls, lt: float, frames: int = 30) -> float:
 ## The smallest window shows the game's 1600 x 900 (wider or taller ones show more): a panel, centred, must clear the
 ## footer's prompts (the bottom 58 px) and the same at the top.
 func _fits(row: Control) -> String:
-	var panel := row.get_parent().get_parent() as Control
+	var panel := row
+	while not panel is PanelContainer:
+		panel = panel.get_parent() as Control
 	var room := float(ProjectSettings.get_setting("display/window/size/viewport_height")) - 2.0 * 58.0
 	var need := panel.get_combined_minimum_size().y
 	return "" if need <= room else "the panel is %.0f px tall, room for %.0f" % [need, room]
@@ -291,6 +293,172 @@ func _onboarding_checks(menus: Menus) -> void:
 	Settings.put("easy_pass", false)
 
 
+## #465: the settings' pages, walked for real with the first gamepad (the D-pad, RB / LB) or the keyboard (S, E / Q): from
+## the first row down to BACK on every page, nothing outside its box, the focus never lost, the frame one size, every ORDER
+## row reached; the pages wrap; a page's name can be clicked; Practice controls steps and keeps; then the Developer page.
+func _settings_page_checks(menus: Menus, pad: bool, open: String, home: String) -> void:
+	var who := "%s, from %s" % ["gamepad" if pad else "keyboard", home]
+	menus.last_dev = "pad0" if pad else "kb1"
+	menus.press(open)
+	var step := func(b: JoyButton, k: Key) -> void:
+		if pad:
+			await _tap_ui(b)
+		else:
+			_key(k, true)
+			_key(k, false)
+			game.step_tick(DT)
+			await process_frame
+	await process_frame
+	var bad: Array[String] = []
+	var reached := []
+	var frames := {}
+	var panel: Control = menus._pages[0]
+	while not panel is PanelContainer:
+		panel = panel.get_parent() as Control
+	for i in Settings.PAGES.size():
+		await process_frame
+		if menus._page != i or menus.state().focus != "set_" + String(Settings.PAGES[i][1][0]):
+			bad.append("page %d opens on page %d, %s" % [i, menus._page, menus.state().focus])
+		frames[panel.size] = i
+		for tab in menus._page_tabs:
+			if not panel.get_global_rect().encloses(tab.get_global_rect()) or tab.get_minimum_size().x > tab.size.x:
+				bad.append("the name %s sticks out" % tab.text)
+		for key in Settings.PAGES[i][1]:
+			var row: UiOption = menus._setting_rows[key]
+			if menus.state().focus != "set_" + String(key) or not row.is_visible_in_tree():
+				bad.append("%s: the focus is on %s" % [key, menus.state().focus])
+			reached.append(key)
+			var was: Variant = Settings.val(key)   # (the longest value it can show)
+			for v in 8:
+				bad.append_array(row.overflow())
+				if Settings.SPEC[key].def is float or key in ["net_port", "share_logs"]:
+					break
+				Settings.put(key, Settings.stepped(key, 1))
+				row.show_value(Settings.text_of(key), Settings.fraction(key))
+				await process_frame
+			Settings.put(key, was)
+			menus._refresh_settings()
+			if row.size.y < 46.0 or not panel.get_global_rect().encloses(row.get_global_rect()):
+				bad.append("%s: its row is %s" % [key, row.get_global_rect()])
+			await step.call(JOY_BUTTON_DPAD_DOWN, KEY_S)
+		if menus.state().focus != "settings_back":
+			bad.append("page %d: down from the last row is %s" % [i, menus.state().focus])
+		await step.call(JOY_BUTTON_RIGHT_SHOULDER, KEY_E)
+	var want := Settings.ORDER.map(func(it: Array) -> String: return it[0])
+	reached.sort()
+	want.sort()
+	var round_to: int = menus._page
+	await step.call(JOY_BUTTON_LEFT_SHOULDER, KEY_Q)
+	_ok("settings (%s): every row of every page reached and inside its box, one frame size, the pages wrap both ways (#465)" % who,
+			bad.is_empty() and reached == want and frames.size() == 1 and round_to == 0 and menus._page == Settings.PAGES.size() - 1,
+			"%s; frames %s; then %d, %d; missing %s" % [str(bad), str(frames), round_to, menus._page,
+			str(want.filter(func(k: String) -> bool: return not k in reached))])
+	menus._page_tabs[1].pressed.emit()
+	await process_frame
+	var clicked: String = menus.state().focus
+	var row: UiOption = menus._setting_rows["practice_keys"]
+	row.grab_focus()
+	var seen := [row.value_text()]
+	for i in 3:
+		await step.call(JOY_BUTTON_DPAD_RIGHT, KEY_D)
+		seen.append("%s/%s" % [row.value_text(), Settings.val("practice_keys")])
+	_ok("settings (%s): a click on CONTROLS opens it; Practice controls steps Fade away, Stay, Off (#465)" % who,
+			clicked == "set_cam_sens" and seen == ["Fade away", "Stay/stay", "Off/off", "Fade away/fade"] and Settings.saves == 0
+			and Settings._fit("practice_keys", "off") == "off" and Settings._fit("practice_keys", "windowed") == "fade",   # (as read from the file)
+			"%s, %s" % [clicked, str(seen)])
+	menus.press("settings_dev")
+	bad.clear()
+	await process_frame
+	for it in Settings.DEVELOPER:
+		var r: UiOption = menus._setting_rows[it[0]]
+		if menus.state().focus != "set_" + String(it[0]):
+			bad.append("%s: the focus is on %s" % [it[0], menus.state().focus])
+		bad.append_array(r.overflow())
+		await step.call(JOY_BUTTON_DPAD_DOWN, KEY_S)
+	var end: String = menus.state().focus
+	menus.back()
+	_ok("settings (%s): the Developer page's rows the same, and back to the page it was opened from (#465)" % who, bad.is_empty()
+			and end == "dev_back" and menus.screen == "settings" and menus._page == 1 and menus.state().focus == "set_cam_sens",
+			"%s; %s; page %d, %s" % [str(bad), end, menus._page, menus.state().focus])
+	menus.back()
+	_ok("settings (%s): back where they were opened (#465)" % who, menus.screen == home, menus.screen)
+	menus.last_dev = "kb1"
+
+
+## #465: keyboard players were told "Y" and "the left stick". The words of the tutorial, the classes, the drills, the
+## settings, the compendium and the tournament's cards name the device in use: no gamepad word with the keyboard, no key
+## with a gamepad, and nothing left unfilled. The hockey stick keeps its word. Then the screens as shown.
+func _device_word_checks(menus: Menus) -> void:
+	var texts := []
+	texts.append_array(Tutorial.ABOUT)
+	for two in Tutorial.LINES:
+		texts.append_array(two)
+	for goals in Tutorial.GOALS:
+		for g in goals:
+			texts.append(g.text)
+	var says := RegEx.create_from_string("_say\\(\"([^\"]+)\"")   # (the hints: in the code)
+	var hints := says.search_all(FileAccess.get_file_as_string("res://scripts/sim/tutorial.gd"))
+	for h in hints:
+		texts.append(h.get_string(1))
+	texts.append_array(Settings.DRILL_TEXT + Settings.SHOT_MODE_TEXT + [Settings.DEV_TEXT, Settings.RULES_TEXT])
+	for it in Settings.ORDER + Settings.DEVELOPER:
+		texts.append(it[1])
+	for role in UiText.CLASSES:
+		texts.append(UiText.CLASSES[role].line)
+	for id in UiText.MENU_TEXT:
+		texts.append(UiText.MENU_TEXT[id])
+	for id in Camp.CARDS:
+		texts.append(Camp.CARDS[id].brief)
+		texts.append(Camp.CARDS[id].line)
+	# ("Invert Y" is the axis, "Q, E, Z, C or X" a goalie's keys, "Space bends" the Riftweaver's.)
+	var pad_words := RegEx.create_from_string("(?i)\\b(LT|RT|LB|RB|LS|RS|R3|D-pad)\\b|(left|right|the) stick (points|back|aim|centred|pulled)|(left|right) stick|(?-i:\\b[XY]\\b|(?<!gamepad )\\bL3\\b)")
+	var keys := RegEx.create_from_string("W A S D|left mouse|right mouse|\\b[VQEHZ]\\b|Shift|Space")
+	var bad: Array[String] = []
+	var n := 0
+	for pad in [false, true]:
+		var said := texts.map(func(t: String) -> String: return UiText.by_device(t, pad))
+		for role in UiText.classes() + ["goalie"]:
+			said.append(str(CompendiumText.page(role, pad)))
+		for t in CompendiumText.TOPICS:
+			for l in CompendiumText.topic(t[0], pad):
+				said.append(l[1])
+		for t: String in said:
+			n += 1
+			var hit := (keys if pad else pad_words).search(t.replace("Invert Y", "").replace("Q, E, Z, C or X", "").replace("Space bends", ""))
+			if hit != null or t.contains("{ability") or t.contains("{shoot") or (t.contains("|") and not t.begins_with("{ \"")):
+				bad.append("%s: %s" % ["gamepad" if pad else "keyboard", t])
+	_ok("words: no gamepad button or thumbstick said to a keyboard player, no key to a gamepad player, in %d texts (#465)" % n,
+			bad.is_empty() and hints.size() >= 9, "%s; %d hints" % [str(bad), hints.size()])
+	_ok("words: with a gamepad they read as before (#465)",
+			UiText.by_device(Tutorial.LINES[2][0], true) == "Pass goes the way the left stick points."
+			and UiText.by_device(Tutorial.LINES[3][0], true) == "Body check where the left stick points."
+			and UiText.by_device(Tutorial.ABOUT[1], true) == "Aim with the crosshair; tap, hold or fill LT for snap, wrist and slap."
+			and UiText.by_device(Tutorial.LINES[5][1], true) == "Too soon locks you out. Left stick back sends it to your defender."
+			and UiText.class_line("ranger", true).begins_with("Y: an arrow") and UiText.class_line("ranger", false).begins_with("V: an arrow"),
+			UiText.by_device(Tutorial.LINES[2][0], true))
+	# As shown: practice's line turns with the device; a person's own panel on the join screen is their own device's.
+	menus.last_dev = "kb1"
+	menus.press("practice")
+	(menus._buttons["practice_ranger"] as Control).grab_focus()
+	var kb := menus._practice_text.text
+	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
+	await _tap_ui(JOY_BUTTON_DPAD_LEFT)
+	var pd := menus._practice_text.text
+	menus._hand_row.grab_focus()
+	var hand := menus._practice_text.text
+	menus.back()
+	menus.last_dev = "kb1"
+	var cells := []
+	for dev in ["kb1", "pad0"]:
+		var c := menus._cell({"role": "ranger", "dev": dev, "tag": "P1", "team": 0, "hand": 1.0, "key": "", "btn": 0, "step": "class"}, 1)
+		cells.append(" ".join(PackedStringArray(Menus._texts(c))))
+		c.free()
+	menus._cells.clear()
+	_ok("words: practice's line and the join screen's panel as shown: V on the keyboard, Y on the gamepad (#465)",
+			kb.begins_with("V: an arrow") and pd.begins_with("Y: an arrow") and hand.ends_with("X switches.")
+			and String(cells[0]).contains("V: an arrow") and String(cells[1]).contains("Y: an arrow"), "%s / %s / %s / %s" % [kb, pd, hand, str(cells)])
+
+
 func _tags_in(c: Node) -> int:
 	var n := 1 if c.has_meta("tag") else 0
 	for k in c.get_children():
@@ -326,7 +494,11 @@ func _developer_checks(menus: Menus) -> void:
 	(rows["precise_aim"] as UiOption).stepped.emit(-1)
 	var slower := _rs_rate(c, 1.0)
 	_ok("precision aim speed steps down to 35%", is_equal_approx(slower, full * 0.35), "%.2f rad/s" % slower)
+	menus.last_dev = "pad0"
+	menus._refresh_settings()
 	_ok("the page says what Precision does", menus._shot_mode_text.text.begins_with("Hold LT"), menus._shot_mode_text.text)
+	menus.last_dev = "kb1"
+	menus._refresh_settings()
 	Settings.put("shot_mode", 1)
 	Settings.put("precise_aim", 0.4)
 	game.apply_settings()
@@ -1313,9 +1485,13 @@ func _practice_width(menus: Menus) -> void:
 	var was := text.text
 	var frame: Control = text.get_parent()
 	var sizes := {}
-	for role in UiText.ROLE_ORDER:
-		text.text = String(UiText.class_info(role).line)
-		sizes[frame.get_combined_minimum_size()] = role
+	for pad in [true, false]:   # (#465: with the keyboard's longer names too, and the drills' lines)
+		for role in UiText.ROLE_ORDER:
+			text.text = UiText.class_line(role, pad)
+			sizes[frame.get_combined_minimum_size()] = role
+		for line in Settings.DRILL_TEXT:
+			text.text = UiText.by_device(line, pad)
+			sizes[frame.get_combined_minimum_size()] = line
 	text.text = was
 	_ok("practice: the frame stays one size whichever class is in focus (#454)", sizes.size() == 1, str(sizes))
 
@@ -1757,7 +1933,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 	var fum := sd.missed
 	toasts = _run_toasts(6.0, hud)
 	_ok("one-timers: without LT the feed is taken on the stick: a fumble", sd.missed > fum
-			and toasts.any(func(x: String) -> bool: return x.begins_with("CAUGHT: HOLD LT")), "%s; toasts %s" % [sd.text(),
+			and toasts.any(func(x: String) -> bool: return x.begins_with("CAUGHT: HOLD L")), "%s; toasts %s" % [sd.text(),
 			str(toasts)])
 	# Back / G still brings the puck back.
 	for k in 300:
@@ -3870,6 +4046,9 @@ func _main() -> void:
 	game.stage_now = true
 	game.controls["pad0"] = Controls.new("pad0")
 	game.apply_settings()
+	for pad in [true, false]:
+		await _settings_page_checks(menus, pad, "settings", "front")
+	await _device_word_checks(menus)
 	_developer_checks(menus)
 	_rules_checks(menus, hud)
 	_dev_overlay_checks(menus)
@@ -4063,6 +4242,8 @@ func _main() -> void:
 	var t0: float = m.clock
 	_run(1.0)
 	_ok("paused: the clock holds", is_equal_approx(m.clock, t0), "%.2f %.2f" % [m.clock, t0])
+	for pad in [true, false]:
+		await _settings_page_checks(menus, pad, "settings_p", "pause")   # (split screen: the keyboard and a gamepad)
 	menus.press("settings_p")
 	_ok("settings from pause", menus.screen == "settings")
 	var in_match: Node = game.rink_view

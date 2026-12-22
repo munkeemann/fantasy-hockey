@@ -407,6 +407,14 @@ is skipped. Online version 56: PRESS "skins", LOBBY's people's picks, START's pe
 `--net-skin=<look>:<skin>`, and `--factions=A,B` for a run's sides (net_check's B). A new skin: a `LOOKS` entry, then
 a row in `Skins.TABLE`. Picture: ui_shot's `lobby_skin`. `docs/DESIGN.md`, "Skins".
 Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE / TUTORIAL (#398, side by side), HOST / JOIN, WATCH A MATCH, COMPENDIUM, SETTINGS / QUIT.
+Settings (#465) are short pages, GAME / CONTROLS / SOUND / ONLINE (`Settings.PAGES`), turned with LB / RB, Q / E or a click on a
+name (`Menus._show_page`); DEVELOPER is still its own screen. A new row: `SPEC`, `ORDER` and one of `PAGES` (at most
+`PAGE_ROWS` a page). "Practice controls" (`practice_keys`: fade, stay, off) is for practice's columns on the HUD.
+Words that name a button are written for both devices and filled in where shown (`UiText.by_device`): `{ability}`, `{shoot}`,
+or `{gamepad words|keyboard words}`, by the person's own device where the words are theirs, else the first person's. Never
+write a bare "Y" or "left stick" in a player's text. flow_check walks every page with a gamepad and with the keyboard
+(front menu and pause) and reads all these texts for both; ui_shot's `settings`, `settings_controls`, `settings_controls_pad`,
+`settings_sound`, `settings_online`.
 The compendium (#284, the owner: "let's also make a compendium on the main menu ... give me 3d models, a spider chart of
 strengths and weaknesses, ability names and descriptions, etc."): `scripts/view/compendium.gd` (`Compendium`, Menus screen
 "compendium"), two sections: Classes (`UiText.classes()`: the model in both factions' bodies, chart, abilities, good against /

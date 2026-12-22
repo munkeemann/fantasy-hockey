@@ -258,7 +258,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 		"riftweaver":
 			return {"line": "A mage who steps through space. Now he is in front of you, now he is behind you.",
 				"moves": [
-					move("BLINK", "blink", "Blinks " + feet(Riftweaver.BLINK_DIST) + " the way you steer (straight ahead with the stick centred), keeping his speed. Never into the boards, a net or a crease: there it comes up short.",
+					move("BLINK", "blink", "Blinks %s the way you steer (straight ahead with %s), keeping his speed. Never into the boards, a net or a crease: there it comes up short." % [feet(Riftweaver.BLINK_DIST), "the stick centred" if pad else "no key held"],
 						["Reach " + feet(Riftweaver.BLINK_DIST)]),
 					move("BLINK", "blink", "The same blink, the puck on his stick: past a check, round a defender, out from behind the net to shoot.",
 						["Reach " + feet(Riftweaver.BLINK_DIST)]),
@@ -271,7 +271,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"moves": [
 					move("POWER CHORD", "chord", "Strums a power chord: for %s his song reaches %s further and lifts his teammates %s more." % [secs(Bard.CHORD_TIME), feet(Bard.CHORD_R), pct(Bard.CHORD_K)],
 						["Reach " + feet(Bard.INSPIRE_R + Bard.CHORD_R), "Lift " + pct(Bard.INSPIRE_K + Bard.CHORD_K)]),
-					move("NOTHING YET", "", "With the puck his Y does nothing for now.", []),
+					move("NOTHING YET", "", "With the puck his %s does nothing for now." % button(UiText.ABILITY_ROW, pad), []),
 					move("INSPIRE", "", "Teammates near him skate, turn, shoot and pass %s better, and hit %s harder." % [pct(Bard.INSPIRE_K), pct(Bard.INSPIRE_K)],
 						["Within " + feet(Bard.INSPIRE_R)])],
 				"good": ["Rushes with a teammate beside him", "Crowds in front of the net", "Making an average team better"],
@@ -292,7 +292,7 @@ static func button(row: String, pad: bool) -> String:
 		return ""
 	var out := PackedStringArray()
 	for k in String(c[2] if pad else c[1]).split("|"):
-		out.append(String({"LMB": "left mouse", "RMB": "right mouse", "MMB": "middle mouse", "MB4": "the mouse's back button"}.get(k, k)))
+		out.append(String(UiText.MOUSE_WORDS.get(k, k)))
 	return " or ".join(out)
 
 

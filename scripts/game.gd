@@ -712,8 +712,11 @@ func _tut_tick() -> void:
 		if tut.say_row != "":
 			var row := UiText.control(tut.say_row)
 			key = String(row[2] if pad else row[1]).get_slice("|", 0).to_upper()
-		hud.toast(tut.say_text % key if tut.say_text.contains("%s") else tut.say_text, UiTheme.TEXT, 1.6)
-	hud.tutorial_card(tut.card(), pad)
+		var say := UiText.by_device(tut.say_text, pad)   # #465: the words of the device in use
+		hud.toast(say % key if say.contains("%s") else say, UiTheme.TEXT, 1.6)
+	var card := tut.card()
+	card.lines = (card.lines as Array).map(func(l: String) -> String: return UiText.by_device(l, pad))
+	hud.tutorial_card(card, pad)
 	if tut.done and tut.done_t <= 1.0 / 60.0 + 0.0001:
 		var last := tut_lesson + 1 >= Tutorial.NAMES.size()
 		hud.banner("%s DONE" % String(Tutorial.NAMES[tut.lesson]).to_upper(), UiTheme.GOLD,
@@ -2328,13 +2331,13 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			hud.banner("CHECKING", UiTheme.GOLD, "Dummies: on the boards, skating laps, at centre ice", UiTheme.TEXT, 2.2)
 		elif tut != null:
 			hud.drill_text = "TUTORIAL  %d / %d" % [tut_lesson + 1, Tutorial.NAMES.size()]
-			hud.banner(String(Tutorial.NAMES[tut_lesson]).to_upper(), UiTheme.GOLD, String(Tutorial.ABOUT[tut_lesson]),
+			hud.banner(String(Tutorial.NAMES[tut_lesson]).to_upper(), UiTheme.GOLD, UiText.by_device(String(Tutorial.ABOUT[tut_lesson]), _tut_dev().begins_with("pad")),
 					UiTheme.TEXT, 2.2)
 			_tut_tick()
 		elif sdrill != null:
 			hud.drill_text = sdrill.text()
 			hud.banner(String(SkillDrill.NAMES[sdrill.mode]).to_upper(), UiTheme.GOLD, ["Blade on the point shot: tip it in",
-					"Pass to the one marked TARGET", "Hold LT: the pass goes as it gets to you"][sdrill.mode], UiTheme.TEXT, 2.2)
+					"Pass to the one marked TARGET", UiText.by_device("Hold {shoot}: the pass goes as it gets to you", _tut_dev().begins_with("pad"))][sdrill.mode], UiTheme.TEXT, 2.2)
 		else:
 			if shooting:
 				_drill_hud()
@@ -2609,7 +2612,9 @@ func _skill_drill_tick(dt: float) -> void:
 	hud.drill_text = sdrill.text()
 	if sdrill.ended != ended:
 		var to: Array = sdrill.toast()
-		hud.toast(String(to[0]), UiTheme.GOLD if to[1] == "good" else (UiTheme.FROST if to[1] == "saved" else UiTheme.TEXT),
+		# (the sim says LT: #465, the button of the device in use)
+		var said := String(to[0]).replace("HOLD LT", "HOLD " + UiText.short_button(UiText.SHOOT_ROW, _tut_dev().begins_with("pad")).to_upper())
+		hud.toast(said, UiTheme.GOLD if to[1] == "good" else (UiTheme.FROST if to[1] == "saved" else UiTheme.TEXT),
 				1.0)
 	elif sdrill.reps != reps and sdrill.cue() != "":
 		hud.toast(sdrill.cue(), UiTheme.DIM, SkillDrill.WINDUP)
