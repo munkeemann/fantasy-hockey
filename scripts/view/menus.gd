@@ -609,29 +609,36 @@ func _build_practice() -> void:
 	var inner := UiTheme.vbox(10)   # (14 before #378's Spot row: four rows and two of cards still fit 1600 x 900)
 	inner.add_child(_title("PRACTICE"))
 	inner.add_child(_title("Alone on the ice with the goalies. No clock. Pick a drill and your skater.", "Dim"))
-	_drill_row = UiOption.new("Drill", "drill", 640)
+	# #454: the drill's rows on the left, the skater's on the right (four in one stack pushed BACK under the button hints).
+	var opts := UiTheme.hbox(24)
+	var drill_col := UiTheme.vbox(10)
+	var skater_col := UiTheme.vbox(10)
+	opts.add_child(drill_col)
+	opts.add_child(skater_col)
+	inner.add_child(_centered(opts))
+	_drill_row = UiOption.new("Drill", "drill", 595)
 	_drill_row.set_meta("id", "set_drill")
 	_drill_row.stepped.connect(_drill_step)
 	_drill_row.focus_entered.connect(func() -> void: _practice_text.text = _drill_line())
-	inner.add_child(_centered(_drill_row))
+	drill_col.add_child(_drill_row)
 	# #378: where the Shooting drill shoots from (ShotDrill.SPOT_NAMES); this run only, not saved.
-	_spot_row = UiOption.new("Spot", "spot", 640)
+	_spot_row = UiOption.new("Spot", "spot", 595)
 	_spot_row.set_meta("id", "set_spot")
 	_spot_row.stepped.connect(_spot_step)
 	_spot_row.focus_entered.connect(func() -> void: _practice_text.text = _spot_line())
-	inner.add_child(_centered(_spot_row))
+	drill_col.add_child(_spot_row)
 	# #44: the side this person shoots from (as on the join screen; X / H switch it from anywhere here).
-	_hand_row = UiOption.new("Shoots", "hand", 640)
+	_hand_row = UiOption.new("Shoots", "hand", 595)
 	_hand_row.set_meta("id", "set_hand")
 	_hand_row.stepped.connect(func(_dir: int) -> void: switch_practice_hand())
 	_hand_row.focus_entered.connect(func() -> void: _practice_text.text = _hand_line())
-	inner.add_child(_centered(_hand_row))
+	skater_col.add_child(_hand_row)
 	# #361: the skin of the class card in focus, in the practice side's faction (L / Y step it from anywhere here).
-	_skin_row = UiOption.new("Look", "skin", 640)
+	_skin_row = UiOption.new("Look", "skin", 595)
 	_skin_row.set_meta("id", "set_skin")
 	_skin_row.stepped.connect(func(dir: int) -> void: step_practice_skin("", dir))
 	_skin_row.focus_entered.connect(func() -> void: _practice_text.text = _skin_line())
-	inner.add_child(_centered(_skin_row))
+	skater_col.add_child(_skin_row)
 	# The class cards in rows of CARD_COLS (#151, Sean: "The options for classes are running off the edge of the visible
 	# screen": seven cards in one row were 2140 px on the 1600 px canvas).
 	var row := GridContainer.new()
@@ -653,7 +660,11 @@ func _build_practice() -> void:
 		card.focus_neighbor_left = card.get_path_to(cards[maxi(i - 1, 0)])
 		card.focus_neighbor_right = card.get_path_to(cards[mini(i + 1, cards.size() - 1)])
 	_practice_text = _title("", "Dim")
-	_practice_text.custom_minimum_size = Vector2(900, 30)
+	# #454, the owner: "why does the UI get bigger when i select certain classes": the longest class lines were wider than
+	# the cards and stretched the frame. Two lines' room, always, and long ones wrap.
+	_practice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_practice_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_practice_text.custom_minimum_size = Vector2(1180, 68)
 	inner.add_child(_practice_text)
 	_practice_dev = _title("", "Small")
 	inner.add_child(_practice_dev)
@@ -819,7 +830,7 @@ func _spot_step(dir: int) -> void:
 ## A class as a big button: its name, its weight, what it's good at.
 func _class_card(role: String) -> Button:
 	var b := _button("practice_" + role, "", 290)
-	b.custom_minimum_size.y = 112   # 128 in one row; two rows since #151
+	b.custom_minimum_size.y = 100   # 128 in one row; two rows since #151, three since the December classes (#454)
 	var info := UiText.class_info(role)
 	var v := UiTheme.vbox(4)
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)

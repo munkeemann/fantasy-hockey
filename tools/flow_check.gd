@@ -1295,6 +1295,20 @@ func _shooting_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## #454 (the owner's note: "why does the UI get bigger when i select certain classes"): every class's line fits the room
+## kept for it, so the practice frame is one size whichever card is in focus.
+func _practice_width(menus: Menus) -> void:
+	var text := menus._practice_text
+	var was := text.text
+	var frame: Control = text.get_parent()
+	var sizes := {}
+	for role in UiText.ROLE_ORDER:
+		text.text = String(UiText.class_info(role).line)
+		sizes[frame.get_combined_minimum_size()] = role
+	text.text = was
+	_ok("practice: the frame stays one size whichever class is in focus (#454)", sizes.size() == 1, str(sizes))
+
+
 ## #378 (the owner: "for the shooting drill, let's add a few more spots for me to test out myself"): on the practice
 ## screen the Spot row is hidden on Free skate, there under Drill on Shooting (down from Drill reaches it); left / right
 ## step it (Left dot); skating out puts the person on that spot facing the net, the camera with them, the HUD naming it.
@@ -1312,6 +1326,7 @@ func _spot_checks(menus: Menus, hud: Hud) -> void:
 			and shown == "Between the dots" and below == menus._spot_row and menus.state().practice_spot == "Left dot"
 			and ShotDrill.pick == 3, "Free skate \"%s\", Shooting \"%s\", now \"%s\"" % [hidden, shown,
 			menus.state().practice_spot])
+	_practice_width(menus)
 	menus.press("practice_ranger")
 	var m: Match = game.m
 	var me: int = game.humans.keys()[0]
