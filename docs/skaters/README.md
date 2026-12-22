@@ -113,4 +113,5 @@ Each stick is fitted from a clean Blender scene, so its output doesn't depend on
   (`scene_shot.gd` exports the posed views to GLB, `render_shot.py` renders them in background Blender):
   `poses_<look>.jpg` (every state; the black dot is the puck at `Skater.blade()`), `stride_side.jpg` /
   `stride_back.jpg` / `stride_goblin_back.jpg` (eight moments of one stride cycle), `goalies.jpg`,
+  `team_from_behind.jpg` (every look from behind, before and after #486),
   `poses_realm_medium_left_shot.jpg` (stick_side -1, the unmirrored model).

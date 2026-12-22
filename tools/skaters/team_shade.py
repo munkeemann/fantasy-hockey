@@ -87,8 +87,8 @@ UNIFORM = {
                            "edge": 8.0},
     # the Druid (#141): the elf's purple tunic and sleeves (his dark grey-blue trousers have too little saturation, and
     # his skin, white trim and the brown leather cloak are other hues: left alone)
-    # ... and since #486 his cloak half dyed (all of him there is from behind): the dark brown leather under it still shows
-    "realm_druid": {"bands": [(235, 290, 0.25, 0.10, 1.0), (350, 22, 0.25, 0.08, 0.44, 1.0, 0.70)], "strength": 0.85, "edge": 10.0},
+    # ... and since #486 his cloak dyed too (all of him there is from behind), darker than the tunic
+    "realm_druid": {"bands": [(235, 290, 0.35, 0.10, 1.0), (350, 22, 0.25, 0.08, 0.44, 1.0, 0.95)], "strength": 0.85, "edge": 10.0},
     # the frog's woven orange poncho, hood and collar (#468; his olive skin and lily pad start past 45 degrees, his gourds and
     # reed belt are yellower, his boots darker: left alone)
     # (#486: its redder, darker weave and torn edges too: on the blue side half of him stayed orange)
@@ -112,8 +112,9 @@ UNIFORM = {
     "greenskins_cleric": {"bands": [(14, 42, 0.40, 0.25, 1.0)], "strength": 0.85, "edge": 8.0},
     # the Monk (#173): the human's blue sash, tabard and trim (his cream gi, tan skin and brown wraps left alone); the
     # orc's orange robe and trousers (his grey-green skin, brown beads and leather wraps left alone)
-    # (#486: the gi itself, whose back shows no blue at all, washed with the team's colour, under half as strongly)
-    "realm_monk": {"bands": [(195, 240, 0.30, 0.08, 1.0), (22, 50, 0.08, 0.40, 1.0, 0.30, 0.50)], "strength": 0.85, "edge": 10.0},
+    # (#486: and the gi itself, whose back shows no blue at all; dyed right through: a weaker wash of orange looked like bare skin)
+    "realm_monk": {"bands": [(195, 240, 0.30, 0.08, 1.0), (24, 54, 0.08, 0.40, 1.0, 0.30, 0.95),
+                                (31, 56, 0.08, 0.16, 1.0, 0.52, 0.95)], "strength": 0.85, "edge": 5.0},
     "greenskins_monk": {"bands": [(14, 40, 0.55, 0.40, 1.0)], "strength": 0.85, "edge": 6.0},
     # the December classes (#386-#389)
     # the Dragon-Knights: the Realm's blue tabard and cape (his scaled head is the same blue: "keep" leaves it alone);
@@ -126,7 +127,7 @@ UNIFORM = {
     "realm_bulwark": {"lit": False, "bands": [(195, 245, 0.35, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
     "greenskins_bulwark": {"lit": False, "bands": [(4, 29, 0.55, 0.22, 1.0)], "strength": 0.85, "edge": 5.0},
     # the Realm's Riftweaver: the blue of her robe, and since #486 its white panels washed with it
-    "realm_riftweaver": {"bands": [(195, 240, 0.30, 0.08, 1.0), (195, 250, 0.03, 0.45, 1.0, 0.36, 0.55)], "strength": 0.85, "edge": 10.0},
+    "realm_riftweaver": {"bands": [(195, 240, 0.30, 0.08, 1.0), (195, 250, 0.03, 0.45, 1.0, 0.36, 0.75), (0, 360, 0.0, 0.50, 1.0, 0.20, 0.65)], "strength": 0.85, "edge": 10.0},
     "greenskins_riftweaver": {"bands": [(14, 40, 0.40, 0.25, 1.0)], "strength": 0.85, "edge": 6.0},
     # the Realm's Bard: his blue doublet and cap, and since #486 his white cape (its gold hem left alone)
     "realm_bard": {"bands": [(195, 240, 0.30, 0.08, 1.0), (195, 270, 0.0, 0.50, 1.0, 0.36, 0.90), (0, 360, 0.0, 0.60, 1.0, 0.10, 0.90)], "strength": 0.85, "edge": 10.0},
