@@ -18,12 +18,13 @@ const WARD_COOLDOWN := 9.0
 const WARD_PASS_COOLDOWN := 8.0
 const WARD_TIME := 2.0          # s the shield stands, the owner's
 const WARD_OUT := 0.75          # m in front of his middle
-const WARD_HALF := 1.0          # m either side: 2 m wide, the owner's "wider hitbox"
+const WARD_HALF := 2.0          # m either side: 4 m wide (#470, the owner: "about twice the width for now"; 1.0 before)
 const WARD_DEPTH := 0.3         # m: the slab a puck is caught in, either side of the plane
 const WARD_HIGH := 1.9          # m: pucks higher than this fly over
 const WARD_KEEP := 0.7          # of its speed a puck keeps off the shield
 const WARD_MIN := 2.0           # m/s: slower pucks just stop against it
 const WARD_TURN := 7.0          # rad/s the shield turns toward the crosshair
+const WARD_NO_PICK := 0.2       # s his own stick leaves a teammate's puck that came off it (#470)
 const WARD_PASS_TIME := 1.5     # s a ward pass can't be taken by an opponent
 const BIG_STILL := 2.0          # m/s: slower than this, his big body absorbs pucks
 const BIG_R := 0.75             # m: his body's reach for a puck when absorbing (a skater's is Rink.SKATER_R + PUCK_R)
@@ -56,10 +57,14 @@ static func arm(m: Match, s: Skater) -> bool:
 	return true
 
 
-## Where the shield wants to face: a person's crosshair on the ice; a bot's, the puck.
+## Where the shield wants to face: a person's crosshair on the ice; a bot's, the way that turns a mate's wide shot on
+## net (_net_way), else the puck.
 static func _aim(m: Match, s: Skater, it: Intent) -> Vector3:
 	if it != null and it.aim != Vector3.ZERO:
 		return Match.roots_way(s, it)
+	var net := _net_way(m, s)
+	if net != Vector3.ZERO:
+		return net
 	var to := Vector3(m.puck.pos.x - s.pos.x, 0.0, m.puck.pos.z - s.pos.z)
 	if to.length() > 0.3:
 		return to.normalized()
@@ -105,9 +110,29 @@ static func let_go(m: Match, s: Skater, is_shot: bool) -> void:
 		m.stats["ward_passes"][s.team] += 1
 
 
-## Whether `s` may not touch the puck now: a ward pass of the other side's.
+## Whether `s` may not touch the puck now: a ward pass of the other side's, or a mate's shot his own shield is about to
+## turn.
 static func cant_take(m: Match, s: Skater) -> bool:
-	return m.puck.ward >= 0 and m.puck.ward_t > 0.0 and m.skaters[m.puck.ward].team != s.team
+	return (m.puck.ward >= 0 and m.puck.ward_t > 0.0 and m.skaters[m.puck.ward].team != s.team) or _leaves_to_ward(m, s)
+
+
+## A teammate's shot coming at the front of his shield is the shield's (#470: "have him deflect shots on goal"), not his
+## stick's: the blade, out in front of it, took every one that came in where he faces. Not while he winds up a one-timer.
+static func _leaves_to_ward(m: Match, s: Skater) -> bool:
+	var pk := m.puck
+	if s.ward_t <= 0.0 or pk.shot_by < 0 or pk.shot_by == s.id or m.skaters[pk.shot_by].team != s.team \
+			or s.one_timer or s.swing_t >= 0.0 or pk.pos.y > WARD_HIGH:
+		return false
+	var d := Vector3(pk.pos.x - s.pos.x, 0.0, pk.pos.z - s.pos.z)
+	var v := Vector3(pk.vel.x - s.vel.x, 0.0, pk.vel.z - s.vel.z)
+	var gap := d.dot(s.ward_dir) - WARD_OUT
+	var into := v.dot(s.ward_dir)
+	if gap < -WARD_DEPTH or into >= 0.0:
+		return false
+	var across := s.ward_dir.cross(Vector3.UP)      # (where along it: as it comes to its front face, and to its middle)
+	var a := (d + v * (maxf(gap - WARD_DEPTH, 0.0) / -into)).dot(across)
+	var b := (d + v * (maxf(gap, 0.0) / -into)).dot(across)
+	return minf(a, b) <= WARD_HALF and maxf(a, b) >= -WARD_HALF
 
 
 ## Each puck substep, before the goalies: a shield in its way, or his big body. True ends the substep.
@@ -147,10 +172,14 @@ static func _shield(m: Match, s: Skater) -> bool:
 	else:
 		out = s.vel + (flat - n * 2.0 * into) * WARD_KEEP
 	pk.vel = Vector3(out.x, pk.vel.y * WARD_KEEP, out.z)
-	pk.pos = Vector3(s.pos.x, pk.pos.y, s.pos.z) + n * (WARD_OUT + WARD_DEPTH + 0.02) + n.cross(Vector3.UP) * d.dot(n.cross(Vector3.UP))
+	var clear := pk.pos + n * (WARD_OUT + WARD_DEPTH + 0.02 - along)
+	if _open_ice(clear):
+		pk.pos = clear
 	pk.flight_t = 0.0
+	pk.end_rocket()
 	pk.blast = -1
 	pk.fire = -1
+	var mates := pk.last_team == s.team and pk.last_touch != s.id
 	var was_shot := pk.shot_by >= 0 and pk.last_team != s.team
 	if was_shot:
 		m.stats["blocks"][s.team] += 1
@@ -158,9 +187,48 @@ static func _shield(m: Match, s: Skater) -> bool:
 	pk.shot_by = -1
 	pk.last_touch = s.id
 	pk.last_team = s.team
+	m._last_by_team[s.team] = s.id         # (#470: it goes in off his shield: his goal, as a tip is)
 	m.stats["ward_deflects"][s.team] += 1
 	m.events.append({"kind": "ward_hit", "who": s.id, "pos": pk.pos, "speed": sp, "shot": was_shot})
+	if mates:
+		s.no_pick = maxf(s.no_pick, WARD_NO_PICK)
+	if mates and Puck.would_score(pk.pos, pk.vel) == 1 - s.team:
+		_tipped_in(m, s)
 	return true
+
+
+## Whether a puck in the shield may be put down at `b`, clear of its front (#470: 4 m wide, it reaches into the
+## boards and the nets): not through the boards, nor over a goal line into or through a net. Else it leaves from where it is.
+static func _open_ice(b: Vector3) -> bool:
+	if Rink.board_sd(b) > -Rink.PUCK_R:
+		return false
+	for t in 2:
+		var box := Rink.net_box(Rink.own_goal(t))
+		var r := Rink.PUCK_R
+		if b.x > box[0].x - r and b.x < box[1].x + r and b.z > box[0].z - r and b.z < box[1].z + r:
+			return false
+	return true
+
+
+## A teammate's shot or pass turned on their net by his shield (#470): his shot now, on goal, as the Monk's tip is his
+## (Match._tips): the goalie reads it as one, a save counts, a goal is his and the shooter's the assist. One that isn't
+## on net stays a loose puck (the teammate's shot, missed).
+static func _tipped_in(m: Match, s: Skater) -> void:
+	var pk := m.puck
+	pk.shot_by = s.id
+	pk.shot_speed = pk.vel.length()
+	pk.shot_type = ""
+	pk.warn = 0.0
+	pk.read_late = 0.0
+	pk.read_err = 0.0
+	pk.fool = 0.0
+	m.stats["shots"][s.team] += 1
+	m.stats["on_target"][s.team] += 1
+	m.stats["ward_shots"][s.team] += 1
+	m._shot = {"who": s.id, "team": s.team, "on_target": true, "saved": false}
+	m.events.append({"kind": "shot", "who": s.id, "power": clampf(pk.shot_speed / 38.0, 0.0, 1.0), "speed": pk.shot_speed,
+			"lifted": pk.vel.y > 1.0, "one_timer": false, "on_target": true, "blast": false, "type": "", "warn": 0.0,
+			"hidden": false, "perfect": false, "ward": true})
 
 
 static func _absorb(m: Match, s: Skater) -> bool:
@@ -199,6 +267,9 @@ static func _absorb(m: Match, s: Skater) -> bool:
 
 # --- Bots ---------------------------------------------------------------------------------------------------------
 
+const BOT_NET_T := 0.6          # s: a mate's wide shot meets the shield within this (#470)
+const BOT_NET_SPEED := 10.0     # m/s: ... going at least this fast ...
+const BOT_NET_NEAR := 11.0      # m: ... with him this near their net
 const BOT_WARD_PASS_CHANCE := 0.03   # a tick, with the puck and a mate to pass to
 
 
@@ -214,9 +285,40 @@ static func bot_carry(m: Match, s: Skater, it: Intent) -> void:
 		it.ability = true
 
 
+## The way a bot's shield must face to turn a teammate's shot that is going wide onto their net (#470): halfway between
+## where it comes from and the middle of the net, seen from where it meets the shield. ZERO when there is no such shot, or
+## it won't meet the shield's front (well inside its ends) in BOT_NET_T.
+static func _net_way(m: Match, s: Skater) -> Vector3:
+	var pk := m.puck
+	if pk.holder >= 0 or pk.shot_by < 0 or pk.shot_by == s.id or m.skaters[pk.shot_by].team != s.team \
+			or m._shot.is_empty() or bool(m._shot["on_target"]) or pk.pos.y > WARD_HIGH or s.human >= 0:
+		return Vector3.ZERO
+	var goal := Rink.target_goal(s.team)
+	var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
+	if v.length() < BOT_NET_SPEED or (goal.z - s.pos.z) * Rink.attack_sign(s.team) < 1.0 \
+			or s.pos.distance_to(goal) > BOT_NET_NEAR:
+		return Vector3.ZERO
+	var l := v.normalized()
+	var at := s.pos
+	var n := Vector3.ZERO
+	var t := 0.0
+	for k in 4:                            # (where it meets the shield moves with the way it faces)
+		n = (Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized() - l).normalized()
+		var into := v.dot(n)
+		if into > -0.12 * v.length():      # (too flat along it to turn)
+			return Vector3.ZERO
+		t = (Vector3(pk.pos.x - s.pos.x, 0.0, pk.pos.z - s.pos.z).dot(n) - WARD_OUT - WARD_DEPTH) / -into
+		at = Vector3(pk.pos.x, 0.0, pk.pos.z) + v * t
+	if t < 0.0 or t > BOT_NET_T or absf((at - s.pos).dot(n.cross(Vector3.UP))) > WARD_HALF - 0.2:
+		return Vector3.ZERO
+	return n
+
+
 ## Without the puck: the shield up when an opponent carrier near his net is coming at him or shooting through him,
-## or a shot is on its way at him.
+## or a shot is on its way at him; in front of theirs, when a mate's shot going wide can be turned on net (#470).
 static func bot_free(m: Match, s: Skater, it: Intent) -> bool:
+	if s.ward_t > 0.0 and _net_way(m, s) != Vector3.ZERO:
+		return true                        # (it is on its way off his shield: he stands, his stick out of it)
 	if s.ability() != "ward" or s.ability_cd > 0.0 or s.ward_t > 0.0 or not s.can_act() or s.has_puck \
 			or m.phase != Match.Phase.PLAY:
 		return false
@@ -241,6 +343,9 @@ static func bot_free(m: Match, s: Skater, it: Intent) -> bool:
 		var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
 		if to.length() > 10.0 or v.length() < 8.0 or v.normalized().dot(to.normalized()) < 0.9:
 			return false
+	elif _net_way(m, s) != Vector3.ZERO:
+		if not m.practice and float(BotMind.mind(m, s).get("seen", 0.0)) < BotMind.level(m, s, "react"):
+			return false                   # (he hasn't taken in where it goes yet)
 	else:
 		return false
 	it.ability = true

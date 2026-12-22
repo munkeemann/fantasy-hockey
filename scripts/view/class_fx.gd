@@ -65,6 +65,7 @@ const LENS_FIRST := -100         # its render priority
 const LENS_OVER := 0.4           # m of it over his head and under his feet
 const WELL_RING := 0.13          # how bright the ring at his well's edge always is
 const WALL_H := 1.7             # m: how tall the ward stands (the sim's WARD_HIGH is a little more: pucks just over it)
+const WALL_RIBS := 5            # upright bars of light along it, the two ends among them (#470: 1 m apart at 4 m wide)
 
 var _t := 0.0
 var _fire: DragonFire          # the Dragon-Knight's breath, fire shot and scorched ice (#439: scripts/view/dragon_fire.gd)
@@ -73,6 +74,7 @@ var _burn: DragonFire          # flames up a scorched skater's legs (#456)
 var _sparks: Array[MeshInstance3D] = []
 var _wall: MeshInstance3D
 var _rim: MeshInstance3D
+var _ribs: Array[MeshInstance3D] = []
 var _glow: MeshInstance3D
 var _soak: MeshInstance3D
 var _warp: MeshInstance3D
@@ -255,18 +257,24 @@ func _lens(s: Skater, dt: float) -> void:
 
 
 ## The Bulwark (#387): his ward, a wall of pale blue light WARD_HALF either side, WARD_OUT in front of him along
-## ward_dir, with a brighter rim; his blade's glow while the ward pass is armed, a ring of light round the puck while
+## ward_dir, with a brighter rim over the top and down both ends and fainter ribs between (#470), cut short where it
+## meets the boards; his blade's glow while the ward pass is armed, a ring of light round the puck while
 ## it flies; a flash at his feet when a puck dies on him (absorb_t).
 func _bulwark(s: Skater) -> void:
 	if not Bulwark.is_bulwark(s):
 		return
 	if _wall == null:
 		var b := BoxMesh.new()
-		b.size = Vector3(Bulwark.WARD_HALF * 2.0, WALL_H, 0.04)
+		b.size = Vector3(1.0, WALL_H, 0.04)       # (1 m long: drawn as long as it has room)
 		_wall = _mesh(b, mat(WARD, 0.28))
 		var rim := BoxMesh.new()
-		rim.size = Vector3(Bulwark.WARD_HALF * 2.0 + 0.08, 0.06, 0.07)
+		rim.size = Vector3(1.0, 0.06, 0.07)
 		_rim = _mesh(rim, mat(WARD_CORE, 0.8))
+		for i in WALL_RIBS:
+			var end := i == 0 or i == WALL_RIBS - 1
+			var rib := BoxMesh.new()
+			rib.size = Vector3(0.06, WALL_H, 0.07) if end else Vector3(0.03, WALL_H, 0.05)
+			_ribs.append(_mesh(rib, mat(WARD_CORE, 0.8 if end else 0.22)))
 		var sm := SphereMesh.new()
 		sm.radius = 0.16
 		sm.height = 0.32
@@ -280,14 +288,23 @@ func _bulwark(s: Skater) -> void:
 	var up := s.ward_t > 0.0 and s.ward_dir != Vector3.ZERO
 	_wall.visible = up
 	_rim.visible = up
+	for rib in _ribs:
+		rib.visible = up
 	if up:
 		var n := s.ward_dir
 		var x := Vector3.UP.cross(n).normalized()
-		var basis := Basis(x, Vector3.UP, n)
 		var k := clampf(s.ward_t / 0.25, 0.0, 1.0) * clampf((Bulwark.WARD_TIME - s.ward_t) / 0.12, 0.0, 1.0)
 		var c := Vector3(s.pos.x, 0.0, s.pos.z) + n * Bulwark.WARD_OUT
-		_wall.global_transform = Transform3D(Basis(x, Vector3.UP * maxf(k, 0.05), n), c + Vector3(0.0, WALL_H * 0.5 * k, 0.0))
-		_rim.global_transform = Transform3D(basis, c + Vector3(0.0, WALL_H * k + 0.03, 0.0))
+		var from := -ward_room(c, -x)
+		var to := ward_room(c, x)
+		var long := maxf(to - from, 0.1)
+		var rise := Basis(x, Vector3.UP * maxf(k, 0.05), n)
+		var mid := c + x * (from + to) * 0.5
+		_wall.global_transform = Transform3D(Basis(x * long, rise.y, n), mid + Vector3(0.0, WALL_H * 0.5 * k, 0.0))
+		_rim.global_transform = Transform3D(Basis(x * (long + 0.06), Vector3.UP, n), mid + Vector3(0.0, WALL_H * k + 0.03, 0.0))
+		for i in _ribs.size():
+			_ribs[i].global_transform = Transform3D(rise, c + x * lerpf(from, to, float(i) / float(_ribs.size() - 1))
+					+ Vector3(0.0, WALL_H * 0.5 * k, 0.0))
 	var glow := s.ward_armed or s.ward_out
 	_glow.visible = glow
 	if glow:
@@ -297,6 +314,15 @@ func _bulwark(s: Skater) -> void:
 	if _soak.visible:
 		var a := 1.0 - s.absorb_t / 0.35
 		_soak.global_transform = Transform3D(Basis().scaled(Vector3(0.6 + a * 0.6, 0.2, 0.6 + a * 0.6)), Vector3(s.pos.x, 0.06, s.pos.z))
+
+
+## How far the ward is drawn from its middle `c` along `way`, m: WARD_HALF, or less where the boards cut it (#470: 4 m wide,
+## it stood through them into the crowd).
+static func ward_room(c: Vector3, way: Vector3) -> float:
+	var l := Bulwark.WARD_HALF
+	while l > 0.0 and Rink.board_sd(c + way * l) > -0.03:
+		l -= 0.05
+	return maxf(l, 0.0)
 
 
 func _dragon(s: Skater, dt: float) -> void:
