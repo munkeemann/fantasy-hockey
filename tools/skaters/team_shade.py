@@ -6,8 +6,8 @@ the face) by colour, and writes one texture per team colour with that cloth shad
     assets/skaters/<look>_team0.jpg    the blue side's (scripts/view/rink_view.gd TEAM_COLORS[0])
     assets/skaters/<look>_team1.jpg    the orange side's (TEAM_COLORS[1])
 
-Shading, not paint: each uniform pixel keeps its own brightness (the painted light and dark) and takes the team's hue,
-its saturation pulled toward the team's. skater_view.gd puts the side's texture on the body (team colour belongs to
+Shading, not paint: each uniform pixel keeps its own brightness (the painted light and dark; dark cloth as a whole brightened,
+LIT) and takes the team's hue, its saturation pulled toward the team's. skater_view.gd puts the side's texture on the body (team colour belongs to
 the side, not the faction: swap factions puts the Realm in orange). Pillow only.
 
     python tools/skaters/team_shade.py [looks...]          all looks when none given
@@ -17,7 +17,7 @@ Run it after tools/skaters/build_all.py (which calls it at the end). The cloth i
 hue bands (degrees) with saturation and value ranges, and a strength; look at the preview masks and a render after
 changing one.
 """
-import colorsys, io, json, os, shutil, struct, subprocess, sys, tempfile
+import colorsys, io, json, math, os, shutil, struct, subprocess, sys, tempfile
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -28,6 +28,12 @@ BLENDER = os.environ.get("BLENDER") or shutil.which("blender") or r"E:\Blender\b
 TEAMS = [(0.2, 0.55, 1.0), (1.0, 0.45, 0.1)]     # keep equal to rink_view.gd TEAM_COLORS
 LIFT = [0.10, 0.26]  # per team: dark cloth brightened this far toward white, so orange reads orange, not brown
 SAT_PULL = 0.65      # how far uniform pixels' saturation moves toward the team colour's
+# Dark cloth is brightened until its middle brightness is this (per team), its light and dark kept in proportion (#486: from
+# behind, at the player camera's distance, the dark cloaks read black in blue and brown in orange), by an exponent no lower
+# than LIT_LEAST: black cloth stays a dark cloth of the team's colour. A rule's "lit": False leaves a look as painted.
+LIT = [0.54, 0.76]
+LIT_LEAST = 0.36
+SAT_LIT = 0.85       # ... and SAT_PULL for cloth brightened that way
 
 # look -> its uniform: colour bands (hue from, hue to, saturation from, value from, value to[, saturation to[, weight]];
 # hues wrap, 335..8),
@@ -41,22 +47,26 @@ UNIFORM = {
     # cape: the same hue as his skin pixel by pixel, but every fur island averages a yellower, deeper brown (hue
     # 26-30, saturation 0.49-0.63) than every skin island (hue 23-25, saturation 0.40-0.45); dyed lighter
     "realm_heavy": {"bands": [(338, 6, 0.35, 0.04, 0.42)], "strength": 1.0, "edge": 5.0,
-                    "islands": {"hue": (25.5, 38.0), "sat": 0.47, "strength": 0.6}},
+                    "islands": {"hue": (25.5, 38.0), "sat": 0.47, "strength": 0.8}},   # (0.6 till #486)
     # the fighter's blue tabard, sleeves and greaves (his steel is a greyer blue: saturation keeps it out)
     "realm_medium": {"bands": [(190, 240, 0.32, 0.06, 1.0)], "strength": 0.85, "edge": 10.0},
     # the rogue's cloak and hood (recoloured blue by recolor.py)
     "realm_light": {"bands": [(192, 245, 0.30, 0.05, 1.0)], "strength": 0.85, "edge": 10.0},
-    # the dark knight's purple plate: all of him, so lighter
-    "realm_goalie": {"bands": [(222, 290, 0.22, 0.04, 1.0)], "strength": 0.6, "edge": 10.0},
+    # the dark knight's purple plate and trim, and half as much the slate of the plates between (#486; all of him at 0.6 before,
+    # which read black, or brown)
+    "realm_goalie": {"bands": [(256, 292, 0.22, 0.04, 1.0), (222, 256, 0.22, 0.04, 1.0, 1.0, 0.5)], "strength": 0.95, "edge": 6.0},
     # the warlord wears steel, not cloth: his plate enamelled in the team colour, lightly (green skin left alone)
-    "greenskins_heavy": {"bands": [(190, 260, 0.04, 0.10, 0.75)], "strength": 0.5, "edge": 10.0},
+    # (0.5 till #486: brown from behind)
+    "greenskins_heavy": {"bands": [(190, 260, 0.04, 0.10, 0.75)], "strength": 0.75, "edge": 10.0},
     # the orc's dark purple vest and sash
     "greenskins_medium": {"bands": [(285, 345, 0.15, 0.04, 0.55), (350, 22, 0.35, 0.04, 0.45)], "strength": 0.85,
                           "edge": 6.0},   # and his red-brown trousers and straps (his skin is green: no clash)
     # the goblin's undyed shirt and wraps (his yellow-green skin starts near 55 degrees: hard edge)
-    "greenskins_light": {"bands": [(22, 44, 0.12, 0.45, 0.95)], "strength": 0.85, "edge": 5.0},
-    # the troll's leather loincloth and straps (his skin is blue: left alone)
-    "greenskins_goalie": {"bands": [(8, 38, 0.30, 0.12, 0.70)], "strength": 0.85, "edge": 6.0},
+    # (#486: and his brown leathers less: the jerkin is all of his back)
+    "greenskins_light": {"bands": [(22, 44, 0.12, 0.45, 0.95), (4, 26, 0.35, 0.16, 0.50, 1.0, 0.75)], "strength": 0.85, "edge": 5.0},
+    # the troll's leather loincloth and straps and the furs on his shoulders and hips (#486: his skin a bog green and his mane
+    # straw since then, recolor.py: left alone)
+    "greenskins_goalie": {"bands": [(338, 34, 0.14, 0.10, 0.72)], "strength": 0.9, "edge": 3.0},
     # the Ranger (#115): the elf's hooded cloak and leathers (recoloured blue by recolor.py; her brown leather left)
     "realm_ranger": {"bands": [(192, 245, 0.30, 0.05, 1.0)], "strength": 0.85, "edge": 10.0},
     # the orc huntress's leather jerkin, and the cloak and hood the build cuts from the same painted leather (her
@@ -73,14 +83,16 @@ UNIFORM = {
                       "edge": 10.0},
     # the orc berserker's blackened plate (a purple-grey; his green skin and bone spikes left alone), enamelled lightly
     # as the warlord's is, and his dark red-brown leather kilt and straps
-    "greenskins_paladin": {"bands": [(215, 295, 0.05, 0.12, 0.80), (352, 28, 0.25, 0.10, 0.50)], "strength": 0.55,
+    "greenskins_paladin": {"bands": [(215, 295, 0.05, 0.12, 0.80), (352, 28, 0.25, 0.10, 0.50)], "strength": 0.78,   # (0.55 till #486)
                            "edge": 8.0},
     # the Druid (#141): the elf's purple tunic and sleeves (his dark grey-blue trousers have too little saturation, and
     # his skin, white trim and the brown leather cloak are other hues: left alone)
-    "realm_druid": {"bands": [(235, 290, 0.25, 0.10, 1.0)], "strength": 0.85, "edge": 10.0},
+    # ... and since #486 his cloak half dyed (all of him there is from behind): the dark brown leather under it still shows
+    "realm_druid": {"bands": [(235, 290, 0.25, 0.10, 1.0), (350, 22, 0.25, 0.08, 0.44, 1.0, 0.70)], "strength": 0.85, "edge": 10.0},
     # the frog's woven orange poncho, hood and collar (#468; his olive skin and lily pad start past 45 degrees, his gourds and
     # reed belt are yellower, his boots darker: left alone)
-    "greenskins_druid": {"bands": [(22, 31, 0.50, 0.40, 1.0)], "strength": 0.85, "edge": 5.0},
+    # (#486: its redder, darker weave and torn edges too: on the blue side half of him stayed orange)
+    "greenskins_druid": {"lit": False, "bands": [(6, 31, 0.55, 0.30, 1.0)], "strength": 0.85, "edge": 5.0},
     # the Rogue (#174): the halfling's blue cloak and the blue trim of his jerkin (his brown leathers, cap and skin left)
     "realm_rogue": {"bands": [(195, 245, 0.30, 0.06, 1.0)], "strength": 0.85, "edge": 10.0},
     # the goblin cutpurse's patched orange tunic (his green skin starts past 60 degrees, his brown boots are darker)
@@ -90,7 +102,8 @@ UNIFORM = {
     "greenskins_rogue_lass": {"bands": [(2, 19, 0.48, 0.38, 1.0)], "strength": 0.85, "edge": 5.0},
     # the Druid's penguins (ticket 164): the Realm's bright blue scarf and cuffs (his navy feathers are darker and
     # greyer: value and saturation keep them out), the Greenskins' orange tabard and shoulder cloth
-    "realm_penguin": {"bands": [(188, 218, 0.45, 0.42, 1.0)], "strength": 0.85, "edge": 8.0},
+    # ... and since #486 the navy of his back, less: from behind there is nothing else, a blue bird on the orange side
+    "realm_penguin": {"bands": [(188, 218, 0.45, 0.42, 1.0), (195, 246, 0.14, 0.12, 0.80, 1.0, 0.75)], "strength": 0.85, "edge": 8.0},
     # (his beak is the tabard's orange: "keep" leaves the pieces of the model round it alone)
     "greenskins_penguin": {"bands": [(10, 34, 0.55, 0.35, 1.0)], "strength": 0.85, "edge": 5.0,
                            "keep": {"near": (0.0, -0.44, 1.24), "r": 0.13}},
@@ -99,7 +112,8 @@ UNIFORM = {
     "greenskins_cleric": {"bands": [(14, 42, 0.40, 0.25, 1.0)], "strength": 0.85, "edge": 8.0},
     # the Monk (#173): the human's blue sash, tabard and trim (his cream gi, tan skin and brown wraps left alone); the
     # orc's orange robe and trousers (his grey-green skin, brown beads and leather wraps left alone)
-    "realm_monk": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    # (#486: the gi itself, whose back shows no blue at all, washed with the team's colour, under half as strongly)
+    "realm_monk": {"bands": [(195, 240, 0.30, 0.08, 1.0), (22, 50, 0.08, 0.40, 1.0, 0.30, 0.50)], "strength": 0.85, "edge": 10.0},
     "greenskins_monk": {"bands": [(14, 40, 0.55, 0.40, 1.0)], "strength": 0.85, "edge": 6.0},
     # the December classes (#386-#389)
     # the Dragon-Knights: the Realm's blue tabard and cape (his scaled head is the same blue: "keep" leaves it alone);
@@ -109,23 +123,27 @@ UNIFORM = {
     "greenskins_dragon": {"bands": [(6, 34, 0.45, 0.25, 1.0)], "strength": 0.85, "edge": 6.0},
     # the Bulwarks (#469): the wizard's blue robe, sash and hat (his gold stars, beard and face left alone); the goblin's rust
     # robe and hat (his skin, moss, rope and umber patches are other hues or greyer)
-    "realm_bulwark": {"bands": [(195, 245, 0.35, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
-    "greenskins_bulwark": {"bands": [(4, 29, 0.55, 0.22, 1.0)], "strength": 0.85, "edge": 5.0},
-    "realm_riftweaver": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "realm_bulwark": {"lit": False, "bands": [(195, 245, 0.35, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_bulwark": {"lit": False, "bands": [(4, 29, 0.55, 0.22, 1.0)], "strength": 0.85, "edge": 5.0},
+    # the Realm's Riftweaver: the blue of her robe, and since #486 its white panels washed with it
+    "realm_riftweaver": {"bands": [(195, 240, 0.30, 0.08, 1.0), (195, 250, 0.03, 0.45, 1.0, 0.36, 0.55)], "strength": 0.85, "edge": 10.0},
     "greenskins_riftweaver": {"bands": [(14, 40, 0.40, 0.25, 1.0)], "strength": 0.85, "edge": 6.0},
-    "realm_bard": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    # the Realm's Bard: his blue doublet and cap, and since #486 his white cape (its gold hem left alone)
+    "realm_bard": {"bands": [(195, 240, 0.30, 0.08, 1.0), (195, 270, 0.0, 0.50, 1.0, 0.36, 0.90), (0, 360, 0.0, 0.60, 1.0, 0.10, 0.90)], "strength": 0.85, "edge": 10.0},
     "greenskins_bard": {"bands": [(14, 40, 0.50, 0.35, 1.0)], "strength": 0.85, "edge": 6.0},
 }
 EDGE_SV = 0.06       # saturation and value edges fade over this
 
 
 def texture(look):
-    """The character's painted texture (the GLB's first image: the body's Material_0)."""
+    """The character's painted texture (the GLB's body material's, Material_0)."""
     b = open(os.path.join(SKATERS, look + ".glb"), "rb").read()
     n = struct.unpack("<I", b[12:16])[0]
     j = json.loads(b[20:20 + n])
     body = 20 + n + 8
-    img = j["images"][0]
+    mat = next((m for m in j["materials"] if not m["name"].startswith("fb_")), None)      # (not a goalie's gear, #486)
+    tex = mat["pbrMetallicRoughness"].get("baseColorTexture") if mat else None
+    img = j["images"][j["textures"][tex["index"]]["source"] if tex else 0]
     bv = j["bufferViews"][img["bufferView"]]
     start = body + bv.get("byteOffset", 0)
     return Image.open(io.BytesIO(b[start:start + bv["byteLength"]])).convert("RGB")
@@ -217,13 +235,29 @@ def mask(im, rule):
     return out.point(lambda x: int(x * rule["strength"]))
 
 
-def shade(im, m, rgb, lift):
-    """The image with masked pixels taking the team's hue at their own brightness (dark ones lifted a little)."""
+def middle(im, m):
+    """The middle brightness (0..1) of the pixels under the mask."""
+    hist = im.convert("HSV").split()[2].histogram(m.point(lambda x: 255 if x > 100 else 0))
+    half, n = sum(hist) / 2.0, 0
+    for i, c in enumerate(hist):
+        n += c
+        if n >= half:
+            return max(i, 1) / 255.0
+    return 1.0
+
+
+def shade(im, m, rgb, lift, lit=0.0):
+    """The image with masked pixels taking the team's hue at their own brightness (dark ones lifted a little; `lit`: the
+    middle one of them brought up to this)."""
     team = Image.new("RGB", (1, 1), tuple(int(c * 255) for c in rgb)).convert("HSV").getpixel((0, 0))
     h, s, v = im.convert("HSV").split()
+    mid = middle(im, m) if lit > 0.0 else 1.0
+    k, pull = 1.0, SAT_PULL
+    if mid + (1.0 - mid) * lift < lit:
+        k, pull = max(LIT_LEAST, math.log(lit) / math.log(mid)), SAT_LIT
     h2 = Image.new("L", im.size, team[0])
-    s2 = s.point([int(i + (max(i, team[1]) - i) * SAT_PULL) for i in range(256)])
-    v2 = v.point([int(i + (255 - i) * lift) for i in range(256)])
+    s2 = s.point([int(i + (max(i, team[1]) - i) * pull) for i in range(256)])
+    v2 = v.point([int(max(i + (255 - i) * lift, 255 * (i / 255.0) ** k) if k < 1.0 else i + (255 - i) * lift) for i in range(256)])
     tinted = Image.merge("HSV", (h2, s2, v2)).convert("RGB")
     return Image.composite(tinted, im, m)
 
@@ -250,7 +284,7 @@ def main(argv):
         share = sum(i * c for i, c in enumerate(m.histogram())) / (255.0 * im.size[0] * im.size[1])   # (by strength)
         outs = []
         for t, rgb in enumerate(TEAMS):
-            out = shade(im, m, rgb, LIFT[t])
+            out = shade(im, m, rgb, LIFT[t], LIT[t] if UNIFORM[look].get("lit", True) else 0.0)
             out.save(os.path.join(SKATERS, "%s_team%d.jpg" % (look, t)), quality=90)
             outs.append(out)
         print("TEAMSHADE %s: uniform %.0f%% of the texture" % (look, share * 100.0))

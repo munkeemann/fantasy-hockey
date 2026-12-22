@@ -28,7 +28,7 @@ LOOKS = {
     "greenskins_heavy": ("mon_orc_warlord", 2.2, False, ""),
     "greenskins_medium": ("mon_orc", 2.02, False, ""),
     "greenskins_light": ("mon_goblin", 1.3, False, ""),
-    "greenskins_goalie": ("mon_troll", GOALIE_H, True, ""),
+    "greenskins_goalie": ("mon_troll", GOALIE_H, True, "blue>bog"),   # #486: a blue troll read as the blue side's
     # the Ranger (#115, the owner: "I want the Ranger to be an elf with a cloak"): the D&D game's wood elf ranger, hooded
     # cloak and quiver her own; her green cloak and leathers the Realm's blue
     "realm_ranger": ("hero_ranger", 1.92, False, "green>blue"),
@@ -258,7 +258,7 @@ def build(look):
     src = os.path.join(SR, name + "_anims.glb")
     out = os.path.join(OUT, look + ".glb")
     cmd = [BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "build_skater.py"), "--", src, out,
-           "--height", str(h)] + (["--goalie"] if goalie else []) + (["--recolor", rule] if rule else []) + \
+           "--height", str(h)] + (["--goalie", "--goalie-style", look.split("_")[0]] if goalie else []) + (["--recolor", rule] if rule else []) + \
         (["--stick-model", os.path.join(ROOT, "assets", "sticks", STICK_MODELS[look])] if look in STICK_MODELS else []) + \
         (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \
         (["--carry", CARRY[look]] if look in CARRY else []) + \

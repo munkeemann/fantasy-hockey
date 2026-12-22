@@ -22,6 +22,10 @@ RULES = {
     # the elf's white trim -> a pale birch-bark tan: picked by brightness, not hue ("grey": saturation below the first
     # number, value above the second), so his skin, purple tunic and grey-blue trousers stay out
     "white>bark": {"grey": (0.16, 0.58), "hue": 32.0, "sat": (0.30, 0.0), "val": 0.82},
+    # the troll in goal (#486, the Greenskins' goalie read as the blue side's): his blue skin a bog green, then his pale
+    # blue mane, which is too grey for the first, the colour of old straw ("then": a second rule on the first's result)
+    "blue>bog": {"lo": 170.0, "hi": 262.0, "hue": 94.0, "sat": (0.12, 0.42), "val": 0.70, "from": (0.30, 0.42),
+                 "then": {"lo": 170.0, "hi": 290.0, "hue": 42.0, "sat": (0.12, 0.75), "val": 0.90, "from": (0.02, 0.05)}},
 }
 EDGE = 14.0            # degrees: the band fades in over this
 SAT_FROM = (0.07, 0.17)  # greyish pixels (steel, shadows) are left alone, fading in between these saturations
@@ -60,19 +64,23 @@ def hsv_to_rgb(h, s, v):
 
 def recolor(rgb, rule):
     """rgb: float array (..., 3), 0..1, as stored (sRGB). Returns the recoloured array and the share of pixels moved."""
-    p = RULES[rule]
+    p = RULES[rule] if isinstance(rule, str) else rule
     h, s, v = rgb_to_hsv(rgb)
     if "grey" in p:      # white or grey cloth, any hue (#141)
         s1, v0 = p["grey"]
         w = np.clip((s1 - s) / 0.06, 0.0, 1.0) * np.clip((v - v0) / 0.08, 0.0, 1.0)
     else:
         band = np.clip(np.minimum(h - p["lo"], p["hi"] - h) / p.get("edge", EDGE), 0.0, 1.0)
-        w = band * np.clip((s - SAT_FROM[0]) / (SAT_FROM[1] - SAT_FROM[0]), 0.0, 1.0)
+        s0, s1 = p.get("from", SAT_FROM)
+        w = band * np.clip((s - s0) / (s1 - s0), 0.0, 1.0)
     base, k = p["sat"]
     ns = np.clip(base + s * k, 0.0, 1.0)
     nv = np.clip(v * p["val"], 0.0, 1.0)
     new = hsv_to_rgb(np.full_like(h, p["hue"]), ns, nv)
     out = rgb * (1.0 - w[..., None]) + new * w[..., None]
+    if "then" in p:
+        out, more = recolor(out, p["then"])
+        return out, float((w > 0.5).mean()) + more
     return out, float((w > 0.5).mean())
 
 
