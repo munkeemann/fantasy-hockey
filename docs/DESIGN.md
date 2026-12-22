@@ -3206,6 +3206,32 @@ exported game could never join one run from the checkout at all: online play rea
 - **Checked** by update_tests (the stamp, the fingerprint, the words, the join screen) and net_check (`export in`, `export
   host`, `older`, `newer`, `version`, `protocol`).
 
+### Your own skater, online (#448)
+
+The host alone runs the match. Until #448 a joined person saw their own skater, like everything else, as the host's
+snapshots showed it: the round trip plus the few ticks a client draws behind them (`DELAY`), some 0.25 s from the stick to
+the first centimetres on a line of 100 ms. Now a client draws its own people's skaters where the host will have them.
+
+- **How.** Each snapshot's packet says which of the person's intents the host last used (online version 63). The client
+  (`scripts/net/own_skater.gd`, `Net.own`) takes the newest snapshot of the skater and steps it on by the intents sent
+  since, through the match's own code (the meter's slow-down, `Skater.skate`, the boards and the nets), on a match of its
+  own, thrown back onto the newest snapshot every tick.
+- **The host still decides everything**: the puck, hits, abilities, goals, the clock. What is worked out is only drawn. The
+  mirror match, which the play log, the sounds, the HUD and the box score read, stays the host's.
+- **When the host disagrees** (a shove, a bot in the way) the difference dies away over some ticks, at most `SLIDE` 0.12 m
+  of it a tick; past `JUMP` 2.5 m, or after a blink, the skater is there at once.
+- **Not guessed**: floored, getting up, pinned, out of play, the wrap-around, celebrations, face-offs, whistles, the host's
+  pause, a bot playing for a quiet PC, and goalies: there the host's version is drawn, gone over to in the same way. Nor
+  the presses (body check, stick check, deke, ability, kneel): they start when a snapshot shows them, and are carried on
+  from there, so that a check at full speed doesn't pull the person back by the lag.
+- **The puck** a person carries is drawn on the blade they see. Taken, let go or stolen, it goes over to or from the host's
+  place in about 0.2 s (`PUCK_EASE`). A loose puck and everybody else are drawn behind, as before, so the person's own
+  skater is ahead of them by the lag: a pass is caught, and a hit lands, where the host has them.
+- **Shots.** The camera and the crosshair follow the drawn skater, which is where the host has it as the shot leaves, so a
+  shot leaves the blade the person saw let go. The meter is still the mirror's; `HELD_LAG` works as before.
+- **Checked** by sim_tests (`tests/own_skater_tests.gd`) and net_check's part E, over a line of 100 ms there and back with
+  jitter and lost packets (`--net-lag`).
+
 ### The Steam Deck, and what is still missing
 
 - **The Steam Deck** (#237, as Slampipe's). `python tools/build_deck.py` exports the "Linux (Steam Deck)" preset (the

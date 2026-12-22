@@ -22,13 +22,22 @@ extends Node
 ##   - keeps a mirror Match it never steps. Each tick it writes the next host tick into it from its snapshot buffer, a
 ##     few ticks behind the newest (the jitter buffer: DELAY_START ticks, more after a stall), and hands Game that
 ##     tick's events, so the skater views, cameras, HUD and sounds work as on the host;
-##   - reads its own devices and cameras into its skaters' intents (aim included) and sends them every tick.
+##   - reads its own devices and cameras into its skaters' intents (aim included) and sends them every tick;
+##   - draws its own people's skaters where the host will have them once it has used the intents on their way (#448,
+##     scripts/net/own_skater.gd: `own`), so they answer the stick at once: each SNAP says which intent the host last used
+##     for each remote person's skater. Only drawn: the mirror stays the host's, and so does every decision. Everybody
+##     else, the puck off that person's stick and the meters are drawn those few ticks behind, as ever.
 ## Both ends must play by the same rules (#350): HELLO carries PROTO and the build (build_id(): an exported game's stamp,
 ## or what the project's folder says), and the host turns a game away when the online version or the rules' fingerprint
 ## (RULES) differs. Two builds with the same fingerprint play together whatever their commits. Both people are told in
 ## plain words whose game is older and what to do (turned_away, away_words; the join screen adds the UPDATE button),
 ## and each game looks for an update. If the host leaves, clients go back to the menu and say so.
-## Not here: prediction, lag compensation, NAT punch-through, relays (see README, Playing online).
+## A shot from another PC goes where that person's crosshair was: INTENT carries the camera's ray, not a point, and with
+## `own` that camera is behind their skater where the host has it as the shot leaves (it was a round trip and the DELAY
+## behind), so the puck leaves the blade they saw it leave. Their meter is still the mirror's, so what INTENT says of it
+## (held, HELD_LAG; the drawn tick, fair_lag) is as it was.
+## Not here: prediction of anything else (the presses, goalies, the puck, the others), lag compensation of hits, NAT
+## punch-through, relays (see README, Playing online).
 ##
 ## Each person's hand (#44): a client's device joins with the side its person picked last time (PRESS "hand",
 ## from the client's Settings); the host keeps it in that person's joined entry, where X / H switches it, and LOBBY
@@ -48,7 +57,12 @@ extends Node
 ## --net-skin=<look>:<skin> (#361: ... and having picked that skin for that look, as if saved),
 ## --net-goalie (#103: a client's stand-in takes team 1's goal (#251: spot13), plays it as a person standing still and starts
 ## the glove save 0.2 s after the first puck drop), --net-draw (#299: a client's stand-in takes team 0's centre's spot and
-## plays the faceoffs as a person: the left stick back, X as the puck has landed).
+## plays the faceoffs as a person: the left stick back, X as the puck has landed),
+## --net-lag=MS[,JITTER[,LOSS]] (#448: a line this slow. Each end holds what it sends for half of MS, the round trip, and
+## up to JITTER ms more, and loses LOSS % of its unreliable packets; give both ends the same),
+## --net-own (#448: a client's stand-in stands, starts, turns, stops, backs off and winds up in a loop (OWN_LOOP), aiming
+## with its camera, and both ends log its skater every tick), --net-feed=S (#448: a host puts the puck on the first
+## online person's stick every S s of play), --net-no-own (a client draws its people's skaters as before #448).
 
 ## 1: the first online play (12 Dec 2026). 2: each person's hand (#44): PRESS carries a joining device's saved side
 ## ("hand"), "hand" is a join screen press, and LOBBY's people and START's carry it. 3: Directional passing (#52):
@@ -186,7 +200,10 @@ extends Node
 ## one; a host of 59 would send none and its guests would hear their own.
 ## 61 (#433): the scorer's celebration rides the snapshots (Skater.cheer, cheer_t: the belly slide or the knee); a game
 ## of 60 would draw every scorer with the team's cheer while the host's slid him across the ice.
-const PROTO := 61
+## 63 (#448; 62 is another branch's, of the same day): SNAP says, before the snapshot, which intent the host last used for
+## each remote person's skater (u8 how many, then u8 skater, u32 number each; 0: none, or a bot plays it), so a client can
+## draw its own people's skaters where the host will have them. An older game would read those bytes as the snapshot.
+const PROTO := 63
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
@@ -211,6 +228,7 @@ const CFG := "user://online.cfg"
 const POS_EVERY := 10            # --net-test: positions logged every this many host ticks
 const LAG_STEADY := 3.0          # ticks a let-go may lag more than that person's usual (#348: no claiming more just for the swing) ...
 const LAG_SPARE := 8.0           # ... and more than 1.5 times the round trip this PC measures (the client's DELAY, the ticks' ends)
+const OWN_LOOP := 440            # --net-own: ticks of the stand-in's loop (_own_input)
 const BYE_GAP := 100             # ms between a goodbye leaving and the connection closing (so it lands first)
 const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
 const PRESSES := 5               # INTENT's press counters: X (check), class ability, body check, a goalie's cover and
@@ -253,6 +271,7 @@ var _peer: ENetMultiplayerPeer
 var _connecting := -1.0          # client: seconds spent connecting (-1: not connecting)
 var _match_n := 0                # which match (both ends count: START carries it)
 var _snap := NetSnap.new()
+var own := OwnSkater.new()       # client: this PC's people's skaters as drawn (#448)
 
 # host
 var _peers := {}                 # peer id -> {ok, build, kick: msec or -1}
@@ -297,6 +316,15 @@ var _test_hand := 0.0            # client --net-hand: the side its stand-ins pic
 var _test_skin := []             # client --net-skin=<look>:<skin> (#361): [look, skin] its stand-ins picked
 var test_goalie := false         # client --net-goalie (#103): its stand-in takes a goal
 var test_draw := false           # client --net-draw (#299): its stand-in takes the centre's spot and the draw, the stick back
+var _lag := PackedFloat32Array([0.0, 0.0, 0.0])   # --net-lag: ms of round trip, ms of jitter, share lost
+var _line: Array = []            # ... what's held back: [msec it leaves, to, bytes, reliable]
+var _lag_rng := RandomNumberGenerator.new()
+var _own_test := false           # --net-own
+var _own_mv := Vector3.ZERO      # ... the stick and LT it sent last
+var _own_lt := false
+var _own_yaw := 0.0              # ... the way its loop goes this time round (0: up the ice, +z)
+var _feed := -1.0                # --net-feed: every so many s ...
+var _feed_t := 0.0               # ... of play since the last
 var _over_logged := false
 var _pending := []               # client: packets that came in with the host's disconnect (see _stash)
 var _t := 0.0
@@ -330,6 +358,16 @@ func _ready() -> void:
 			_test_hand = -1.0 if a.substr(11) == "left" else 1.0
 		elif a.begins_with("--net-skin="):
 			_test_skin = [a.substr(11).get_slice(":", 0), a.substr(11).get_slice(":", 1)]
+		elif a.begins_with("--net-lag="):
+			var ms := a.substr(10).split_floats(",")
+			for i in mini(ms.size(), 3):
+				_lag[i] = ms[i] / (100.0 if i == 2 else 1.0)
+		elif a == "--net-own":
+			_own_test = true
+		elif a == "--net-no-own":
+			own.on = false
+		elif a.begins_with("--net-feed="):
+			_feed = float(a.substr(11))
 		elif a == "--net-goalie":
 			test_goalie = true
 		elif a == "--net-draw":
@@ -449,6 +487,7 @@ func stop(why: String = "The host left the game.") -> void:
 			_send(1, Msg.BYE, {})
 			said = true
 		if said:
+			_drain(true)
 			# Out now, and a moment before the disconnect follows it (else the other end may get both at once and
 			# ENet drops the goodbye with the connection).
 			_peer.host.flush()
@@ -473,6 +512,8 @@ func _clear_mirror() -> void:
 	_events.clear()
 	_late.clear()
 	_early.clear()
+	_line.clear()
+	own.clear()
 	_latest = -1
 	_rt = -1
 	_cnt.clear()
@@ -493,6 +534,7 @@ func begin_tick(dt: float) -> void:
 	_t += dt
 	if _peer == null:
 		return
+	_drain()
 	_peer.poll()
 	if _peer == null:
 		return
@@ -582,6 +624,23 @@ func _pack(type: int, d: Dictionary) -> PackedByteArray:
 func _send_raw(to: int, bytes: PackedByteArray, reliable: bool) -> void:
 	if _peer == null:
 		return
+	if _lag[0] > 0.0:
+		if reliable or _lag_rng.randf() >= _lag[2]:
+			_line.append([Time.get_ticks_msec() + int(_lag[0] * 0.5 + _lag_rng.randf() * _lag[1]), to, bytes, reliable])
+		return
+	_put(to, bytes, reliable)
+
+
+## --net-lag: what has been held back long enough leaves, in order (all: everything, now).
+func _drain(all := false) -> void:
+	var now := Time.get_ticks_msec()
+	while not _line.is_empty() and (all or now >= int(_line[0][0])):
+		var p: Array = _line.pop_front()
+		if int(p[1]) == 1 and role == Role.CLIENT or _peers.has(int(p[1])):
+			_put(p[1], p[2], p[3])
+
+
+func _put(to: int, bytes: PackedByteArray, reliable: bool) -> void:
 	_peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable \
 			else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
 	_peer.transfer_channel = 0   # ENet keeps reliable and unreliable packets on channels of their own
@@ -971,7 +1030,8 @@ func remote_player(id: int, dev: String) -> void:
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
 			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0, 0]),
 			"pend": PackedInt32Array([0, 0, 0, 0, 0]), "botted": false, "gone": not _peers.has(peer),
-			"pass": false, "easy": false, "backward": false, "save": 0, "drawn": -1, "lag": -1.0}
+			"pass": false, "easy": false, "backward": false, "save": 0, "drawn": -1, "lag": -1.0,
+			"used": 0}   # (used, #448: the number of the intent its skater was last stepped with, 0 a bot's)
 
 
 ## Host: whether another PC plays skater id.
@@ -1077,10 +1137,12 @@ func host_intent(id: int) -> Intent:
 		if not r.botted:
 			r.botted = true
 			_log("skater %d -> bot (%s)" % [id, "left" if r.gone else ("away" if r.away else "quiet")])
+		r.used = 0
 		return null
 	if r.botted:
 		r.botted = false
 		_log("skater %d back to its player" % id)
+	r.used = maxi(int(r.seq), 0)
 	var it := Intent.new()
 	it.move = r.move
 	it.sprint = r.sprint
@@ -1130,7 +1192,7 @@ func _rtt(peer: int) -> float:
 	if _peer == null or not _peers.has(peer):
 		return 0.0
 	var pp := _peer.get_peer(peer)
-	return pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) / 1000.0 if pp != null else 0.0
+	return pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) / 1000.0 + (_lag[0] + _lag[1]) / 1000.0 if pp != null else 0.0
 
 
 ## Tools (#299): the stick and aim of skater id's last intent from its PC.
@@ -1150,6 +1212,12 @@ func host_step(evs: Array[Dictionary]) -> void:
 	var m: Match = game.m
 	if test and _goal_at > 0.0:
 		_test_goal()   # (before the log and the snapshot, so both show it; the next step moves it in)
+	if _feed > 0.0:
+		_test_feed()
+	if _own_test:
+		for id in _remote:
+			_log("own t=%d id=%d u=%d ph=%d h=%d %s" % [_tick, id, int(_remote[id].used), int(m.phase), m.puck.holder,
+					_own_text(m.skaters[id])])
 	if test and (_tick % POS_EVERY == 0 or (m.phase == Match.Phase.OVER and not _over_logged)):
 		_over_logged = m.phase == Match.Phase.OVER
 		_log_pos(m, _tick)
@@ -1176,6 +1244,10 @@ func host_step(evs: Array[Dictionary]) -> void:
 	head.put_u8(Msg.SNAP)
 	head.put_u8(_match_n % 256)
 	head.put_u32(_tick)
+	head.put_u8(_remote.size())      # #448: the intent each remote person's skater was stepped with in this tick
+	for id in _remote:
+		head.put_u8(id)
+		head.put_u32(int(_remote[id].used))
 	var pkt := head.data_array
 	pkt.append_array(_snap.encode(NetSnap.grab(m), _tick))
 	snap_bytes += pkt.size()
@@ -1282,6 +1354,18 @@ func _test_goal() -> void:
 	_log("test: puck put into team 1's net at host tick %d" % _tick)
 
 
+## --net-feed=S (a test host): the puck onto the first online person's stick, S s of play after the last time.
+func _test_feed() -> void:
+	var m: Match = game.m
+	_feed_t += Match.DT if m.phase == Match.Phase.PLAY else 0.0
+	if _feed_t < _feed or _remote.is_empty():
+		return
+	var s: Skater = m.skaters[_remote.keys()[0]]
+	if m.phase == Match.Phase.PLAY and s.can_act() and m.puck.holder != s.id:
+		_feed_t = 0.0
+		m.fetch_puck(s)
+
+
 # --- client: the mirror ---
 
 func _on_start(d: Dictionary) -> void:
@@ -1309,6 +1393,7 @@ func _on_start(d: Dictionary) -> void:
 	var mine := []
 	for p in game.players:
 		mine.append(p.id)
+	own.begin(game.m, mine)
 	_log("match %d start at tick %d, my skaters %s, line-ups %s, factions %s, arena %s, ice %s, difficulty %s, clock %.0f, rules %s" % [
 			_match_n, first, str(mine), lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)),
 			arena_text(game.arena), ice_text(), difficulty_text(game.m.difficulty), game.m.clock, rules_text(game.m)])
@@ -1333,12 +1418,20 @@ func _on_snap(pkt: PackedByteArray) -> void:
 		if _early.size() < 120:
 			_early.append(pkt)
 		return
-	if k <= _latest:
+	if k <= _latest or b.get_available_bytes() < 1:
 		return
+	var used := {}
+	var people := b.get_u8()
+	if b.get_available_bytes() < people * 5:
+		return
+	for i in people:
+		var id := b.get_u8()
+		used[id] = b.get_u32()
 	if not NetSnap.decode(b, _known):
 		return
 	_buf[k] = _known.duplicate(true)
 	_latest = k
+	own.heard(k, used, _buf[k])
 
 
 ## Client: the host stopped stepping; its keyframe of where it stopped (if this PC hasn't got that far).
@@ -1445,6 +1538,8 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 	for id in intents:
 		var it: Intent = intents[id]
 		_test_input(id, it)
+		if _own_test:
+			_own_input(id, it)
 		var c: PackedByteArray = _cnt.get(id, PackedByteArray([0, 0, 0, 0, 0]))
 		if not away:
 			if it.check:
@@ -1477,7 +1572,81 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 			_held[id] = (game.m as Match).skaters[id].charge_t   # (the meter as drawn here, a few ticks behind the host's)
 		b.put_u8(clampi(roundi((it.power if it.aim == Vector3.ZERO else pack_held(float(_held.get(id, -1.0)))) * 255.0), 0, 255))
 		b.put_u8(int(_save_mv.get(id, 0)))   # the last save move (#103; its counter says when a new one came)
+		own.sent(_seq, id, it, away, float(_held.get(id, -1.0)) if it.aim != Vector3.ZERO else -1.0)
 	_send_raw(1, b.data_array, false)
+
+
+## Client, each tick, once the intents are out: where this PC's people's skaters are drawn (#448).
+func own_step() -> void:
+	if role != Role.CLIENT or game.m == null:
+		return
+	own.step(game.m, host_hold)
+	if not _own_test:
+		return
+	var m: Match = game.m
+	for id in own.ones:
+		var o: OwnSkater.One = own.ones[id]
+		if o.now == null:
+			continue
+		var d := Skater.new()      # as drawn at this tick's end
+		for f in ["stick_side", "hand_f", "hand_z", "state", "state_t", "deke_dir"]:
+			d.set(f, m.skaters[id].get(f))
+		d.pos = o.now.pos
+		d.facing = o.now.facing
+		d.vel = o.now.vel
+		d.has_puck = m.skaters[id].has_puck
+		_log("own n=%d id=%d k=%d rt=%d w=%d a=%d ph=%d h=%d gap=%.3f mv=%.2f,%.2f lt=%d %s | %s" % [_seq, id, _latest, _rt, 1 if o.mine else 0,
+				o.ahead, int(m.phase), m.puck.holder, own.puck_gap, _own_mv.x, _own_mv.z, 1 if _own_lt else 0, _own_text(d),
+				_own_text(m.skaters[id])])
+
+
+## A skater for --net-own's lines: its place, facing, speed, blade and state.
+static func _own_text(s: Skater) -> String:
+	var bl := s.blade()
+	return "p=%.3f,%.3f f=%.3f v=%.2f,%.2f b=%.3f,%.3f st=%d" % [s.pos.x, s.pos.z, s.facing, s.vel.x, s.vel.z, bl.x, bl.z, int(s.state)]
+
+
+## --net-own: the stand-in as a person (its camera's aim), OWN_LOOP ticks round and round: it stops and stands, starts,
+## turns a quarter, stops hard, sprints off, turns right about, backs off, sprints and winds up a shot (held to the wrist
+## shot's band) and lets go; every loop goes up or down the ice, toward the middle.
+func _own_input(id: int, it: Intent) -> void:
+	var m: Match = game.m
+	var s: Skater = m.skaters[id]
+	it.clear()
+	var pc: PlayerCam = game.split.cams.get(id)
+	if pc != null:
+		it.aim = pc.aim_dir()
+		it.aim_from = pc.aim_from()
+	else:
+		it.aim = s.forward()
+	if m.phase != Match.Phase.PLAY:
+		_own_mv = Vector3.ZERO
+		_own_lt = false
+		return
+	var t := _seq % OWN_LOOP
+	if t == 0:
+		_own_yaw = 0.0 if s.pos.z < 0.0 else PI
+	var f := Vector3(sin(_own_yaw), 0.0, cos(_own_yaw))
+	var r := Vector3(-f.z, 0.0, f.x) * (1.0 if s.pos.dot(Vector3(-f.z, 0.0, f.x)) < 0.0 else -1.0)
+	it.stop = t < 80 or t >= 190 and t < 210
+	if t >= 80 and t < 140:
+		it.move = f
+	elif t >= 140 and t < 190:
+		it.move = r
+	elif t >= 210 and t < 260:
+		it.move = -r
+		it.sprint = true
+	elif t >= 260 and t < 300:
+		it.move = r
+	elif t >= 300 and t < 350:
+		it.move = -f
+		it.backward = true
+	elif t >= 350 and t < 430:
+		it.move = -f
+		it.sprint = true
+		it.shoot = t >= 370 and t < 405
+	_own_mv = it.move
+	_own_lt = it.shoot
 
 
 ## --net-test: for 1.5 s from 0.2 s after the first puck drop, the client's first skater sprints toward its own end (no
@@ -1531,8 +1700,8 @@ func summary() -> String:
 		return "; online host: %d PCs, %d snapshots of %.0f bytes on average, %d bytes in %d packets sent" % [
 				peer_count(), snaps, snap_bytes / maxf(snaps, 1.0), bytes_sent, packets_sent]
 	if role == Role.CLIENT:
-		return "; online client: host tick %d drawn (newest %d), delay %d, stalls %d, skips %d, %d bytes in %d packets sent, events %s" \
-				% [_rt, _latest, _delay, stalls, skips, bytes_sent, packets_sent, str(events_in)]
+		return "; online client: host tick %d drawn (newest %d), delay %d, stalls %d, skips %d, %d bytes in %d packets sent, own skater %.3f ms a tick, %d jumps, events %s" \
+				% [_rt, _latest, _delay, stalls, skips, bytes_sent, packets_sent, own.usec / 1000.0 / maxf(own.steps, 1.0), own.jumps, str(events_in)]
 	return ""
 
 

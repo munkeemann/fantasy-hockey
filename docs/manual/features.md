@@ -568,7 +568,11 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   note on one branch, one squashed pull request for the batch (Sean's rule, below), no GitHub ticket. `Controls.muted` is on while its window is open: read a device only through `Controls`.
 - `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
   version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
-  quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online". Two
+  quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). `own_skater.gd` (#448): a client's own
+  people's skaters drawn where the host will have them, so they answer the stick at once; drawn only, the mirror match is
+  never written to; a change to what `Match.step` does for one skater's skating may need the same in its `_tick_one`
+  (sim_tests' "#448" and net_check's part E say so). A slow line to try things on: `--net-lag=100,10,2` on both ends.
+  `docs/DESIGN.md`, "Your own skater, online". README: "Playing online". Two
   games play together when `Net.PROTO` and the rules' fingerprint match (#350: `Net.RULES`, the files both ends must have
   the same; `tools/rules_print.py` writes the word into a build). A new file the two ends must agree on goes into `RULES`;
   what's sent changing still needs a new PROTO, so that older games can be told apart. `docs/DESIGN.md`, "Who can play with whom".
