@@ -15,6 +15,7 @@ func ok(cond: bool, what: String) -> void:
 
 func run() -> void:
 	_dragon()
+	_scorch_bites()
 	_bulwark()
 	_riftweaver()
 	_bard()
@@ -213,6 +214,84 @@ func _dragon() -> void:
 			break
 		bi = Bot.think(mb, 0)   # (a bot presses what it wants only so often a tick: BotMind's keen)
 	ok(bi.ability and bi.target.z > 1.0, "#386: a Dragon-Knight bot breathes fire on a carrier in reach")
+
+
+## #456, the owner: "it seems like the dragon's trail doesn't slow people". A skater flat out who crosses his fire is
+## braked down to the lowered top speed and ends well behind where she'd have been, gliding or skating; one already slower
+## than that loses the same share of the speed she has (half of those caught are); one in holy light
+## shrugs it off; a client's own skater worked out ahead (OwnSkater) loses the same speed.
+func _scorch_bites() -> void:
+	for glide in [false, true]:
+		var on := _across(glide, false)
+		var off := _across(glide, false, false)
+		ok(int(on.n) == 1 and float(on.low) < float(off.low) - 1.5 and float(off.z) - float(on.z) > 2.5,
+				"#456: %s across his trail she drops to %.1f m/s (%.1f without) and is %.1f m behind after 1.5 s" % [
+				"gliding" if glide else "sprinting", on.low, off.low, float(off.z) - float(on.z)])
+	for glide in [false, true]:
+		var on := _across(glide, false, true, 7.0)
+		var off := _across(glide, false, false, 7.0)
+		ok(int(on.n) == 1 and float(on.low) < 5.6 and float(on.low) > 4.0 and float(off.z) - float(on.z) > 2.0,
+				"#456: %s across his trail at only 7 m/s she still drops to %.1f m/s (%.1f without) and is %.1f m behind" % [
+				"gliding" if glide else "skating", on.low, off.low, float(off.z) - float(on.z)])
+	# the flames go with the slow: on a class whose ClassFx stays, none are kept to show at the old place next time
+	var fx := ClassFx.new()
+	fx._burn = DragonFire.new()
+	fx.add_child(fx._burn)
+	fx._scorched(Skater.new(), 0.01)
+	ok(fx._burn == null, "#456: the slow over, the flames on the legs are gone, not hidden")
+	fx.free()
+	var lit := _across(false, true)
+	var clear := _across(false, true, false)
+	ok(int(lit.n) == 0 and int(lit.shrugs) == 1 and absf(float(lit.z) - float(clear.z)) < 0.001,
+			"#456: in holy light she shrugs his fire off (%d scorched, %d shrugged)" % [lit.n, lit.shrugs])
+	# online: the host's match and the client's own copy of the skater, from one snapshot on, the same intents
+	var m := kit_match(["rogue", "light", "medium"], ["dragon", "medium", "heavy"])
+	var s := m.skaters[0]
+	s.pos = Vector3(6.0, 0.0, -10.0)
+	s.vel = Vector3(0.0, 0.0, 12.0)
+	s.scorch_t = DragonKnight.SCORCH_TIME
+	var own := OwnSkater.new()
+	own.begin(m, [0])
+	NetSnap.write_skater(own._sim.skaters[0], NetSnap.grab(m)[2])
+	own._sim.phase = Match.Phase.PLAY
+	var off_v := 0.0
+	var off_p := 0.0
+	for k in 70:
+		var its := intents(m)
+		(its[0] as Intent).move = Vector3(0.0, 0.0, 1.0) if k < 20 or k > 40 else Vector3.ZERO
+		m.step(its)
+		own._tick_one(own._sim.skaters[0], its[0])
+		off_v = maxf(off_v, own._sim.skaters[0].vel.distance_to(s.vel))
+		off_p = maxf(off_p, own._sim.skaters[0].pos.distance_to(s.pos))
+	ok(s.scorch_t == 0.0 and off_v < 0.001 and off_p < 0.001,
+			"#456: a client's own scorched skater goes as the host's (off %.4f m/s, %.4f m at the most)" % [off_v, off_p])
+
+
+## A Rogue at `speed` up the ice across a Dragon-Knight's trail (`fire`: laid there), `lit`: in holy light. Returns
+## {n: times scorched, shrugs, low: her slowest, z: how far up the ice after 1.5 s}.
+func _across(glide: bool, lit: bool, fire := true, speed := 13.0) -> Dictionary:
+	var m := kit_match(["dragon", "light", "medium"], ["rogue", "medium", "heavy"])
+	var v := m.skaters[3]
+	v.pos = Vector3(6.0, 0.0, -10.0)
+	v.facing = 0.0
+	v.vel = Vector3(0.0, 0.0, speed)
+	v.holy_t = 0.0 if lit else -1.0
+	if fire:
+		for i in 7:
+			m.skaters[0].trail.append(Vector3(5.0 + 0.35 * i, 0.0, -9.0))
+			m.skaters[0].trail_t.append(m._time - 0.4)
+	var out := {"n": 0, "shrugs": 0, "low": 99.0, "z": 0.0}
+	for k in 90:
+		var its := intents(m)
+		if not glide:
+			(its[3] as Intent).move = Vector3(0.0, 0.0, 1.0)
+			(its[3] as Intent).sprint = speed > 10.0
+		m.step(its)
+		out.n += kinds(m.events, "scorched").size()
+		out.shrugs += kinds(m.events, "holy_block").size()
+		out.low = minf(out.low, v.vel.length())
+	out.z = v.pos.z
+	return out
 
 
 # --- the Bulwark (#387) ----------------------------------------------------------------------------------------------

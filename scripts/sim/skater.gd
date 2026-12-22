@@ -352,7 +352,7 @@ var fire_out := false          # VIEW: his fire shot is burning in flight (Puck.
 var breath_t := -1.0           # VIEW: s since his fire breath began, -1: none (DragonKnight.BREATH_FX)
 var breath_dir := Vector3.ZERO # VIEW: the way it goes (unit, on the ice)
 var breath_hit := false        # it has landed
-var scorch_t := 0.0            # VIEW: s left slowed by a Dragon-Knight's scorched ice (anyone)
+var scorch_t := 0.0            # VIEW: s left slowed by a Dragon-Knight's scorched ice, his legs aflame (anyone)
 var stagger_t := 0.0           # VIEW: goalies: s left staggered by a fire puck it stopped (reads shots later)
 var trail := PackedVector3Array()    # the fire trail's points behind him, on the ice (the host's sim only: not sent)
 var trail_t := PackedFloat32Array()  # ... and when each was laid (Match._time)
@@ -589,6 +589,11 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 		if v > top:
 			v = maxf(v - Match.SLAP_BRAKE * dt, top)
 			vel = heading * v
+	if scorch_t > 0.0:     # #456: on a Dragon-Knight's scorched ice: a share of its speed gone, gliding too
+		v = DragonKnight.bite(self, v, back_top() if backward else top if amount > 0.0 else top_speed(true), dt)
+		vel = heading * v
+		if DragonKnight.biting(self):
+			top = minf(top, maxf(v, 1.0))   # (no push while it bites, or skating would win the speed straight back)
 	push = 0.0
 	crossover = false
 	var turn_rate := float(st["turn"]) / 2.8

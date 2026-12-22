@@ -851,6 +851,7 @@ func _check_rumble_and_cues(game, au, m: Match) -> void:
 		[{"kind": "roots", "who": foe, "held": [0, mate]}, ["frozen@0"]],
 		[{"kind": "freeze", "who": foe, "pos": m.puck.pos, "from": 0}, ["frozen@0"]],
 		[{"kind": "steal", "who": foe, "from": 0, "by": "stick"}, ["puck_lost@0"]],
+		[{"kind": "scorched", "who": 0, "by": foe, "pos": m.puck.pos}, ["scorched@0"]],
 		# nobody else's pad: a bot's skater, the keyboard person (mate), the goalie's own goal against
 		[{"kind": "check", "who": 0, "target": mate, "force": 14.0, "down": true}, ["hit_landed@0"]],
 		[{"kind": "check", "who": foe, "target": 4, "force": 14.0, "down": true}, []],

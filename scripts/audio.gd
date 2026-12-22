@@ -59,6 +59,7 @@ const SOUNDS := {
 	"magic_pull": {"db": -4.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"smite": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},       # #123: the Paladin's smite (tools/synth_smite.py)
 	"roots": {"db": 0.0, "max": 2, "pv": 0.05, "dv": 1.0},       # #141: the Druid's roots (tools/synth_roots.py)
+	"sizzle": {"db": 0.0, "max": 3, "pv": 0.06, "dv": 1.0},      # #456: skates on the scorched ice (tools/synth_sizzle.py)
 	"check": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"knockdown": {"db": -2.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"steal": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},
@@ -99,7 +100,7 @@ const HOOKS := {
 	"penguin": ["roots"], "penguin_end": ["roots"],
 	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"], "whiff": ["deke"],
 	"breath_fire": ["smite", "stop"], "breath_hit": ["knockdown"], "fire_arm": ["magic_pull"], "fire_save": ["boards", "ooh"],
-	"scorched": ["stop"],   # #386: the Dragon-Knight (sounds the game has)
+	"scorched": ["sizzle"],   # #386: the Dragon-Knight (sounds the game has, and #456 his trail's sizzle)
 	"ward": ["smite", "magic_pull"], "ward_hit": ["post"], "ward_arm": ["magic_pull"], "absorb": ["boards", "receive"],   # #387
 	"blink": ["magic_pull", "ice_shatter"],   # #389
 	"chord": ["bowstring"],   # #388
@@ -843,7 +844,8 @@ func event(e: Dictionary) -> void:
 			_ooh()
 		# The Dragon-Knight (#386), sounds the game has: the breath's roar (the smite's boom, low, and the stop's spray as
 		# a hiss), a floored heavy's thud (a burst brings its own); the fire shot armed (the pull's shimmer, very low), the
-		# fire puck off a goalie (the boards' boom, high, and a gasp); a skater crossing his scorched ice (a short hiss).
+		# fire puck off a goalie (the boards' boom, high, and a gasp); a skater crossing his scorched ice (#456: a
+		# sizzle, the whoof of the flames catching and the steam).
 		"breath_fire":
 			if who != null:
 				play_at("smite", who.pos, -4.0, 0.6)
@@ -859,7 +861,7 @@ func event(e: Dictionary) -> void:
 			_ooh()
 		"scorched":
 			if who != null:
-				play_at("stop", who.pos, -10.0, 1.4)
+				play_at("sizzle", who.pos, 0.0)
 		# The Bulwark (#387), sounds the game has: the ward going up (the smite's bell, high and soft, and the pull's hum),
 		# a puck off it (the post's ring, high); the ward pass armed (the pull, low); a puck dying on his big body (the
 		# owner: "a sound effect when the puck hits him that shows it he absorbed the impact": a deep, soft thud, the
