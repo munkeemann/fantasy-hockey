@@ -5,7 +5,7 @@
                                                  evens the parts out (now and then, when one part takes far longer)
 
 Each part is a Godot of its own at below-normal priority with a share of the tests (tests/test_parts.gd deals them out).
-The last line is the whole test's own: `sim_tests: 1260 passed, 0 failed`, and the exit code is 0 only when every part
+The last line is the whole test's own: `sim_tests: 1308 passed, 0 failed`, and the exit code is 0 only when every part
 passed. It fails too when a part crashes, times out or prints a script error, and when a test that sim_tests.gd's _init
 calls ran twice or not at all: this file reads that list by itself and checks it against what the parts say they ran.
 """

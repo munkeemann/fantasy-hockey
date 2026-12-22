@@ -112,6 +112,7 @@ static func step(m: Match, s: Skater, dt: float) -> void:
 	s.vel = go.limit_length(float(w["v"]) * 1.6)
 	s.push = 1.0
 	s.stride = fmod(s.stride + dt * Skater.STRIDE_RATE_TOP, 1.0)
+	s.beat = fmod(s.beat + dt * Skater.BEAT_TOP, 1.0)
 	var way := _point(path, minf(float(w["at"]) + 0.3, length)) - _point(path, maxf(float(w["at"]) - 0.1, 0.0))
 	way.y = 0.0
 	way = way.normalized()

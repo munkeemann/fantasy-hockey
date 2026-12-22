@@ -124,8 +124,8 @@ func _check_carry(root: Node3D) -> void:
 					var top := gt * bp.origin
 					var heel := gt * (bp * Vector3(0.0, stick_len / gt.basis.y.length(), 0.0))
 					var d := (heel - top).normalized()
-					var carried: bool = step[0] in ["stand", "stride", "glide"] and v._hands.weight > 0.99
-					worst.shift = maxf(worst.shift, v.puck_shift.length())
+					var carried: bool = step[0] in ["stand", "stride", "glide"] and v._hands.weight > 0.999
+					worst.shift = maxf(worst.shift, v.puck_shift.length() - v.shot_back.length())   # (ticket 446: a wind-up draws the puck back on the blade)
 					for h in [["top", "RightHand"], ["bottom", "LeftHand"]]:
 						var hp := gt * skel.get_bone_global_pose(skel.find_bone(h[1])).origin
 						var along := (hp - top).dot(d)
@@ -423,6 +423,8 @@ func _check_look(root: Node3D, look: String) -> void:
 	if goalie:
 		want += GOALIE_CLIPS
 	var ability := String(Skater.ABILITIES.get(look, ""))
+	if look == "realm_monk":   # real skating and shots of their own (#442, #446); the others at their next rebuild
+		want += ["skate_start", "skate_back", "wrist_windup", "wrist_release", "snap_release", "pass_windup", "pass_release"]
 	if ability == "swing":
 		want.append("swing")   # the barbarian's bat swing (#63); other looks get the clip at their next rebuild
 	if ability == "arrow":
@@ -647,7 +649,9 @@ func _check_look(root: Node3D, look: String) -> void:
 				var d := Vector2(heel.x - s.blade().x, heel.z - s.blade().z).length()
 				var key := "%s side %+d" % [run[0], int(side)]
 				worst[key] = [snappedf(d, 0.01), snappedf(heel.y, 0.01)]
-				_expect(d < 0.3 and absf(heel.y) < 0.08, "%s %s: blade heel %.2f m from Skater.blade(), %.2f m up" % [
+				# (real skating, ticket 442: without the puck the stick swings with the stride, over the ice)
+				var far := 0.42 if v._real and run[0] == "stride" else 0.3
+				_expect(d < far and absf(heel.y) < 0.08, "%s %s: blade heel %.2f m from Skater.blade(), %.2f m up" % [
 						look, key, d, heel.y])
 			if goalie and run[0] in ["goalie", "butterfly"]:     # the stick on the side the sim puts the puck
 				var bp := skel.get_bone_global_pose(stick)

@@ -215,65 +215,146 @@ def glide(t, P):
                  feet(P, P.W * 0.95, -P.W * 0.95, yl=0.10 * P.L, yr=-0.05 * P.L), carry(P, hz, dz=0.01 * br))
 
 
-def push_foot(u, P):
+# The stride (ticket 442, the owner: "I want them to move like real hockey players"), and both hands on the stick through all
+# of it (ticket 444: "He shouldn't take his hand off his stick unless poking"). One cycle: the left skate's push (t 0..0.5), then
+# the right's. A skate is set down under the body, carries the weight, is driven out to the side and back, the knee
+# still bent, flicks off its toe and comes home low over the ice. The hips ride over the skate that carries,
+# the shoulders turn against them, and the hands swing the stick across with the shoulders.
+PUSH_END = 0.50      # of the cycle: the push is done, the skate leaves the ice
+SET_DOWN = 0.86      # ... and it is back on the ice under the body, gliding, until its next push
+# How far the push goes: the owner, seeing the leg driven out nearly straight (21 Dec): "he's extending way too hard lol.
+# Undo that". The old stride's length, then: the knee stays bent.
+PUSH_OUT, PUSH_BACK = 0.50, -0.30      # of the leg's length, from under the body
+
+
+def push_foot(u, P, x1, y1, yaw=16.0, x0=None, y0=None, lift=0.09, knee=0.10):
     """One skate through its stride, u 0..1 from the start of its push: (x out from the middle, y, z lift, yaw out,
-    pitch, roll in). Push: out to the side and back on the inside edge, toe turned out; release with a toe flick;
-    recovery low and back under the body."""
-    x0, y0 = P.W * 0.55, 0.06 * P.L
-    x1, y1 = P.W * 0.55 + 0.50 * P.L, -0.30 * P.L
-    if u < 0.46:
-        a = u / 0.46
-        e = a * a * (3 - 2 * a) * 0.6 + a * 0.4
-        flick = max(0.0, (a - 0.82) / 0.18)
-        return (lerp(x0, x1, e), lerp(y0, y1, e), 0.035 * P.L * flick * flick, lerp(12, 38, e), 22 * flick,
-                lerp(4, 16, e) * (1 - flick * 0.5))
-    b = (u - 0.46) / 0.54
-    e = ease(b)
-    lift = math.sin(math.pi * min(1.0, b * 1.08)) * 0.11 * P.L + 0.035 * P.L * max(0.0, 1 - b * 6)
-    return (lerp(x1, x0, e), lerp(y1, y0, ease(b * 1.1)), max(0.0, lift), lerp(38, 12, ease(b * 1.4)),
-            lerp(22, -6, ease(b * 2.5)) if b < 0.6 else lerp(-6, 0, (b - 0.6) / 0.4), lerp(8, 4, b))
+    pitch, roll in). x1, y1: where the push ends; yaw: how far the toe turns out in it; lift, knee: how high it comes
+    home and how far ahead of the body the knee drives it, of the leg's length."""
+    x0 = P.W * 0.30 if x0 is None else x0
+    y0 = 0.10 * P.L if y0 is None else y0
+    if u < PUSH_END:
+        a = u / PUSH_END
+        e = a ** 1.6                                    # the weight stays over it, then the drive
+        flick = max(0.0, (a - 0.88) / 0.12)
+        return (lerp(x0, x1, e), lerp(y0, y1, e), 0.03 * P.L * flick, lerp(yaw * 0.4, yaw, min(1.0, a * 1.6)),
+                24 * flick, lerp(-3, 30, e))
+    if u < SET_DOWN:
+        b = (u - PUSH_END) / (SET_DOWN - PUSH_END)
+        e = ease(b)
+        z = 0.03 * P.L * max(0.0, 1 - b * 4) + math.sin(math.pi * b) * lift * P.L
+        return (lerp(x1, x0, ease(min(1.0, b * 1.1))), lerp(y1, y0 + knee * P.L, e), z, lerp(yaw, yaw * 0.4, e),
+                lerp(24, -4, ease(min(1.0, b * 1.6))), lerp(30, -3, ease(min(1.0, b * 1.15))))
+    b = (u - SET_DOWN) / (1 - SET_DOWN)
+    return (x0, lerp(y0 + knee * P.L, y0, b), 0.0, yaw * 0.4, lerp(-4, 0, min(1.0, b * 3)), -3)
+
+
+def swing_carry(P, hz, side, k=1.0):
+    """The stick in both hands, swung across the body with the shoulders: side +1 to its left, -1 to its right. The
+    blade slides over the ice ahead of the hands."""
+    return carry(P, hz, dx=0.07 * k * side, dy=0.05 * k * side, dz=0.015 * k * abs(side),
+                 at=(PUCK[0] + 0.17 * k * side - 0.04 * k, PUCK[1] + 0.02 * k * side))
 
 
 def stride(t, P):
-    """One cycle = the left skate's push (t 0) then the right's (t 0.5). The skate that pushes carries the weight;
-    the other recovers low and sets down under the body as the push ends."""
+    """The long stride at speed: the skates glide, so the blades turn out only a little."""
     w = 2 * math.pi * t
-    hz = -0.22 * P.L - 0.02 * P.L * (0.5 - 0.5 * math.cos(2 * w))
-    lx, ly, lz, lyaw, lp, lr = push_foot(t % 1.0, P)
-    rx, ry, rz, ryaw, rp, rr = push_foot((t + 0.5) % 1.0, P)
-    return merge({"hips": (0.09 * P.L * math.cos(w), -0.06 * P.L, hz), "hips_rot": (22, -4 * math.cos(w), 7 * math.sin(w)),
-                  "spine": (14, 2 * math.cos(w), -4 * math.sin(w)), "chest": (10, 2 * math.cos(w), -6 * math.sin(w)),
-                  "head": (-34, 0, 3 * math.sin(w))},
+    c = math.cos(w)
+    late = math.cos(w - 0.45)                       # the shoulders and the hands come after the hips
+    hz = -0.20 * P.L - 0.03 * P.L * math.cos(2 * w + 0.5)
+    sway = 0.09 * P.L
+    x1, y1 = P.W * 0.55 + PUSH_OUT * P.L, PUSH_BACK * P.L
+    lx, ly, lz, lyaw, lp, lr = push_foot(t % 1.0, P, x1, y1)
+    rx, ry, rz, ryaw, rp, rr = push_foot((t + 0.5) % 1.0, P, x1, y1)
+    return merge({"hips": (sway * c, (-0.06 + 0.015 * math.cos(2 * w)) * P.L, hz), "hips_rot": (24, -6 * c, -9 * late),
+                  "spine": (16, 5 * c, 7 * late), "chest": (12, 5 * c, 11 * late), "head": (-40, -3 * c, -9 * late)},
                  feet(P, lx, -rx, yl=ly, yr=ry, zl=lz, zr=rz, rl=(lp, -lr, lyaw), rr=(rp, rr, -ryaw)),
-                 carry(P, hz, dx=0.05 * math.cos(w), dz=0.03 * math.sin(2 * w)))
+                 swing_carry(P, hz, late, 0.75))
+
+
+def start(t, P):
+    """The first steps from a standstill: short, quick, nearly running on the toes: the toes turned well out, the push
+    back more than sideways, the knee driven up and through, the body thrown forward over it."""
+    w = 2 * math.pi * t
+    c = math.cos(w)
+    late = math.cos(w - 0.35)
+    hz = -0.17 * P.L - 0.025 * P.L * math.cos(2 * w + 0.5)
+    sway = 0.05 * P.L
+    x1, y1 = P.W * 0.7 + 0.24 * P.L, -0.38 * P.L
+    lx, ly, lz, lyaw, lp, lr = push_foot(t % 1.0, P, x1, y1, 44.0, x0=P.W * 0.7, y0=0.06 * P.L, lift=0.17, knee=0.12)
+    rx, ry, rz, ryaw, rp, rr = push_foot((t + 0.5) % 1.0, P, x1, y1, 44.0, x0=P.W * 0.7, y0=0.06 * P.L, lift=0.17, knee=0.12)
+    return merge({"hips": (sway * c, 0.02 * P.L, hz), "hips_rot": (31, -4 * c, -12 * late),
+                  "spine": (18, 3 * c, 9 * late), "chest": (13, 3 * c, 14 * late), "head": (-50, -2 * c, -11 * late)},
+                 feet(P, lx, -rx, yl=ly, yr=ry, zl=lz, zr=rz, rl=(lp, -lr * 0.6, lyaw), rr=(rp, rr * 0.6, -ryaw)),
+                 swing_carry(P, hz, late, 1.25))
+
+
+def c_cut(u, P, x1):
+    """One skate through a C-cut going backwards, u 0..1: from under the body the heel turns out and the skate carves
+    out to the side and forward, then hooks back in under it; the rest of the time it glides, carrying the weight."""
+    x0, y0 = P.W * 0.85, -0.04 * P.L
+    if u < 0.56:
+        a = u / 0.56
+        out = math.sin(math.pi * a) ** 0.9
+        return (lerp(x0, x1, out), y0 + 0.30 * P.L * math.sin(math.pi * min(1.0, a * 1.15) * 0.9) * out ** 0.5, 0.0,
+                lerp(-30, 22, ease(a)) * math.sin(math.pi * min(1.0, a * 1.02)) ** 0.4 if 0 < a < 0.98 else 0.0, 0.0, 22 * out)
+    return (x0, y0, 0.0, 0.0, 0.0, 0.0)
+
+
+def back(t, P):
+    """Skating backwards: sat down on it, chest and head up facing the play, one skate after the other carving its C
+    while the other carries, the hips swinging from side to side. The left skate cuts from t 0, the right from 0.5."""
+    w = 2 * math.pi * t
+    sw = math.sin(w - 0.3)
+    hz = -0.25 * P.L - 0.012 * P.L * math.cos(2 * w)
+    x1 = P.W * 0.85 + 0.36 * P.L
+    lx, ly, lz, lyaw, lp, lr = c_cut(t % 1.0, P, x1)
+    rx, ry, rz, ryaw, rp, rr = c_cut((t + 0.5) % 1.0, P, x1)
+    return merge({"hips": (-0.07 * P.L * sw, -0.14 * P.L, hz), "hips_rot": (12, 4 * sw, 9 * sw),
+                  "spine": (9, -3 * sw, -5 * sw), "chest": (6, -2 * sw, -5 * sw), "head": (-20, 0, 1 * sw)},
+                 feet(P, lx, -rx, yl=ly, yr=ry, zl=lz, zr=rz, rl=(lp, -lr, lyaw), rr=(rp, rr, -ryaw)),
+                 swing_carry(P, hz, -0.5 * sw, 0.8))
 
 
 def crossover(t, P, side=1):
-    """Turning to its left (side 1; -1: to its right): the outside skate steps over in front of the inside one while
-    the inside one pushes under the body; everything leans into the turn."""
+    """Turning to its left (side 1; -1: to its right), one cycle: the outside skate swings over in front of the inside
+    one and sets down past it (t 0..0.45) while the inside one drives under and out behind; then the
+    inside skate comes back round and the outside one pushes away to the side. The body leans in, the hands and the stick
+    with it."""
+    t %= 1.0
     w = 2 * math.pi * t
-    hz = -0.24 * P.L
-    # outside foot (right when turning left): over the top in the first half, then pushes out
-    if t < 0.42:
-        a = ease(t / 0.42)
-        ox, oy, oz = lerp(-P.W - 0.40 * P.L, P.W * 0.4, a), lerp(-0.12 * P.L, 0.16 * P.L, a), math.sin(math.pi * a) * 0.14 * P.L
+    hz = -0.23 * P.L + 0.02 * P.L * math.cos(2 * w)
+    hipx, hipy = 0.10 * P.L, -0.05 * P.L
+    wide = P.W + 0.38 * P.L                                   # the outside skate at the end of its push
+    under = 0.24 * P.L                                        # how far the inside one goes past the middle
+    if t < 0.45:
+        a = t / 0.45
+        e = ease(a)
+        ox, oy, oz = lerp(-wide, P.W * 1.3, e), lerp(-0.16 * P.L, 0.20 * P.L, e), math.sin(math.pi * a) * 0.13 * P.L
+        oroll, oyaw, op = lerp(26, 16, e), lerp(-10, 14, e), lerp(16, -3, ease(min(1.0, a * 2)))
     else:
-        a = ease((t - 0.42) / 0.58)
-        ox, oy, oz = lerp(P.W * 0.4, -P.W - 0.40 * P.L, a), lerp(0.16 * P.L, -0.12 * P.L, a), 0.0
-    # inside foot: pushes under (crossunder) in the first half, then comes back round
-    if t < 0.5:
-        a = ease(t / 0.5)
-        ix, iy, iz = lerp(P.W * 1.4, -P.W * 0.6, a), lerp(0.02 * P.L, -0.10 * P.L, a), 0.0
+        a = (t - 0.45) / 0.55
+        e = a ** 1.5
+        ox, oy, oz = lerp(P.W * 1.3, -wide, e), lerp(0.20 * P.L, -0.16 * P.L, e), 0.0
+        oroll, oyaw, op = lerp(16, 26, e), lerp(14, -10, e), 16 * max(0.0, (a - 0.9) / 0.1)
+    if t < 0.50:
+        a = t / 0.50
+        e = a ** 1.4
+        ix, iy, iz = lerp(P.W * 1.5, -under, e), lerp(0.04 * P.L, -0.24 * P.L, e), 0.0
+        iroll, iyaw, ip = lerp(16, 34, e), lerp(8, 16, e), 18 * max(0.0, (a - 0.85) / 0.15)
     else:
-        a = ease((t - 0.5) / 0.5)
-        ix, iy, iz = lerp(-P.W * 0.6, P.W * 1.4, a), lerp(-0.10 * P.L, 0.02 * P.L, a), math.sin(math.pi * a) * 0.09 * P.L
-    edge = 18
-    pose = merge({"hips": (0.10 * P.L, -0.05 * P.L, hz), "hips_rot": (16, 10, 6 + 4 * math.sin(w)), "spine": (11, 4, 4),
-                  "chest": (9, 3, 6), "head": (-26, -8, 10)},
-                 feet(P, ix, ox, yl=iy, yr=oy, zl=iz, zr=oz, rl=(0, edge, 10), rr=(0, edge, 14),
-                      pl=(0.4, 1, 0), pr=(0.2, 1, 0)),
-                 carry(P, hz, dx=0.04 * math.sin(w)))
-    return pose if side > 0 else mirror_legs(pose)
+        a = (t - 0.50) / 0.50
+        e = ease(a)
+        ix, iy, iz = lerp(-under, P.W * 1.5, e), lerp(-0.24 * P.L, 0.04 * P.L, ease(min(1.0, a * 1.2))), math.sin(math.pi * a) * 0.08 * P.L
+        iroll, iyaw, ip = lerp(34, 16, e), lerp(16, 8, e), lerp(18, 0, ease(min(1.0, a * 2)))
+    sw = math.sin(w)
+    pose = merge({"hips": (hipx, hipy, hz), "hips_rot": (20, 12, 8 + 7 * sw), "spine": (13, -2, -3 - 3 * sw),
+                  "chest": (10, -3, -3 - 4 * sw), "head": (-32, -6, 14)},
+                 feet(P, ix, ox, yl=iy, yr=oy, zl=iz, zr=oz, rl=(ip, iroll, iyaw), rr=(op, oroll, oyaw),
+                      pl=(0.35, 1, 0), pr=(0.15, 1, 0)))
+    pose = pose if side > 0 else mirror_legs(pose)
+    # the hands go with the body into the turn, as far as both keep hold of the stick
+    return merge(pose, carry(P, hz, dx=0.08 * side, dy=0.03, at=(PUCK[0] + 0.03 * side - 0.03, PUCK[1])))
 
 
 def mirror_legs(pose):
@@ -298,20 +379,21 @@ def mirror_legs(pose):
 
 
 def hockey_stop(t, P):
-    """Both skates turned across (toes to its right) out in front of it, the hips swung round, sunk and leaning back
-    against the slide, the shoulders still facing the way it was going."""
-    a = ease(t / 0.16)
-    hz = -lerp(0.12, 0.31, a) * P.L
-    shake = math.sin(t * 60) * 0.004 * P.L * a
-    return merge({"hips": (lerp(0, -0.02, a) * P.L, lerp(-0.04, -0.24, a) * P.L, hz + shake),
-                  "hips_rot": (lerp(14, -14, a), 0, lerp(0, -80, a)), "spine": (lerp(10, 0, a), 0, lerp(0, 22, a)),
-                  "chest": (lerp(8, 0, a), 0, lerp(0, 26, a)), "head": (lerp(-24, -8, a), 0, lerp(0, 18, a))},
-                 feet(P, lerp(P.W, 0.04 * P.L, a), lerp(-P.W, -0.06 * P.L, a), yl=lerp(0.05, 0.36, a) * P.L,
-                      yr=lerp(-0.05, 0.04, a) * P.L, rl=(0, lerp(0, -24, a), lerp(0, -85, a)),
-                      rr=(0, lerp(0, -22, a), lerp(0, -82, a)), pl=(lerp(0.25, -1.0, a), lerp(1, 0.5, a), 0),
-                      pr=(lerp(-0.25, -1.0, a), lerp(1, 0.5, a), 0)),
-                 carry(P, hz, dx=-0.05 * a, dz=0.08 * a, at=(PUCK[0] + 0.05 * a, PUCK[1] - 0.05 * a)),
-                 {"lets_go": True})      # the bottom hand comes off for the whole stop, not part of it (#38)
+    """Both skates snapped across (toes to its right), shoulder width apart and dug in on their edges out in front, the
+    hips swung round and sat back and down against the slide, the chest over the knees and still facing the way it was
+    going, both hands on the stick."""
+    a = ease(t / 0.15)
+    sink = ease(min(1.0, t / 0.24)) - 0.35 * ease((t - 0.30) / 0.30)      # deepest as the edges bite, then up out of it
+    hz = -lerp(0.14, 0.34, max(0.0, sink)) * P.L
+    shake = math.sin(t * 60) * 0.005 * P.L * a * max(0.0, 1.0 - t / 0.45)
+    return merge({"hips": (lerp(0, 0.02, a) * P.L, lerp(-0.05, -0.30, a) * P.L, hz + shake),
+                  "hips_rot": (lerp(20, 6, a), lerp(0, 6, a), lerp(0, -62, a)), "spine": (lerp(14, 20, a), 0, lerp(0, 20, a)),
+                  "chest": (lerp(10, 16, a), 0, lerp(0, 24, a)), "head": (lerp(-32, -30, a), 0, lerp(0, 22, a))},
+                 feet(P, lerp(P.W, 0.12 * P.L, a), lerp(-P.W, -0.14 * P.L, a), yl=lerp(0.05, 0.40, a) * P.L,
+                      yr=lerp(-0.05, -0.02, a) * P.L, rl=(0, lerp(0, -32, a), lerp(0, -80, a)),
+                      rr=(0, lerp(0, -28, a), lerp(0, -76, a)), pl=(lerp(0.25, -1.0, a), lerp(1, 0.75, a), 0),
+                      pr=(lerp(-0.25, -1.0, a), lerp(1, 0.75, a), 0)),
+                 carry(P, hz, dx=0.05 * a, dy=-0.10 * a, dz=0.05 * a, at=(PUCK[0] + 0.02 * a, PUCK[1] - 0.10 * a)))
 
 
 # ---------------------------------------------------------------- shooting
@@ -369,6 +451,77 @@ def shoot_release(t, P):
                    shot_stance(P, hz, 1.0),
                    {"stick": {"T": T2, "B": B2, "anchor": "hand"}, "grip": "both"})
     return blend(hit, follow, a)
+
+
+# The snap, the wrist shot and the pass (ticket 446: they all shared the slap's wind-up). The puck is really drawn back:
+# the view draws it this far from the sim's at the top of the wind-up (skater_view.gd WRIST_BACK and PASS_BACK: keep
+# equal), the blade square behind it, both hands on the stick all the way through.
+WRIST_BACK = (0.12, -0.38)     # m: out to the stick side, back beside the rear skate
+PASS_BACK = (0.05, -0.24)
+SWEEP = 0.07                   # s: from the drawn-back blade to where the puck was, in both releases
+
+
+def low_shot(P, back, load, turn):
+    """The puck drawn back by `back` (m) with the blade on the ice, the weight sat down on the rear skate by `load` 0..1,
+    the shoulders turned away by `turn` degrees."""
+    hz = -(0.17 + 0.05 * load) * P.L
+    k = max(0.0, min(1.0, -back[1] / 0.38))
+    st = carry(P, hz, dx=0.10 * k, dy=0.13 * k, dz=0.02 * k, at=(PUCK[0] + back[0], PUCK[1] + back[1]))
+    return merge({"hips": (0.09 * load * P.L, -0.08 * P.L, hz), "hips_rot": (18, 4 * load, 0.35 * turn),
+                  "spine": (14, 6 * load, 0.15 * turn), "chest": (13, 11 * load, 0.1 * turn), "head": (-34, -16 * load, -0.55 * turn)},
+                 feet(P, P.W + 0.20 * P.L, -P.W - 0.13 * P.L, yl=-0.10 * P.L, yr=0.14 * P.L, rl=(0, 0, 24), rr=(0, 0, -4)),
+                 st, {"grip_gap": HIP_GAP})
+
+
+def low_follow(P, high, reach, turn):
+    """The follow-through of a low shot: the blade up `high` m, pointing where the puck went, the weight on the front
+    skate, the rear one trailing on its toe, the shoulders come round by `turn` degrees."""
+    hz = -0.27 * P.L
+    T = (-0.20 * P.s, 0.42 * P.s, P.hip_z + hz + 0.08 * P.s + 0.30 * high)
+    B = (T[0] + 0.30 * P.s, T[1] + reach * P.s, high * P.s)
+    return merge({"hips": (-0.07 * P.L, 0.04 * P.L, hz), "hips_rot": (22, -4, -0.4 * turn), "spine": (13, -2, -0.25 * turn),
+                  "chest": (10, -3, -0.35 * turn), "head": (-34, 2, 0.9 * turn)},
+                 feet(P, P.W + 0.14 * P.L, -P.W - 0.10 * P.L, yl=-0.42 * P.L, yr=0.16 * P.L, zl=0.03 * P.L, rl=(24, -10, 26),
+                      rr=(0, 0, -4)),
+                 {"stick": {"T": T, "B": B, "anchor": "hand"}, "grip": "both", "grip_gap": 0.36})
+
+
+def wrist_windup(t, P):
+    a = ease(t)
+    return low_shot(P, scale(WRIST_BACK, a), a, 34 * a)
+
+
+def pass_windup(t, P):
+    a = ease(t)
+    return low_shot(P, scale(PASS_BACK, a), 0.4 * a, 18 * a)
+
+
+def low_release(t, P, back, load, turn, high, reach, round_, length):
+    """Swept along the ice from drawn back to where the puck was, then up and out after it, held, and home to the
+    carry."""
+    through = low_shot(P, (-0.02, 0.10), 0.0, -8.0)
+    if t < SWEEP:
+        a = t / SWEEP
+        return low_shot(P, lerp(back, (-0.02, 0.10), a), load * (1 - a), lerp(turn, -8.0, a))
+    follow = low_follow(P, high, reach, round_)
+    if t < SWEEP + 0.13:
+        return blend(through, follow, ease((t - SWEEP) / 0.13))
+    home = SWEEP + 0.13 + 0.10
+    return follow if t < home else blend(follow, glide(0, P), ease((t - home) / (length - home)))
+
+
+def wrist_release(t, P):
+    return low_release(t, P, WRIST_BACK, 1.0, 34.0, 0.62, 0.95, 30.0, 0.55)
+
+
+def snap_release(t, P):
+    """No draw to speak of: the puck shot off the blade as it lies, all hands."""
+    return low_release(t, P, (0.03, -0.14), 0.4, 10.0, 0.36, 0.92, 20.0, 0.45)
+
+
+def pass_release(t, P):
+    """The blade stays low, square to the pass, and points after it."""
+    return low_release(t, P, PASS_BACK, 0.4, 18.0, 0.10, 0.74, 22.0, 0.45)
 
 
 # ---------------------------------------------------------------- contact and moves
@@ -1565,12 +1718,19 @@ def blend(a, b, u):
 CLIPS = {
     "idle": (idle, 2.0, True),
     "skate_stride": (stride, 1.0, True),
+    "skate_start": (start, 1.0, True),       # the first quick steps (ticket 442); same clock as the stride
+    "skate_back": (back, 1.0, True),         # backwards, C-cuts; same clock
     "skate_glide": (glide, 1.5, True),
-    "crossover": (lambda t, P: crossover(t / 0.8, P, 1), 0.8, True),
-    "crossover_r": (lambda t, P: crossover(t / 0.8, P, -1), 0.8, True),
+    "crossover": (lambda t, P: crossover(t, P, 1), 1.0, True),
+    "crossover_r": (lambda t, P: crossover(t, P, -1), 1.0, True),
     "hockey_stop": (hockey_stop, 0.6, False),
     "shoot_windup": (shoot_windup, 1.0, False),
     "shoot_release": (shoot_release, 0.6, False),
+    "wrist_windup": (wrist_windup, 1.0, False),      # the wrist shot's draw, the snap and the pass (ticket 446)
+    "wrist_release": (wrist_release, 0.55, False, 60),
+    "snap_release": (snap_release, 0.45, False, 60),
+    "pass_windup": (pass_windup, 1.0, False),
+    "pass_release": (pass_release, 0.45, False, 60),
     "one_timer_ready": (one_timer_ready, 1.0, True),
     "check": (check, 0.56, False),
     "deke": (lambda t, P: deke(t, P, -1), 0.45, False),
