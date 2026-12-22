@@ -320,8 +320,8 @@ static func _turn_from(a: Vector3, b: Vector3) -> Basis:
 
 
 ## One limb (two bones: an arm or a leg) onto its end at `wrist` with the end bone's basis `hb`; the elbow (the knee)
-## keeps the side the clip bent it to.
-func _limb_to(c: Dictionary, wrist: Vector3, hb: Basis) -> void:
+## keeps the side the clip bent it to, or goes toward `bend`.
+func _limb_to(c: Dictionary, wrist: Vector3, hb: Basis, bend := Vector3.ZERO) -> void:
 	var sh := _skel.get_bone_global_pose(c.up).origin
 	var el0 := _skel.get_bone_global_pose(c.lo).origin
 	var wr0 := _skel.get_bone_global_pose(c.hand).origin
@@ -330,7 +330,7 @@ func _limb_to(c: Dictionary, wrist: Vector3, hb: Basis) -> void:
 	var to := wrist - sh
 	var dist := clampf(to.length(), absf(a - b) + 1e-4, (a + b) * 0.9995)
 	var dhat := to.normalized() if to.length() > 1e-6 else (wr0 - sh).normalized()
-	var pole := el0 - (sh + wr0) * 0.5
+	var pole := el0 - (sh + wr0) * 0.5 if bend == Vector3.ZERO else bend
 	var pp := pole - dhat * pole.dot(dhat)
 	pp = pp.normalized() if pp.length() > 1e-5 else dhat.cross(Vector3(0, 0, 1)).normalized()
 	var cos_a := clampf((a * a + dist * dist - b * b) / (2.0 * a * dist), -1.0, 1.0)

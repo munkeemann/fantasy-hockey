@@ -16,6 +16,7 @@ extends SceneTree
 ##       [--cells=throw_pouch,throw_back,throw_let_go,throw_follow,wrap@0.10,wrap@0.22,wrapb@0.22]   (the Rogue's smoke bomb, #174, and wrap-around, #283)
 ##       [--cells=bless_raise,bless_up,bless_back,shielded]   (the Cleric's blessing and shield, #175)
 ##       [--cells=wrist_top,slap_start,slap]   (the wrist shot's draw and the slap's wind-up, #217)
+##       [--clips=1]   (the hands as the clips have them, without TwoHands, #463)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ##       [--looks=realm_medium,greenskins_light]   (the cells for each of these looks in turn, in place of --look)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
@@ -273,6 +274,7 @@ func _run() -> void:
 	var sheet := _flag("sheet", "poses")
 	var look := _flag("look", "realm_medium")
 	var side := float(_flag("side", "1"))
+	SkaterView.no_two = _flag("clips", "") != ""
 	var world := Node3D.new()
 	world.name = "Shot"
 	get_root().add_child(world)

@@ -127,12 +127,14 @@ var _deke_hands: DekeHands             # the deke drawn on the real puck (#390: 
 var _shot := "pass"                    # what he winds up for, or just let go: a key of RELEASES
 var shot_back := Vector2.ZERO         # how far his wind-up has drawn the puck
 var _legs: SkateLegs                   # the legs skating on under a shot (ticket 443: scripts/view/skate_legs.gd), null for a look without
+var _two: TwoHands                      # both hands on the stick (ticket 463: scripts/view/two_hands.gd), null for a look with _legs and for goalies (the other hand is the catching glove)
 var _real := false                     # the look has the real skating's clips (ticket 442: "skate_start", "skate_back")
 var puck_shift := Vector3.ZERO         # where this skater's puck is drawn from the sim's this frame (ticket 245; zero without the layer)
 var _last_state := -1
 var _last_action := ""
 var _back_legs := false       # #344: the stride clip is running in reverse now
 
+static var no_two := false             # the checks' and the picture tools' knob (motion_check, scene_shot --clips=1): the clips' own hands
 static var _team_mats := {}
 static var _uniform_mats := {}
 static var _uniform_pics := {}         # "<look>_team<side>" -> its uniform's texture, or null (keep_uniform)
@@ -223,6 +225,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_deke_hands = null
 	_hit = null
 	_legs = null
+	_two = null
 	puck_shift = Vector3.ZERO
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
@@ -257,6 +260,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 			_player.get_animation(&"getup") if _len.has("getup") else null)
 	_real = _len.has("skate_start") and _len.has("skate_back")
 	_legs = SkateLegs.make(_deke_hands) if _real else null
+	_two = TwoHands.make(look, _deke_hands, _player.get_animation(&"skate_glide")) if not _real and not _goalie and _len.has("skate_glide") else null
 	lit_by_fill(self)
 
 
@@ -342,6 +346,8 @@ func sync(s: Skater, dt: float) -> void:
 		puck_shift = _hands.apply(s, dt, (1.0 - _w.act) * (1.0 - dh))
 	if _legs != null and _w.act > 0.001:
 		_legs.onto_stick(_slot_clip[_slot])
+	if _two != null and not no_two:
+		_two.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt)
 	if s.has_puck:
 		if shot_back != Vector2.ZERO:      # the wind-up's draw (ticket 446)
 			puck_shift += s.right() * (s.stick_side * shot_back.x) + s.forward() * shot_back.y
