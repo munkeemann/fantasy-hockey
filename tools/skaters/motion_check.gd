@@ -7,7 +7,7 @@ extends SceneTree
 ## Ends with "MOTION ok" or the failures.
 ##   ... -- --hands [--part=1/3] [--look=realm_monk] [--clips=1] [--verbose=1]
 ## Every look but the goalies, both stick sides, with the puck and without (#463): both hands within HAND_OFF of the shaft
-## standing, curving both ways, stopping, in dekes and dangles, a check, shots and a one-timer, and no elbow pops. --clips=1: as the clips have
+## standing, curving both ways, stopping, in dekes and dangles, a check, shots and a one-timer, no elbow pops, and the stick's top no nearer his face than the clips have it. --clips=1: as the clips have
 ## the hands, without TwoHands. Ends with "HANDS ok" or the failures.
 ##   ... -- --sizes [--part=1/4] [--look=realm_monk]
 ## Every look instead (or one, or a part of them), both hands, at SIZE_RATE steps a second: dekes both ways, dangles,
@@ -383,6 +383,7 @@ func _looks(one: String, part: String) -> Array[String]:
 const HAND_OFF := 0.16          # m from the wrist to the shaft at most (a grip is 0.04 to 0.08)
 const HANDS_ELBOW := 0.14       # m a frame at 60 an elbow moves against its shoulder at most, skating ...
 const HANDS_QUICK := 0.22       # ... and in a deke, a dangle or a check (over in a sixth of a second: the shoulder itself goes 0.19 a frame; the paladin's check clip itself 0.18)
+const HANDS_FACE := 0.02        # m nearer his face the stick may be than the clip has it (where that is nearer than TwoHands.HEAD_CLEAR)
 const HANDS_FAST := ["deke", "deke_l", "toe", "across", "shield", "out"]
 ## (The real skating's look, the Monk, has no TwoHands: the owner approved him as he is. Not held to this: his elbows in a
 ## deke, 0.27, and his dangles: the lower hand 0.23 off in the toe drag and the shield, an elbow 0.27.)
@@ -433,6 +434,10 @@ func _hands_off(root: Node3D, look: String, side: float, puck: bool) -> Dictiona
 	var v := SkaterView.new()
 	root.add_child(v)
 	v.setup(look, 0, Color.WHITE)
+	var alone := SkaterView.new()      # as the clips have him: how near his face the stick comes by itself
+	root.add_child(alone)
+	alone.setup(look, 0, Color.WHITE)
+	var as_told := SkaterView.no_two
 	var rig := v._deke_hands
 	var sk := v._skel
 	var s := Skater.new()
@@ -469,6 +474,12 @@ func _hands_off(root: Node3D, look: String, side: float, puck: bool) -> Dictiona
 			s.skate(it, DT, ev, Vector3(0, 0, 40))
 			s.pos = Vector3.ZERO
 			v.sync(s, DT)
+			if v._two != null:
+				SkaterView.no_two = true
+				alone.sync(s, DT)
+				SkaterView.no_two = as_told
+				var least := minf(_face_clear(alone, v._two), TwoHands.HEAD_CLEAR * rig._size)
+				_most(worst, step[0] + " (face)", least - _face_clear(v, v._two), HANDS_FACE, "nearer his face the stick is than in the clip", f)
 			var bp := sk.get_bone_global_pose(rig._stick)
 			var m := sk.global_transform.basis.y.length()
 			var d := bp.basis.y.normalized()
@@ -484,4 +495,16 @@ func _hands_off(root: Node3D, look: String, side: float, puck: bool) -> Dictiona
 					_most(worst, step[0] + " (elbow)", el.distance_to(prev[h]), HANDS_QUICK if what in HANDS_FAST + ["check"] else HANDS_ELBOW, "the %s elbow in a frame" % ("top" if h == "r" else "lower"), f)
 				prev[h] = el
 	v.queue_free()
+	alone.queue_free()
 	return worst
+
+
+## How far the stick, its modelled top end too, is from his face (m).
+func _face_clear(v: SkaterView, two: TwoHands) -> float:
+	var rig := v._deke_hands
+	var sk := v._skel
+	var m := sk.global_transform.basis.y.length()
+	var bp := sk.get_bone_global_pose(rig._stick)
+	var d := bp.basis.y.normalized()
+	var face := (sk.get_bone_global_pose(rig._head).origin + sk.get_bone_global_pose(rig._face).origin) * 0.5
+	return two._clear(face, bp.origin + d * rig._len / m, d, 1.0 / m).length() * m

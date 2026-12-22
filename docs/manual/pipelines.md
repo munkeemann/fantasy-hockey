@@ -116,7 +116,8 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   (`TwoHands`) lays it back on the shaft in the view, last of all the layers, for every look but the Monk (his own clips
   hold on) and the goalies (the other hand is the catching glove). The grip is the look's own from its glide clip, slid up
   to where the arm reaches; still short, the chest turns (`CHEST_MAX`), then the stick tilts in about its blade, which
-  stays on the puck. An elbow swings round no faster than `SWING`. `FREE` lists the clips he may let go in (the poke, the
+  stays on the puck. The stick's top (measured off its mesh: a staff's crystal too) comes no nearer his face than the clip
+  has it or `HEAD_CLEAR`: the hands go closer together, the chest turns up to `CHEST_TIGHT`, the top tilts away. An elbow swings round no faster than `SWING`. `FREE` lists the clips he may let go in (the poke, the
   celebrations, the abilities, the block on one knee, the wrap-around, falls): a new ability's clip goes in there.
   Check: `motion_check.gd -- --hands` (`--clips=1`: the clips alone, to compare); pictures: `scene_shot.gd ... --clips=1`.
 - **Moving a bone from the view** (`deke_hands.gd`, `skate_legs.gd`, `stick_hands.gd`, `two_hands.gd`, `hit_react.gd`): only through
