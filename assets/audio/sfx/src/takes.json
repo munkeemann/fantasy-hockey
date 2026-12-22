@@ -1165,6 +1165,40 @@
    "text": "A crisp confirm sound: a light wooden knock and one short bright ring of a small brass bell. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
   }
  },
+ "ward_chime": {
+  "1": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.75,
+   "text": "synthesised by tools/synth_ward.py: (740.0, (1.0, 1.5, 2.0, 3.02, 4.05), 0.022, 210.0)"
+  },
+  "2": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.75,
+   "text": "synthesised by tools/synth_ward.py: (660.0, (1.0, 1.335, 2.0, 2.67, 4.03), 0.03, 180.0)"
+  },
+  "3": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.75,
+   "text": "synthesised by tools/synth_ward.py: (830.0, (1.0, 1.5, 2.25, 3.0, 4.52), 0.016, 240.0)"
+  },
+  "4": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.75,
+   "text": "synthesised by tools/synth_ward.py: (590.0, (1.0, 1.68, 2.52, 3.36, 5.05), 0.026, 170.0)"
+  }
+ },
  "whistle": {
   "1": {
    "cost": "0",

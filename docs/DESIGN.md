@@ -2940,7 +2940,8 @@ will sound like medieval english, one will sound like Elvish and be unintelligib
 - **The calls** (`scripts/announcer.gd`, `CALLS`), each a few pieces strung together: the opening drop ("Hear ye, hear
   ye! Let the match begin!"), a draw won ("the Monk wins the draw!"), a pass now and then ("Passes to the Orc"), a shot
   ("the Ranger shoots...") and its goal ("... scores!", or "the Goblin scores!" when the shot wasn't called, "Goal!" for
-  an own goal, and "A hat trick!" on a third), hard saves ("Saved!", "What a save!"), the post, big hits, steals,
+  an own goal, and "A hat trick!" on a third), hard saves ("Saved!", and
+  "What a save!" for a great one only: "Livelier sound", #484), the post, big hits, steals,
   blocks, dekes, one minute left, sudden death, and the end ("The match is ended! The Realm wins the day!"). A skater is
   named by class ("the Ranger") or, now and then, by race where there is one ("the Orc", "the Elf"; humans and the
   dragonborn by class only).
@@ -3007,6 +3008,37 @@ The owner, on the design review's "Feel pass: rumble, hit-stop, distinct save so
   with a low hum, 0.2 s), a "Y ready" shimmer (a soft rising magical chime, 0.4 s).
 - Checks: sound_check's rumble and cue lines (every event real, every pattern on one, each moment on the right pad only,
   Light and Off, the double tick, every cue for a person's skater only, the Y chime once); flow_check's Rumble row.
+
+## The magic walls and livelier sound (#484)
+
+The owner: "showing the invisible walls above the rink as an opaque magic dome". Agreed with them: straight walls with no
+roof (a roof would promise a bounce that isn't there: only gravity brings a puck down), see-through, lit where it matters.
+
+- **What was there**: the puck bounces off the boards' line at any height (`Puck._walls`), glass (3.4 m) or not. Nothing
+  showed it, and it clacked like glass.
+- **The walls** (`scripts/view/ward_wall.gd`, `WardWall`; how they look and are drawn: `docs/rink/README.md`): a faint row
+  of runes on the glass's top rail; a ring of runes from the spot a puck hits, 1.5 to 3.4 m wide and brighter by its speed
+  into the wall, gone in 0.85 s, four at once; a faint glow by a loose puck up there within 3.5 m of the wall.
+- **Where it comes from**: the `boards` event's own place (`WardWall.off_ward`: higher than `GLASS_H`), so the sim and what
+  is sent online are as they were, and a client sees and hears the same. A goal's replay shows the hits again: each
+  remembers the replay tick it came on (`Replay.ticks`, `at_tick`). Bots hardly ever lift a puck that high (none in six
+  whole matches): it is people's shots that meet it.
+- **Its sound** (`ward_chime`, free: `tools/synth_ward.py`): a soft knock that opens into rising glassy bells, higher and louder
+  the harder the hit.
+- **Livelier sound**: ten sounds (`Audio.MORE`: shot, pass, catch, boards, glass, the magic wall, save, check, knockdown, stick
+  check) have two more takes in every set (`assets/audio/sfx/more/`, made for free from the set's own by
+  `tools/synth_takes.py`), played in turn at random and never one twice running, so the Sound set and the favourites picked
+  on the design page still choose the character. What the moment is changes the rest: a pass and a catch by the puck's speed
+  (both up by about 3 dB), a hard shot has wood under it, a hard one on the planks rattles the glass, a check sounds by both
+  bodies, a save by glove, blocker or pad.
+- **"What a save!"** (`Announcer.great_save`) wants two of three: a shot of 36 m/s or more, one from within 5 m, a glove,
+  blocker or pad that got there by a move the goalie had started. 17% of the saves loud enough to call; it was 26 m/s and up,
+  which was 95% of them (109 saves, six bot matches).
+- **The crowd**: a low groan for a shot of 24 m/s or more that meets the end boards within 5 m of the middle, unstopped (it
+  shares the gasp's 8 s rest); the murmur up 3 dB in the last minute of a one-goal game and in overtime, and 2 dB while the
+  puck is loose or the attackers' near a net. None of it in practice.
+- **Checks**: rink_check's `magic walls` lines (the shader compiles, on the glass's line, the puck comes back at every height,
+  rings only over the glass, gone in time, the replay), sound_check's #484 lines, `python tools/sfx_check.py`.
 
 ## The tournament (#306)
 

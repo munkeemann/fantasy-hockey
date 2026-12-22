@@ -345,6 +345,12 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `match_shot.gd --moment=breath|fireshot|trail` and render `<moment>_fire.json` (the fire's quads face that camera).
   The flames on a scorched skater's legs (#456) are `DragonFire.burn`; its sizzle is free synth:
   `python tools/synth_sizzle.py`, then `python tools/make_sfx.py --set=sizzle:1,2,3,4`.
+- **More takes of a sound** (#484): `python tools/synth_takes.py [--only=shot,pass]` makes two more of every set's file for the
+  sounds in its `KNOCKS` (the same list as `Audio.MORE`) in `assets/audio/sfx/more/`, free, numpy; `make_sfx.py` runs it by
+  itself for each sound whose sets it writes. The magic wall's chime: `python tools/synth_ward.py`, then
+  `python tools/make_sfx.py --set=ward_chime:1,2,3,4`. `python tools/sfx_check.py` measures them all.
+- **The magic walls' runes** (#484): `python tools/rink/make_ward_runes.py [--sheet=<png>]`; pictures with `ward_shot.py`
+  (`docs/rink/README.md`, "The magic walls").
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
