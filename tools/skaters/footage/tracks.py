@@ -161,6 +161,7 @@ def load(path_or_doc, name=None, slow=None, box=None, start=None, end=None, movi
     c = Clip(name, t / slow, raw[..., :2].copy(), np.nan_to_num(raw[..., 2]), size, slow,
              doc.get("moving") if moving is None else moving, fps * slow)
     c.slow_known = slow_known
+    c.exact = doc.get("source") == "made up"          # the self-test's: joints that mean the same as our bones
     if others:
         c.notes.append("%d other %s in the picture; measured the %s" % (
             others, "person" if others == 1 else "people", "one in the box" if box else "largest, most central one"))
@@ -226,12 +227,43 @@ def _unswap(xy, group, size):
     return int(states.sum()), states.astype(bool)
 
 
+def _too_long(c):
+    """Drops a foot (or a hand) farther from its knee (elbow) than a shin (forearm) is long: a tracker likes to take the
+    stick's blade for a foot. The body's scale in the picture is what most of its long bones agree on at their longest.
+    Returns the share of the frames in which a leg was read so."""
+    def far(a, b):
+        return np.linalg.norm(c.xy[:, J[a]] - c.xy[:, J[b]], axis=-1)
+    trunk = np.linalg.norm((c.xy[:, J["l_shoulder"]] + c.xy[:, J["r_shoulder"]] - c.xy[:, J["l_hip"]]
+                            - c.xy[:, J["r_hip"]]) / 2, axis=-1)
+    each = [trunk / 0.57] + [far(s + a, s + b) / n for s in ("l_", "r_") for a, b, n in (
+        ("hip", "knee", 0.50), ("knee", "ankle", 0.50), ("shoulder", "elbow", 0.36))]
+    tops = [np.nanpercentile(e, 90) for e in each if np.isfinite(e).sum() >= 5]
+    if len(tops) < 3:
+        return 0.0
+    scale = float(np.median(tops))
+    bad = np.zeros(len(c.t), bool)
+    for s in ("l_", "r_"):
+        for a, b, n, more in (("knee", "ankle", 0.50, ("ankle", "heel", "toe")), ("elbow", "wrist", 0.32, ("wrist",)),
+                              ("ankle", "toe", 0.24, ("toe",)), ("ankle", "heel", 0.16, ("heel",))):
+            with np.errstate(invalid="ignore"):
+                off = far(s + a, s + b) > (1.30 if n > 0.3 else 2.0) * n * scale
+            for m in more:
+                c.xy[off, J[s + m]] = np.nan
+            if a == "knee":
+                bad |= off
+    return float(bad.mean())
+
+
 def clean(c):
     c.xy[c.conf < MIN_CONF] = np.nan
     # a frozen "not seen" at 0, 0, or far outside the picture
     W, H = c.size
     out = (np.abs(c.xy[..., 0] - W / 2) > W) | (np.abs(c.xy[..., 1] - H / 2) > H) | (np.abs(c.xy).sum(-1) == 0)
     c.xy[out] = np.nan
+    c.long = _too_long(c)
+    if c.long > 0.03:
+        c.notes.append("in %.0f%% of the frames a foot was read farther from its knee than a shin is long (the stick taken "
+                       "for a foot?); dropped" % (100 * c.long))
     size = smooth_size(c.t, c.xy)
     for group, what in ((LEGS, "legs"), (ARMS, "arms")):
         n, st = _unswap(c.xy, group, size)
@@ -270,6 +302,12 @@ def clean(c):
         c.notes.append("dropped %d joint readings that jumped off their path" % slips)
     c.size_t = size
     c.seen = {n: float(np.isfinite(c.xy[:, j, 0]).mean()) for n, j in J.items()}
+    # what a clip was read badly by: feet on the stick, legs hardly seen, or nobody found for a while
+    legs = [c.seen[n] for n in ("l_knee", "r_knee", "l_ankle", "r_ankle")]
+    c.poor = c.long > 0.15 or min(legs) < 0.35 or float(np.mean(legs)) < 0.55
+    if c.poor:
+        c.notes.append("read badly: what comes from it is only roughly told. Look for another clip (legs in plain sight, "
+                       "the stick clear of the feet)")
     for n in ("l_knee", "r_knee", "l_ankle", "r_ankle"):
         if c.seen[n] < 0.6:
             c.notes.append("the %s is seen only %d%% of the time" % (n.replace("l_", "left ").replace("r_", "right "),

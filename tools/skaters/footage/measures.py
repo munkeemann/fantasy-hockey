@@ -282,6 +282,8 @@ def seen_ways(body):
     z = rays[:, 0] * np.sin(H) + rays[:, 2] * np.cos(H)
     r = np.stack([x, rays[:, 1], z], -1)
     M = np.eye(3) - np.einsum("na,nb->ab", r, r) / len(r)
+    if body.kind == "c":                       # one camera: how much of each way lies across its line of sight
+        return {a: float(np.sqrt(max(M[i, i], 0.0))) for i, a in enumerate("xyz")}
     inv = np.linalg.inv(M * 2.0 + 1e-6 * np.eye(3))      # two cameras square to each other give 1 each way across
     return {a: float(min(1.0, 1.0 / np.sqrt(inv[i, i]))) for i, a in enumerate("xyz")}
 
@@ -291,6 +293,12 @@ BASE = {"a": {"deg": 2.5, "leg": 0.02}, "b": {"deg": 5.0, "leg": 0.04}, "c": {"d
 SMALL = {"ankle": 2.0, "hip_turn": 1.6, "shoulder_turn": 1.6, "twist": 2.0, "hip_tilt": 1.4, "shoulder_tilt": 1.4,
          "side_lean": 1.4, "sway": 2.0}
 GRADE = ["no", "rough", "fair", "good"]
+# What a body tracker adds: its hip, knee or wrist is not quite where our bones have theirs, and it slips on skates. How
+# far a measure read from pictures was off the true one, on the worse of two of our own bodies striding (the monk, the
+# fighter), three cameras, whose joints are known (docs/skaters/footage.md, "The tracker").
+OFF = {"knee": 36.0, "hip": 28.0, "ankle": 33.0, "out": 0.09, "ahead": 0.13, "lift": 0.02, "elbow": 10.0, "hand_out": 0.20,
+       "hand_ahead": 0.33, "hand_up": 0.06, "lean": 12.0, "side_lean": 13.0, "hip_height": 0.16, "sway": 0.02,
+       "hip_turn": 6.0, "shoulder_turn": 20.0, "twist": 20.0, "hip_tilt": 6.0, "shoulder_tilt": 6.0}
 
 
 def measured(body):
@@ -352,6 +360,11 @@ def measured(body):
         out.shift, out.timing = 0.0, {}
     out.ways = seen_ways(body)
     out.sure, out.give, out.seen = {}, {}, seen
+    out.tracked = any(not getattr(c, "exact", False) for c in body.clips)
+    # a clip the tracker read badly, or cameras that do not agree on one body: nothing in it is better than a hint
+    # (one camera has no other to catch a foot read on the stick)
+    out.poor = any(getattr(c, "poor", False) for c in body.clips) or (
+        out.tracked if body.kind == "c" else body.solved.miss > 0.035)
     for k in KEYS:
         need = MEASURES[kind(k)][2]
         s = min(out.ways[a] for a in need)
@@ -373,6 +386,10 @@ def measured(body):
         # a move done once, turning, to one camera: nothing else holds the depth down
         if body.kind == "c" and not body.cycle:
             g = min(g, 1)
+        if out.poor:
+            g = min(g, 1)
+        elif out.tracked:
+            g = min(g, 2)
         if seen[k] < 0.35:
             g = 0
         elif seen[k] < 0.75:
@@ -385,6 +402,10 @@ def measured(body):
         sp = spread[k] if np.isfinite(spread[k]) else 0.0
         n = max(body.clock[-1] / body.cycle, 1.0) if body.cycle and not body.folded else 1.0
         out.give[k] = float(np.hypot(base, sp / np.sqrt(n)))
+        if out.tracked:
+            out.give[k] = float(np.hypot(out.give[k], OFF[kind(k)]))
+            if g > 1 and out.give[k] > (10.0 if unit(k) == "deg" else 0.10):
+                out.sure[k] = "rough"
         if g == 0:
             out.curve[k] = np.full(STEPS, np.nan)
     # the push is read off the skate's way out to the side: no surer than that is

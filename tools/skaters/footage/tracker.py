@@ -174,7 +174,7 @@ def read_video(video, out, model, slow=1.0, start=None, end=None):
     found = sum(1 for f in frames if f["people"])
     if not found:
         raise SystemExit("nobody was found: the skater should fill at least a third of the picture's height")
-    doc = {"size": size, "fps": round(fps / skip, 3), "moving": back.moved(np, size), "frames": frames}
+    doc = {"source": "mediapipe", "size": size, "fps": round(fps / skip, 3), "moving": back.moved(np, size), "frames": frames}
     with open(out, "w", encoding="utf-8") as f:
         json.dump(doc, f, separators=(",", ":"))
     print("read %d frames, a body in %d" % (len(frames), found))

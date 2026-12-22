@@ -211,11 +211,14 @@ def one(folder, fl, compare):
     own = name = None
     if compare:
         own, name = our_clip(move, (fl.get("look") or ["realm_monk"])[0], out)
-        if own is None:
-            log.append(name)
-        elif own.cyclic != m.cyclic:
-            log.append("ours %s and this footage %s: not compared" % (("repeats", "does not")[::1 if own.cyclic else -1]))
-            own = None
+    if compare and own is None:
+        log.append(name)
+    elif compare and own.cyclic != m.cyclic:
+        log.append("ours %s and this footage %s: not compared" % (("repeats", "does not")[::1 if own.cyclic else -1]))
+        own = None
+    if m.tracked:
+        log.append("read by a body tracker: bends and leans are hints, the skates' way out and up, the sway, the hips' turn "
+                   "and the timing are surer (footage.md, \"The tracker\")")
     h = (fl.get("height") or [note.get("height")])[0]
     L = report.write(out, move, m, body, log, own, name or "", float(h) if h else None, clips)
     stop = next((i for i, q in enumerate(L) if q == "## Every measure"), len(L))

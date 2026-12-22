@@ -127,6 +127,11 @@ def _share(m, k):
     return float(np.mean(v)) if v else None
 
 
+def lift_lost(m):
+    """Whether a skate leaving the ice is less than what its height may be off by: then when it does so is a guess."""
+    return getattr(m, "tracked", False) or any(m.sure[s + "_lift"] in ("no", "rough") or m.give[s + "_lift"] > M.LIFTED for s in m.timing)
+
+
 def settle(m):
     """A one-off move's quickness: how long the hips take from a tenth to nine tenths of their turn (s), or None."""
     c = m.curve["hip_turn"]
@@ -151,6 +156,8 @@ def differences(m, own):
             continue
         u = M.unit(k)
         d = t[0] - o[0]
+        if k == "out" and f is np.nanmin and getattr(m, "tracked", False):     # legs crossing in the picture
+            t = (t[0], "rough", t[2])
         out.append({"key": k, "of": getattr(f, "__name__", ""), "ours": o[0], "theirs": t[0],
                     "words": w.format(o=show(o[0], u), t=show(t[0], u)), "trust": t[1], "give": t[2],
                     "size": abs(d) / (6.0 if u == "deg" else 0.05), "clear": abs(d) > 1.5 * t[2], "hands": k in HANDS})
@@ -158,7 +165,8 @@ def differences(m, own):
         for k, w in TIMES:
             a, b = _share(own, k), _share(m, k)
             if a is not None and b is not None:
-                out.append({"key": k, "of": "share", "ours": a, "theirs": b, "trust": m.timing_sure, "give": 0.04, "hands": False,
+                out.append({"key": k, "of": "share", "ours": a, "theirs": b,
+                            "trust": "rough" if k == "recovery" and lift_lost(m) else m.timing_sure, "give": 0.04, "hands": False,
                             "words": w.format(o=show(a, "leg"), t=show(b, "leg")), "size": abs(a - b) / 0.04,
                             "clear": abs(a - b) > 0.04})
     else:
@@ -229,7 +237,7 @@ def suggestions(m, own, move):
             out.append((name, None, None, "measured %s against our %s, but its line in skate_poses.py has changed: read it "
                         "there" % (show(t[0], u), show(o[0], u))))
         elif t[1] == "rough":
-            out.append((name, cur, None, "ours %s, the skater about %s, but only roughly seen: film another angle" % (
+            out.append((name, cur, None, "ours %s, the skater about %s, but only roughly told" % (
                 show(o[0], u), show(t[0], u))))
         elif abs(d) <= 1.5 * t[2]:
             out.append((name, cur, None, "leave it: ours %s, the skater %s, within what footage can tell" % (
@@ -248,7 +256,7 @@ def suggestions(m, own, move):
             if a is None or b is None or cur is None:
                 out.append((name, cur, None, "not seen well enough from these angles"))
             elif m.timing_sure == "rough":
-                out.append((name, cur, None, "ours %s, the skater about %s, but only roughly seen: film another angle" % (
+                out.append((name, cur, None, "ours %s, the skater about %s, but only roughly told" % (
                     show(a, "leg"), show(b, "leg"))))
             elif abs(a - b) <= 0.04:
                 out.append((name, cur, None, "leave it: ours %s, the skater %s, within what footage can tell" % (
@@ -381,19 +389,20 @@ def write(folder, move, m, body, log, own=None, own_name="", height=None, clips=
     L += ["", "The cameras, worked out from the body: " + "; ".join(
         "%s stood %d degrees round from the front, looking %d degrees down" % (n, round(a), round(p))
         for n, a, p in _cameras(body)) + ".",
-        "One body fits every picture to %.1f%% of a leg (under 3%% is good)." % (100 * r.miss)]
+        "One body fits every picture to %.1f%% of a leg (under 3%% is good; past 3.5%% nothing here is sure)." % (100 * r.miss)]
     if m.cyclic:
         L.append("One cycle takes %.2f s%s." % (m.seconds, ": %.2f cycles a second" % (1 / m.seconds) if body.times_real
                                                 else " on the clip's clock, which is not real time"))
     if "speed_legs_a_second" in doc:
-        L.append("It moves at %.1f leg lengths a second%s." % (doc["speed_legs_a_second"], ", about %.1f m/s" % doc[
+        L.append("It moves on the spot." if doc["speed_legs_a_second"] < 0.1 else "It moves at %.1f leg lengths a second%s." % (doc["speed_legs_a_second"], ", about %.1f m/s" % doc[
             "speed_m_s"] if "speed_m_s" in doc else " (give --height= for metres)"))
     for s, w in (("l", "left"), ("r", "right")):
         t = m.timing.get(s)
         if t:
             L.append("The %s skate pushes for %.0f%% of the cycle%s%s." % (w, 100 * t["push"], (
                 ", is off the ice for %.0f%%" % (100 * t["recovery"])) if "recovery" in t else "",
-                " (only roughly seen)" if m.timing_sure == "rough" else ""))
+                " (only roughly told)" if m.timing_sure == "rough" else " (the time off the ice only roughly told)"
+                if "recovery" in t and lift_lost(m) else ""))
     if log:
         L += ["", "Worth knowing:"] + ["- " + q for q in log]
     ref = None
@@ -408,7 +417,7 @@ def write(folder, move, m, body, log, own=None, own_name="", height=None, clips=
         L += ["%d. %s." % (i + 1, d["words"][0].upper() + d["words"][1:]) for i, d in enumerate(legs)] or [
             "None past what the footage itself may be off by."]
         if hazy:
-            L += ["", "Only roughly seen, so film another angle before acting on these:", ""]
+            L += ["", "Only roughly told, so not to act on yet (look at the clip, or film another angle):", ""]
             L += ["- %s." % (d["words"][0].upper() + d["words"][1:]) for d in hazy]
         near = [d for d in diffs if not d["hands"] and not d["clear"] and d["trust"] != "rough"]
         if near:
@@ -417,7 +426,7 @@ def write(folder, move, m, body, log, own=None, own_name="", height=None, clips=
         arms = [d for d in diffs if d["hands"] and d["clear"]]
         if arms:
             L += ["", "The arms (told, never suggested: in the game both hands stay on the stick except in a poke):", ""]
-            L += ["- %s%s." % (d["words"][0].upper() + d["words"][1:], " (roughly seen)" if d["trust"] == "rough" else "")
+            L += ["- %s%s." % (d["words"][0].upper() + d["words"][1:], " (roughly told)" if d["trust"] == "rough" else "")
                   for d in arms]
         sug = suggestions(m, ref_m, move)
         if sug:

@@ -85,7 +85,36 @@ Python in the firewall. The rest of this tool never uses the network.
 Without a tracker, the joints can come as JSON from any other program (`side.json` in place of `side.mp4`); the format is
 at the top of `tools/skaters/footage/tracks.py`.
 
-How far off it is on a skater is being measured (#450).
+**How far off it is.** Tried on renders of our own skaters striding, whose joints are known: 20 frames a camera at 480 by
+480, side, back and front34. They are painted game characters, not people in hockey gear; on real players it may be better
+or worse, and that has not been measured.
+
+| typical distance from the true joint, % of a leg | the monk | the fighter |
+|---|---|---|
+| shoulders | 3 to 6 | 2 to 9 |
+| hips | 6 to 18 | 3 to 9 |
+| knees | 4 to 20 | 4 to 23 |
+| ankles | 4 to 13 | 3 to 10 |
+| heels and toes (skates) | 3 to 24 | 3 to 14 |
+| elbows | 1 to 12 | 5 to 19 |
+| wrists (hands on the stick) | 6 to 35 | 14 to 53 |
+
+- **Skates**: the heel and toe wander along the boot and the holder; the ankle bend from them is worthless (off by 6 to 36
+  degrees). From the side it called the left leg the right one in 6 of 20 frames (mostly put back).
+- **Hands on the stick**: the far hand from the side, and mostly both from behind, are guesses, and the tracker says so itself
+  (a confidence near 0): such readings are left out, so the hands are often "not seen".
+- **Knees** from behind, and the far knee from the side: off by a fifth of a leg. A knee bend came out 10 to 42 degrees
+  off, mostly too straight. **Never take "the skater's leg is straighter" from it without looking at the clip.**
+- **Trunk lean** came out 12 degrees too upright on the monk and right on the fighter: a hint, no more.
+- **The stick's blade can be taken for a foot**: on the barbarian (a caped orc) both feet were read on it from the side.
+  Two cameras notice, since they no longer agree on one body; one camera cannot.
+
+What held up on both the monk and the fighter: how far out the skate goes at its farthest (within 8% of a leg), how high it
+lifts (within 3%), the hips' swing, the hips' turn (within 9 degrees), the length of the cycle and, unless the clips are
+marked as badly read (then up to 22% off), the push's share of it (within 6% of the cycle). So from a video only these may be suggested; the rest is
+marked rough. The plus or minus of a video's numbers has these errors in it. They were set from these same two bodies, so
+that they cover them proves nothing about the next one. A clip read badly (legs hardly seen, cameras that disagree) is
+marked rough throughout, and so is any single angle.
 
 ## What the numbers mean
 
@@ -105,8 +134,9 @@ or hip. A cycle runs from one left push to the next, as in `skate_poses.py`. Eac
 | (c) the side only | hip bend, lean, reach forward and back, lift, hip height, timing. Knee, ankle, elbow, sideways reach and turns only rough | 2 degrees, 2%; the rough ones 6 degrees, 10% |
 | (c) the back only | sideways reach, sway, tilts. No knee, no lean, no reach back | 3 degrees, 2% |
 
-Those errors are for our own clips seen by made-up cameras with a made-up tracker's slips (twice 0.9% of the body's
-height, 5% of joints missing, left and right mixed up now and then): they prove the measuring, not the tracker.
+**With a video, read the errors under "The tracker" instead.** Those above are for our own clips seen by made-up cameras
+with a made-up tracker's slips (twice 0.9% of the body's height, 5% of joints missing, left and right mixed up now and
+then): they prove the measuring, not the tracker.
 
 How it works: the cameras need no setting up. Every clip's joints are cleaned (left and right put back, slips dropped,
 gaps left open), the clips are lined up on their movement, and then one body with fixed bone lengths and one place per
@@ -115,11 +145,11 @@ camera are fitted to all the pictures at once. With different takes, each cycle 
 ## From numbers to poses
 
 `compare` ends with a table for `skate_poses.py`: the constant, where it stands, what the footage suggests. It moves a
-constant by the difference between the skater and our clip measured the same way, so what the solver and the body's
-proportions do to a pose cancels out. Three rules are built in:
+constant by the difference between the skater and our clip measured the same way, so what the solver does to
+a pose mostly cancels out (what the tracker does, does not). Three rules are built in:
 
 - **A leg longer or straighter than ours is told, never suggested.** The owner took a nearly straight push leg back out of
   the Monk ("Wait he's extending way too hard lol. Undo that"): whatever the footage says, that one is his call.
 - **Hands are told, never suggested.** Both hands stay on the stick except in a poke (the owner: "He shouldn't take his
   hand off his stick unless poking"), whatever the skater in the footage does.
-- A difference within the footage's own error, or only roughly seen, gives no value.
+- A difference within the footage's own error, or only roughly told, gives no value.

@@ -96,7 +96,7 @@ def film(rng, X_of_t, name, place, look, t0, secs, fps, lens=0.8, roll=0.0, foll
             q = (np.nan_to_num(px[0]) - px[0].mean(0)) * 0.5 + (W * 0.12, H * 0.45)
             ps.insert(int(rng.integers(0, 2)), {nme: [float(q[j, 0]), float(q[j, 1]), 0.9] for nme, j in J.items()})
         frames.append({"t": i / fps * slow, "people": ps})
-    return {"size": list(size), "fps": fps / slow, "frames": frames}, name
+    return {"source": "made up", "size": list(size), "fps": fps / slow, "frames": frames}, name
 
 
 def skated(X, secs, cyclic, speed, sway_free=True, start=0.0, turn=0.0):
