@@ -208,7 +208,7 @@ ARM_SCALE = {
     "greenskins_medium": 1.15,
     "greenskins_monk": 1.30,
     "greenskins_paladin": 1.10,
-    "greenskins_penguin": 1.35,
+    "greenskins_penguin": 1.5,
     "greenskins_ranger": 1.15,
     "greenskins_riftweaver": 1.25,
     "greenskins_rogue": 1.25,
@@ -232,6 +232,17 @@ ARM_SCALE = {
 TAIL = {"realm_dragon": "cape", "greenskins_dragon": "own"}
 
 
+# m further out from the puck than a thin blade a fat one stands, or its near face is in the puck (#463; stick_hands.gd
+# `wide`; the skater check's "goes over the puck, not through it" says when a look needs one)
+BLADE_WIDE = {
+    "realm_heavy": 0.025, "greenskins_heavy": 0.035, "realm_ranger": 0.015, "greenskins_ranger": 0.02,
+    "realm_paladin": 0.02, "greenskins_paladin": 0.065, "greenskins_sorcerer": 0.03, "realm_druid": 0.025,
+    "greenskins_druid": 0.075, "greenskins_rogue": 0.01, "greenskins_rogue_lass": 0.015, "greenskins_monk": 0.07,
+    "realm_dragon": 0.01, "greenskins_dragon": 0.01, "realm_bulwark": 0.025, "greenskins_bulwark": 0.02,
+    "realm_riftweaver": 0.01, "greenskins_riftweaver": 0.015,
+}
+
+
 def build(look):
     name, h, goalie, rule = LOOKS[look]
     src = os.path.join(SR, name + "_anims.glb")
@@ -242,6 +253,7 @@ def build(look):
         (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \
         (["--carry", CARRY[look]] if look in CARRY else []) + \
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \
+        (["--blade-wide", str(BLADE_WIDE[look])] if look in BLADE_WIDE else []) + \
         (["--grip-under"] if look in GRIP_UNDER else []) + (["--classic"] if look not in REAL and not goalie else []) + \
         (["--bow"] if look in BOW else []) + (["--cloak"] if look in CLOAK else []) + \
         (["--cloak-cloth", CLOAK_CLOTH[look]] if look in CLOAK_CLOTH else []) + \

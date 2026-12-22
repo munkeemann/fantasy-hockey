@@ -79,6 +79,7 @@ var _chest := -1
 var _head := -1
 var _arm := {}                 # "r" (top) / "l" (bottom): {up, lo, hand, a, b, d0u, d0f, h0, palm0, rest_*}
 var _under := false             # the top hand holds the stick from beneath
+var wide := 0.0                # m further out than FACE it stands: a fat blade (the .json's "blade_wide", #463)
 var _len := 1.0                # the stick's length, m
 var _size := 1.0               # the body against a 1.8 m person
 var _carry := 0.0              # 0..1: carrying, faded
@@ -110,6 +111,7 @@ static func make(look: String, model: Node3D) -> StickHands:
 	var h := StickHands.new()
 	h._skel = found[0] as Skeleton3D
 	h._under = String(info.get("top_grip", "")) == "under"
+	h.wide = float(info.get("blade_wide", 0.0))
 	h._len = float(info.get("stick_len", 1.3))
 	h._size = float(info.get("height", 1.8)) / 1.8
 	var rel := Transform3D.IDENTITY     # the skeleton in the model's space (walking up to the model's root)
@@ -296,7 +298,7 @@ func _heel(puck: Vector3, top: Vector3, d_b: Vector3, up: Vector3, side_x: Vecto
 		var face := up.cross(toe).normalized()
 		if face.dot(side_x) < 0.0:
 			face = -face
-		heel = puck - toe * (BLADE_HALF * _size * k) + face * (side * FACE * k) + up * (lift * LIFT * k)
+		heel = puck - toe * (BLADE_HALF * _size * k) + face * (side * (FACE + wide) * k) + up * (lift * LIFT * k)
 		d = (heel - top).normalized()
 	return heel
 

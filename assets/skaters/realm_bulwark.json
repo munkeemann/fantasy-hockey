@@ -39,5 +39,6 @@
   "flurry",
   "block"
  ],
+ "blade_wide": 0.025,
  "carry": "hip"
 }

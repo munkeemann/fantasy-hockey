@@ -52,9 +52,10 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `ARM_SCALE` stretches them 30% before anything is measured (its `ARMS` line); the `CARRY low` line says how far
   above the hips the top hand ended up. Since 22 Dec every skater but the goalies has the hip carry instead (#463, the owner: "Their hands are
   way too close together. ... See how one hand is near the top of the shaft and the dominant hand is about 1/3 of the way down?"): `CARRY` "hip"
-  for all of `LOOKS`, `ARM_SCALE` a person's arms on each body (at most 1.4 times its own; a new look needs its row), and
-  `motion_check --hands` holds it: the hands no nearer than 0.23 of the stick, the top one within 0.16 of its end. A bow's upper
-  limb is made shorter above the hand (`prep_stick.py`, `tip`). Only the looks in `REAL` (the Monk) get the real skating's clips;
+  for all of `LOOKS`, `ARM_SCALE` a person's arms on each body (at most 1.4 times its own, a penguin's wing 1.5; a new look needs its row), and
+  `motion_check --hands` holds it: the hands no nearer than 0.23 of the stick, the top one within 0.16 of its end. A bow's wood is
+  drawn onto the straight line the hands slide along, its string kept off it, and its limb made shorter above the hand
+  (`prep_stick.py`, `wood` and `tip`). A fat blade stands further from the puck (`BLADE_WIDE`, which the skater check asks for). Only the looks in `REAL` (the Monk) get the real skating's clips;
   the others are built `--classic` (`skate_classic.py`, the stride, crossovers and stop from before it) until the owner approves him.
   `docs/skaters/carry_before_after.jpg` shows the change. The D&D game's model has the same short arms (same file,
   same bones); they only show once he holds a stick low with both hands.
@@ -317,8 +318,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   three bones (`fb_tail1` to `fb_tail3`, under the hips), models the Realm's new one and bakes the swing into every clip;
   read its `TAILFIT` line (how deep, cm, the tail still is in the ice, the legs or the cape, clip by clip); the
   skater check's `TAIL` lines measure the same on the built model, the cape's cloth included. Both looks
-  were built with `skate_poses.py` as it was before the Monk's real skating (commit f8884aa), so their clips are the same
-  as before to the last digit; a plain rebuild today gives them the Monk's skating clips too.
+  are built `--classic`, like every look but the Monk: their skating clips are the ones from before his real skating.
 - **The Dragon-Knight's fire** (#439): `python tools/make_fire_flipbook.py` (free, background Blender, about 15 min:
   Mantaflow burns one ball of fuel, Cycles renders its flame, smoke and heat each frame into `build/fire_frames/`;
   `--pack-only` re-packs those for free) writes `assets/fx/fire_puff.png` (1024 px, 8 x 8 frames of the flame),

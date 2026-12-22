@@ -190,7 +190,7 @@ func _most(worst: Dictionary, n: String, x: float, limit: float, part: String, f
 # ---------------------------------------------------------------- the top arm while he strides with the puck (#453)
 const ELBOW_JUMP := 0.025       # m a frame at 60, against the body, striding and gliding with the puck
 const ELBOW_OVER := 0.06        # m over the shoulder, on the steepest part of the stride (it was up to 17 cm)
-const ELBOW_TURN := 0.05        # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm)
+const ELBOW_TURN := 0.05        # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm), on a 1.8 m body (more on a bigger one)
 
 
 ## A look that stickhandles (StickHands) skating with the puck: the elbow of the arm on top of the stick neither flaps nor
@@ -207,6 +207,8 @@ func _elbow(root: Node3D, look: String, side: float, verbose: bool) -> Array[Str
 	var sk := v._skel
 	var s := Skater.new()
 	s.role = look.get_slice("_", 1)
+	if not Skater.ROLES.has(s.role):       # (the Druid's penguin)
+		s.role = "medium"
 	s.look = look
 	s.stick_side = side
 	s.has_puck = true
@@ -231,7 +233,7 @@ func _elbow(root: Node3D, look: String, side: float, verbose: bool) -> Array[Str
 			var sh := Xi * sk.get_bone_global_pose(arm.up).origin
 			if prev != Vector3.INF and v._hands.weight > 0.999 and not v._flipped:
 				_most(worst, "the top elbow jumps" if steady else "the top elbow jumps, turning", el.distance_to(prev),
-						ELBOW_JUMP if steady else ELBOW_TURN, part[0], f)
+						ELBOW_JUMP if steady else ELBOW_TURN * maxf(v._deke_hands._size, 1.0), part[0], f)
 				if steady:
 					_most(worst, "the top elbow over his shoulder", el.y - sh.y, ELBOW_OVER, part[0], f)
 			prev = el

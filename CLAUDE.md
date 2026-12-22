@@ -138,7 +138,9 @@ a platformer). Follow it here unless the person you are working with says otherw
 - Medieval fantasy only: nothing that reads as modern (no fuel drums, no plastic). Wood, iron, stone, banners, torches.
 - One clear idea per object; no random scatter of props. What an action does must be visible: a check visibly lands,
   a shot looks like a shot.
-- Characters come from the D&D game (`assets/characters`) or Meshy; keep their soft, hand-painted look. Team colour
+- New models are made by Claude in background Blender, scripts in the repo, not with Meshy (the owner, 22 Dec: "Use Claude 3d
+  modeling for these instead of meshy", "And make that the default for new models"). Meshy only when the owner asks.
+- The characters so far come from the D&D game (`assets/characters`) or Meshy; keep their soft, hand-painted look. Team colour
   is shading on each skater's own uniform (#50), plus the rings on the ice, the stick's tape and the stripes on a
   goalie's pads (the `fb_team` material); never blobs stuck on the body (#49), and green belongs to the Greenskins.
 - Concept art (image generation) at the start of a big visual change helps both sides agree on a direction.
@@ -270,7 +272,7 @@ In brief; every step, flag and picture is in `docs/manual/pipelines.md`.
   `python tools/skaters/footage.py compare <folder>` puts our clip beside the skater's and suggests values for
   `skate_poses.py`, which a person decides on. After changing it: `footage.py --selftest`. How to film, what the numbers
   mean: `docs/skaters/footage.md`. No frame, clip, face or name of a skater ever goes in the repo.
-- **A class's look**: Meshy or D&D-game bodies, concept art first (`docs/concept/`), each class's stick from Meshy
+- **A class's look**: a body modelled in Blender (the older ones: Meshy or the D&D game), concept art first (`docs/concept/`), each class's stick from Meshy
   stood up by its row in `tools/skaters/prep_stick.py`, its ability clip in `skate_poses.CLIPS`, its effects as view
   pieces (`scripts/view/*_fx.gd`), sounds free synth (`tools/synth_*.py`) through `make_sfx.py --set=`.
 - **A modelled stick**: concept art (`tools/make_image.py`, Gemini, paid), Meshy image-to-3D (paid), stood up by one

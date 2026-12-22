@@ -1590,6 +1590,8 @@ bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format="GLB", ex
 info = {"height": HEIGHT, "stick_len": STICK_LEN, "lie_deg": math.degrees(LIE), "L": P.L, "W": P.W, "hip_z": P.hip_z,
         "clips": made}
 if CARRY:
+    if opt("--blade-wide"):
+        info["blade_wide"] = float(opt("--blade-wide"))     # stick_hands.gd: a fat blade stands further from the puck
     info["carry"] = CARRY       # skater_view.gd: a look with the hip carry gets the stickhandling layer (ticket 245)
     if UNDER:
         info["top_grip"] = "under"      # stick_hands.gd: the top hand beneath the stick
