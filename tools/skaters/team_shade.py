@@ -78,8 +78,9 @@ UNIFORM = {
     # the Druid (#141): the elf's purple tunic and sleeves (his dark grey-blue trousers have too little saturation, and
     # his skin, white trim and the brown leather cloak are other hues: left alone)
     "realm_druid": {"bands": [(235, 290, 0.25, 0.10, 1.0)], "strength": 0.85, "edge": 10.0},
-    # the male orc's slate-blue tunic and trousers (his green skin, gold trim and the brown leather cloak left alone)
-    "greenskins_druid": {"bands": [(190, 240, 0.12, 0.10, 0.85)], "strength": 0.85, "edge": 8.0},
+    # the frog's woven orange poncho, hood and collar (#468; his olive skin and lily pad start past 45 degrees, his gourds and
+    # reed belt are yellower, his boots darker: left alone)
+    "greenskins_druid": {"bands": [(22, 31, 0.50, 0.40, 1.0)], "strength": 0.85, "edge": 5.0},
     # the Rogue (#174): the halfling's blue cloak and the blue trim of his jerkin (his brown leathers, cap and skin left)
     "realm_rogue": {"bands": [(195, 245, 0.30, 0.06, 1.0)], "strength": 0.85, "edge": 10.0},
     # the goblin cutpurse's patched orange tunic (his green skin starts past 60 degrees, his brown boots are darker)
@@ -106,8 +107,10 @@ UNIFORM = {
     "realm_dragon": {"bands": [(195, 240, 0.35, 0.08, 1.0)], "strength": 0.85, "edge": 10.0,
                      "keep": {"near": (0.0, -0.05, 1.95), "r": 0.24}},
     "greenskins_dragon": {"bands": [(6, 34, 0.45, 0.25, 1.0)], "strength": 0.85, "edge": 6.0},
-    "realm_bulwark": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
-    "greenskins_bulwark": {"bands": [(150, 190, 0.20, 0.15, 1.0)], "strength": 0.85, "edge": 8.0},
+    # the Bulwarks (#469): the wizard's blue robe, sash and hat (his gold stars, beard and face left alone); the goblin's rust
+    # robe and hat (his skin, moss, rope and umber patches are other hues or greyer)
+    "realm_bulwark": {"bands": [(195, 245, 0.35, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_bulwark": {"bands": [(4, 29, 0.55, 0.22, 1.0)], "strength": 0.85, "edge": 5.0},
     "realm_riftweaver": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
     "greenskins_riftweaver": {"bands": [(14, 40, 0.40, 0.25, 1.0)], "strength": 0.85, "edge": 6.0},
     "realm_bard": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},

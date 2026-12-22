@@ -56,6 +56,10 @@ TEX = int(opt("--tex", "1024"))
 RECOLOR = opt("--recolor")
 UPRIGHT = float(opt("--upright", "0"))   # degrees less forward lean for a body that reads hunched (#31)
 ARM_SCALE = float(opt("--arm-scale", "1"))     # longer arms, for a body too short in the arm to carry low (#38)
+# a fat body (#469): the hip carry's top hand this much further out to the side and ahead (of a 1.8 m body), round the
+# belly: else the hands and the shaft sink into it
+HOLD_OUT = [float(v) for v in opt("--hold-out", "0,0").split(",")]
+BEND_LEAST = float(opt("--bend-least", "-25"))   # degrees: the least a modelled stick's blade is bent to lie flat
 CARRY = opt("--carry")                  # "low": the top hand at the hip, the owner's photo (#38)
 STICK_MODEL = opt("--stick-model")     # a modelled stick (assets/sticks/*.glb) in place of the built one (#27)
 FRAMES = opt("--frames")
@@ -234,7 +238,7 @@ P.carry = CARRY
 if CARRY == "low":         # the top hand out at the side of the hip, a little ahead of it, at the belt (#38)
     P.top_x, P.top_y, P.low_z = -0.20 * S, 0.08 * S, 0.10 * S
 if CARRY == "hip":         # the top hand out beside the hip, daylight between the arm and the body (ticket 245)
-    P.top_x, P.top_y, P.low_z = -0.28 * S, 0.21 * S, 0.04 * S
+    P.top_x, P.top_y, P.low_z = -(0.28 + HOLD_OUT[0]) * S, (0.21 + HOLD_OUT[1]) * S, 0.04 * S
 print("BODY height %.2f k %.4f L %.3f W %.3f hip %.3f ankle %.3f shoulder %.3f arm %.3f" % (HEIGHT, k, P.L, P.W, P.hip_z,
                                                                                          P.ank_z, P.sh_z, P.arm))
 
@@ -1115,7 +1119,7 @@ def fit_stick_model(path):
         lo_b = min(p.dot(up) for p, t in zip(ps, ts) if t >= t0 + (t1 - t0) * 0.5)
         return abs(lo_a - lo_b)
 
-    bend = min((math.radians(d * 0.5) for d in range(-50, 81)), key=flatness)
+    bend = min((math.radians(d * 0.5) for d in range(round(BEND_LEAST * 2), 81)), key=flatness)
     P_all = [place(v, bend) for v in V]
     # sized for the hands (the crossguard about two fists wide), then the sword's straight middle lengthened or
     # shortened so its blade's bottom touches the ice where the built stick's heel does (#31: the stick is longer

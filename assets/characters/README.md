@@ -87,7 +87,7 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 | `body_human_f_anims.glb` | 1.70 |  | human f |
 | `body_human_m_anims.glb` | 1.80 |  | human m |
 | `body_orc_f_anims.glb` | 1.85 | greenskins_ranger (a hooded cloak and a quiver modelled on by the build) | orc f |
-| `body_orc_m_anims.glb` | 1.95 | greenskins_druid (gold trim recoloured moss; a hooded cloak modelled on by the build) | orc m |
+| `body_orc_m_anims.glb` | 1.95 | none (greenskins_druid until #468) | orc m |
 | `body_tiefling_f_anims.glb` | 1.75 |  | tiefling f |
 | `body_tiefling_m_anims.glb` | 1.82 |  | tiefling m |
 
@@ -97,6 +97,17 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 |---|---|---|---|
 | `drowned_pilot_anims.glb` | 1.85 |  | Drowned harbour pilot risen from the sea, the leader of the drowned, an undead man but not a skeleton: grey-green waterlogged skin, pale clouded eyes, a grizzled wet beard, a long dark navy double-breasted pilot's coat with tarnished brass buttons reaching below the knees, a flat-topped peaked pilot's cap, a small brass whistle hanging on a cord round the neck, seaweed draped over the shoulders, sea-worn boots. Eerie and stern, not gory, no blood, no wounds |
 | `drowned_sailor_anims.glb` | 1.78 |  | Drowned fisherman risen from the sea, an undead man but not a skeleton: grey-green waterlogged swollen skin, pale clouded eyes, lank wet dark hair, a torn yellow-ochre oilskin coat over a ragged knitted jumper, strands of seaweed and a few barnacles on the shoulders, sea-worn leather boots. Eerie and sad, not gory, no blood, no wounds |
+
+## Modelled in code for Frostbreak (3)
+
+Not from Meshy: `tools/skaters/make_<look>.py` on `tools/skaters/body_kit.py` (background Blender), on the same skeleton
+(#468, #469). Change the script and run it again, not the file.
+
+| file | height | in Frostbreak | description |
+|---|---|---|---|
+| `realm_bulwark_anims.glb` | 2.20 | realm_bulwark | Fat old wizard: white beard, blue robe with gold stars, tall bent hat |
+| `greenskins_bulwark_anims.glb` | 2.35 | greenskins_bulwark | Fat old goblin warlock: bare belly, torn rust robe, moss on the shoulders, patched hat with a skull |
+| `greenskins_druid_anims.glb` | 2.09 | greenskins_druid | Stout frog man: lily-pad hat, hooded poncho of woven orange reed, gourds and pouches at his belt |
 
 ## Made for Frostbreak (8)
 

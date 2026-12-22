@@ -273,7 +273,7 @@
    "id": "greenskins_druid", "class": "Druid", "faction": "Greenskins",
    "voice_id": "M5E055lOUxMi0kJpGyE9", "voice_name": "Gravel Midnight - Deep Character Voice",
    "voice": "Old, rough and swampy",
-   "why": "A hooded orc with a mossy staff: his forest is a bog and he is very fond of it.",
+   "why": "A frog man under a lily pad, with a mossy staff: his forest is a bog and he is very fond of it.",
    "lines": {
     "goal": ["[laughs] The bog provides!", "[shouting] Swallowed whole!", "[pleased] Rot and glory!"],
     "mate": ["[fondly] Fine mushroom, that one.", "[laughs] The swamp is proud."],

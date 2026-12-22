@@ -53,9 +53,10 @@ LOOKS = {
     # antler-bladed birch staff, where the Realm Ranger is the female wood elf in a team-coloured cloak with a quiver
     # and a bow
     "realm_druid": ("body_elf_m", 1.95, False, "white>bark"),     # his white trim a pale bark tan
-    # the Greenskins': the male orc (body_orc_m, unused so far; Claude's suggestion), in the same earthy hooded cloak,
-    # his gold trim turned a dark moss
-    "greenskins_druid": ("body_orc_m", 2.0, False, "gold>moss"),
+    # the Greenskins' (#468, the owner: "Let's make a new model for the greenskin Druid. He looks too much like a regular orc
+    # right now"): a stout frog man in a hooded poncho of woven orange reed under a lily pad (the owner's pick,
+    # docs/concept/druid_greenskins.jpg), modelled in code (make_greenskins_druid.py)
+    "greenskins_druid": ("greenskins_druid", 2.09, False, ""),
     # the Rogue (#174), a light, sized as the lights (1.3 m). Meshy models made for it, rigged by Meshy like the knight
     # (the owner's pick, look 2 of docs/concept/rogue.jpg): the Realm's a halfling in a feathered cap, brown leathers
     # and a blue cloak; the Greenskins' a goblin cutpurse in a patched orange tunic hung with keys and coins. The
@@ -91,10 +92,12 @@ LOOKS = {
     # spiked orange plate and a skull tabard, his tail out behind
     "realm_dragon": ("realm_dragon", 2.1, False, ""),
     "greenskins_dragon": ("greenskins_dragon", 2.1, False, ""),
-    # the Bulwark (#387), a heavy: the Realm's a broad man in a pale blue warded coat over a white and blue robe; the
-    # Greenskins' an orc in a glowing teal ward-cloak over patched green and orange cloth
-    "realm_bulwark": ("realm_bulwark", 2.0, False, ""),
-    "greenskins_bulwark": ("greenskins_bulwark", 2.2, False, ""),
+    # the Bulwark (#387; #469, the owner: "Get rid of his armor and just make him a big fat mage"), a heavy, the widest
+    # skater there is, his tall hat counted in his height: the Realm's a fat old wizard in a starred blue robe, the
+    # Greenskins' a fat goblin warlock, his belly bare (docs/concept/bulwark_<faction>.jpg), both modelled in code
+    # (make_realm_bulwark.py, make_greenskins_bulwark.py)
+    "realm_bulwark": ("realm_bulwark", 2.2, False, ""),
+    "greenskins_bulwark": ("greenskins_bulwark", 2.35, False, ""),
     # the Riftweaver (#389), a light: the Realm's a hooded human mage in white and pale blue; the Greenskins' a hooded
     # goblin in a brown cloak lit by violet rift light, the goblins' 1.3 m
     "realm_riftweaver": ("realm_riftweaver", 1.8, False, ""),
@@ -159,11 +162,11 @@ STICK_MODELS = {
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}
 # looks given a hooded cloak and a quiver by the build (#115: the orc huntress has neither)
-CLOAK = {"greenskins_ranger", "realm_druid", "greenskins_druid"}
+CLOAK = {"greenskins_ranger", "realm_druid"}
 # look -> the cloak's cloth when not the uniform (#141): "earth", the body's own brown leather, so team_shade leaves it
-CLOAK_CLOTH = {"realm_druid": "earth", "greenskins_druid": "earth"}
-# looks with a cloak but no quiver (#141: the Druids)
-NO_QUIVER = {"realm_druid", "greenskins_druid"}
+CLOAK_CLOTH = {"realm_druid": "earth"}
+# looks with a cloak but no quiver (#141: the Realm's Druid)
+NO_QUIVER = {"realm_druid"}
 # look -> degrees less forward lean (#31): the owner, "is hunched over while gliding" (the barbarian: his head sits low
 # between big shoulders under a fur collar, so the lean every skater shares read as a hunch on him)
 UPRIGHT = {
@@ -200,9 +203,10 @@ ARM_SCALE = {
     "greenskins_dragon": 1.25,
     # #463: the others' as long for their height as the Monk's are now (a person's), at most 1.4 times
     "greenskins_bard": 1.35,
-    "greenskins_bulwark": 1.35,
     "greenskins_cleric": 1.20,
-    "greenskins_druid": 1.15,
+    "greenskins_bulwark": 1.04,
+    "greenskins_druid": 1.04,
+    "realm_bulwark": 1.12,
     "greenskins_heavy": 1.10,
     "greenskins_light": 1.15,
     "greenskins_medium": 1.15,
@@ -215,7 +219,6 @@ ARM_SCALE = {
     "greenskins_rogue_lass": 1.25,
     "greenskins_sorcerer": 1.20,
     "realm_bard": 1.35,
-    "realm_bulwark": 1.15,
     "realm_cleric": 1.40,
     "realm_druid": 1.20,
     "realm_light": 1.25,
@@ -237,10 +240,17 @@ TAIL = {"realm_dragon": "cape", "greenskins_dragon": "own"}
 BLADE_WIDE = {
     "realm_heavy": 0.025, "greenskins_heavy": 0.035, "realm_ranger": 0.015, "greenskins_ranger": 0.02,
     "realm_paladin": 0.02, "greenskins_paladin": 0.065, "greenskins_sorcerer": 0.03, "realm_druid": 0.025,
-    "greenskins_druid": 0.075, "greenskins_rogue": 0.01, "greenskins_rogue_lass": 0.015, "greenskins_monk": 0.07,
+    "greenskins_druid": 0.03, "greenskins_rogue": 0.01, "greenskins_rogue_lass": 0.015, "greenskins_monk": 0.07,
     "realm_dragon": 0.01, "greenskins_dragon": 0.01, "realm_bulwark": 0.025, "greenskins_bulwark": 0.02,
     "realm_riftweaver": 0.01, "greenskins_riftweaver": 0.015,
 }
+
+# the fat ones (#468, #469): the top hand further out to the side and ahead (of a 1.8 m body), the stick round the belly
+HOLD_OUT = {"realm_bulwark": (0.08, 0.15), "greenskins_bulwark": (0.05, 0.11), "greenskins_druid": (0.06, 0.10)}
+
+# degrees a modelled stick's blade is bent at least (else -25): the root blade lies as flat bent back by 22, its toe then short
+# of the puck
+BEND_LEAST = {"greenskins_druid": -8}
 
 
 def build(look):
@@ -254,6 +264,8 @@ def build(look):
         (["--carry", CARRY[look]] if look in CARRY else []) + \
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \
         (["--blade-wide", str(BLADE_WIDE[look])] if look in BLADE_WIDE else []) + \
+        (["--bend-least", str(BEND_LEAST[look])] if look in BEND_LEAST else []) + \
+        (["--hold-out", "%s,%s" % HOLD_OUT[look]] if look in HOLD_OUT else []) + \
         (["--grip-under"] if look in GRIP_UNDER else []) + (["--classic"] if look not in REAL and not goalie else []) + \
         (["--bow"] if look in BOW else []) + (["--cloak"] if look in CLOAK else []) + \
         (["--cloak-cloth", CLOAK_CLOTH[look]] if look in CLOAK_CLOTH else []) + \

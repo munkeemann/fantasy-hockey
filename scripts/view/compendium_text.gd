@@ -245,7 +245,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"good": ["Crowds in front of the net", "Rebounds: the fire shot sends them back into the slot", "Defenders chasing him from behind"],
 				"watch": ["His short reach: stay out of the cone", "Holy light, which shrugs the fire off", "Wide turns: he is a heavy"]}
 		"bulwark":
-			return {"line": "A battle mage built like a door. Shots stop on him, and his passes can't be stolen.",
+			return {"line": "A big fat mage, built like a door. Shots stop on him, and his passes can't be stolen.",
 				"moves": [
 					move("WARD", "ward", "Raises a wall of magic in front of him that turns with your crosshair. Pucks that hit it bounce away: shots, passes, either side's. Angled right, it sends a teammate's shot on net.",
 						["Lasts " + secs(Bulwark.WARD_TIME), feet(Bulwark.WARD_HALF * 2.0) + " wide"]),
