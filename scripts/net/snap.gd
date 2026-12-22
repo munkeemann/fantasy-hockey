@@ -118,6 +118,17 @@ static func apply(m: Match, st: Array) -> void:
 		_write(m.skaters[i], _names[Kind.SKATER], st[2 + i])
 
 
+## One object of a state (state[1] the puck, state[2 + id] a skater) onto one of its kind (OwnSkater, #448).
+static func write_puck(p: Puck, vals: Array) -> void:
+	_setup()
+	_write(p, _names[Kind.PUCK], vals)
+
+
+static func write_skater(s: Skater, vals: Array) -> void:
+	_setup()
+	_write(s, _names[Kind.SKATER], vals)
+
+
 ## The state f of the way from a to b: numbers and vectors in between (facing the short way round), the rest a's.
 static func blend(a: Array, b: Array, f: float) -> Array:
 	var out := a.duplicate(true)

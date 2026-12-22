@@ -138,6 +138,7 @@ func _init() -> void:
 	_log_share()
 	_tutorial_398()
 	_celebrations_433()
+	preload("res://tests/own_skater_tests.gd").new(self).run()   # #448: a client's own skater, drawn ahead
 	preload("res://tests/class_kit_tests.gd").new(self).run()   # the December classes (#386 on)
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)

@@ -160,7 +160,7 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1260 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1285 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -169,7 +169,7 @@ with a timeout (a parse error hangs instead of exiting).
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (34 of 34); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 7 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (39 of 39); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `64 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
@@ -236,7 +236,8 @@ Godot gotchas that cost time here:
 - `scripts/game.gd` runs a match and feeds the views (also the tournament's `tour_*`: anything that changes the run on
   the host must end in `_tour_tell()`); `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd` (read a
   device only through `Controls`: `Controls.muted` is on while the developer chat is open).
-- `scripts/net/`: online play (`net.gd`, `snap.gd`, `match_file.gd` for recorded matches). Two games play together
+- `scripts/net/`: online play (`net.gd`, `snap.gd`, `own_skater.gd`: a client's own skater drawn at once, `match_file.gd` for
+  recorded matches). Two games play together
   when `Net.PROTO` and the rules' fingerprint match: a new file both ends must agree on goes into `Net.RULES`; a change
   to what's sent needs a new `PROTO`. `docs/DESIGN.md`, "Who can play with whom".
 - `scripts/updater.gd`, `update_install.gd`, `view/update_button.gd`: the in-game updater. `scripts/play_log.gd`: the

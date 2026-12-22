@@ -5,7 +5,7 @@ failed. Adapted from Slampipe's tools/net_check.py.
 
     python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR]     (or set GODOT to the Godot console exe)
 
-What runs (about two minutes; the games run at below-normal priority):
+What runs (about seven minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
              --arena=elven --icing --offside --difficulty=easy                match the puck is put into a net (so the
              --bot-classes=auto,ranger,ranger/ranger,rogue,light             (#200: the bots' classes picked; #242: the last one hidden)
@@ -48,6 +48,12 @@ What runs (about two minutes; the games run at below-normal priority):
                                                                              middle of the first match and takes the
                                                                              other teammate at the camp; at the camp
                                                                              each of the three steps its own class
+  E  host    --host --start-when=1 --length=40 --net-test --net-own          (#448) a line of 100 ms there and back,
+             --net-feed=3 --net-lag=100,10,2                                 up to 10 ms of jitter each way, 2 % of the
+     client  --join=127.0.0.1 --humans=1 --net-test --net-own                unreliable packets lost each way: the client's
+             --net-lag=100,10,2                                              stand-in stands, starts, turns, stops, backs off
+                                                                             and shoots in a loop, the puck put on its stick
+                                                                             every 3 s of play; both log its skater every tick
 They log "net: H ..." / "net: C ..." lines (positions every 10 host ticks and at the final score, goals, who plays
 which skater), which this reads. --keep=DIR keeps the logs there.
 
@@ -108,6 +114,11 @@ Checks:
               match's line-up has the three new classes on every PC, and its bots play at the run's level (Hard) on all
   draw        (B, #299) the client's centre holds the left stick back through the faceoff: the host reads it as "back",
               and every draw comes to the client as the host decided it (who won, where it was sent)
+  own ...     (E, #448) the client's own skater as drawn against the mirror's (what was drawn before #448), over a line of
+              100 ms there and back: "own start" the ticks from the stick pushed from a stand to 2 cm on the screen (and on
+              the host, once it has the stick: as offline); "own place" how far it is from where the host had it for the
+              same input; "own jump" how much further it moves in a tick than its speed says; "own puck" how far the puck
+              is from the drawn blade while it carries; "own shot" where a shot leaves against where the person saw it
   errors      no engine or script errors in any of the games
   bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
 """
@@ -278,6 +289,86 @@ def events_of(smoke_line):
     return dict((k, int(v)) for k, v in re.findall(r'"(\w+)": (\d+)', m.group(1))) if m else {}
 
 
+SKATER = r"p=(\S+),(\S+) f=(\S+) v=(\S+),(\S+) b=(\S+),(\S+) st=(\d+)"
+OWN_H = re.compile(r"net: H own t=(\d+) id=(\d+) u=(\d+) ph=(\d+) h=(-?\d+) " + SKATER)
+OWN_C = re.compile(r"net: C own n=(\d+) id=(\d+) k=(\d+) rt=(\d+) w=(\S+) a=(\d+) ph=(\d+) h=(-?\d+) gap=(\S+) "
+                   r"mv=(\S+),(\S+) lt=(\d) " + SKATER + r" \| " + SKATER)
+
+
+def flat(a, b):
+    return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+
+
+def at(xs, share):
+    """The value `share` of the way through the sorted numbers (0.5: the middle one)."""
+    xs = sorted(xs)
+    return xs[min(int(len(xs) * share), len(xs) - 1)] if xs else float("nan")
+
+
+def own_numbers(H, C):
+    """#448: --net-own's lines of a host and its client. Every line of the client's has its skater as drawn at the tick it
+    sent intent n, and the mirror's, which is what was drawn before #448: so one run gives both, "drawn" and "before".
+      react   ticks from the stick pushed from a stand until it has moved 2 cm on the screen, per start ("host": on the
+              host, from the tick it has the stick: what a person on the host's PC sees)
+      off     m from where the host had it for the same input (the tick the host stepped it with intent n), in play
+      blade   the same of the blade as LT is let go, when that shot left: where from, against where the person saw it
+      jump    m: the furthest it moved in a tick beyond what its speed says (line-ups and respawns left out)
+      puck    m from the drawn puck to the drawn blade while it carries, 0.3 s after taking it and later
+    """
+    host, used = {}, {}
+    for l in H:
+        m = OWN_H.match(l)
+        if m:
+            g = m.groups()
+            row = dict(t=int(g[0]), u=int(g[2]), ph=int(g[3]), p=(float(g[5]), float(g[6])), b=(float(g[10]), float(g[11])), st=int(g[12]))
+            host[row["t"]] = row
+            used.setdefault(row["u"], row)
+    rows = []
+    for l in C:
+        m = OWN_C.match(l)
+        if m:
+            g = m.groups()
+            one = lambda i: dict(p=(float(g[i]), float(g[i + 1])), f=float(g[i + 2]), v=(float(g[i + 3]), float(g[i + 4])),
+                                 b=(float(g[i + 5]), float(g[i + 6])), st=int(g[i + 7]))
+            rows.append(dict(n=int(g[0]), id=int(g[1]), w=float(g[4]), a=int(g[5]), ph=int(g[6]), h=int(g[7]), gap=float(g[8]),
+                             mv=(float(g[9]), float(g[10])), lt=g[11] == "1", drawn=one(12), before=one(20)))
+    out = {"rows": len(rows), "ahead": at([r["a"] for r in rows if r["w"] == 1.0], 0.5),
+           "react": {"drawn": [], "before": [], "host": []}, "off": {"drawn": [], "before": []}, "blade": {"drawn": [], "before": []},
+           "jump": {"drawn": [], "before": []}, "puck": []}
+    carried = 0
+    for i, r in enumerate(rows):
+        h = used.get(r["n"])
+        play = h is not None and h["ph"] == 1 and r["ph"] == 1 and r["w"] == 1.0
+        for k in ("drawn", "before"):
+            if play:
+                out["off"][k].append(flat(r[k]["p"], h["p"]))
+            if i == 0 or r["n"] != rows[i - 1]["n"] + 1:
+                continue
+            q = rows[i - 1]
+            if play and q["lt"] and not r["lt"] and h["st"] == 2:      # (Skater.State.SHOOT: it left)
+                out["blade"][k].append(flat(r[k]["b"], h["b"]))
+            step = (r[k]["p"][0] - q[k]["p"][0], r[k]["p"][1] - q[k]["p"][1])
+            mirror = flat(r["before"]["p"], q["before"]["p"])
+            if mirror < 1.0 and r["ph"] == 1 and q["ph"] == 1:
+                out["jump"][k].append(flat(step, (r[k]["v"][0] / 60.0, r[k]["v"][1] / 60.0)))
+            # from a stand: the stick pushed, nothing moving on either
+            if play and r["mv"] != (0.0, 0.0) and q["mv"] == (0.0, 0.0) and max(
+                    flat(q[x]["v"], (0, 0)) for x in ("drawn", "before")) < 0.05:
+                for j in range(i, min(i + 60, len(rows))):
+                    if flat(rows[j][k]["p"], q[k]["p"]) > 0.02:
+                        out["react"][k].append(j - i + 1)
+                        break
+                if k == "drawn" and h["t"] - 1 in host:
+                    for j in range(h["t"], h["t"] + 60):
+                        if j in host and flat(host[j]["p"], host[h["t"] - 1]["p"]) > 0.02:
+                            out["react"]["host"].append(j - h["t"] + 1)
+                            break
+        carried = carried + 1 if r["h"] == r["id"] and r["ph"] == 1 else 0
+        if carried > 18 and r["gap"] >= 0.0:
+            out["puck"].append(r["gap"])
+    return out
+
+
 def main():
     godot = find_godot()
     port = int(arg("port", "7795"))
@@ -285,7 +376,7 @@ def main():
     out = keep or tempfile.mkdtemp(prefix="net_check_")
     os.makedirs(out, exist_ok=True)
     logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "older", "newer", "build", "proto",
-                                                             "host_c", "client_c", "host_d", "client_d", "client_e"))
+                                                             "host_c", "client_c", "host_d", "client_d", "client_e", "host_e", "client_f"))
     common = ["--bind=127.0.0.1", "--port=%d" % port]
     day = datetime.date.today().isoformat()
 
@@ -455,7 +546,7 @@ def main():
     re_ = r"test: replay end \((\w+)\)"
     hrs, crs = find_all(H, rs), find_all(C, rs)
     hre, cre = [m.group(1) for m in find_all(H, re_)], [m.group(1) for m in find_all(C, re_)]
-    hold = float(hrs[0].group(4)) if hrs else 0.0
+    holds = [float(m.group(4)) for m in hrs]   # (each goal's own: a slide is shown longer than the knee, #436)
     pauses, gaps, seen_c = [], 0, 0
     for g, _ in hg:
         ks = sorted(k for k in hp if k >= g and hp[k][0] == 2)   # GOAL (Match.Phase)
@@ -468,13 +559,15 @@ def main():
             pauses.append((run[-1] - g + 10) / 60.0)
             gaps += sum(1 for k in range(run[0], run[-1] + 1, 10) if k not in hp)
             seen_c += sum(1 for k in run if k in cp)
-    want = 3.5 + hold
+    want = [3.5 + h for h in holds]
     check("replay", len(hg) >= 1 and len(hrs) == len(crs) == len(hg) and hre == ["done"] * len(hg)
-          and cre == ["done"] * len(hg) and hold > 1.0 and pauses and all(abs(p - want) <= 0.25 for p in pauses)
+          and cre == ["done"] * len(hg) and min(holds) > 1.0 and len(pauses) == len(want)
+          and all(abs(p - w) <= 0.25 for p, w in zip(pauses, want))
           and gaps == 0 and seen_c >= 0.9 * sum(int(p * 6) for p in pauses),
           "%d goals: replays started on the host %d, on the client %d; ended host %s, client %s; the host's pauses %s s "
-          "(want %.2f), %d host ticks missing in them, the client mirrored %d of them"
-          % (len(hg), len(hrs), len(crs), hre, cre, ", ".join("%.2f" % p for p in pauses), want, gaps, seen_c))
+          "(want %s), %d host ticks missing in them, the client mirrored %d of them"
+          % (len(hg), len(hrs), len(crs), hre, cre, ", ".join("%.2f" % p for p in pauses),
+             ", ".join("%.2f" % w for w in want), gaps, seen_c))
 
     # events
     hs, cs = find(H, r"smoke: .*"), find(C, r"smoke: .*")
@@ -549,6 +642,13 @@ def main():
     finish(host_d, 120)
     finish(client_d, 30)
     finish(client_e, 30)
+    # --- E: a client's own skater over a slow line (#448) ---
+    slow = ["--net-test", "--net-own", "--net-lag=100,10,2", "--quit-after=110"]
+    host_e = launch(godot, ["--host", "--start-when=1", "--length=40", "--net-feed=3"] + slow + common, logs["host_e"])
+    wait_for(logs["host_e"], "hosting on port", 30)
+    client_f = launch(godot, ["--join=127.0.0.1", "--humans=1"] + slow + common, logs["client_f"])
+    finish(host_e, 130)
+    finish(client_f, 30)
     secs = time.time() - t0
     HB, CB = lines(logs["host_b"], "H"), lines(logs["client_b"], "C")
 
@@ -678,6 +778,27 @@ def main():
           "asked %s; the second match's line-up %s, bots %s" % (
               ", ".join("skater %d %s" % (k, r) for k, r in sorted(want.items())) or "-",
               " | ".join(sorted(set(",".join(u) or "-" for u in ups))), "/".join(levels)))
+
+    # own (#448)
+    o = own_numbers(lines(logs["host_e"], "H"), lines(logs["client_f"], "C"))
+    mid = dict((k, dict((w, at(o[k][w], 0.5)) for w in o[k])) for k in ("react", "off", "blade", "jump"))
+    r = mid["react"]
+    check("own start", len(o["react"]["drawn"]) >= 1 and r["drawn"] <= r["host"] + 2 and r["before"] >= r["drawn"] + 8,
+          "%d starts: moving on the screen after %.0f ticks (before #448 %.0f; on the host itself %.0f)"
+          % (len(o["react"]["drawn"]), r["drawn"], r["before"], r["host"]))
+    far95 = dict((w, at(o["off"][w], 0.95)) for w in ("drawn", "before"))
+    check("own place", len(o["off"]["drawn"]) > 500 and mid["off"]["drawn"] <= 0.12 and far95["drawn"] <= far95["before"] * 0.5,
+          "%d ticks, drawn %.0f ahead of the newest snapshot: %.2f m from where the host had it for the same input, 95 %% of them "
+          "within %.2f m (before %.2f and %.2f)" % (len(o["off"]["drawn"]), o["ahead"], mid["off"]["drawn"], far95["drawn"],
+                                                    mid["off"]["before"], far95["before"]))
+    check("own jump", len(o["jump"]["drawn"]) > 500 and at(o["jump"]["drawn"], 0.99) <= 0.13,
+          "past its own speed in a tick: 99 %% within %.3f m, %.2f m at the most (before %.3f and %.2f)" % (
+              at(o["jump"]["drawn"], 0.99), max(o["jump"]["drawn"] or [0]), at(o["jump"]["before"], 0.99), max(o["jump"]["before"] or [0])))
+    check("own puck", len(o["puck"]) > 60 and at(o["puck"], 0.95) <= 0.05,
+          "%d ticks carrying: the puck %.3f m from the drawn blade, %.3f m at the most" % (len(o["puck"]), at(o["puck"], 0.5), max(o["puck"] or [0])))
+    check("own shot", len(o["blade"]["drawn"]) >= 1 and mid["blade"]["drawn"] <= mid["blade"]["before"] * 0.5,
+          "%d shots: they left %.2f m from the blade the person saw let go (before %.2f m)" % (
+              len(o["blade"]["drawn"]), mid["blade"]["drawn"], mid["blade"]["before"]))
 
     # errors
     bad = []
