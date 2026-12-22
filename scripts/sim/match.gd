@@ -2145,6 +2145,32 @@ func freeze_why(s: Skater) -> String:
 	return ""
 
 
+## Why Y would do nothing for `s` now although it's ready, "" when it would do something (#464: the icon by the crosshair,
+## CooldownIcons.has_target; it asks what _actions asks, reads only, and changes nothing). Without the puck: the freeze
+## (freeze_why's words) and the holy shield with nobody to shield ("mate"). With it: the sneak attack away from the back of the net
+## (Wraparound.why_not's words), a class with no move for the puck ("puck"). The blink with no room ("room"). Every other
+## ability always goes. "" outside play, where no Y counts, and in a Cleric's silence (that is not a matter of a target).
+func y_none(s: Skater, it: Intent) -> String:
+	if phase != Phase.PLAY or s.is_goalie():
+		return ""
+	var what := s.ability()
+	if s.has_puck:
+		what = s.puck_ability()
+		if what == "":
+			return "" if s.ability() in ["", "smite"] else "puck"
+	match what:
+		"freeze":
+			return freeze_why(s)
+		"shield":
+			return "" if shield_target(s, it) != null else "mate"
+		"sneak":
+			return Wraparound.why_not(s)
+		"blink":
+			var way := Vector3(it.move.x, 0.0, it.move.z)
+			return "room" if Riftweaver.blink_to(s, way.normalized() if way.length() > 0.2 else s.forward()) == s.pos else ""
+	return ""
+
+
 ## The freeze (#159): the cast starts (CAST: she turns to the puck, the staff up and swept down) and the puck freezes
 ## now: a carrier loses it where it is (at his blade; a shot or pass he was winding up goes nowhere), a shot in flight
 ## ends, it stops dead on the ice, and stays FREEZE_TIME (puck.frozen; _puck counts it down). "freeze" event: who, pos,

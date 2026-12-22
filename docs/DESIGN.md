@@ -1794,6 +1794,28 @@ steps. The icons sit beside #217's shot word (SNAP / WRIST / SLAP, right of the 
 word ends about 96 canvas px right of the middle, the ability's plate starts at 110 (`cd1` holds a wrist shot to show
 it).
 
+**Nothing to use it on** (#464: 29 of 36 of the owner's freeze presses were refused as TOO FAR while the icon looked
+ready). When the ability is ready but Y would do nothing, its symbol is slate and see-through in a broken ring: no sweep
+and no number, so it isn't taken for a wait. It lights up gold the moment it has a use, and the "ready" flash is kept for
+a wait that ends with one. `Match.y_none` (reads only) asks what the press itself asks: the freeze (`freeze_why`: too far,
+in a goalie's hold, frozen already), the holy shield (`shield_target`: no teammate under the crosshair or near), the sneak
+attack (`Wraparound.why_not`: not behind their net, skating across), the Bard with the puck (he has no move for it), the
+blink with no room. Everything else always goes and stays lit; so does everything outside play and in a Cleric's silence.
+Y pressed for nothing: an ember ring beats round the icon, besides the word (`CooldownIcons.refuse`, `Game._refused`).
+
+**The short messages** (#464; `Hud.toast`; they used to lie over the net just above the crosshair). SAVE!, BIG HIT!,
+WINS THE DRAW and the rest stand at the top of the picture, under the score panel, in every split-screen picture too (its
+top edge where the panel isn't); lower only where the person's corner tag or the draw's prompt is in the way, beside the
+tutorial's card, smaller when they are wider than the picture. In split screen a word is only in the pictures of the
+people it is about: the hitter's and the hit one's, whoever lost and took the puck, the one who pressed; what concerns
+the whole game (SAVE!, POST!, WHISTLE, the draw, the offside) is in all of them, and a hit between two bots in none. An
+answer to the person's own press (TOO FAR, SILENCED, NO TEAMMATE, GET BEHIND THE NET, TOO SOON!) pops in at 1.45 times its
+size and stays a whole second.
+
+**Name tags that would lie on each other** (#464; `NameTags._give_way`): only one stays, the others fade. People's tags
+(and a drill's marked target) come before bots', then the nearer. A tag giving way starts to go 6 px before the two
+touch and comes back only once it is 14 px clear, and the one that stayed keeps its place until the other is 2 m nearer, so nothing flickers.
+
 **The barbarian's bat swing** (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
 baseball bat. if it makes contact with an opponent, it removes their head and they respawn at center ice after one
 second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`; the clip is `swing` in
@@ -2589,7 +2611,10 @@ crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at
   the camera (body check, stick check / deke, the class ability, quick turn, puck cam, practice's puck back, #85, then
   pause; #75 put the body check first; #86 took the Dash out and moved the puck back right, to keep the left column
   clear of the banner). They show the keyboard's or the gamepad's buttons, whichever the person plays
-  practice with. Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
+  practice with. They fade after 10 s of play (#464: they covered much of both sides of the ice) and come back for 5 s after
+  the pause menu, whose own card lists every control, and in full with a new drill; Settings' "Practice controls"
+  (`practice_keys`) has them stay up or never show. The shoot row is on two lines, so the left column is narrower.
+  Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
 
 ## Playing the goalie (#103)
 
