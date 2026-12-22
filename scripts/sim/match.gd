@@ -445,6 +445,9 @@ const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a p
 # ROCKET_SHARE of that (rocket_shot_speed). Before, every armed shot left at rocket_speed whatever the meter said.
 const ROCKET_SPEED := 54.47    # m/s: what the whole bonus goes up to, from RANGE_FAR out (50 + SHOT_EXTRA, #365)
 const ROCKET_SHARE := {SNAP: 0.25, WRIST: 0.5, SLAP: 0.75}   # of the bonus each shot type gets
+# #467 (the owner's F1 note: "wrist shot speed is 123 with or without Y active"): a perfect shot already beats the rocket's
+# speed inside about 22 m, so an armed one let go in a gold band leaves this much faster than the perfect boost makes it.
+const ROCKET_PERFECT := 1.8    # m/s (4 mph; Claude's number)
 const RANGE_NEAR := 10.0       # m from the goal: closer, no edge (her full-power shot's speed, no late read)
 const RANGE_FAR := 26.0        # m: from here out, all of it (centre ice is 29 m out, the blue line 20)
 const RANGE_CHANCE := 0.9      # the chance at RANGE_FAR that the goalie reads it late (less closer: #270, by the square
@@ -2510,7 +2513,7 @@ static func rocket_shot_speed(st: Dictionary, type: String, power: float, dist: 
 
 ## The speed `s`'s shot leaves at for the meter's `power`: shot_speed_for, or armed with the rocket (#198, #278)
 ## rocket_shot_speed from where the puck is; let go in a gold band, the perfect shot's (#329), armed with the rocket the
-## rocket's own at the meter's top boosted as much (#364: boosted).
+## rocket's own at the meter's top boosted as much (#364: boosted) and ROCKET_PERFECT on top (#467).
 func shot_speed_of(s: Skater, power: float) -> float:
 	var type := _next_type if _next_perfect else ""
 	if _next_type == "" and s.has_puck:
@@ -2518,7 +2521,7 @@ func shot_speed_of(s: Skater, power: float) -> float:
 	if type == "":
 		return _plain_speed_of(s, power)
 	if s.rocket_armed:
-		return maxf(_plain_speed_of(s, power), boosted(rocket_shot_speed(s.stats(), type, 1.0, _goal_dist(s.team, blade_spot(s))), type))
+		return maxf(_plain_speed_of(s, power), boosted(rocket_shot_speed(s.stats(), type, 1.0, _goal_dist(s.team, blade_spot(s))), type) + ROCKET_PERFECT)
 	return maxf(_plain_speed_of(s, power), perfect_speed(s.stats(), type))
 
 

@@ -1957,6 +1957,7 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
   (`shot_speed_for`) plus `ROCKET_SHARE` (snap 0.25, wrist 0.5, slap 0.75) of the rocket's bonus over it, never less than
   0. The whole bonus goes up to `Match.rocket_speed`: her full-power 42 m/s from `RANGE_NEAR` 10 m in, up to 50 m/s
   (`ROCKET_SPEED`; both 4.47 m/s more since #365) from `RANGE_FAR` 26 m out, straight between; until #278 every armed shot left at that. From 10 / 26 m:
+  (a perfect shot gets `ROCKET_PERFECT` 1.8 m/s on top, #467)
   a snap 29.7 / 31.7 m/s (25.6 without), a wrist shot at the meter's top 36.8 / 40.8 (31.6), a slap 48.3 / 49.6 (48.3).
   The deadeye is as it was, and from range it is what scores: at a set goalie a bot's armed wrist shot at the corners scores
   32% from 25 m and 29% from 30 m, though it leaves 10 m/s slower than before (16% and 28% then), a snap 31% and 30%, a
