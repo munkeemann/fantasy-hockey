@@ -102,6 +102,7 @@ const HOOKS := {
 	"scorched": ["stop"],   # #386: the Dragon-Knight (sounds the game has)
 	"ward": ["smite", "magic_pull"], "ward_hit": ["post"], "ward_arm": ["magic_pull"], "absorb": ["boards", "receive"],   # #387
 	"blink": ["magic_pull", "ice_shatter"],   # #389
+	"warp": ["magic_pull"], "sling": ["bowstring", "magic_pull"],   # #460
 	"chord": ["bowstring"],   # #388
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	# #394: cues for this PC's own people only (CUES): the moments a player couldn't hear before
@@ -881,6 +882,15 @@ func event(e: Dictionary) -> void:
 		"blink":
 			play_at("magic_pull", e.get("from", at), -3.0, 1.7)
 			play_at("ice_shatter", at, -8.0, 1.5)
+		# The slingshot (#460), sounds the game has: the pull's hum as the puck starts to swing round him, a second one higher
+		# just after (it rises), and as it leaves the snap of a bowstring, higher the harder it was thrown.
+		"warp":
+			play_at("magic_pull", at, -2.0, 0.9)
+			_after(0.09, "magic_pull", distance_db(at) - 4.0, 1.35)
+		"sling":
+			var tw := clampf(absf(float(e.get("turn", 0.0))) / 0.9, 0.0, 1.0)
+			play_at("bowstring", at, lerpf(-5.0, 1.0, tw), lerpf(1.2, 1.5, tw))
+			play_at("magic_pull", at, lerpf(-9.0, -3.0, tw), 1.9)
 		# The Bard (#388), a sound the game has: the Ranger's bowstring three times at once, a root, its fifth and its
 		# octave, a power chord on a lute's strings.
 		"chord":

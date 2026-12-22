@@ -17,6 +17,9 @@ func run() -> void:
 	_dragon()
 	_bulwark()
 	_riftweaver()
+	_rift_pass()
+	_rift_shots()
+	_rift_mate()
 	_bard()
 
 
@@ -366,9 +369,9 @@ func _riftweaver() -> void:
 			and Skater.ABILITIES.get("realm_riftweaver") == "blink" and Skater.ABILITIES.get("greenskins_riftweaver") == "blink"
 			and Skater.PUCK_ABILITIES.get("realm_riftweaver") == "blink" and Skater.PUCK_ABILITIES.get("greenskins_riftweaver") == "blink"
 			and Match.ability_cooldown("blink") == Riftweaver.BLINK_COOLDOWN and absf(Riftweaver.BLINK_DIST - 3.048) < 0.01
-			and absf(Riftweaver.WARP_R - 0.61) < 0.01
+			and Riftweaver.WARP_R > Match.PICK_BODY * 3.0
 			and Tournament.JOBS.has("riftweaver") and BotMind.HABITS.has("riftweaver") and not CompendiumText.page("riftweaver", false).is_empty(),
-			"#389 the Riftweaver: a light, the blink on Y with and without the puck on both sides, 10 ft, a 2 ft warp, a job, a habit, a page")
+			"#389 the Riftweaver: a light, the blink on Y with and without the puck on both sides, 10 ft, a warp far past the reach he takes a puck in, a job, a habit, a page")
 	# Straight ahead with the stick centred; the left stick's way otherwise; his speed kept.
 	var m := kit_match(["riftweaver", "light", "medium"], ["light", "medium", "heavy"])
 	var w := m.skaters[0]
@@ -420,20 +423,6 @@ func _riftweaver() -> void:
 	ok(not Match._in_crease(wn.pos) and (g.z - wn.pos.z) * s > Rink.CREASE_R
 			and (g.z - wr.pos.z) * s > 1.0 and not Match._in_crease(wr.pos) and wr.has_puck,
 			"#389: toward the net the blink stops short of the crease; from behind the net he comes out in front of the goal line with the puck (%.1f m out)" % ((g.z - wr.pos.z) * s))
-	# The warp: a loose puck passing 0.56 m beside him (just clear of his body) curves toward him; past a Rogue in his place it goes straight.
-	var bent := []
-	for who in ["riftweaver", "rogue"]:
-		var mw := kit_match([who, "light", "medium"], ["light", "medium", "heavy"])
-		var ww := mw.skaters[0]
-		ww.pos = Vector3(0.0, 0.0, 0.0)
-		ww.facing = PI * 0.5
-		ww.no_pick = 5.0
-		loose(mw, Vector3(0.56, Rink.PUCK_H, -6.0), Vector3(0.0, 0.0, 14.0), false)
-		for k in 40:
-			mw.step(intents(mw))
-		bent.append(mw.puck.vel.x)
-	ok(float(bent[0]) < -0.2 and absf(float(bent[1])) < 0.05,
-			"#389: a puck passing 0.56 m from him bends toward him (%.2f m/s across); past a Rogue it doesn't (%.2f)" % [bent[0], bent[1]])
 	var f := NetSnap.fields()
 	ok("blink_t" in f.skater and "blink_from" in f.skater and "warp_in" in f.skater, "#389: the blink goes online")
 	# Bots: to a loose puck 4 m off that an opponent is nearer to.
@@ -447,6 +436,166 @@ func _riftweaver() -> void:
 			break
 		bi = Bot.think(mt, 0)
 	ok(bi.ability and bi.move.z > 0.8, "#389: a Riftweaver bot blinks to a loose puck an opponent is nearer to")
+
+
+# The slingshot (#460), the owner: "rift maker passive seems nonexistent. I want the puck to curve when it passes near him
+# like it's slingshotting off his gravitational orbit."
+
+## `who` stands at centre ice, a pass of the other side's goes by him at `v` m/s, `x` m to his left: [degrees turned toward
+## him, m/s as it leaves, the events, who has it, how near it came].
+func _by_him(who: String, x: float, v: float) -> Array:
+	var m := kit_match([who, "light", "medium"], ["light", "medium", "heavy"])
+	m.skaters[0].pos = Vector3.ZERO
+	m.skaters[0].facing = PI * 0.5       # (his stick on the far side of him; he may take any puck he can reach)
+	var s := m.skaters[3]
+	s.pos = Vector3(-x, 0.0, -8.0)
+	m.give_puck(s)
+	m._let_go(s, Vector3(0.0, 0.0, v), false, -1, false, v, 1.0, Vector3(-x, Rink.PUCK_H * 0.5, -7.0))
+	var evs := []
+	var near := INF
+	for k in 90:
+		m.step(intents(m))
+		evs.append_array(m.events)
+		near = minf(near, Vector2(m.puck.pos.x, m.puck.pos.z).length())
+		if m.puck.holder >= 0 or m.puck.pos.z > 5.0:
+			break
+	return [rad_to_deg(atan2(m.puck.vel.x, m.puck.vel.z)), m.puck.vel.length(), evs, m.puck.holder, near]
+
+
+func _rift_pass() -> void:
+	var said := ""
+	var good := true
+	for v in [12.0, 20.0, 30.0]:
+		for x in [1.2, 1.6, 2.0]:
+			var r := _by_him("riftweaver", x, v)
+			var o := _by_him("rogue", x, v)
+			said += "%.0f m/s %.1f m: %.0f deg, %.1f m/s (a Rogue %.0f, %.1f); " % [v, x, r[0], r[1], o[0], o[1]]
+			good = good and float(r[0]) > 12.0 and absf(o[0]) < 0.5 and float(r[1]) > float(o[1]) + 0.5 and int(r[3]) < 0 \
+					and float(r[4]) > Match.PICK_BODY and kinds(r[2], "warp").size() == 1 and kinds(r[2], "sling").size() == 1
+	ok(good, "#460: a pass going by a Riftweaver within 2 m whips round him and leaves faster, and he doesn't have to touch it: " + said)
+	var far := _by_him("riftweaver", 3.2, 20.0)
+	ok(absf(far[0]) < 0.1 and kinds(far[2], "warp").is_empty(), "#460: past 10 ft of him it goes straight")
+	var f := NetSnap.fields()
+	ok("rift_turn" in f.puck and not "wells" in f.puck and not "rift_lock" in f.puck, "#460: the swing goes online, the solve stays with the host")
+
+
+## A shot of the other side's from `from` at the crosshair's `at` on the net, he 1.2-2 m off its line: [where it crossed the
+## goal line, where the same shot crosses it with nobody there, was it bent, how far he was off its line now].
+func _shot_by(from: Vector3, at: Vector3, share: float, off: float, power: float, blink := false) -> Array:
+	var m := kit_match(["riftweaver", "light", "medium"], ["ranger", "medium", "heavy"])
+	for o in m.skaters:
+		o.pos = Vector3(-11.0 + o.id * 2.0, 0.0, 26.0)
+	for g in [m.goalie(0), m.goalie(1)]:
+		g.pos = Vector3(13.0, 0.0, 0.0)
+	var s := m.skaters[3]
+	s.pos = from
+	s.facing = atan2(at.x - from.x, at.z - from.z)
+	m.give_puck(s)
+	var b := m.blade_spot(s)
+	var way := (at - b).normalized()
+	var side := Vector3.UP.cross(way).normalized() * off
+	var w := m.skaters[0]
+	w.pos = Vector3(b.x + (at.x - b.x) * share + side.x, 0.0, b.z + (at.z - b.z) * share + side.z)
+	w.no_pick = 9.0
+	var it := Intent.new()
+	it.aim_from = from + Vector3(0.0, 2.6, 0.0) - s.forward() * 5.0
+	it.aim = (at - it.aim_from).normalized()
+	var lone := Puck.new()
+	lone.pos = b
+	lone.vel = m.shot_velocity(s, it.aim_from, it.aim, power)
+	m._release_intent(s, it, power, false)
+	var bent := Riftweaver.bent(m.puck)
+	if blink:
+		w.pos = Vector3(-13.0, 0.0, 20.0)
+	var ends := [Vector3.INF, Vector3.INF]
+	var none := []
+	for k in 120:
+		var was := [m.puck.pos, lone.pos]
+		if ends[0] == Vector3.INF:
+			m.step(intents(m))
+		if ends[1] == Vector3.INF:
+			lone.advance(Match.DT, none)
+		for j in 2:
+			var p: Vector3 = [m.puck.pos, lone.pos][j]
+			var q: Vector3 = was[j]
+			if ends[j] == Vector3.INF and (p.z - at.z) * signf(at.z) >= 0.0:
+				ends[j] = q.lerp(p, (at.z - q.z) / (p.z - q.z))
+	return [ends[0], ends[1], bent]
+
+
+func _rift_shots() -> void:
+	var g := Rink.target_goal(1)
+	var sg := signf(g.z)
+	var worst := 0.0
+	var bent := 0
+	var n := 0
+	for from in [Vector3(0.0, 0.0, g.z - sg * 12.0), Vector3(6.0, 0.0, g.z - sg * 15.0), Vector3(-5.0, 0.0, g.z - sg * 22.0)]:
+		for at in [Vector3(-0.6, 0.0, g.z), Vector3(0.55, 0.9, g.z)]:
+			for off in [-1.7, -1.2, 1.4, 2.0]:
+				var r := _shot_by(from, at, 0.5, off, 0.3 + 0.1 * float(n % 8))
+				n += 1
+				bent += int(r[2])
+				worst = maxf(worst, (r[0] as Vector3).distance_to(r[1]))
+	ok(worst < 0.05 and bent >= n * 0.8, "#460: a shot whipped round him still crosses where the crosshair is: %d shots, %d of them bent, the worst %.3f m off" % [n, bent, worst])
+	var gone := _shot_by(Vector3(0.0, 0.0, g.z - sg * 14.0), Vector3(0.5, 0.0, g.z), 0.6, 1.3, 0.7, true)
+	ok(bool(gone[2]) and (gone[0] as Vector3).distance_to(gone[1]) < 0.05, "#460: ... though he blinks away while it flies")
+	# The goalie reads it by its real way; a touch and it is an ordinary puck.
+	var m := kit_match(["light", "light", "medium"], ["riftweaver", "medium", "heavy"])
+	var goal := Rink.target_goal(0)
+	var out := -signf(goal.z)
+	var s := m.skaters[0]
+	s.pos = Vector3(0.0, 0.0, goal.z + out * 18.0)
+	s.facing = 0.0 if out < 0.0 else PI
+	m.give_puck(s)
+	m.skaters[3].pos = Vector3(1.5, 0.0, goal.z + out * 10.0)
+	m.skaters[3].no_pick = 9.0
+	var aim := Vector3(0.6, 0.0, goal.z)
+	m.release(s, aim, 30.0, true)
+	var way := Goalie.guided_path(m.puck)
+	var end: Vector3 = (way["pos"] as PackedVector3Array)[-1] if not way.is_empty() else Vector3.INF
+	var on: bool = m._shot.get("on_target", false)
+	var was := Riftweaver.bent(m.puck)
+	m.step(intents(m))
+	m.puck.flight_t = 0.0                   # (as any touch does)
+	ok(was and on and absf(end.x - aim.x) < 0.1 and not Riftweaver.bent(m.puck) and Goalie.guided_path(m.puck).is_empty(),
+			"#460: the goalie reads a bent shot by its real way (%.2f), it counts as on target, and a touch ends it" % end.x)
+
+
+## His own side's pass goes round him to the man it is for, on time; the other side's bots don't pass past his elbow, and do past a Rogue's.
+func _rift_mate() -> void:
+	var got := []
+	for x in [1.0, 1.5, -1.3]:
+		var m := kit_match(["riftweaver", "light", "medium"], ["light", "medium", "heavy"])
+		var w := m.skaters[0]
+		var s := m.skaters[1]
+		var mate := m.skaters[2]
+		s.pos = Vector3(0.0, 0.0, -8.0)
+		s.facing = 0.0
+		mate.pos = Vector3(0.0, 0.0, 8.0)
+		mate.facing = PI
+		m.give_puck(s)
+		var to := mate.blade()
+		var from := m.blade_spot(s)
+		w.pos = Vector3((to.x + from.x) * 0.5 + x, 0.0, 0.0)
+		w.facing = PI * 0.5 * signf(x)       # (his blade away from it: near his blade it would be his)
+		w.no_pick = 9.0
+		m.pass_puck(s, to - from, 0.6)
+		var bent := Riftweaver.bent(m.puck)
+		for k in 90:
+			m.step(intents(m))
+			if m.puck.holder >= 0:
+				break
+		got.append(bent and m.puck.holder == mate.id)
+	ok(not false in got, "#460: his own side's pass swings round him and arrives on the stick it was sent to %s" % [got])
+	var says := []
+	for who in ["riftweaver", "rogue"]:
+		var m := kit_match([who, "light", "medium"], ["light", "medium", "heavy"])
+		m.skaters[0].pos = Vector3(2.4, 0.0, 0.0)
+		m.skaters[3].pos = Vector3(0.0, 0.0, -5.0)
+		m.skaters[4].pos = Vector3(0.0, 0.0, 5.0)
+		m.give_puck(m.skaters[3])
+		says.append(BotMind.pass_spare(m, m.skaters[3], m.skaters[4]))
+	ok(float(says[0]) < float(says[1]) - 0.02, "#460: a bot gives a Riftweaver's side of the ice more room (%.2f s to spare, past a Rogue %.2f)" % says)
 
 
 # --- the Bard (#388) -------------------------------------------------------------------------------------------------

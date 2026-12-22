@@ -18,6 +18,7 @@ const FADE := 0.6              # s the whole trail takes to fade once the magic 
 var _pts: Array = []           # [world position, age s]
 var _mesh_i: MeshInstance3D
 var _mat: StandardMaterial3D
+var rift := false             # #460: a violet one instead, while the puck swings round a Riftweaver (Puck.rift_turn)
 var _off := -1.0               # s since the magic ended, -1 while it's on (or nothing to show)
 
 
@@ -36,11 +37,15 @@ func _init() -> void:
 	add_child(_mesh_i)
 
 
+func _on(p: Puck) -> bool:
+	return p.holder < 0 and absf(p.rift_turn) > 0.02 if rift else p.guide_t >= 0.0
+
+
 ## Each frame: `p` the puck, `dt` this frame's time (0 when paused).
 func sync(p: Puck, dt: float) -> void:
 	for q in _pts:
 		q[1] = float(q[1]) + dt
-	if p.guide_t >= 0.0:
+	if _on(p):
 		if _off >= 0.0:
 			_pts.clear()           # a new guided shot
 		_off = -1.0
@@ -66,7 +71,7 @@ func _build(p: Puck) -> void:
 	var pts: Array = []
 	for q in _pts:
 		pts.append(q)
-	if p.guide_t >= 0.0:
+	if _on(p):
 		pts.append([p.pos, 0.0])   # up to the puck itself
 	var v := PackedVector3Array()
 	var c := PackedColorArray()
@@ -87,7 +92,7 @@ func _build(p: Puck) -> void:
 			var life := clampf(1.0 - float(pts[i][1]) / LIFE, 0.0, 1.0)
 			var wd := WIDTH * (0.25 + 0.75 * u)
 			var a := life * fade * (0.3 + 0.7 * u)
-			var col := GOLD.lerp(CORE, u * 0.6)
+			var col := ClassFx.RIFT.lerp(Color(0.9, 0.8, 1.0), u * 0.5) if rift else GOLD.lerp(CORE, u * 0.6)
 			col.a = a * (0.9 if ribbon == 0 else 0.6)
 			var local := w - p.pos
 			v.append(local + across * wd)

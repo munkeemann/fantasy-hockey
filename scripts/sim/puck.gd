@@ -57,6 +57,12 @@ var fire := -1                                    # VIEW: a Dragon-Knight's fire
                                                   # till anything touches it; -1: not burning
 var ward := -1                                    # VIEW: a Bulwark's ward pass (#387: Bulwark): its passer, -1: none
 var ward_t := 0.0                                 # s left of it
+var rift_turn := 0.0                              # VIEW: radians a Riftweaver's well has turned it so far on this way past him
+                                                  # (#460: Riftweaver.bend), 0 out of every well
+var wells := PackedVector3Array()                 # the wells bending it this tick (x, z the middle, y how much faster it
+                                                  # gets per radian; Riftweaver.tick; not sent online)
+var rift_lock := {}                               # a shot or pass let go with a Riftweaver on the ice, till anything touches
+                                                  # it (Riftweaver.let_go: "at", "live", "t", "to"; not sent)
 
 
 func loose() -> bool:
@@ -89,6 +95,10 @@ func fly(dt: float) -> void:
 		end_rocket()
 	flight_t += dt
 	drag_t = flight_t
+	if not rift_lock.is_empty():
+		rift_lock["t"] = flight_t
+	if rift_turn != 0.0 and not Riftweaver.inside(self):
+		rift_turn = 0.0
 
 
 ## The Ranger's rocket (ticket 162): from now this puck loses speed at `k` times the usual drag, till it is touched or
@@ -104,6 +114,7 @@ func end_rocket() -> void:
 	rocket = false
 	perfect = false
 	drag = 1.0
+	rift_lock = {}
 
 
 ## The on-target test for a shot (#55, the owner: "a on target puck that would go in if the goalie is not in the way"):
@@ -111,8 +122,11 @@ func end_rocket() -> void:
 ## posts and the crossbar) and nobody on the ice. Returns the team whose net it crosses the goal line into (between
 ## the posts, under the bar), or -1: wide, over, off the boards first (a hard hit), or stopped or still out after
 ## `max_t` s. Deterministic and cheap (at most max_t * 60 ticks).
-static func would_score(from: Vector3, v: Vector3, max_t := 3.0, drag_k := 1.0, guide := Vector3.INF) -> int:
+## `rift`: the wells it is locked to (#460: Puck.wells).
+static func would_score(from: Vector3, v: Vector3, max_t := 3.0, drag_k := 1.0, guide := Vector3.INF,
+		rift := PackedVector3Array()) -> int:
 	var p := Puck.new()
+	p.wells = rift
 	p.pos = from
 	p.vel = v
 	if drag_k < 1.0:
@@ -174,6 +188,12 @@ func fly_ahead() -> Dictionary:
 	p.vel = vel
 	p.guide_at = guide_at
 	p.guide_t = guide_t
+	p.wells = wells            # #460: a shot whipped round a Riftweaver
+	p.rift_turn = rift_turn
+	if rocket:
+		p.start_rocket(drag)
+		p.flight_t = flight_t
+		p.drag_t = flight_t
 	var at := PackedVector3Array([p.pos])
 	var v := PackedVector3Array([p.vel])
 	var ev: Array = []
@@ -191,6 +211,16 @@ func fly_ahead() -> Dictionary:
 
 
 func sub_step(h: float, events: Array) -> void:
+	var prev := pos
+	glide(h)
+	_walls(prev, events)
+
+
+## One sub-step of its flight with nothing in the way: a Riftweaver's pull, the ice, the air (sub_step; Riftweaver's solve
+## flies this alone).
+func glide(h: float) -> void:
+	if not wells.is_empty():
+		Riftweaver.bend(self, h)
 	var on_ice := not airborne() and absf(vel.y) < 0.5
 	if on_ice:
 		vel.y = 0.0
@@ -206,7 +236,6 @@ func sub_step(h: float, events: Array) -> void:
 		var sp3 := vel.length()
 		if sp3 > 0.0:
 			vel *= maxf(sp3 - AIR_DRAG * drag * sp3 * sp3 * h, 0.0) / sp3
-	var prev := pos
 	pos += vel * h
 	# The ice.
 	if pos.y < rest_y():
@@ -217,6 +246,10 @@ func sub_step(h: float, events: Array) -> void:
 			vel.z *= 0.85
 		else:
 			vel.y = 0.0
+
+
+## ... and what it meets: the boards, the posts, the nets.
+func _walls(prev: Vector3, events: Array) -> void:
 	# The boards and the glass (and the netting above the glass: nothing leaves the rink).
 	var kept := Rink.keep_in(pos, Rink.PUCK_R)
 	if kept["hit"]:

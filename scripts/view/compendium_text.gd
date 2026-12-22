@@ -262,9 +262,9 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Reach " + feet(Riftweaver.BLINK_DIST)]),
 					move("BLINK", "blink", "The same blink, the puck on his stick: past a check, round a defender, out from behind the net to shoot.",
 						["Reach " + feet(Riftweaver.BLINK_DIST)]),
-					move("WARP", "", "Space bends round him like a small black hole. A loose puck that passes close to him curves toward him, and the picture ripples.",
+					move("WARP", "", "Space bends round him like a small black hole. A puck that passes close whips round him and leaves faster: loose pucks, rebounds, the other team's passes. Shots swing round him too, but still land on the crosshair. His team's passes still get there.",
 						["Within " + feet(Riftweaver.WARP_R)])],
-				"good": ["Getting past a defender one on one", "Racing to a loose puck", "Shots from behind the net"],
+				"good": ["Getting past a defender one on one", "Racing to a loose puck", "Standing in the other team's passing lanes"],
 				"watch": ["Checks before he blinks: he is light", "Blinking into a crowd", "The wait between blinks"]}
 		"bard":
 			return {"line": "A minstrel on skates. His team plays better with him close by.",
