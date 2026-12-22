@@ -2963,6 +2963,7 @@ func _on_event(e: Dictionary) -> void:
 	if mode == Mode.MATCH and not players.is_empty() and not replay.active and HitStop.big(e) and bool(Settings.val("hit_stop")):
 		hit_stop.hit(e, _draw, _skater_props, humans.keys())   # #485
 	event_counts[kind] = int(event_counts.get(kind, 0)) + 1
+	rink_view.life.event(e, m, practice)   # #483
 	match kind:
 		"goal":
 			var team := int(e.get("team", 0))
@@ -3240,6 +3241,8 @@ func step_frame(dt: float) -> void:
 	_update_mouse()
 	if m == null:
 		ward.sync(null, dt)
+		if rink_view != null:
+			rink_view.life.rest()
 		if stage != null:
 			stage.tick(dt)
 			menus.lay_stage(stage)   # the planks at the skaters' feet
@@ -3277,6 +3280,7 @@ func step_frame(dt: float) -> void:
 	ward.sync(_draw_puck, dt if live or mode == Mode.OVER else 0.0)   # #484 (the last ring fades behind the final score)
 	if tracks != null:
 		tracks.sync(_draw, dt if live else 0.0)
+	rink_view.life.watch(m, practice, 1.0 if watch == null else watch.speed())   # #483
 	if hats != null:   # #300: gone by the faceoff (a client's pause is the host's, as long as hold() says)
 		hats.sync(dt if live else 0.0, Match.GOAL_TIME + (HatShower.hold(_goal_n, replay.cheer) if net.is_client() else m.goal_hold)
 				- m.phase_t)
@@ -3381,6 +3385,7 @@ func _replay_frame(dt: float) -> bool:
 		tracks.sync(_draw, dt, false)   # #184: the replay lays no marks (live play's stay, fading)
 	if hats != null:
 		hats.hide_for_replay(dt)   # #300: (they weren't there yet)
+	rink_view.life.replay(replay.u, replay.speed)
 	replay.place_cam(_draw_puck.pos, dt)
 	_dev_frame(0.0)   # (#169: the overlays hidden; the replay camera never shows them anyway)
 	(controls["kb1"] as Controls).reset_look()   # (the mouse doesn't turn anyone's camera meanwhile)

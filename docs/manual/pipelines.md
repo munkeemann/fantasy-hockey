@@ -386,19 +386,26 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   <dir> <out_dir>/player.json ...` draws what the lights fall on, then `python tools/rink/light_shot.py <dir> player
   out.png --stats` lights it with Godot's own sums and measures the puck, the skaters and the ice; `--set=sun=1.8` tries
   a change in seconds. `docs/rink/README.md`, "Lighting".
+- **The castle's crowd and the fans in team colours** (#483): `python tools/rink/fan_assets.py [--crowd]
+  [--fans[=human_m,orc_m]] [--preview=<folder>]` (background Blender, nothing from outside the repo): characters from
+  `assets/characters` with their cloth dyed blue or orange (`tools/skaters/team_shade.py`'s way), a scarf or a hand
+  banner, drawn flat in five poses on `assets/rink/fans/crowd.png` (`crowd_sheet.py`, `render_crowd.py`), and ten of
+  them made lean (`build_patron.py --fan=`, 2400 triangles) with the clips roar, slump and bang. The poses are IK,
+  `fan_pose.py`. Then `--import` and the rink check (its castle crowd, moods and glass lines). A picture tool shows the
+  crowd's mood of the moment by `RinkView.bake_crowd()` before it exports.
 - **The tavern's assets** (#51): `python tools/rink/tavern_assets.py [--props] [--patrons[=maid,bard]] [--crowd]`
   (background Blender; finds Spoken Realms through `--sr=` or `SPOKEN_REALMS`, else beside the repo): Spoken Realms
   props and the five Meshy ones in `assets/rink/tavern/src/` copied with smaller textures and decimated
   (`slim_prop.py`); 22 Spoken Realms characters made lean as patrons (`build_patron.py`: 3000 triangles, 512 px, eight
   clips; the maids' tray and the bard's lute are Meshy props skinned to a hand or the chest, with clips baked by IK);
-  the crowd sheet (`render_crowd.py`). Then `--import` and the rink check, which checks every arena (the tavern keeps
+  the crowd sheet (`crowd_sheet.py`). Then `--import` and the rink check, which checks every arena (the tavern keeps
   the player camera's aisle round the boards clear, 30-50 animated patrons).
 - **The elven arena's assets** (#203): `python tools/rink/elven_assets.py [--props] [--patrons[=elf_m,ranger]]
   [--crowd]` (background Blender, nothing from Spoken Realms): the eight Meshy props in `assets/rink/elven/src/`
   (textures already 1024 px) copied with smaller textures and the many-placed ones decimated; five elves from
   `assets/characters` made lean (`build_patron.py --lantern=`: the hanging lantern's model held out in a "lantern" clip,
-  the owner: "no hand held lantern" model bought); the crowd sheet (`render_crowd.py`, `<glb>@lantern:1,lantern:16` for
-  the lantern bearers). The textures: `python tools/rink/make_rink_textures.py --only=elven_sky,elven_stone,elven_grass,
+  the owner: "no hand held lantern" model bought); the crowd sheet (`crowd_sheet.py`, half of
+  them lantern bearers). The textures: `python tools/rink/make_rink_textures.py --only=elven_sky,elven_stone,elven_grass,
   elven_water,elven_fall,elven_glow`. Then `--import` and the rink check (its `elven` lines: the aisle, 30-50 animated
   elves, the stream under the boards, the broadcast camera's room).
 - **Pictures of the menus and the HUD**: `$GODOT --headless --path . --script res://tools/ui_shot.gd -- <out_dir>

@@ -619,11 +619,17 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   new build (Windows' zip, or the Steam Deck's `.tar.gz`, #237). Off in the editor and `play.bat`. Design: `docs/DESIGN.md`, "Releases and updates".
 - `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
   animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
+- The crowd's moods (#483): `scripts/view/crowd_life.gd` (`CrowdLife`, every arena's `RinkView.life`), a view only. Game
+  feeds it the match's events (`event`) and state (`watch`; `replay` in a goal's replay), so online, watched matches and
+  split screen all have it. Two sides, each with its mood: jumping at their goal or hands on their heads at the others',
+  on their feet as a rush comes in, a groan at a post or a big save, a roar or a wince at a big hit, restless in the
+  last minute of a close match, wild for the winners at the end; quiet in practice. `docs/rink/README.md`, "The crowd".
 - `scripts/view/rink_view.gd` builds the castle round the rink; `tavern_view.gd` (`TavernView`, a `RinkView`: the same
   ice, boards, glass and nets) builds the tavern; `elven_view.gd` (`ElvenView`, a `RinkView`, #203) the elven
   galleries; `Game.build_arena` puts up the one Settings asks for (online, the host's: LOBBY and START carry it). The
   arena is a view only: the sim never knows which.
-- `assets/rink/`: arena textures and props; `assets/rink/tavern/`: the tavern's props, patrons and crowd sheet
+- `assets/rink/`: arena textures and props; `assets/rink/fans/`: the castle's crowd sheet and the animated fans in team
+  colours (`tools/rink/fan_assets.py`); `assets/rink/tavern/`: the tavern's props, patrons and crowd sheet
   (`tools/rink/tavern_assets.py` makes them); `assets/rink/elven/`: the elven arena's (`tools/rink/elven_assets.py`;
   its sky, stone, grass, water and falls textures are `make_rink_textures.py`'s `elven_*`). `docs/`: design, contracts, reference pictures (`docs/match`,
   `docs/rink`, `docs/skaters`).

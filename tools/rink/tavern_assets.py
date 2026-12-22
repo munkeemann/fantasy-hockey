@@ -12,8 +12,8 @@ PATH, else the first dev PC's); the Spoken Realms folder comes from --sr, $SPOKE
 --patrons  the patrons in PATRONS below: Spoken Realms characters (assets/characters) made lean by
            tools/rink/build_patron.py (about 3000 triangles, a 512 px texture, the clips in CLIPS), into patrons/.
            The maids carry a tray of tankards (their clip "tray"), the bard a lute ("lute").
---crowd    crowd.png: the patrons drawn flat (tools/rink/render_crowd.py), two frames each, for the crowds behind the
-           animated ones (each sprite flips between its frames in the game).
+--crowd    crowd.png: the patrons drawn flat (tools/rink/crowd_sheet.py), five poses each, for the crowds behind the
+           animated ones (scripts/view/crowd_life.gd says which pose each is in).
 """
 import os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 from copy_props import read_glb, write_glb, shrink   # noqa: E402
+import crowd_sheet                                      # noqa: E402
 
 BLENDER = os.environ.get("BLENDER") or shutil.which("blender") or r"E:/Blender/blender-5.2.2-windows-x64/blender.exe"
 OUT = os.path.join(ROOT, "assets", "rink", "tavern")
@@ -131,27 +132,9 @@ def patrons(names):
 
 
 def crowd():
-    import tempfile
-    from PIL import Image
-    tmp = tempfile.mkdtemp(prefix="tavern_crowd_")
-    args = [os.path.join(HERE, "render_crowd.py"), "--", tmp] + [os.path.join(OUT, "patrons", n + ".glb") for n in CROWD]
-    tag, code, lines = blender(args, "crowd")
-    print("\n".join(lines))
-    if code != 0:
-        sys.exit("crowd render failed")
-    cw, ch = 128, 256
-    sheet = Image.new("RGBA", (cw * len(CROWD), ch * 2), (0, 0, 0, 0))
-    for i, n in enumerate(CROWD):
-        for f in range(2):
-            cell = Image.open(os.path.join(tmp, "%s_%d.png" % (n, f))).convert("RGBA").resize((cw, ch), Image.LANCZOS)
-            sheet.paste(cell, (i * cw, f * ch))
-    # the clear pixels take a dark warm brown (the crowd's average), so mipmaps fringe the sprites with that, not black
-    a = sheet.getchannel("A")
-    rgb = Image.composite(sheet.convert("RGB"), Image.new("RGB", sheet.size, (70, 50, 38)), a.point(lambda v: 255 if v > 0 else 0))
-    out = Image.merge("RGBA", (*rgb.split(), a))
-    out.save(os.path.join(OUT, "crowd.png"), optimize=True)
-    shutil.rmtree(tmp, ignore_errors=True)
-    print("crowd.png %d x %d, %d patrons x 2 frames" % (out.size[0], out.size[1], len(CROWD)))
+    poses = ["stand", "talk", "up", "up2", "slump"]
+    crowd_sheet.make(os.path.join(OUT, "crowd.png"),
+                     [[{"glb": os.path.join(OUT, "patrons", n + ".glb"), "poses": poses} for n in CROWD]], (1.25, 2.5))
 
 
 def main():

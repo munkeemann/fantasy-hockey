@@ -11,7 +11,7 @@ PATH, else the first dev PC's). Unlike the tavern it needs nothing from Spoken R
 --patrons  the elves in PATRONS below (assets/characters) made lean by tools/rink/build_patron.py, each with the
            clip "lantern" (holding the hanging lantern's model out in front, the owner: "120, no hand held lantern"),
            into patrons/.
---crowd    crowd.png: the elves drawn flat (tools/rink/render_crowd.py), two frames each, half of them holding their
+--crowd    crowd.png: the elves drawn flat (tools/rink/crowd_sheet.py), five poses each, half of them holding their
            lantern, for the crowds behind the animated ones.
 """
 import os, shutil, subprocess, sys
@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 from copy_props import read_glb, write_glb, shrink   # noqa: E402
+import crowd_sheet   # noqa: E402
 
 BLENDER = os.environ.get("BLENDER") or shutil.which("blender") or r"E:/Blender/blender-5.2.2-windows-x64/blender.exe"
 OUT = os.path.join(ROOT, "assets", "rink", "elven")
@@ -43,9 +44,7 @@ PROPS = {
 PATRONS = {"elf_m": "body_elf_m", "elf_f": "body_elf_f", "ranger": "hero_ranger", "wizard": "hero_wizard",
            "rogue": "hero_rogue"}
 CLIPS = "idle,idle_b,cheer,talk,wave"
-LANTERN_FRAMES = "lantern:1,lantern:16"
-# the crowd sprites, in this order (elven_view.gd's CROWD_CELLS counts them): each elf plain, then each with a lantern
-CROWD = list(PATRONS) + [n + "@" + LANTERN_FRAMES for n in PATRONS]
+# the crowd sprites (elven_view.gd's CROWD_CELLS counts them): each elf plain, then each with a lantern
 
 
 def props():
@@ -98,37 +97,11 @@ def patrons(names):
 
 
 def crowd():
-    import tempfile
-    from PIL import Image
-    tmp = tempfile.mkdtemp(prefix="elven_crowd_")
-    specs = []
-    for c in CROWD:
-        name, _, fr = c.partition("@")
-        specs.append(os.path.join(OUT, "patrons", name + ".glb") + ("@" + fr if fr else ""))
-    # the lantern bearers render into a folder of their own (their cells have the same names as the plain ones)
-    plain = [s for s in specs if "@" not in s]
-    lit = [s for s in specs if "@" in s]
-    os.makedirs(os.path.join(tmp, "lit"), exist_ok=True)
-    for folder, group in ((tmp, plain), (os.path.join(tmp, "lit"), lit)):
-        tag, code, lines = blender([os.path.join(HERE, "render_crowd.py"), "--", folder] + group, "crowd")
-        print("\n".join(lines))
-        if code != 0:
-            sys.exit("crowd render failed")
-    cw, ch = 128, 256
-    sheet = Image.new("RGBA", (cw * len(CROWD), ch * 2), (0, 0, 0, 0))
-    for i, c in enumerate(CROWD):
-        name, _, fr = c.partition("@")
-        folder = os.path.join(tmp, "lit") if fr else tmp
-        for f in range(2):
-            cell = Image.open(os.path.join(folder, "%s_%d.png" % (name, f))).convert("RGBA").resize((cw, ch), Image.LANCZOS)
-            sheet.paste(cell, (i * cw, f * ch))
-    # the clear pixels take a cool dark grey-blue (the night's), so mipmaps fringe the sprites with that, not black
-    a = sheet.getchannel("A")
-    rgb = Image.composite(sheet.convert("RGB"), Image.new("RGB", sheet.size, (52, 58, 72)), a.point(lambda v: 255 if v > 0 else 0))
-    out = Image.merge("RGBA", (*rgb.split(), a))
-    out.save(os.path.join(OUT, "crowd.png"), optimize=True)
-    shutil.rmtree(tmp, ignore_errors=True)
-    print("crowd.png %d x %d, %d cells x 2 frames" % (out.size[0], out.size[1], len(CROWD)))
+    plain = ["stand", "talk", "up", "up2", "slump"]
+    lit = ["lantern", "lantern2", "lantern_up", "lantern_up", "lantern_slump"]
+    crowd_sheet.make(os.path.join(OUT, "crowd.png"),
+                     [[{"glb": os.path.join(OUT, "patrons", n + ".glb"), "poses": p} for p in (plain, lit) for n in PATRONS]],
+                     (1.25, 2.5), fringe=(52, 58, 72))      # (the night's cool grey-blue)
 
 
 def main():

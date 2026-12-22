@@ -83,6 +83,8 @@ func _init() -> void:
 		_spare_patron(world, TavernView.TAV + "patrons/human_m.glb")
 	elif elven:
 		_spare_patron(world, ElvenView.ELV + "patrons/elf_m.glb")
+	else:
+		_spare_patron(world, CrowdLife.FANS + "human_m.glb")
 	var rink: RinkView = TavernView.new() if tavern else (ElvenView.new() if elven else RinkView.new())
 	world.add_child(rink)
 	rink.build()
@@ -99,9 +101,9 @@ func _init() -> void:
 		p.spin = 8.0
 		pv.sync(p, 0.1)
 	await process_frame
-	if tavern or elven:
-		await process_frame
-		_own_skins(world)
+	await process_frame
+	rink.bake_crowd()       # (#483: the crowd at rest, as its shader draws it)
+	_own_skins(world)
 	var env := RinkView.shot_info(world)
 	var e := rink.env_node.environment
 	env["ambient"] = [e.ambient_light_color.r, e.ambient_light_color.g, e.ambient_light_color.b, e.ambient_light_energy]
