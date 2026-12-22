@@ -227,6 +227,7 @@ func _place(at: Vector3, yaw: float, clip: String, kinds: Array, tint: Vector3, 
 func _spawn() -> void:
 	fans = fans.filter(func(f: Dictionary) -> bool: return not f.has("dressed"))
 	glass.clear()
+	_undress()
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
@@ -291,10 +292,14 @@ func _glow_down(mi: MeshInstance3D) -> void:
 	mi.material_override = sh
 
 
-## (Shaders still on a mesh as the game quits have a headless run print an error each.)
 func _exit_tree() -> void:
-	set_live(false)
+	_undress()
+
+
+## The fans' own materials off, before they go (one still on a mesh as it goes has a headless run print an error each).
+func _undress() -> void:
 	for n in find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).material_override = null
 		(n as MeshInstance3D).set_surface_override_material(0, null)
 
 
