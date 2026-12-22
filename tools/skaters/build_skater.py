@@ -25,10 +25,10 @@ on this body. A goblin's skates stay on the ice and its hands on its stick as a 
 
 Out: the mesh and rig scaled to --height metres, a `fb_stick` bone (head at the top hand's grip, +Y down the shaft to
 the blade's heel) carrying the stick, and one `Gear` mesh skinned to the rig: skate blades under the boots and the stick
-(for --goalie also leg pads, a catching glove, a blocker and a goalie stick). Its `fb_team` material is the team colour
+(for --goalie also a goalie stick and, from goalie_gear.py, leg pads, a catching glove and a blocker). Its `fb_team` material is the team colour
 (the view tints it): only the stick's tape and the stripes on a goalie's pads. No mitts, cuffs or shoulder caps (#49,
 the owner: "if anything, color should be shading on the uniforms, not blobs"): each character's own hand is closed
-round the shaft (curl_hand); a goalie's gloves are in the pad colour. Textures are shrunk to --tex and saved as JPEG.
+round the shaft (curl_hand); a goalie's gear is goalie_gear.py's. Textures are shrunk to --tex and saved as JPEG.
 """
 import bpy, bmesh, math, os, sys, json
 from mathutils import Matrix, Quaternion, Vector, Euler
@@ -52,6 +52,7 @@ SRC, OUT = argv[0], argv[1]
 RIG = opt("--rig", "meshy")
 HEIGHT = float(opt("--height", "1.8"))
 GOALIE = "--goalie" in argv
+GOALIE_STYLE = opt("--goalie-style", "realm") if GOALIE else ""     # whose gear (#486, goalie_gear.py)
 TEX = int(opt("--tex", "1024"))
 RECOLOR = opt("--recolor")
 UPRIGHT = float(opt("--upright", "0"))   # degrees less forward lean for a body that reads hunched (#31)
@@ -935,7 +936,8 @@ def curl_hand(hb, F, Pm):
 # hands (#49, the owner: "players now have these weird colored blobs on them and idk why they're there. if anything,
 # color should be shading on the uniforms, not blobs. please get rid of them."): no team-coloured mitts, wrist cuffs or
 # shoulder caps any more; each character's own hand closes round the stick. Goalies keep a catching glove (left) and a
-# blocker (right), in the pad colour.
+# blocker (right).
+GEAR_D, GEAR_AT = {}, {}     # a goalie's gear (#486): its sizes and where each piece goes (goalie_gear.py models it, below)
 for s in "lr":
     hb = BONES["hand_" + s]
     c = CH["arm." + s]
@@ -949,22 +951,24 @@ for s in "lr":
     mitt = (clamp(ext[0] * 2.2, 0.12, 0.19), clamp(ext[1] * 2.4, 0.08, 0.12), clamp(ext[2] * 2.2, 0.10, 0.155))
     wr = H0[hb]
     if GOALIE and s == "l":
-        # the catching glove: a big padded mitt with a web and a cuff, the hand squeezed inside it
+        # the catching glove: a big mitt, its palm a pocket, the hand squeezed flat inside its back (goalie_gear.py)
         mitt = (mitt[0] * 2.8, mitt[1] * 1.1, mitt[2] * 2.9)   # x1.9 / x2.0 before #102's bigger gear
-        m = frame(ctr + F * (0.01 * S), Pm.cross(F), F)        # local y along the fingers
-        blob(m, (mitt[2] * 1.15, mitt[0] * 1.15, mitt[1] * 1.2), "fb_pad", hb)
-        web = frame(ctr + F * (mitt[0] * 0.35) + side3 * (mitt[2] * 0.15), Pm.cross(F), F)
-        box(web, (mitt[2] * 0.6, mitt[0] * 0.5, mitt[1] * 0.6), "fb_pad", hb)
-        for j in (-1, 0, 1):        # leather lacing across the web, both faces: a glove, not a ball
-            for face in (-1, 1):
-                box(web @ Matrix.Translation((0, j * mitt[0] * 0.14, face * (mitt[1] * 0.3 + 0.004 * S))),
-                    (mitt[2] * 0.64, 0.014 * S, 0.008 * S), "fb_grip", hb)
-        r_cuff = clamp(max(ext[1], ext[2]), 0.045, 0.06)
-        tube(frame(wr - F * 0.09 * S, Pm, F) @ Matrix.Rotation(-math.pi / 2, 4, "X"), r_cuff * 1.25, 0.10 * S, "fb_pad",
-             hb, seg=10, r2=r_cuff * 1.1)
-        semi = Vector((mitt[2] * 1.15, mitt[0] * 1.15, mitt[1] * 1.2)) * (0.5 * 0.82)
+        # (a little to the palm's side: the wrist, bent in the stance, came through the pocket)
+        m = frame(ctr + F * (0.01 * S) + Pm * (0.04 * S), Pm.cross(F), F)        # local y along the fingers, z out of the back
+        full = Vector((mitt[2] * 1.15, mitt[0] * 1.15, mitt[1] * 1.2))
+        GEAR_D["glove"] = (full.x, full.z, full.y)
+        GEAR_AT["glove"] = [(hb, m, False)]
+        # its cuff goes round the end of the forearm, as wide as that is (on the hand it stuck out under the glove when he bends his wrist)
+        fb = BONES["lo_" + s]
+        A = (wr - H0[fb]).normalized()
+        ring = [(v - wr) - A * (v - wr).dot(A) for v in bone_verts([fb, hb], 0.3) if -0.18 * S < (v - wr).dot(A) < -0.05 * S]
+        c = frame(wr - A * 0.115 * S, Pm.cross(A), A)
+        wide = [2.14 * sorted(abs(v.dot(c.col[k].xyz)) for v in ring)[int(len(ring) * 0.96)] for k in (0, 2)] if ring else (0.15 * S,) * 2
+        GEAR_D["cuff"] = (*(min(max(k, 0.11 * S), 0.28 * S) for k in wide), 0.11 * S)
+        GEAR_AT["cuff"] = [(fb, c, False)]
+        semi = Vector((full.x * 0.36, full.y * 0.38, full.z * 0.17))
         print("GLOVE %s: %d hand vertices pulled inside the catching glove (%.2f x %.2f x %.2f m)" % (
-            s, squeeze_hand(hb, m, semi), *(semi * (2 / 0.82))))
+            s, squeeze_hand(hb, m @ Matrix.Translation((0, -0.04 * full.y, full.z * 0.26)), semi), *full))
     else:
         # the character's own hand closed round the stick; squeezing it into a ball as the mitt did (#31) read as
         # a skin-coloured lump, a tighter squeeze as a smaller one
@@ -972,7 +976,11 @@ for s in "lr":
         print("GRIP %s: %d hand vertices closed round the shaft (the fingers %.0f deg round it, %.1f cm out)" % (
             s, n, deg, rc * 100))
     if GOALIE and s == "r":     # the blocker: a board on the back of the hand
-        box(frame(ctr - Pm * (mitt[1] * 0.7), Pm.cross(F), F), (0.38 * S, 0.54 * S, 0.035 * S), "fb_pad", hb)   # 0.22 x 0.34 before #102
+        GEAR_D["blocker"] = (0.38 * S, 0.035 * S, 0.54 * S)      # 0.22 x 0.34 before #102
+        back = sorted((ctr - v[3]).dot(Pm) for v in hand_verts(hb) if v[2] > 0.5)      # (just behind the knuckles: a big fist came through it)
+        off = min(max(mitt[1] * 0.7, back[int(len(back) * 0.98)] + 0.022 * S), mitt[1] * 0.7 + 0.06 * S)
+        print("GEAR blocker %.1f cm behind the hand's middle (%.1f before #486)" % (off * 100, mitt[1] * 70))
+        GEAR_AT["blocker"] = [(hb, frame(ctr - Pm * off, Pm.cross(F), F), False)]
 
 # goalie pads on the shins (and over the knees); #102 made them wider, as in Sean's photo (0.30 before)
 PAD_W = 0.30   # #102 made them 0.55; back to 0.30 (#150, Sean: "Reduce the size of the goalie's pads back")
@@ -985,12 +993,13 @@ if GOALIE:
         ax.normalize()
         ctr = an.lerp(kn, 0.5) + FWD * 0.06 * S
         m = frame(ctr + ax * 0.05 * S, Vector((1, 0, 0)), ax)
-        box(m, (PAD_W * S, ln * 1.25 + 0.10 * S, 0.17 * S), "fb_pad", sb)
-        for j, f in enumerate((-0.32, 0.0, 0.32)):
-            box(frame(ctr + ax * (0.05 * S + f * ln) + FWD * 0.09 * S, Vector((1, 0, 0)), ax),
-                ((PAD_W + 0.01) * S, 0.06 * S, 0.02 * S), "fb_team", sb)
+        GEAR_D.setdefault("pad", (PAD_W * S, 0.17 * S, ln * 1.25 + 0.10 * S))
+        GEAR_D.setdefault("bands", [f * ln for f in (-0.32, 0.0, 0.32)])       # the team's bands: their middles, half their height
+        GEAR_D["band_h"] = 0.03 * S
+        GEAR_AT.setdefault("pad", []).append((sb, m, s == "r"))
         th = BONES["th_" + s]
-        box(frame(kn + ax * 0.12 * S + FWD * 0.08 * S, Vector((1, 0, 0)), ax), ((PAD_W - 0.03) * S, 0.22 * S, 0.12 * S), "fb_pad", th)
+        GEAR_D["knee"] = ((PAD_W - 0.03) * S, 0.12 * S, 0.22 * S)
+        GEAR_AT.setdefault("knee", []).append((th, frame(kn + ax * 0.12 * S + FWD * 0.08 * S, Vector((1, 0, 0)), ax), s == "r"))
 
 
 # the stick, in fb_stick's rest frame: +Y down the shaft from the butt (0) to the heel (L)
@@ -1021,7 +1030,8 @@ def stick_geo():
         box(lm((0, (top + L * 0.62) * 0.5, 0), (1, 0, 0), (0, 1, 0)), (t, L * 0.62 - top, w), "fb_wood", "fb_stick")
         box(lm((0, top + 0.12 * S, 0), (1, 0, 0), (0, 1, 0)), (t * 1.3, 0.24 * S, w * 1.25), "fb_grip", "fb_stick")
         box(lm((0, top, 0), (1, 0, 0), (0, 1, 0)), (t * 1.8, 0.03 * S, w * 1.6), "fb_team", "fb_stick")
-        box(lm((0, L * 0.81, 0), (1, 0, 0), (0, 1, 0)), (t * 1.1, L * 0.38, 0.085 * S), "fb_pad", "fb_stick")  # paddle
+        GEAR_D["paddle"] = (t * 1.1, 0.085 * S, L * 0.38)
+        GEAR_AT["paddle"] = [("fb_stick", lm((0, L * 0.81, 0), (1, 0, 0), (0, 1, 0)), False)]
         bl = 0.40 * S
         hgt = 0.10 * S
         o = Vector((0, L, 0)) + toe * (bl * 0.45) + up * (hgt * 0.5)
@@ -1208,6 +1218,19 @@ if BOW and not GOALIE:
     # does); shown only during the bow clip's draw, fletched in the team colour like the stick's tape
     arrow_geo(STICK_REST @ Matrix.Translation(BOW_NOCK), 0.80 * S, "fb_arrow")
 
+goalie_gear = None
+banded = []         # faces of the team's bands on it: smooth, where the rest of the gear is flat
+if GOALIE:
+    import goalie_gear as GG
+    goalie_gear, bands = GG.make(GOALIE_STYLE, GEAR_D, GEAR_AT)
+    for pts, faces, bone in bands:
+        vs = [bm.verts.new(p) for p in pts]
+        for v in vs:
+            vgroup_of[v] = bone
+        for f in faces:
+            face = bm.faces.new([vs[i] for i in f])
+            face.material_index = MI["fb_team"]
+            banded.append(face)
 gear_me = bpy.data.meshes.new("Gear")
 body0 = skins[0]
 inv = body0.matrix_world.inverted()
@@ -1222,6 +1245,8 @@ gear.parent = rig
 gear.matrix_world = body0.matrix_world.copy()
 vg = {}
 bm.verts.index_update()
+bm.faces.index_update()
+banded = {f.index for f in banded}
 for v in bm.verts:
     n = vgroup_of[v]
     if n not in vg:
@@ -1231,8 +1256,13 @@ bm.free()
 mod = gear.modifiers.new("Armature", "ARMATURE")
 mod.object = rig
 for poly in gear_me.polygons:
-    poly.use_smooth = False
+    poly.use_smooth = poly.index in banded
 print("GEAR verts", len(gear_me.vertices))
+if goalie_gear:
+    goalie_gear.data.transform(inv)
+    goalie_gear.parent = rig
+    goalie_gear.matrix_world = body0.matrix_world.copy()
+    goalie_gear.modifiers.new("Armature", "ARMATURE").object = rig
 
 
 # ---------------------------------------------------------------- a hooded cloak and a quiver (#115)
@@ -1581,8 +1611,8 @@ for img in bpy.data.images:
 if RECOLOR:
     import recolor
     for img in bpy.data.images:
-        if img.type == "IMAGE" and img.size[0] > 0 and not img.name.startswith("fb_stick"):   # (not the compositor's
-            # Viewer Node, nor a modelled stick's texture)
+        if img.type == "IMAGE" and img.size[0] > 0 and not img.name.startswith("fb_"):   # (not the compositor's
+            # Viewer Node, nor a modelled stick's texture, nor a goalie's gear)
             print("RECOLOR %s %s: %.1f%% of pixels moved" % (img.name, RECOLOR, recolor.recolor_image(img, RECOLOR) * 100))
 set_action(rig, bpy.data.actions[made[0]])
 bpy.context.scene.frame_set(0)

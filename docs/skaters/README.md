@@ -17,8 +17,12 @@ them.").
 | greenskins_light | mon_goblin | 1.30 m |
 | greenskins_goalie | mon_troll | 2.55 m |
 
-Goalies wear leg pads (team-coloured stripes on them), a catching glove (left) and a blocker (right) in the pad
-colour, and carry a goalie stick.
+Goalies wear leg pads with bands of the team's colour round them, a catching glove (left) and a blocker (right), and carry a
+goalie stick. Since #486 that gear is modelled in code, `tools/skaters/goalie_gear.py`: the Realm's steel plate over
+leather, the Greenskins' stitched hide and bone, at the sizes and places the plain blocks had (they match what the sim's goalie
+covers; `goalie_cover.py` measures it). `blender -b --factory-startup --python tools/skaters/goalie_gear.py -- <dir>
+[--draft]` draws the pieces alone. The troll in goal is a bog green with a straw mane (`recolor.py`, `blue>bog`): the D&D
+game's troll is blue, so the Greenskins' goalie read as the blue side's. His furs, belts and loincloth carry the team's colour.
 
 ## How they are made
 
@@ -48,7 +52,7 @@ Godot `--headless --import`.
   passes through the chest or head (a few centimetres in the check: the stick tucked in at the hip). Each
   character's own hand closes round the shaft (`GRIP`, #49: the hands are open and have no finger bones, so the
   build bends the mesh, the fingers wrapping round the shaft toward the palm; `hands_close_before_after.jpg`); a
-  goalie's catching glove is a padded mitt with the hand squeezed inside (`GLOVE`). Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and
+  goalie's catching glove has the hand squeezed flat inside its back (`GLOVE`), its cuff on the forearm. Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and
   `UPRIGHT` in `build_all.py` stands a look taller (the barbarian, 20 degrees; the goblin lass, 15, #401). The celebration raises the stick
   high in the top hand with the other fist pumping: held across in both hands, short arms put the shaft over the face.
 - Clip lengths: the view plays each action clip over the sim's time for that state (`Match.CHECK_TIME`, `DEKE_TIME`,
@@ -56,7 +60,7 @@ Godot `--headless --import`.
   plays in real time and stays down for as long as the skater does.
 - The props (`Gear` mesh, skinned): steel runners on dark holders under each boot, a wooden stick with a leather
   grip and team-coloured tape on the blade and knob (material `fb_team`, which the view tints; also the stripes on
-  a goalie's pads), and a goalie's pads, catching glove and blocker (`fb_pad`).
+  a goalie's gear). A goalie's gear itself is a mesh of its own (`GoalieGear`, material `fb_gear`, one painted picture).
 
 Clips: idle, skate_stride, skate_glide, crossover, crossover_r, hockey_stop, shoot_windup, shoot_release,
 one_timer_ready, check, deke, deke_l, spin, spin_r, poke, fall, getup, celebrate, celebrate_slide and celebrate_knee
@@ -109,4 +113,5 @@ Each stick is fitted from a clean Blender scene, so its output doesn't depend on
   (`scene_shot.gd` exports the posed views to GLB, `render_shot.py` renders them in background Blender):
   `poses_<look>.jpg` (every state; the black dot is the puck at `Skater.blade()`), `stride_side.jpg` /
   `stride_back.jpg` / `stride_goblin_back.jpg` (eight moments of one stride cycle), `goalies.jpg`,
+  `team_from_behind.jpg` (every look from behind, before and after #486),
   `poses_realm_medium_left_shot.jpg` (stick_side -1, the unmirrored model).

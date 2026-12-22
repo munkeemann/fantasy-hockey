@@ -3,7 +3,7 @@ extends SceneTree
 ## a JSON (camera, labels) for tools/skaters/render_shot.py to render in background Blender. As Slampipe's
 ## tools/scene_shot.gd does for its robots.
 ##   Godot_console --headless --path . --script res://tools/skaters/scene_shot.gd -- <out_dir> --sheet=poses|stride|goalie
-##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
+##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top|mate]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
 ##       [--cells=stride@0.125,stride@0.5]   (any moment of the stride's cycle, #450)
 ##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
@@ -293,7 +293,8 @@ func _run() -> void:
 					cells.append([lk, w])
 			var view := _flag("view", "three")
 			var dirs := {"three": Vector3(0.5, 0.32, 0.8), "front": Vector3(0, 0.2, 1), "side": Vector3(1, 0.15, 0),
-					"back": Vector3(-0.3, 0.4, -1), "top": Vector3(0, 1, 0.2)}
+					"back": Vector3(-0.3, 0.4, -1), "top": Vector3(0, 1, 0.2),
+					"mate": Vector3(-0.2, 0.22, -1)}   # (as the player camera sees a teammate ahead, #486)
 			cam = {"dir": dirs.get(view, dirs.three), "h": 0.95, "ortho": 3.8 if look.ends_with("goalie") else 3.0,
 					"cols": 6, "res": [400, 420]}
 			if _flag("res", "") != "":

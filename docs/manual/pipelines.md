@@ -13,7 +13,11 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   its `UNIFORM`: the fighter's tabard, the rogue's cloak, the orc's trousers, the warlord's plate...) and shades it
   toward the team colour, keeping the painted light and dark; cloth the same colour as the skin (the barbarian's fur
   cape) is picked by whole pieces of the model instead (`uv_islands.py`). `skater_view.gd` puts the side's texture on
-  the body, so swapping factions puts the Realm in orange. After changing a rule: `team_shade.py <look> --preview=<dir>`
+  the body, so swapping factions puts the Realm in orange. Dark cloth is brightened as
+  a whole (`LIT`, #486): teammates are seen from behind, metres away, where it read black in blue and brown in orange.
+  Look at a new look from there in both colours: `scene_shot.gd ... --view=mate --cells=glide --res=250,270 --ortho=2.6 --h=1.0`
+  (`docs/skaters/team_from_behind.jpg`: before and after #486).
+  After changing a rule: `team_shade.py <look> --preview=<dir>`
   writes the masks, then `--import` and render both sides (`scene_shot.gd ... --swap=1` for the other colour). Skating
   clips are authored as poses in
   `tools/skaters/skate_poses.py` and solved on each character's own skeleton. Pose sheets:
@@ -26,8 +30,10 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   the team-coloured mitts, wrist cuffs and shoulder caps: the owner, "players now have these weird colored blobs on
   them ... please get rid of them"). The hands are open and have no finger bones, so the build bends the mesh: the
   palm eases back off the shaft and the fingers wrap round it toward the palm, up to 290 degrees (`curl_hand`;
-  squeezing the hand into a ball, as inside the old mitt, read as a lump). A goalie's catching glove is a padded mitt
-  in the pad colour with the hand squeezed inside (`GLOVE`); its blocker hand grips like a skater's under the board.
+  squeezing the hand into a ball, as inside the old mitt, read as a lump). A goalie's pads, catching
+  glove, blocker and stick paddle are modelled by `tools/skaters/goalie_gear.py` (#486; shapes and painting from `body_kit.py`),
+  called by the build with their sizes and places; the glove's hand is squeezed flat inside its back (`GLOVE`), the blocker
+  hand grips like a skater's under the board.
   Goalies (#102): both are built `GOALIE_H` tall (2.05 m); `tools/skaters/goalie_cover.py` (background Blender, then
   `--report` with Pillow) measures how much of the net each leaves open, straight on, standing and in the butterfly,
   and the box that covers as much. Blender 5.3's glTF export adds a colour profile (an APP2 block) to the embedded
