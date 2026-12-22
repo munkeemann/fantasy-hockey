@@ -178,8 +178,9 @@ var _lamps: Array = []                # [[an arena's lamp, its energy, its colou
 var _cloth: Array = []                # the banners' mesh arrays, hanging still
 const LAMP_MORE := 0.45               # each lamp by this share more at a goal: the ice near it hardly notices
 const FLAME_MORE := 0.3               # ... and the small flames
-const RIPPLE := 0.3                   # m the foot of a banner swings, the scoring side's; the other side's OTHER_SIDE of it
+const RIPPLE := 0.75                   # m the foot of a banner swings, the scoring side's; the other side's OTHER_SIDE of it
 const OTHER_SIDE := 0.35
+const BANNER_H := 4.6
 
 
 ## Team colour (as in docs/CONTRACTS.md).
@@ -650,8 +651,10 @@ func _ripple(team: int, level: float, t: float) -> void:
 			return
 		_cloth = mi.mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = (_cloth[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	var lit := PackedVector3Array()
 	if level > 0.0:
 		var n: PackedVector3Array = _cloth[Mesh.ARRAY_NORMAL]
+		lit = n.duplicate()
 		var uv: PackedVector2Array = _cloth[Mesh.ARRAY_TEX_UV]
 		for i in v.size():
 			var down := uv[i].y
@@ -659,9 +662,12 @@ func _ripple(team: int, level: float, t: float) -> void:
 				continue
 			var amp := RIPPLE * level * (1.0 if (v[i].z < 0.0) == (team == 0) else OTHER_SIDE) * down
 			var at := v[i].x * 0.8 + v[i].z * 0.8
-			v[i] += n[i] * amp * (0.7 + sin(t * 8.0 - down * 5.0 + at)) + Vector3.UP.cross(n[i]) * amp * 0.7 * sin(t * 5.0 - down * 3.0 + at * 0.4)
+			var wave := t * 8.0 - down * 6.0 + at
+			v[i] += n[i] * amp * (1.0 + sin(wave)) + Vector3.UP.cross(n[i]) * amp * 0.45 * sin(t * 5.0 - down * 3.0 + at * 0.4)
 			v[i].y += amp * 0.35
-	ArenaMoments.relay(mi.mesh as ArrayMesh, _cloth, v)
+			var steep := amp / down * (1.0 + sin(wave)) - 6.0 * amp * cos(wave)      # (the way it leans there, for the light on it)
+			lit[i] = (n[i] * BANNER_H + Vector3.UP * steep).normalized()
+	ArenaMoments.relay(mi.mesh as ArrayMesh, _cloth, v, lit)
 
 
 func _environment() -> void:
@@ -1114,7 +1120,7 @@ func _wall() -> void:
 		stone.box(p + Vector3(0, WALL_H + MERLON * 0.5, 0), Vector3(MERLON, MERLON, WALL_T), Basis.looking_at(-nrm, Vector3.UP), dark, 0.25)
 	# Banners on the straight runs of the wall's inner face: blue on the -z half (team 0's end), orange on +z.
 	var bw := 2.6
-	var bh := 4.6
+	var bh := BANNER_H
 	var btop := WALL_H - 0.4
 	var spots := []
 	for z in [-17.0, -9.0, -1.0 - 3.0, 3.0 + 1.0, 9.0, 17.0]:

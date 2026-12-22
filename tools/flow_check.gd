@@ -2895,7 +2895,7 @@ func _moment_checks() -> void:
 			if m.phase_t > 0.3 and m.phase_t < 1.1:
 				hint[0] = hint[0] or hud.match_state().replay_hint != ""
 		_ok("moments: %s: the net gives where the puck went in, the arena answers in full (#485)" % _arena_kind(), top > 0.95 and top < 1.05
-				and out > 0.12 and out < 0.5 and flares == (a < 2) and mo.team == 0, "level %.2f, the net %.2f m, flares %s" % [top, out, flares])
+				and out > 0.2 and out < 0.7 and flares == (a < 2) and mo.team == 0, "level %.2f, the net %.2f m, flares %s" % [top, out, flares])
 		if a == 0:   # the celebration cut short: a button too soon does nothing, a later one is the replay at once
 			hint[1] = hud.match_state().replay_hint != ""
 			_tap_key(KEY_Q)
@@ -3016,6 +3016,8 @@ func _moment_checks() -> void:
 	var me: int = game.humans.keys()[0]
 	var hs: HitStop = game.hit_stop
 	var got := []
+	var alpha_was: float = game.fixed_alpha
+	game.fixed_alpha = 1.0   # (every drawn frame exactly at its tick)
 	for how in ["near", "small", "far", "off"]:
 		var a: Skater = m.skaters[4]
 		var b: Skater = m.skaters[5]
@@ -3038,6 +3040,7 @@ func _moment_checks() -> void:
 			hung += 1 if absf(game.skater_views[5].position.x - x0) < 0.0001 else 0
 		got.append([how, hung, snappedf(lag, 0.01), hs.held.is_empty()])
 	Settings.put("hit_stop", true)
+	game.fixed_alpha = alpha_was
 	_ok("hit-stop: a throw near a person hangs its two bodies about 4 frames, as drawn only, then they have caught up (#485)", got[0][1] in [3, 4]
 			and got[0][2] > 0.1 and got[0][3], str(got[0]))
 	_ok("hit-stop: not for a smaller hit, one far off, or with Freeze on big hits off", got.slice(1).all(func(g): return g[1] == 0 and g[2] < 0.001), str(got.slice(1)))

@@ -1534,7 +1534,7 @@ func _run() -> void:
 		var bs2 := signf(bg.z)
 		cams["big"] = [Vector3(4.0, 2.4, bg.z - 24.0 * bs2), bg + Vector3(-3.0, 3.2, 0.0), 80.0]
 		cams["big_wall"] = [Vector3(3.0, 3.5, bg.z - 6.0 * bs2), Vector3(-7.0, 7.5, bg.z + 22.0 * bs2), 70.0]
-		cams["big_net"] = [bg + Vector3(2.6, 1.6, 4.0 * bs2), bg + Vector3(0.0, 0.7, 0.9 * bs2), 50.0]
+		cams["big_net"] = [bg + Vector3(4.2, 0.9, 2.2 * bs2), bg + Vector3(0.0, 0.75, 1.0 * bs2), 45.0]
 	for nm in cams:
 		var c: Array = cams[nm]
 		var p: Vector3 = c[0]

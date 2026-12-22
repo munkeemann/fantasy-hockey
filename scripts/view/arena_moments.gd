@@ -21,13 +21,13 @@ const RISE := 0.15             # s: up to full
 const UP := 12.0               # 1/s it can go up ...
 const DOWN := 3.5              # ... and down (a replay starting or ending, a pause cut short)
 # The bulge: how far the netting gives, by the puck's speed, and how it comes back.
-const GIVE := [0.10, 0.013, 0.46]   # m at a standstill, more a m/s, at most
+const GIVE := [0.2, 0.018, 0.65]   # m at a standstill, more a m/s, at most
 const GIVE_R := 0.5            # m round the hit it is pulled out
 const GIVE_RISE := 0.05        # s
 const GIVE_BACK := 3.6         # 1/s it dies away
 const GIVE_HZ := 15.0          # rad/s it swings to and fro
 const GIVE_LEN := 1.6          # s till it hangs still again
-const EDGE := 0.3              # m from the frame it is tied to: less and less give
+const EDGE := 0.25              # m from the frame it is tied to: less and less give
 
 var level := 0.0               # how much of the arena's answer shows now
 var team := 0
@@ -155,6 +155,13 @@ func _pull(at: Vector3, vel: Vector3) -> void:
 	var m := meets(at, vel, goal)
 	var hit: Vector3 = m[0]
 	var out: Vector3 = m[1]
+	var in_ := EDGE + 0.15        # (a puck in the corner of it still shows: the pull's middle a little in from the frame)
+	if absf(out.x) < 0.5:
+		hit.x = clampf(hit.x, -Rink.NET_W * 0.5 + in_, Rink.NET_W * 0.5 - in_)
+	if absf(out.y) < 0.5:
+		hit.y = clampf(hit.y, 0.2, Rink.NET_H - in_)
+	if absf(out.z) < 0.5:
+		hit.z = signf(goal.z) * clampf(absf(hit.z), Rink.GOAL_Z + in_, Rink.GOAL_Z + Rink.NET_DEPTH - in_)
 	var speed := vel.length()
 	_hit_t = clampf(float(m[2]) / maxf(speed, 1.0), 0.0, 0.12)
 	var most := minf(float(GIVE[0]) + float(GIVE[1]) * speed, float(GIVE[2]))
@@ -198,10 +205,12 @@ func _lay_net(k: float) -> void:
 	relay(_net.mesh as ArrayMesh, _arrays, v)
 
 
-## A mesh of one surface with its points moved to `v` (its own arrays otherwise).
-static func relay(mesh: ArrayMesh, arrays: Array, v: PackedVector3Array) -> void:
+## A mesh of one surface with its points moved to `v` (and its normals `n`; its own arrays otherwise).
+static func relay(mesh: ArrayMesh, arrays: Array, v: PackedVector3Array, n := PackedVector3Array()) -> void:
 	var a := arrays.duplicate()
 	a[Mesh.ARRAY_VERTEX] = v
+	if not n.is_empty():
+		a[Mesh.ARRAY_NORMAL] = n
 	var mat := mesh.surface_get_material(0)
 	mesh.clear_surfaces()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
