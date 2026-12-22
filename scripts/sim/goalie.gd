@@ -140,7 +140,7 @@ const PATH_TOP := 1.4          # ... or less, for one dropping in from above: wh
 const CURVE_MISS := 8.0        # m at most for each radian its way still has to turn to its corner, the way it turns ...
 const CURVE_WATCH := 0.8       # ... 1/e of it left after he has watched it this long (s) ... (times this shot's share,
                                # Puck.curve_miss, drawn as it leaves)
-const RIFT_MISS := 2.5         # ... the same for a shot whipped round a Riftweaver (#460): it bends less, and early
+const RIFT_MISS := 1.0         # ... the same for a shot whipped round a Riftweaver (#460): it bends less, and early
 const IN_SPEED := 6.0          # m/s toward its goal line: a loose puck going in at this or more it reads like a shot ...
 const IN_LATE := 0.05          # ... this much later (s): there was no shot to see leave
 const IN_WIDE := 0.1           # m: past the post or over the bar by more than this, a puck isn't going in
