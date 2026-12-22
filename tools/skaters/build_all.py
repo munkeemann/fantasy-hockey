@@ -194,6 +194,9 @@ ARM_SCALE = {
     "realm_dragon": 1.25,
     "greenskins_dragon": 1.25,
 }
+# looks with a tail on bones of its own (#457, tools/skaters/dragon_tail.py): "cape", a new one that comes out below the
+# cape's hem; "own", the model's own
+TAIL = {"realm_dragon": "cape", "greenskins_dragon": "own"}
 
 
 def build(look):
@@ -209,13 +212,13 @@ def build(look):
         (["--grip-under"] if look in GRIP_UNDER else []) + \
         (["--bow"] if look in BOW else []) + (["--cloak"] if look in CLOAK else []) + \
         (["--cloak-cloth", CLOAK_CLOTH[look]] if look in CLOAK_CLOTH else []) + \
-        (["--no-quiver"] if look in NO_QUIVER else [])
+        (["--no-quiver"] if look in NO_QUIVER else []) + (["--tail", TAIL[look]] if look in TAIL else [])
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=0x00004000)
     ok = "SKATER saved" in p.stdout
     if ok:      # Blender 5.3 puts a colour profile in the JPEGs Godot 4.7 can't read (#102): make them comments
         import glb_jpeg_fix
         glb_jpeg_fix.fix(out)
-    lines = [l for l in p.stdout.splitlines() if l.startswith(("ARMS", "BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "GRIP", "CARRY", "INSIDE", "LETGO", "BOW", "CLOAK", "QUIVER"))]
+    lines = [l for l in p.stdout.splitlines() if l.startswith(("ARMS", "BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "GRIP", "CARRY", "INSIDE", "LETGO", "TAIL", "BOW", "CLOAK", "QUIVER"))]
     print(("OK   " if ok else "FAIL ") + look, "\n   " + "\n   ".join(lines) if ok else (p.stdout + p.stderr)[-2500:],
           flush=True)
     return ok

@@ -29,7 +29,11 @@ His hockey stop brakes at 13 m/s/s.
 The concept's look 3 for both sides, made by Meshy and rigged by Meshy (`assets/characters/realm_dragon_anims.glb`,
 `greenskins_dragon_anims.glb`; `tools/skaters/build_all.py` `LOOKS` `realm_dragon` / `greenskins_dragon`), one size,
 2.1 m: the Realm's a blue dragonborn in plate under a blue lion tabard and cape, the Greenskins' a green one in spiked
-orange plate with a skull tabard, his tail out behind. Team colour shades the Realm's tabard and cape (his blue head
+orange plate with a skull tabard. Both have a tail on three bones of its own (`tools/skaters/dragon_tail.py`, #457, the
+owner: "his tail pokes out funny beneath his cape. fix that."): it hangs from the hips, trails behind him and swings a
+little late with his strides, stops and turns, clear of the ice, his skates and the cape. The Realm's comes out from under
+the cape's hem and runs to a point, blue scales over a paler belly like his head, never in the team colour; the
+Greenskins' is his own green one. Team colour shades the Realm's tabard and cape (his blue head
 left alone: `team_shade.py`'s "keep") and the Greenskins' orange plate. Each carries half a battle axe, its cutting edge the blade,
 bitten by a gold dragon (Realm) or a horned dragon skull (Greenskins): modelled in code by
 `tools/skaters/make_dragon_sticks.py`. Both use the hip carry (`CARRY`, arms `ARM_SCALE` 1.25) with the lower hand over

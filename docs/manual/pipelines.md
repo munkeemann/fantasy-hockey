@@ -290,6 +290,11 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   Until a class's look is built, `scripts/view/class_art.gd` (`ClassArt.STAND_INS`) can draw a stand-in for it.
   Sheets: `scene_shot.gd -- <out> --looks=realm_bard,greenskins_bard --cells=glide,stride,carry,windup,release
   --view=side --cols=5` (`carry`: skating with the puck), and `--swap=1` for each in the other side's colour.
+- **The Dragon-Knights' tails** (#457): `TAIL` in `build_all.py`, `tools/skaters/dragon_tail.py`. The build gives the tail
+  three bones (`fb_tail1` to `fb_tail3`, under the hips), models the Realm's new one and bakes the swing into every clip;
+  read its `TAILFIT` line (how deep, cm, the tail still is in the ice, the legs or the cape, clip by clip). Both looks
+  were built with `skate_poses.py` as it was before the Monk's real skating (commit f8884aa), so their clips are the same
+  as before to the last digit; a plain rebuild today gives them the Monk's skating clips too.
 - **The Dragon-Knight's fire** (#439): `python tools/make_fire_flipbook.py` (free, background Blender, about 15 min:
   Mantaflow burns one ball of fuel, Cycles renders its flame, smoke and heat each frame into `build/fire_frames/`;
   `--pack-only` re-packs those for free) writes `assets/fx/fire_puff.png` (1024 px, 8 x 8 frames of the flame),

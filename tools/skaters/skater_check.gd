@@ -61,6 +61,7 @@ func _run() -> void:
 	_check_shift(root)
 	_check_carry(root)
 	_check_hits(root)
+	_check_tail(root)
 	print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
 	quit(0 if fails == 0 else 1)
 
@@ -361,6 +362,88 @@ func _check_hits(root: Node3D) -> void:
 		_expect(worst.rock > 0.17 * size and worst.rock_grip < 0.06 and worst.rock_jump < 0.2,
 				"%s: a knock-back throws his head the way of the hit (%.2f m), hands on the stick (%.3f m), no jump (%.3f)" % [look,
 				worst.rock, worst.rock_grip, worst.rock_jump])
+		v.queue_free()
+
+
+## The Dragon-Knights' tails (#457: tools/skaters/dragon_tail.py): everything of the model that reaches out behind him
+## hangs on the tail's own bones (it was tied to his left leg, and came through the Realm's cape), and skating, stopping,
+## checking and cheering, on both stick sides, no point of it goes into the ice and its tip stays behind him.
+func _check_tail(root: Node3D) -> void:
+	for look in ["realm_dragon", "greenskins_dragon"]:
+		var v := SkaterView.new()
+		root.add_child(v)
+		v.setup(look, 0, Color(0.2, 0.55, 1.0))
+		var skel := v._model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var at := skel.find_bone("fb_tail3")
+		_expect(at >= 0 and skel.find_bone("fb_tail1") >= 0, "%s: his tail has bones of its own" % look)
+		if at < 0:
+			v.queue_free()
+			continue
+		var pts := []          # [the point as bound to a bone, that bone, its weight] x 4 a point of the tail
+		var strays := 0
+		var tip := 0           # which of them is its tip (the furthest behind him at rest)
+		var tip_z := INF
+		for n in v._model.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.skin == null or mi.name == &"Stick" or mi.name == &"Gear":
+				continue
+			var a := mi.mesh.surface_get_arrays(0)
+			var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var per := int(a[Mesh.ARRAY_BONES].size() / float(pv.size()))
+			for i in pv.size():
+				var on := 0.0
+				var binds := []
+				for k in per:
+					var w: float = a[Mesh.ARRAY_WEIGHTS][i * per + k]
+					if w <= 0.0:
+						continue
+					var j := int(a[Mesh.ARRAY_BONES][i * per + k])
+					var b := mi.skin.get_bind_bone(j)
+					if b < 0:
+						b = skel.find_bone(mi.skin.get_bind_name(j))
+					if skel.get_bone_name(b).begins_with("fb_tail"):
+						on += w
+					binds.append([mi.skin.get_bind_pose(j) * pv[i], b, w])
+				if pv[i].z < -0.2 and pv[i].y < 1.3 and on < 0.5:
+					strays += 1
+				if on >= 0.5:
+					if pv[i].z < tip_z:
+						tip_z = pv[i].z
+						tip = pts.size()
+					pts.append(binds)
+		_expect(strays == 0 and pts.size() > 100, "%s: what reaches out behind him is on the tail's bones (%d points are not)" % [look, strays])
+		for side in [1.0, -1.0]:
+			var s := _skater("dragon", 0)
+			s.stick_side = side
+			var low := INF
+			var near := -INF
+			for step in [[Skater.State.SKATE, {"vel": Vector3(0, 0, 8), "push": 1.0}, 60], [Skater.State.SKATE, {"crossover": true, "lean": 0.9}, 45],
+					[Skater.State.SKATE, {"lean": -0.9}, 45], [Skater.State.STOP, {"crossover": false, "lean": 0.0}, 24],
+					[Skater.State.CHECK, {}, 30], [Skater.State.CELEBRATE, {}, 40]]:
+				s.set_state(step[0])
+				for k in step[1]:
+					s.set(k, step[1][k])
+				for i in int(step[2]):
+					s.state_t = i * DT
+					s.stride = fposmod(s.stride + DT * 1.4, 1.0)
+					v.sync(s, DT)
+					if i % 6 != 0:
+						continue
+					var gt := skel.global_transform
+					for p in pts:
+						var y := 0.0
+						for b in p:
+							y += (gt * skel.get_bone_global_pose(b[1]) * (b[0] as Vector3)).y * float(b[2])
+						low = minf(low, y)
+					if s.state == Skater.State.SKATE and i >= 18:
+						var end := Vector3.ZERO
+						for b in pts[tip]:
+							end += gt * skel.get_bone_global_pose(b[1]) * (b[0] as Vector3) * float(b[2])
+						var out := end - gt * skel.get_bone_global_pose(skel.find_bone("Hips")).origin
+						near = maxf(near, out.dot(s.forward()))
+			print("TAIL  %-18s side %+d: its lowest point %.3f m up, its tip %.2f m or more behind his hips" % [look, int(side), low, -near])
+			_expect(low > -0.01, "%s side %+d: the tail stays out of the ice (%.3f m)" % [look, int(side), low])
+			_expect(near < -0.3, "%s side %+d: skating, the tail trails behind him (%.2f m)" % [look, int(side), -near])
 		v.queue_free()
 
 
