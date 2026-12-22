@@ -160,7 +160,7 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1260 passed, 0 failed` |
+| sim | `python tools/run_sim_tests.py` (four Godots side by side, about 3 min; the same in one process, 6 to 8 min: `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check`) | `1260 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -179,7 +179,8 @@ with a timeout (a parse error hangs instead of exiting).
 What each proves:
 - **sim**: the rules in the pure sim (`tests/sim_tests.gd`): shooting exactly where aimed, the meter, one-timers,
   goals, saves, checks, the boards, every class and ability. A new test raises the count in the row above: change it
-  in the same commit.
+  in the same commit. A new test is a function and its line in `_init`, nothing more; it must not lean on the test before
+  it, since the parts are dealt from those lines (`tests/test_parts.gd`, #447).
 - **flow_check**: the whole game driven as a person would, through menus, matches, practice, the tournament, the
   compendium (its words checked against a match and readable at 4.5 : 1), replays, both hands.
 - **skater_check**: every built skater's model and clips (hands on the stick, the deke, the block, the carry, a

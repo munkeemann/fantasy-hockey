@@ -17,3 +17,18 @@ print a report to compare with the document named; run one after the change it n
 | the best shots a person could make (#334; after changes to shots, the Cleric's guided shot or the goalie) | `GODOT=... python tools/ceiling_shots.py search --minutes=15`, then `retest`, `final`, `trio`, `hard`, `table` (about 60 min in all; `sky --n=6` alone, the Cleric's shot all the way round, about 4 min) | a report, no pass mark: compare with `docs/ceiling/shots.md` |
 | who is best at one-timers, and people's hold / the bots' window (#343, #348, #375; after changes to them, to tips or `BotMind`'s eyes) | `$GODOT --headless --path . --script res://tools/one_timer_sim.gd -- --x` (about 3 min; `--window`, `--bots` half each) | a report: the Monk ahead of the Barbarian on every feed (`docs/DESIGN.md`, "Rebounds and one-timers") |
 | goalies in staged situations (#340; after changes to `goalie.gd`, or to the puck off the boards) | `$GODOT --headless --path . --script res://tools/goalie_probe.gd -- --part=all --csv=docs/goalies/data` (about 38 min; one part: `--part=long|speed|net|guided|curve|stuck|dump|post|games|across`, 1-3 min each, `across` about 23, `--noread` the goalie before #356; `--screen=3` long shots through a screen) | a report, no pass mark: compare with the tables in `docs/goalies/README.md` |
+
+## The sim test in parts (#447)
+
+`python tools/run_sim_tests.py` plays `tests/sim_tests.gd` as four Godots side by side (`--jobs=N` for more or fewer; below-normal
+priority) and adds them up: the last line is the test's own, `sim_tests: 1260 passed, 0 failed`.
+
+- **One part by itself:** `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --part=2/4`. Without `--part` the
+  test runs whole in one process, as it always did (the release workflow does that: its build takes longer than the test anyway).
+- **It fails** when a check fails, a part crashes, runs out of time (`--timeout=1200`, seconds) or prints a script error, and
+  when a test ran twice or not at all: the runner reads the list of tests from `sim_tests.gd` itself and checks it against
+  what the parts say they ran. Each of those counts as one failure in the last line, with a `FAIL` line saying what.
+- **A new test** is a function and its line in `_init`, as before. `tests/test_parts.gd` reads those lines and deals them out; a
+  line it can't read fails every part. Tests must not lean on each other.
+- **The shares** are evened out with `tests/sim_test_secs.json`, how long each test took. A test that isn't in it runs all the same (taken
+  for 2 s). `--weigh` measures them again: only worth it when one part takes far longer than the rest.

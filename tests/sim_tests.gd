@@ -1,6 +1,7 @@
 extends SceneTree
 ## Sim checks: shooting goes exactly where aimed, the meter and fakes, one-timers, goals, saves, checks, the boards.
 ## godot --headless --path . --script tests/sim_tests.gd -- --check [--say: the passing checks too]
+## In parts side by side, much sooner: python tools/run_sim_tests.py
 
 # The line-up the game's bots played until #242 (heavy, medium, light: the Bruiser, now the Barbarian, the Sniper and the
 # Dangler; the last two are hidden now). Most checks below were measured on it and keep it: the plainest skater of each
@@ -12,6 +13,8 @@ var passes := 0
 
 
 func _init() -> void:
+	if preload("res://tests/test_parts.gd").new().run(self):   # --part=2/4: only that share (#447)
+		return
 	_meter()
 	_match_file()
 	_meter_speeds()
