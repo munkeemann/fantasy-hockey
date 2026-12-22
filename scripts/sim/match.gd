@@ -741,6 +741,7 @@ var goalie_read := [{}, {}]     # #356, per goalie: what it has seen of the carr
 var goalie_left := [Vector3.INF, Vector3.INF]   # #328: where it left a dead puck for a teammate (INF: nowhere)
 var goalie_puck_t := [0.0, 0.0]   # #352: s it has had a loose puck dead at its feet (Goalie._at_puck)
 var dead_by := -1               # #352: the goalie who last stopped the puck dead (no pass: a teammate taking it isn't a receive)
+var aim_pt := Vector3.INF       # where the shot or pass being let go is meant to go (#460: Riftweaver.let_go reads and clears it)
 var _shot := {}                # the shot in flight (#55): who, team, on_target, saved; _end_shot closes it
 var _next_type := ""           # #217: the next shot's type and the goalie's warning (_shoot_as; _let_go spends them)
 var _next_warn := 0.0
@@ -1626,6 +1627,7 @@ func pass_puck(s: Skater, way: Vector3, power: float, by_stick := false) -> void
 		if along > 0.5 and off < PICK_BLADE + PICK_BODY and along < best:
 			best = along
 			to = o.id
+	aim_pt = Riftweaver.meet_point(self, from, way * lerpf(PASS_MIN, PASS_MAX, power), to)   # #460
 	_let_go(s, way * lerpf(PASS_MIN, PASS_MAX, power), false, to, false, power)
 	events[-1]["way"] = way
 	events[-1]["stick"] = by_stick
@@ -3772,6 +3774,7 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 	if it.aim != Vector3.ZERO:
 		# A person's shot (#86: shoot only shoots, the left stick has no say): exactly through the crosshair's point at
 		# shot speed, on a teammate, an opponent or the ice too; on open air a real shot along the ray (shot_velocity).
+		aim_pt = Riftweaver.crosshair_point(self, s, it)   # #460
 		_let_go(s, shot_velocity(s, it.aim_from, it.aim, power), true, -1, one_timer, power, drag)
 	else:
 		release(s, target, shot_speed, true, -1, one_timer, drag)   # a bot's shot (its passes go on A: _bot_pass)
@@ -3847,6 +3850,7 @@ func _remember_stick(s: Skater, it: Intent, dt: float) -> void:
 ## `at`: from there, not the blade (the Monk's tip, #173).
 func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false, drag := 1.0,
 		at := Vector3.INF) -> void:
+	aim_pt = point                                     # #460
 	_let_go(s, release_velocity(s, point, speed, at), is_shot, to, one_timer, speed, drag, at)
 
 
@@ -3965,7 +3969,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 			s.sold_t = -1.0
 			events.append({"kind": "sold_shot", "who": s.id})
 		stats["shots"][s.team] += 1
-		var on_target := Puck.would_score(puck.pos, v, 3.0, drag) == 1 - s.team
+		var on_target := Puck.would_score(puck.pos, puck.vel, 3.0, drag, Vector3.INF, puck.wells) == 1 - s.team
 		if on_target:
 			stats["on_target"][s.team] += 1
 		_shot = {"who": s.id, "team": s.team, "on_target": on_target, "saved": false}
@@ -4971,6 +4975,7 @@ func _draw_won(t: int, tie: bool) -> void:
 		beaten.no_pick = maxf(beaten.no_pick, DRAW_BEAT)
 	_let_go(s, v, false, int(aim["to"]), false, v.length())
 	draw_to = int(aim["to"])
+	Riftweaver.straight(puck)   # #460: a draw won goes where he sends it, whoever stands over it
 	events[-1]["draw"] = true
 	_ice = {}
 

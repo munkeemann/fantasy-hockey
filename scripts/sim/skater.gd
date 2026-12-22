@@ -97,10 +97,10 @@ const ROLES := {
 	# him standing or gliding slowly die at his feet (Bulwark). Claude's numbers.
 	"bulwark": {"name": "Bulwark", "top": 9.4, "sprint": 11.7, "push": 8.6, "turn": 2.3, "weight": 1.7, "shot": 29.5,
 		"stamina": 0.95, "size": 2, "big": true},
-	# The Riftweaver (#389): a light (size 0), a touch slower than the Rogue; warp: his passive, loose pucks within 2 ft
-	# of him bend toward him (Riftweaver). Claude's numbers.
+	# The Riftweaver (#389): a light (size 0), a touch slower than the Rogue; warp: his passive, pucks within 10 ft
+	# of him swing round him (#460: Riftweaver). Claude's numbers.
 	"riftweaver": {"name": "Riftweaver", "top": 10.7, "sprint": 13.5, "push": 13.4, "turn": 3.4, "weight": 0.7, "shot": 30.5,
-		"stamina": 1.6, "size": 0, "warp": 0.61},
+		"stamina": 1.6, "size": 0, "warp": 3.0},
 	# The Bard (#388): a light (size 0), the Cleric's legs; inspire: his passive, teammates within 15 ft +10% (Bard).
 	# Claude's numbers.
 	"bard": {"name": "Bard", "top": 10.8, "sprint": 13.7, "push": 13.5, "turn": 3.5, "weight": 0.7, "shot": 29.5,
@@ -365,7 +365,7 @@ var absorb_t := 0.0            # VIEW: s left of the flash of a puck dying on hi
 # The Riftweaver (#389; Riftweaver).
 var blink_t := -1.0            # VIEW: s since his blink, -1: none (Riftweaver.BLINK_FX)
 var blink_from := Vector3.ZERO # VIEW: where he blinked from
-var warp_in := false           # a loose puck is in his warp now (counts each pass once)
+var warp_in := false           # VIEW: a puck is swinging round him now (#460; counts each pass once)
 # The Bard (#388; Bard).
 var chord_t := 0.0             # s left of his power chord
 var inspire := 0.0             # how much a Bard nearby lifts this skater's stats now (0.1: +10%; Bard.tick)

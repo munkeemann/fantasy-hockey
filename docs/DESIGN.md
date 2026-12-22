@@ -3403,3 +3403,29 @@ sends you flying. It would be fun to see barbarian yeet someone". Numbers are Cl
 - **Checks and pictures.** sim_tests' `_floored`, skater_check's `HITS` and `FALLS` lines (150 throws each for nine looks; only
   those with `--falls`), sound_check. `tools/skaters/hit_shot.gd`
   plays a real check and exports it moment by moment (its header has the flags).
+
+## The Riftweaver's slingshot (#460)
+
+The owner: "I want the puck to curve when it passes near him like it's slingshotting off his gravitational orbit." The rule
+as played is on his page (`docs/classes/riftweaver.md`); this is how it works.
+
+- **The bend** (`Riftweaver.bend`): each sub-step of the puck's flight (`Puck.glide`), for each well in `Puck.wells`, set
+  every tick by `Riftweaver.tick`. Without a Riftweaver on the ice that list is empty and nothing at all changes. The turn
+  is per metre travelled and stops exactly abreast of him, so it doesn't depend on how the steps fall.
+- **The promise to the crosshair**: the puck goes exactly where the crosshair is, so a shot is solved as it leaves
+  (`Riftweaver.let_go`, `solve`). First its straight flight to the crosshair's point (`Match.aim_pt`); if that passes no
+  well, it flies straight. Else straight at it the bend carries it past to one side, and `SOLVE_OFF` the other way to the other:
+  between the two is the way round, found roughly, then in the puck's own steps to 3 mm, its height too. The last word is a
+  whole flight with posts and boards: more than 2.5 cm off, and it flies straight instead.
+- **It follows him** (`Riftweaver._follow`): a shot takes 0.3 to 0.8 s, and he has skated 1.5 m (median, up to 4) by the time
+  it goes by, so round the spot he left it would swing round empty ice. Each tick the well goes to where he is now (at most
+  `FOLLOW` 0.4 m), and the puck is steered by what that changes, at most `FOLLOW_TURN`. When that isn't enough (he skates
+  across its line) the well waits: the way it is on still lands. 474 random shots past one or two moving or blinking ones
+  in the real Match: the worst landed 1.3 cm off.
+- **The lock** (`Puck.rift_lock`): the wells it was solved round, whose they are and where it is bound, till anything touches it
+  (`flight_t` starts again) or it hits the boards or a post. Then it is a loose puck and bends round where they are.
+- **The goalie** (`Goalie.guided_path`, `curve_off`) reads it as he reads the Cleric's guided shot, by the way it will really go;
+  `Puck.would_score` flies the bent way for the on-target count.
+- **Sent online**: one new puck field, `rift_turn` (how far it has turned so far, for the trail), and two events, `warp` and
+  `sling`. The solve stays with the host.
+- **Checks**: `_rift_pass`, `_rift_shots` and `_rift_mate` in `tests/class_kit_tests.gd`.

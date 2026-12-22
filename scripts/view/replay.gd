@@ -138,7 +138,7 @@ func record(m: Match) -> void:
 				vals.resize(_props.size())
 				slot.append(vals)
 			var pv := []
-			pv.resize(6)
+			pv.resize(7)
 			slot.append(pv)
 			_ring.append(slot)
 	var slot: Array = _ring[_n % KEEP]
@@ -154,6 +154,7 @@ func record(m: Match) -> void:
 	pv[3] = p.holder
 	pv[4] = p.last_team
 	pv[5] = p.last_touch
+	pv[6] = p.rift_turn
 	_n += 1
 
 
@@ -258,6 +259,7 @@ func pose(draw: Array, puck: Puck) -> void:
 	puck.holder = q0[3]
 	puck.last_team = q0[4]
 	puck.last_touch = q0[5]
+	puck.rift_turn = q0[6]
 	var h := int(q0[3])
 	if h >= 0 and h < n:
 		puck.pos = (draw[h] as Skater).blade()

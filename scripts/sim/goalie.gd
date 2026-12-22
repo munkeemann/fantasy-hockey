@@ -140,6 +140,7 @@ const PATH_TOP := 1.4          # ... or less, for one dropping in from above: wh
 const CURVE_MISS := 8.0        # m at most for each radian its way still has to turn to its corner, the way it turns ...
 const CURVE_WATCH := 0.8       # ... 1/e of it left after he has watched it this long (s) ... (times this shot's share,
                                # Puck.curve_miss, drawn as it leaves)
+const RIFT_MISS := 1.0         # ... the same for a shot whipped round a Riftweaver (#460): it bends less, and early
 const IN_SPEED := 6.0          # m/s toward its goal line: a loose puck going in at this or more it reads like a shot ...
 const IN_LATE := 0.05          # ... this much later (s): there was no shot to see leave
 const IN_WIDE := 0.1           # m: past the post or over the bar by more than this, a puck isn't going in
@@ -792,6 +793,12 @@ static func read(g: Skater, pk: Puck) -> bool:
 ## takes it to have come round further than it has: too far the way it turns. The more its way still has to turn and the less
 ## he has watched it, the more; nothing for one flying straight.
 static func curve_off(pk: Puck) -> Vector2:
+	if Riftweaver.bent(pk):                # #460: a shot whipped round a Riftweaver
+		var to: Vector3 = pk.rift_lock["to"]
+		if pk.guide_t >= 0.0 or pk.pos.distance_to(to) < 0.5:
+			return Vector2.ZERO
+		var off := (to - pk.pos).normalized() - pk.vel.normalized()
+		return pk.curve_miss * Vector2(off.x, 0.0) * RIFT_MISS * exp(-pk.flight_t / CURVE_WATCH)
 	if pk.guide_t < 0.0:
 		return Vector2.ZERO
 	var turn := (pk.guide_at - pk.pos).normalized() - pk.vel.normalized()
@@ -803,12 +810,12 @@ static func curve_off(pk: Puck) -> Vector2:
 ## if it is still guided, and dropped if not ({}: an ordinary puck). It stays good when the magic gives out in flight:
 ## the copy saw that coming.
 static func guided_path(pk: Puck) -> Dictionary:
-	if pk.flown.is_empty() and pk.guide_t < 0.0:
+	if pk.flown.is_empty() and pk.guide_t < 0.0 and not Riftweaver.bent(pk):
 		return {}
 	var shot := pk.shot_by >= 0 and pk.loose() and pk.in_goal < 0
 	if shot and path_i(pk) >= 0:
 		return pk.flown
-	if not shot or pk.guide_t < 0.0 or absf(pk.flight_t - pk.guide_t) > 0.0001:
+	if not shot or not Riftweaver.bent(pk) and (pk.guide_t < 0.0 or absf(pk.flight_t - pk.guide_t) > 0.0001):
 		pk.flown = {}
 		return {}
 	var fl := pk.fly_ahead()
@@ -1389,6 +1396,8 @@ static func fool_by(m: Match, g: Skater, pk: Puck) -> void:
 		return
 	var dist := Vector3(pk.pos.x, 0.0, pk.pos.z).distance_to(Rink.own_goal(g.team))
 	var off := pk.pos.x + v.x * ahead - g.pos.x
+	if Riftweaver.bent(pk):
+		off = (pk.rift_lock["to"] as Vector3).x - g.pos.x     # #460: where the bend brings it
 	var chance: float = float(FOOL.get(pk.shot_type, 0.0)) * clampf(inverse_lerp(FOOL_FROM.x, FOOL_FROM.y, dist), 0.0, 1.0)
 	if m.rng.randf() >= chance or absf(off) < FOOL_BODY:
 		return

@@ -19,20 +19,51 @@ const WARD := Color(0.45, 0.75, 1.0)
 const WARD_CORE := Color(0.85, 0.95, 1.0)
 const RIFT := Color(0.6, 0.35, 1.0)
 const SONG := Color(1.0, 0.8, 0.3)
-## The warp: the screen behind the sphere, pulled in toward its middle (most at the middle, none at its rim), a faint
-## violet rim. Unshaded, no depth write: it bends what is behind it only.
+## The lens round a Riftweaver (#454's note, "make it envelope his character model entirely instead of a sphere around part of
+## his midsection"): an egg round all of him. r is how near its middle a look through it passes, 0 .. 1 at its rim, on any
+## egg: nothing bends inside r 0.6 (he stays sharp, head to feet), the world round him is pulled in most at 0.82, and
+## turned a little, with a faint violet rim; `flare` (a puck slinging round him) makes both stronger. In metres at his distance, so it looks the
+## same near and far. Not bent: the ice at his feet, round the puck (where it is and where it would show twice), and under
+## the crosshair (the middle of the picture). Drawn before every other see-through thing (LENS_FIRST): the screen's
+## copy has none of them, so the rings on the ice and the puck's streak come on top, unbent.
 const WARP_SHADER := """shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_back, shadows_disabled;
-uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
-uniform float pull = 0.02;
+uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
+uniform float pull = 0.1;
+uniform float flare = 0.0;
+uniform vec3 puck = vec3(0.0, -50.0, 0.0);
+varying vec3 at;
+void vertex() {
+	at = VERTEX;
+}
 void fragment() {
-	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec2 off = NORMAL.xy * (1.0 - rim) * pull;
-	vec3 back = textureLod(screen, SCREEN_UV - off, 0.0).rgb;
-	ALBEDO = mix(back, vec3(0.55, 0.3, 0.95), smoothstep(0.75, 1.0, rim) * 0.35);
-	ALPHA = 1.0 - smoothstep(0.85, 1.0, rim) * 0.6;
+	vec3 cam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+	vec3 look = normalize(at - cam);
+	vec3 q = cam - look * dot(cam, look);
+	float r = min(length(q), 1.0);
+	vec4 world = MODEL_MATRIX * vec4(q, 1.0);
+	vec2 away = (VIEW_MATRIX * MODEL_MATRIX * vec4(q, 0.0)).xy;
+	away /= max(length(away), 0.0001);
+	vec2 lens = abs(vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1])) * 0.5;
+	vec2 metre = vec2(lens.x, -lens.y) / max(-(VIEW_MATRIX * world).z, 0.3);
+	float k = smoothstep(0.6, 0.82, r) * (1.0 - smoothstep(0.82, 1.0, r)) * (1.0 + 0.8 * flare);
+	vec2 uv = SCREEN_UV + (away + vec2(-away.y, away.x) * (0.35 + 0.5 * flare)) * pull * k * metre;
+	float show = smoothstep(0.54, 0.62, r) * (1.0 - smoothstep(0.96, 1.0, r)) * smoothstep(0.1, 0.6, world.y);
+	vec3 pv = (VIEW_MATRIX * vec4(puck, 1.0)).xyz;
+	if (pv.z < -0.1) {
+		vec2 pm = vec2(lens.x, -lens.y) / -pv.z;
+		vec2 pu = vec2(0.5) + pv.xy * pm;
+		show *= smoothstep(0.18, 0.4, min(length((SCREEN_UV - pu) / pm), length((uv - pu) / pm)));
+	}
+	show *= smoothstep(0.03, 0.09, length((SCREEN_UV - vec2(0.5)) * vec2(lens.y / lens.x, 1.0)));
+	float rim = smoothstep(0.74, 0.96, r) * (0.2 + 0.45 * flare);
+	ALBEDO = mix(textureLod(screen, uv, 0.0).rgb, vec3(0.55, 0.3, 0.95), rim);
+	ALPHA = show;
 }
 """
+const LENS_FIRST := -100         # its render priority
+const LENS_OVER := 0.4           # m of it over his head and under his feet
+const WELL_RING := 0.13          # how bright the ring at his well's edge always is
 const WALL_H := 1.7             # m: how tall the ward stands (the sim's WARD_HIGH is a little more: pucks just over it)
 
 var _t := 0.0
@@ -45,6 +76,11 @@ var _rim: MeshInstance3D
 var _glow: MeshInstance3D
 var _soak: MeshInstance3D
 var _warp: MeshInstance3D
+# The ring at his well's edge, and two running in as a puck slings round him (#460).
+var _well: Array[MeshInstance3D] = []
+var _flare := 0.0
+var _egg := [Vector3.ZERO, Vector3.UP, 0.0]   # the lens: its middle from him, half his height his way up, the tallest he
+                                              # has stood (_lens)
 var _song: MeshInstance3D
 var _strum: MeshInstance3D
 var _note: MeshInstance3D
@@ -94,7 +130,7 @@ func update(s: Skater, dt: float) -> void:
 	_scorched(s, dt)
 	_stagger(s)
 	_bulwark(s)
-	_rift(s)
+	_rift(s, dt)
 	_bard(s)
 
 
@@ -128,23 +164,33 @@ func _bard(s: Skater) -> void:
 		_note.global_transform = Transform3D(Basis(), s.pos + Vector3(0.0, 2.15 + 0.05 * sin(Time.get_ticks_msec() * 0.006), 0.0))
 
 
-## The Riftweaver (#389): the warp, a small sphere round his middle that bends the picture behind it (a screen-space
-## refraction, WARP_SHADER: the owner's "warps the space around him like a black hole ... Make it visual distortion too"),
-## and his blink: a violet ring closing where he was and one opening where he is, over BLINK_FX.
-func _rift(s: Skater) -> void:
+## The Riftweaver (#389): the warp, a lens round all of him that bends the picture behind it (WARP_SHADER: the owner's
+## "warps the space around him like a black hole ... Make it visual distortion too"), sized to his body as it stands,
+## crouches or lies; a faint ring on the ice at his well's edge (#460), with ripples running in from it and the lens
+## flaring while a puck slings round him (Skater.warp_in); and his blink: a violet ring closing where he was and one
+## opening where he is, over BLINK_FX.
+func _rift(s: Skater, dt: float) -> void:
 	if not Riftweaver.is_riftweaver(s):
 		return
 	if _warp == null:
 		var sm := SphereMesh.new()
-		sm.radius = Riftweaver.WARP_R
-		sm.height = Riftweaver.WARP_R * 2.0
-		sm.radial_segments = 24
-		sm.rings = 12
+		sm.radius = 1.0
+		sm.height = 2.0
+		sm.radial_segments = 32
+		sm.rings = 16
 		var sh := Shader.new()
 		sh.code = WARP_SHADER
 		var mt := ShaderMaterial.new()
 		mt.shader = sh
+		mt.render_priority = LENS_FIRST
 		_warp = _mesh(sm, mt)
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.985
+		ring.outer_radius = 1.0
+		ring.rings = 64
+		ring.ring_segments = 3
+		for i in 3:
+			_well.append(_mesh(ring, mat(RIFT, 0.0).duplicate()))
 		var t := TorusMesh.new()
 		t.inner_radius = 0.5
 		t.outer_radius = 0.62
@@ -152,8 +198,19 @@ func _rift(s: Skater) -> void:
 		t.ring_segments = 4
 		_gone = _mesh(t, mat(RIFT, 0.8))
 		_come = _mesh(t, mat(RIFT, 0.8))
-	_warp.visible = not s.out_of_play()
-	_warp.global_transform = Transform3D(Basis(), s.pos + Vector3(0.0, 0.95, 0.0))
+	var here := not s.out_of_play()
+	_flare = move_toward(_flare, 1.0 if s.warp_in and here else 0.0, dt * (12.0 if s.warp_in else 2.5))
+	_lens(s, dt)
+	_warp.visible = here
+	var wm := _warp.material_override as ShaderMaterial
+	wm.set_shader_parameter("flare", _flare)
+	wm.set_shader_parameter("puck", SkaterView.puck_at)
+	for i in 3:
+		var k := fposmod(_t * 1.6 + 0.5 * i, 1.0) if i > 0 else 0.0
+		var r := lerpf(Riftweaver.WARP_R, 0.7, k)
+		_well[i].visible = here and (i == 0 or _flare > 0.01)
+		_well[i].global_transform = Transform3D(Basis().scaled(Vector3(r, 0.3, r)), Vector3(s.pos.x, 0.03, s.pos.z))
+		(_well[i].material_override as StandardMaterial3D).albedo_color = Color(RIFT, WELL_RING + 0.5 * _flare if i == 0 else 0.6 * _flare * (1.0 - k))
 	var on := s.blink_t >= 0.0
 	_gone.visible = on
 	_come.visible = on
@@ -162,6 +219,39 @@ func _rift(s: Skater) -> void:
 		_gone.global_transform = Transform3D(Basis().scaled(Vector3(1.0 - k, 0.3, 1.0 - k) * 1.2 + Vector3(0.01, 0.0, 0.01)),
 				s.blink_from + Vector3(0.0, 0.9, 0.0))
 		_come.global_transform = Transform3D(Basis().scaled(Vector3(0.4 + k, 0.3, 0.4 + k)), s.pos + Vector3(0.0, 0.08, 0.0))
+
+
+## The lens's place and size: from under his feet to over his head in the pose he is drawn in, as wide as his look is tall
+## (never the well's radius).
+func _lens(s: Skater, dt: float) -> void:
+	var foot := s.pos
+	var top := s.pos + Vector3(0.0, 1.8, 0.0)
+	var view := get_parent() as SkaterView
+	var sk: Skeleton3D = view._skel if view != null else null
+	if sk != null:
+		var at := {}
+		for n in ["head_end", "LeftFoot", "RightFoot"]:
+			var b := sk.find_bone(n)
+			if b >= 0:
+				at[n] = sk.global_transform * sk.get_bone_global_pose(b).origin
+		if at.size() == 3:
+			top = at["head_end"]
+			foot = ((at["LeftFoot"] as Vector3) + (at["RightFoot"] as Vector3)) * 0.5
+	var up := (top - foot) * 0.5
+	if up.length() < 0.2:
+		up = Vector3(0.0, 0.2, 0.0)
+	var first: bool = float(_egg[2]) == 0.0
+	var k := 1.0 if first else 1.0 - exp(-10.0 * dt)
+	_egg[2] = maxf(_egg[2], minf(up.length() * 2.0, 2.2))
+	_egg[0] = (_egg[0] as Vector3).lerp((top + foot) * 0.5 - s.pos, k)      # (from him: it never trails behind)
+	_egg[1] = (_egg[1] as Vector3).lerp(up, k)
+	var y: Vector3 = _egg[1]
+	var tall := maxf(y.length(), 0.1)
+	y /= tall
+	var x := y.cross(s.forward())
+	x = x.normalized() if x.length() > 0.05 else s.right()
+	var wide := 0.32 + 0.35 * float(_egg[2])
+	_warp.global_transform = Transform3D(Basis(x * wide, y * (tall + LENS_OVER), x.cross(y) * wide), s.pos + (_egg[0] as Vector3))
 
 
 ## The Bulwark (#387): his ward, a wall of pale blue light WARD_HALF either side, WARD_OUT in front of him along

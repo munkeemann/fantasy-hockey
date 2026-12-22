@@ -66,6 +66,7 @@ static func let_go(m: Match, s: Skater, is_shot: bool) -> void:
 	DragonKnight.let_go(m, s, is_shot)
 	Bulwark.let_go(m, s, is_shot)
 	Bard.let_go(m, s, is_shot)
+	Riftweaver.let_go(m, s, is_shot)   # (last: it bends the way the puck really leaves)
 
 
 ## Whether skater `s` may not take or touch the loose puck now (an opponent of a warded pass).
