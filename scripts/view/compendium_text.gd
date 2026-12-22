@@ -173,7 +173,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 					move("BOW SHOT", "arrow", "Looses an arrow at your crosshair. It bursts a light skater, knocks down a medium and makes a heavy stumble.",
 						["Takes %s to draw" % secs(Match.BOW_LOOSE)]),
 					move("ROCKET", "rocket", "Charges her next shot. The farther out she shoots it, the faster it flies and the harder it is to read. Lost if she passes or loses the puck, or is knocked down.",
-						["Up to " + speed(Match.ROCKET_SPEED), "At its best from %s out" % feet(Match.RANGE_FAR)]),
+						["Fools the goalie up to %d%% of the time" % roundi(100.0 * Match.RANGE_CHANCE), "At its best from %s out" % feet(Match.RANGE_FAR)]),
 					move("FULL-POWER SHOT", "", "With the meter full, her slap shot is the hardest of all.",
 						[speed(Match.shot_speed_for(r, 1.0))] if not r.is_empty() else [])],
 				"good": ["Long shots with a clear lane", "Light skaters in the open", "Goalies who have to move"],
@@ -240,8 +240,8 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Reach " + feet(DragonKnight.BREATH_LEN), "%d degrees wide" % roundi(rad_to_deg(DragonKnight.BREATH_HALF * 2.0))]),
 					move("FIRE SHOT", "fire_puck", "Sets his next shot on fire. A goalie who stops it can't hold it: it comes off him hot and wild, and he is slow to read the next shot. Lost if he passes or loses the puck.",
 						["Stagger " + secs(DragonKnight.STAGGER_TIME)]),
-					move("SCORCHED ICE", "", "Skating fast, he leaves a short trail of fire on the ice. Opponents who cross it are slowed.",
-						["%s slower" % pct(DragonKnight.SCORCH_SLOW)])],
+					move("SCORCHED ICE", "", "Skating fast, he leaves a short trail of fire on the ice. Opponents who cross it catch fire at the skates and slow down hard, even if they stop pushing.",
+						["%s slower" % pct(DragonKnight.SCORCH_SLOW), "For " + secs(DragonKnight.SCORCH_TIME)])],
 				"good": ["Crowds in front of the net", "Rebounds: the fire shot sends them back into the slot", "Defenders chasing him from behind"],
 				"watch": ["His short reach: stay out of the cone", "Holy light, which shrugs the fire off", "Wide turns: he is a heavy"]}
 		"bulwark":
@@ -262,9 +262,9 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Reach " + feet(Riftweaver.BLINK_DIST)]),
 					move("BLINK", "blink", "The same blink, the puck on his stick: past a check, round a defender, out from behind the net to shoot.",
 						["Reach " + feet(Riftweaver.BLINK_DIST)]),
-					move("WARP", "", "Space bends round him like a small black hole. A loose puck that passes close to him curves toward him, and the picture ripples.",
+					move("WARP", "", "Space bends round him like a small black hole. A puck that passes close whips round him and leaves faster: loose pucks, rebounds, the other team's passes. Shots swing round him too, but still land on the crosshair. His team's passes still get there.",
 						["Within " + feet(Riftweaver.WARP_R)])],
-				"good": ["Getting past a defender one on one", "Racing to a loose puck", "Shots from behind the net"],
+				"good": ["Getting past a defender one on one", "Racing to a loose puck", "Standing in the other team's passing lanes"],
 				"watch": ["Checks before he blinks: he is light", "Blinking into a crowd", "The wait between blinks"]}
 		"bard":
 			return {"line": "A minstrel on skates. His team plays better with him close by.",

@@ -3,7 +3,7 @@ in its own hands, and every skating clip of skate_poses.py solved on its own ske
 
 blender -b --factory-startup --python tools/skaters/build_skater.py -- <in.glb> <out.glb> --height 1.95
         [--rig meshy|kaykit] [--goalie] [--tex 1024] [--recolor green>skin] [--frames <dir> --clips a,b --at 0.25]
-        [--stick-model <glb>] [--bow] [--cloak] [--cloak-cloth earth] [--no-quiver]
+        [--stick-model <glb>] [--bow] [--cloak] [--cloak-cloth earth] [--no-quiver] [--tail cape|own]
 
 <in.glb>: the character's <name>_anims.glb (assets/characters, copied from Spoken Realms assets/meshy) or KayKit's
 Rig_Medium_General.glb (--rig kaykit: the mannequin the clips were authored on). Its old clips are dropped.
@@ -14,6 +14,7 @@ ARROW_HIDDEN in every frame but the draw. --cloak: a hooded cloak (in a patch of
 team_shade.py shades it as the uniform) and a quiver modelled onto a body that has neither (make_cloak).
 --cloak-cloth earth (#141, the Druids): the cloak cut from the character's brown leather instead (a druid's earthy
 cloak, left out of the uniform rule); --no-quiver: the cloak alone.
+--tail (#457, the Dragon-Knights): three bones of its own for the tail and how it moves (dragon_tail.py).
 
 How (an adaptation of Spoken Realms' tools/blender/retarget.py): retarget.py copies each KayKit bone's turn onto the
 Meshy bone; here the clips are poses written as where things go (skate_poses.py: the skates on the ice, the stick's
@@ -63,6 +64,7 @@ BOW = "--bow" in argv          # the Ranger (#115): fb_string and fb_arrow bones
 CLOAK = "--cloak" in argv      # a hooded cloak and a quiver modelled onto the body (#115: the Greenskins' ranger)
 CLOAK_CLOTH = opt("--cloak-cloth")     # "earth": the cloak in the body's brown leather, not its uniform cloth (#141)
 QUIVER = "--no-quiver" not in argv     # the Druids (#141) wear the cloak without the ranger's quiver
+TAIL = opt("--tail")           # "cape" / "own": a tail on bones of its own (#457, dragon_tail.py)
 FPS = 30
 STICK_BONES = ("fb_stick", "fb_string", "fb_arrow") if BOW else ("fb_stick",)
 BOW_NOCK = Vector((0.0, 0.6, 0.1))     # the string's nock point in fb_stick's frame (fit_stick_model measures it)
@@ -648,6 +650,11 @@ for nm in STICK_BONES[1:]:       # the bow's string and arrow bones rest where t
     e2 = rig.data.edit_bones.new(nm)
     e2.head, e2.tail, e2.roll = eb.head.copy(), eb.tail.copy(), eb.roll
     e2.use_deform = True
+tail = None
+if TAIL:
+    import dragon_tail
+    tail = dragon_tail.Tail(TAIL, rig, skins[0], BONES, H0, BLADE_PTS)
+    tail.add_bones(AW_INV, AW_ROT.inverted())
 bpy.ops.object.mode_set(mode="OBJECT")
 bpy.context.view_layer.update()
 bones = rig.data.bones
@@ -655,6 +662,9 @@ order = []
 for b in bones:
     if b.parent is None and b.name not in STICK_BONES:
         _walk(b)
+for nm in dragon_tail.BONES if tail else ():
+    R0[nm] = AW_ROT @ bones[nm].matrix_local.to_quaternion()
+    H0[nm] = AW @ bones[nm].head_local
 stick_b = bones["fb_stick"]
 R0["fb_stick"] = AW_ROT @ stick_b.matrix_local.to_quaternion()
 H0["fb_stick"] = AW @ stick_b.head_local
@@ -691,7 +701,7 @@ def key_pose(sol, frame):
             q = -q
         pb.rotation_quaternion = q
         pb.keyframe_insert("rotation_quaternion", frame=frame)
-        if b.parent is None or n in (BONES["hips"],) + STICK_BONES:
+        if b.parent is None or n in (BONES["hips"],) + STICK_BONES or n.startswith("fb_tail"):
             pb.location = loc
             pb.keyframe_insert("location", frame=frame)
         if n == "fb_arrow":          # the nocked arrow shows only while the bow is drawn (#115)
@@ -1453,6 +1463,10 @@ if CLOAK and not GOALIE and QUIVER:
     bm.free()
     print("QUIVER on %s, %.2f m long, its mouth %.2f m above the ice" % (top, ql, mouth.z))
 
+if tail:
+    tail.blades = BLADE_PTS          # (measured since)
+    print("TAIL", tail.make(skins))
+
 # ---------------------------------------------------------------- bake the clips
 clips = dict(SP.CLIPS)
 if GOALIE:
@@ -1479,6 +1493,7 @@ def stick_in_body(sol, td):
 
 
 made = []
+tail_deep = {}
 worst = {}
 inside = {}
 let_go = {}
@@ -1504,6 +1519,9 @@ for name, spec in clips.items():
         for f in range(gone[0], last + 1):
             if not frames[f][2]:
                 frames[f] = (frames[f][0], solve_in_reach(fn(frames[f][0], P), force_go=True), True)
+    if tail:
+        deep, swing_deg = tail.pose([fr[1][0] for fr in frames], fps, loop)
+        tail_deep[name] = " ".join(["%s %.0f" % (k, v * 100) for k, v in deep.items() if v > 0.005] + ["swing %.0f" % swing_deg])
     for f, (t, (sol, _, short), gone_f) in enumerate(frames):
         if gone_f:
             let_go.setdefault(name, []).append(f)
@@ -1515,6 +1533,9 @@ for name, spec in clips.items():
         key_pose(sol, f)
     made.append(name)
     print("CLIP", name, "frames", nfr + 1, "loop" if loop else "once")
+if tail:
+    print("TAILFIT how deep it still is in anything (cm), and its swing (degrees):", ", ".join(
+        "%s: %s" % kv for kv in tail_deep.items()))
 print("REACH hands short of their grip on the stick:", ", ".join("%s %s %.0f cm" % (c, a, e * 100) for (c, a), e in
                                                                  sorted(worst.items())) or "none")
 print("LETGO the bottom hand lets go, out of reach of the shaft (frames):", ", ".join(

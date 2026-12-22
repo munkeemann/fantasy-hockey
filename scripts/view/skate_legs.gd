@@ -110,12 +110,12 @@ func apply(ice: Vector3, up: Vector3, k: float, clip: String) -> void:
 		held[h] = sk.get_bone_global_pose(_rig._arm[h].hand)
 	# (on the way into a deke or a stop the body goes over sooner than the legs, or the top hand can't reach the stick)
 	var go := (_hips - hp.origin) * (HIPS * (weight if clip in KEEP else weight * weight * weight))
-	sk.set_bone_global_pose(_rig._hips, Transform3D(hp.basis, hp.origin + go))
+	DekeHands.place(sk, _rig._hips, Transform3D(hp.basis, hp.origin + go))
 	# a stick held up goes with the body; one with its blade on the ice stays on the puck
 	var heel := bp.origin + bp.basis.y.normalized() * (_rig._len * k)
 	var high := clampf((heel - ice).dot(up) / (0.35 * k), 0.0, 1.0)
 	var carry := go * high
-	sk.set_bone_global_pose(_rig._stick, Transform3D(bp.basis, bp.origin + carry))
+	DekeHands.place(sk, _rig._stick, Transform3D(bp.basis, bp.origin + carry))
 	for g in ["r", "l"]:
 		_rig._limb_to(_rig._leg[g], feet[g].origin, feet[g].basis)
 	for h in ["r", "l"]:

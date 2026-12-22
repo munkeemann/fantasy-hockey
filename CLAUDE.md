@@ -160,10 +160,11 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `python tools/run_sim_tests.py` (four Godots side by side, about 3 min; the same in one process, 6 to 8 min: `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check`) | `1308 passed, 0 failed` |
+| sim | `python tools/run_sim_tests.py` (four Godots side by side, about 3 min; the same in one process, 6 to 8 min: `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check`) | `1324 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | a look in motion (real skating: the Monk) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --look=realm_monk` | `MOTION realm_monk ok` |
+| every look keeps its shape (after changes to the layers over the clips) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --sizes` (under a minute; `--part=1/3` for a third) | `SIZES 33 looks ok` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |

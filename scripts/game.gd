@@ -3007,6 +3007,10 @@ func _on_event(e: Dictionary) -> void:
 			# Y pressed within a Cleric's silence (#175): nothing happens, no cooldown; say why
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("SILENCED", UiTheme.team(m.skaters[int(e.get("by", 0))].team), 0.6)
+		"scorched":
+			# across a Dragon-Knight's burning trail, and slowed (#456): the flames are the view's; a word for the one in them
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SCORCHED", UiTheme.EMBER, 0.7)
 		"flurry_hit":
 			# the Monk's flurry knocks a puck loose (#173): the blade trail is the view's; a word for whoever was in it
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
@@ -3213,6 +3217,8 @@ func _build_draw(alpha: float) -> void:
 	_draw_puck.holder = p.holder
 	_draw_puck.last_team = p.last_team
 	_draw_puck.last_touch = p.last_touch
+	for f in PuckView.MARKS:   # #461: what its streaks, trails, glow and ice flower are drawn from
+		_draw_puck.set(f, p.get(f))
 	if p.holder >= 0 and p.holder < _draw.size():
 		_draw_puck.pos = _draw[p.holder].blade()   # on the stick of the skater as drawn
 	elif _prev_puck.distance_to(p.pos) < TELEPORT:

@@ -97,10 +97,10 @@ const ROLES := {
 	# him standing or gliding slowly die at his feet (Bulwark). Claude's numbers.
 	"bulwark": {"name": "Bulwark", "top": 9.4, "sprint": 11.7, "push": 8.6, "turn": 2.3, "weight": 1.7, "shot": 29.5,
 		"stamina": 0.95, "size": 2, "big": true},
-	# The Riftweaver (#389): a light (size 0), a touch slower than the Rogue; warp: his passive, loose pucks within 2 ft
-	# of him bend toward him (Riftweaver). Claude's numbers.
+	# The Riftweaver (#389): a light (size 0), a touch slower than the Rogue; warp: his passive, pucks within 10 ft
+	# of him swing round him (#460: Riftweaver). Claude's numbers.
 	"riftweaver": {"name": "Riftweaver", "top": 10.7, "sprint": 13.5, "push": 13.4, "turn": 3.4, "weight": 0.7, "shot": 30.5,
-		"stamina": 1.6, "size": 0, "warp": 0.61},
+		"stamina": 1.6, "size": 0, "warp": 3.0},
 	# The Bard (#388): a light (size 0), the Cleric's legs; inspire: his passive, teammates within 15 ft +10% (Bard).
 	# Claude's numbers.
 	"bard": {"name": "Bard", "top": 10.8, "sprint": 13.7, "push": 13.5, "turn": 3.5, "weight": 0.7, "shot": 29.5,
@@ -352,7 +352,7 @@ var fire_out := false          # VIEW: his fire shot is burning in flight (Puck.
 var breath_t := -1.0           # VIEW: s since his fire breath began, -1: none (DragonKnight.BREATH_FX)
 var breath_dir := Vector3.ZERO # VIEW: the way it goes (unit, on the ice)
 var breath_hit := false        # it has landed
-var scorch_t := 0.0            # VIEW: s left slowed by a Dragon-Knight's scorched ice (anyone)
+var scorch_t := 0.0            # VIEW: s left slowed by a Dragon-Knight's scorched ice, his legs aflame (anyone)
 var stagger_t := 0.0           # VIEW: goalies: s left staggered by a fire puck it stopped (reads shots later)
 var trail := PackedVector3Array()    # the fire trail's points behind him, on the ice (the host's sim only: not sent)
 var trail_t := PackedFloat32Array()  # ... and when each was laid (Match._time)
@@ -365,7 +365,7 @@ var absorb_t := 0.0            # VIEW: s left of the flash of a puck dying on hi
 # The Riftweaver (#389; Riftweaver).
 var blink_t := -1.0            # VIEW: s since his blink, -1: none (Riftweaver.BLINK_FX)
 var blink_from := Vector3.ZERO # VIEW: where he blinked from
-var warp_in := false           # a loose puck is in his warp now (counts each pass once)
+var warp_in := false           # VIEW: a puck is swinging round him now (#460; counts each pass once)
 # The Bard (#388; Bard).
 var chord_t := 0.0             # s left of his power chord
 var inspire := 0.0             # how much a Bard nearby lifts this skater's stats now (0.1: +10%; Bard.tick)
@@ -589,6 +589,11 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 		if v > top:
 			v = maxf(v - Match.SLAP_BRAKE * dt, top)
 			vel = heading * v
+	if scorch_t > 0.0:     # #456: on a Dragon-Knight's scorched ice: a share of its speed gone, gliding too
+		v = DragonKnight.bite(self, v, back_top() if backward else top if amount > 0.0 else top_speed(true), dt)
+		vel = heading * v
+		if DragonKnight.biting(self):
+			top = minf(top, maxf(v, 1.0))   # (no push while it bites, or skating would win the speed straight back)
 	push = 0.0
 	crossover = false
 	var turn_rate := float(st["turn"]) / 2.8

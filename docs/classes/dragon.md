@@ -29,7 +29,11 @@ His hockey stop brakes at 13 m/s/s.
 The concept's look 3 for both sides, made by Meshy and rigged by Meshy (`assets/characters/realm_dragon_anims.glb`,
 `greenskins_dragon_anims.glb`; `tools/skaters/build_all.py` `LOOKS` `realm_dragon` / `greenskins_dragon`), one size,
 2.1 m: the Realm's a blue dragonborn in plate under a blue lion tabard and cape, the Greenskins' a green one in spiked
-orange plate with a skull tabard, his tail out behind. Team colour shades the Realm's tabard and cape (his blue head
+orange plate with a skull tabard. Both have a tail on three bones of its own (`tools/skaters/dragon_tail.py`, #457, the
+owner: "his tail pokes out funny beneath his cape. fix that."): it hangs from the hips, trails behind him and swings a
+little late with his strides, stops and turns, clear of the ice, his skates and the cape. The Realm's comes out from under
+the cape's hem and runs to a point, blue scales over a paler belly like his head, never in the team colour; the
+Greenskins' is his own green one. Team colour shades the Realm's tabard and cape (his blue head
 left alone: `team_shade.py`'s "keep") and the Greenskins' orange plate. Each carries half a battle axe, its cutting edge the blade,
 bitten by a gold dragon (Realm) or a horned dragon skull (Greenskins): modelled in code by
 `tools/skaters/make_dragon_sticks.py`. Both use the hip carry (`CARRY`, arms `ARM_SCALE` 1.25) with the lower hand over
@@ -61,8 +65,16 @@ Numbers in `scripts/sim/dragon_knight.gd`.
 
 - Skating faster than `TRAIL_SPEED` 2.5 m/s he leaves little fires on the ice every `TRAIL_GAP` 0.35 m, each burning
   `TRAIL_LIFE` 1 s.
-- An opponent skater within `TRAIL_R` 0.55 m of one is **scorched**: 25% slower (`SCORCH_SLOW`) for `SCORCH_TIME` 0.5 s,
-  renewed while it stays on the fire. Not him, not his teammates, not goalies. A fire only catches once it is
+- An opponent skater within `TRAIL_R` 0.55 m of one is **scorched** for `SCORCH_TIME` 0.8 s, renewed while it stays on the
+  fire: over the first `BITE_TIME` 0.25 s it loses 25% (`SCORCH_SLOW`) of the speed it has, whatever that is, skating or
+  gliding, and can't push; then its top speed stays 25% lower, braked `SCORCH_BRAKE` 9 m/s/s while still above that
+  (`DragonKnight.bite`). The share is of its own speed because about half of those caught are already slower than the
+  lowered top speed.
+  Not him, not his teammates, not goalies; nor one down, pinned or thrown. Holy light and a Cleric's holy shield shrug it
+  off, and put it out. Ticket 456 (the owner: "it seems like the dragon's trail doesn't slow people"): at first it was
+  0.5 s of the lower top speed alone, which a skater already at speed hardly lost anything to, and a glider nothing.
+  Metres behind after 1.5 s: a sprinting Rogue 4.2 (gliding 4.2), a Barbarian 3.8 (3.7); skating at 7 m/s 3.0 and 2.7,
+  gliding at 7 m/s 2.3. A fire only catches once it is
   `TRAIL_SKIP` 0.25 s old, so the skater right behind or beside him as he passes isn't hit by it.
 
 ## Tuning so far
@@ -95,7 +107,9 @@ draw calls per Dragon-Knight); `DragonFire.bake` makes plain quads of it for the
 (`skate_poses.breath`): rears back, then throws the head and chest forward and down at `BREATH_HIT`, held till 0.48 s,
 back by `BREATH_FX`; the legs glide and the stick stays in his carry. Pictures: `match_shot.gd --moment=breath
 [--alone] --after=0.08|0.18|0.35|0.6`, `--moment=fireshot --after=0.6`, `--moment=trail --after=1.0` (each with a
-`<moment>_fire.json` close camera). `ClassFx` itself: embers at a scorched skater's skates, sparks round a staggered
-goalie's head. Sounds
+`<moment>_fire.json` close camera). A scorched skater (ticket 456) burns for as long as it is slowed (`DragonFire.burn`, from `Skater.scorch_t`): a flare where
+it crossed the trail, flames from its skates to its knees streaming back off it, a dark wisp of smoke behind; its person
+gets the word SCORCHED, a short rumble and a sizzle (`sizzle`, free synth: `tools/synth_sizzle.py`). `ClassFx` itself:
+sparks round a staggered goalie's head. Other sounds
 are the game's own (`scripts/audio.gd`: the smite's boom and the stop's hiss for the breath, the boards for the fire
 puck off a goalie). Icons: a cone of fire, and a puck with flames (`CooldownIcons`).

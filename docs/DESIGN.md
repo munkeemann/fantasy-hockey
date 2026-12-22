@@ -3379,8 +3379,20 @@ sends you flying. It would be fun to see barbarian yeet someone". Numbers are Cl
   play, the push along the ice, the boards and that nobody can hit him are as before, so the balance is too.
 - **Drawn** (`scripts/view/hit_react.gd`, `HitReact`), in code over every look's own fall and getup clips. Floored, the
   body turns so its head goes the way of the hit: on his front if struck from behind (`PRONE`), else on his back, off his
-  side onto it. In the air his legs kick; from a force of 0.55 he goes right over once more. He lands with a small hop.
-  The top hand stays on the stick, and nothing goes through the ice or the boards. Beheaded and exploded look as before.
+  side onto it, and once he's down his legs sink onto the ice. The top hand stays on the stick, and nothing goes through
+  the ice or the boards. Beheaded and exploded look as before.
+- **Sent flying, a ragdoll** (#455, the owner: "make the 'goes flying' do ragdoll physics instead of a set spin";
+  `scripts/view/ragdoll.gd`): 18 points for his joints with his own bone lengths, thrown from the pose he was hit in, spinning
+  4 to 12 rad/s by the force. How it twists comes from who he is and which way and how hard he was hit, so no two throws look
+  alike. His middle stays on the sim's flight and slide, mostly within 20 cm of its spot; boards, glass and nets stop
+  him; he lies flat by 0.42 s after landing and gets up from the way he lies, the shortest way round. The stick stays in his
+  top hand. It is only drawn: nothing in the sim or in what is sent knows of it. It runs in steps of 1/120 s on
+  `Skater.state_t` from the start of the fall, with no random numbers, so a client, a replay, slow motion and one who joins
+  half way see the same fall (one who joins half way through a fall against the boards or a net may see him land another
+  way: where he was hit is only worked back from where he is now). Hit in the middle of a move, or floored again while he
+  gets up, he goes over to the fall from how he was drawn, over 0.12 s.
+- **Down when his side scores** (#455): a teammate of the scorer who is down finishes the fall, gets up and then cheers. The
+  scorer himself cheers at once; if he was down the ragdoll lets go over 0.2 s.
 - **Staggered** (a stumble, a knock-back; `Skater.rock`): the back bends away from the hit, the head follows late, one
   skate steps out to catch him and the stick goes with both hands. A whiffed one-timer, with no hit behind it, still wobbles.
 - **On the ice** (`SkateTracks._slide`): three puffs of snow where a thrown skater lands and the wide smear of his slide.
@@ -3388,5 +3400,32 @@ sends you flying. It would be fun to see barbarian yeet someone". Numbers are Cl
   lands, with a scrape; the crowd gasps from 0.7. The pads: "Rumble and cues". The HUD says SENT FLYING! from 0.6, YEET!
   if the Barbarian did it.
 - Online version 62: `hit_force` is a skater field, so it rides the snapshots; the `check` event has `throw` and `air`.
-- **Checks and pictures.** sim_tests' `_floored`, skater_check's `HITS` lines, sound_check. `tools/skaters/hit_shot.gd`
+- **Checks and pictures.** sim_tests' `_floored`, skater_check's `HITS` and `FALLS` lines (150 throws each for nine looks; only
+  those with `--falls`), sound_check. `tools/skaters/hit_shot.gd`
   plays a real check and exports it moment by moment (its header has the flags).
+
+## The Riftweaver's slingshot (#460)
+
+The owner: "I want the puck to curve when it passes near him like it's slingshotting off his gravitational orbit." The rule
+as played is on his page (`docs/classes/riftweaver.md`); this is how it works.
+
+- **The bend** (`Riftweaver.bend`): each sub-step of the puck's flight (`Puck.glide`), for each well in `Puck.wells`, set
+  every tick by `Riftweaver.tick`. Without a Riftweaver on the ice that list is empty and nothing at all changes. The turn
+  is per metre travelled and stops exactly abreast of him, so it doesn't depend on how the steps fall.
+- **The promise to the crosshair**: the puck goes exactly where the crosshair is, so a shot is solved as it leaves
+  (`Riftweaver.let_go`, `solve`). First its straight flight to the crosshair's point (`Match.aim_pt`); if that passes no
+  well, it flies straight. Else straight at it the bend carries it past to one side, and `SOLVE_OFF` the other way to the other:
+  between the two is the way round, found roughly, then in the puck's own steps to 3 mm, its height too. The last word is a
+  whole flight with posts and boards: more than 2.5 cm off, and it flies straight instead.
+- **It follows him** (`Riftweaver._follow`): a shot takes 0.3 to 0.8 s, and he has skated 1.5 m (median, up to 4) by the time
+  it goes by, so round the spot he left it would swing round empty ice. Each tick the well goes to where he is now (at most
+  `FOLLOW` 0.4 m), and the puck is steered by what that changes, at most `FOLLOW_TURN`. When that isn't enough (he skates
+  across its line) the well waits: the way it is on still lands. 346 random shots past one or two moving or blinking ones
+  in the real Match: the worst landed 1.3 cm off.
+- **The lock** (`Puck.rift_lock`): the wells it was solved round, whose they are and where it is bound, till anything touches it
+  (`flight_t` starts again) or it hits the boards or a post. Then it is a loose puck and bends round where they are.
+- **The goalie** (`Goalie.guided_path`, `curve_off`) reads it as he reads the Cleric's guided shot, by the way it will really go;
+  `Puck.would_score` flies the bent way for the on-target count.
+- **Sent online**: one new puck field, `rift_turn` (how far it has turned so far, for the trail), and two events, `warp` and
+  `sling`. The solve stays with the host.
+- **Checks**: `_rift_pass`, `_rift_shots` and `_rift_mate` in `tests/class_kit_tests.gd`.

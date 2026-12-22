@@ -47,7 +47,7 @@ const CLASSES := {
 		"move": "BREATH"},
 	"bulwark": {"weight": "Heavy", "line": "Y: a shield of light that turns with your aim and bounces pucks away. With the puck: a pass no one can steal. Pucks die on him.",
 		"move": "WARD"},
-	"riftweaver": {"weight": "Light", "line": "Y: blinks 10 ft the way you steer, with or without the puck. Pucks bend round him.",
+	"riftweaver": {"weight": "Light", "line": "Y: blinks 10 ft the way you steer, with or without the puck. Pucks slingshot round him.",
 		"move": "BLINK"},
 	"bard": {"weight": "Light", "line": "Teammates near him are 10% better at everything. Y: a power chord, further and stronger.",
 		"move": "CHORD"},

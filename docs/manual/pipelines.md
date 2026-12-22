@@ -106,7 +106,16 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   elbow out; the lower hand on the shaft's outer side, the back of the hand outside, the thumb toward the blade; the body
   tipped over the stick, knees deep, eyes down (`skate_poses.HIP_OUT_*`, the same as StickHands' `OUT_*`; `HIP_LEAN`,
   `HIP_CROUCH`, `HIP_LOOK`, `HIP_ELBOW`). Every skater that gets the hip carry is held to it. "Make sure the stick goes over the
-  puck instead of through it": the blade is up (`LIFT`) before it goes across (`HOP_UP`, `HOP_OVER`).
+  puck instead of through it": the blade is up (`LIFT`) before it goes across (`HOP_UP`, `HOP_OVER`). The hop would push
+  the stick's butt, and the top arm with it, up and back in three or four frames (#453, "monk's arm looks weird"): the top
+  hand holds the shaft `TOP_GRIP` below the butt and lets it run through as the blade hops (`HOP_EASE`), so the elbow
+  stays out behind him (`ELBOW_TOP`) and moves about 2 cm a frame at most; and the forearm takes `WRIST_SHARE` of the
+  lower hand's turn. motion_check holds the elbow to it.
+- **Moving a bone from the view** (`deke_hands.gd`, `skate_legs.gd`, `stick_hands.gd`, `hit_react.gd`): only through
+  `DekeHands.face_to` (its turn) or, for the hips and the stick, `DekeHands.place` (its place and turn), never
+  `set_bone_global_pose`: that writes a size too, the clips never set it back, and the rounding builds up frame by frame
+  until an arm is squashed flat (#453, #454). `motion_check.gd -- --sizes [--part=1/3]` checks every look at 165 frames a
+  second.
   skater_check's `CARRY` lines check it on both stick sides (the blade's own mesh against the drawn puck, the palms). Numbers: `tools/skaters/carry_measure.gd -- --look=<look>
   [--role=monk]`. Frame strips and clips: `tools/skaters/carry_strip.gd -- <out_dir> --name=<n> --look=<look>
   --mode=cycle|run|stand|moves --view=three|front|side|back|player|top [--side=-1] [--fps --from --to]`, rendered by
@@ -290,12 +299,20 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   Until a class's look is built, `scripts/view/class_art.gd` (`ClassArt.STAND_INS`) can draw a stand-in for it.
   Sheets: `scene_shot.gd -- <out> --looks=realm_bard,greenskins_bard --cells=glide,stride,carry,windup,release
   --view=side --cols=5` (`carry`: skating with the puck), and `--swap=1` for each in the other side's colour.
+- **The Dragon-Knights' tails** (#457): `TAIL` in `build_all.py`, `tools/skaters/dragon_tail.py`. The build gives the tail
+  three bones (`fb_tail1` to `fb_tail3`, under the hips), models the Realm's new one and bakes the swing into every clip;
+  read its `TAILFIT` line (how deep, cm, the tail still is in the ice, the legs or the cape, clip by clip); the
+  skater check's `TAIL` lines measure the same on the built model, the cape's cloth included. Both looks
+  were built with `skate_poses.py` as it was before the Monk's real skating (commit f8884aa), so their clips are the same
+  as before to the last digit; a plain rebuild today gives them the Monk's skating clips too.
 - **The Dragon-Knight's fire** (#439): `python tools/make_fire_flipbook.py` (free, background Blender, about 15 min:
   Mantaflow burns one ball of fuel, Cycles renders its flame, smoke and heat each frame into `build/fire_frames/`;
   `--pack-only` re-packs those for free) writes `assets/fx/fire_puff.png` (1024 px, 8 x 8 frames of the flame),
   `smoke_puff.png` (512 px, its smoke) and `scorch.png` (the burnt-ice mark); `--import` after. They are drawn by
   `scripts/view/dragon_fire.gd` (puffs played through the flipbook; numbers at its top). Pictures:
   `match_shot.gd --moment=breath|fireshot|trail` and render `<moment>_fire.json` (the fire's quads face that camera).
+  The flames on a scorched skater's legs (#456) are `DragonFire.burn`; its sizzle is free synth:
+  `python tools/synth_sizzle.py`, then `python tools/make_sfx.py --set=sizzle:1,2,3,4`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in

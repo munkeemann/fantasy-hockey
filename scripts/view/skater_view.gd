@@ -253,7 +253,8 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_build_head()
 	_hands = StickHands.make(look, _model)
 	_deke_hands = DekeHands.make(look, _model)
-	_hit = HitReact.make(_deke_hands)
+	_hit = HitReact.make(_deke_hands, _player.get_animation(&"fall") if _len.has("fall") else null,
+			_player.get_animation(&"getup") if _len.has("getup") else null)
 	_real = _len.has("skate_start") and _len.has("skate_back")
 	_legs = SkateLegs.make(_deke_hands) if _real else null
 	lit_by_fill(self)

@@ -1295,6 +1295,31 @@ func _shooting_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## #458: the front menu's words under the buttons are one to three lines; three lines' room keeps the column still.
+func _front_still(menus: Menus) -> void:
+	var was := menus._front_text.text
+	var sizes := {}
+	for id in UiText.MENU_TEXT:
+		menus._front_focus(String(id))
+		sizes[(menus._front_text.get_parent() as Control).get_combined_minimum_size().y] = id
+	menus._front_text.text = was
+	_ok("the front menu stays put whichever button is in focus (#458)", sizes.size() == 1, str(sizes))
+
+
+## #454 (the owner's note: "why does the UI get bigger when i select certain classes"): every class's line fits the room
+## kept for it, so the practice frame is one size whichever card is in focus.
+func _practice_width(menus: Menus) -> void:
+	var text := menus._practice_text
+	var was := text.text
+	var frame: Control = text.get_parent()
+	var sizes := {}
+	for role in UiText.ROLE_ORDER:
+		text.text = String(UiText.class_info(role).line)
+		sizes[frame.get_combined_minimum_size()] = role
+	text.text = was
+	_ok("practice: the frame stays one size whichever class is in focus (#454)", sizes.size() == 1, str(sizes))
+
+
 ## #378 (the owner: "for the shooting drill, let's add a few more spots for me to test out myself"): on the practice
 ## screen the Spot row is hidden on Free skate, there under Drill on Shooting (down from Drill reaches it); left / right
 ## step it (Left dot); skating out puts the person on that spot facing the net, the camera with them, the HUD naming it.
@@ -1312,6 +1337,8 @@ func _spot_checks(menus: Menus, hud: Hud) -> void:
 			and shown == "Between the dots" and below == menus._spot_row and menus.state().practice_spot == "Left dot"
 			and ShotDrill.pick == 3, "Free skate \"%s\", Shooting \"%s\", now \"%s\"" % [hidden, shown,
 			menus.state().practice_spot])
+	_practice_width(menus)
+	_front_still(menus)
 	menus.press("practice_ranger")
 	var m: Match = game.m
 	var me: int = game.humans.keys()[0]
@@ -3998,6 +4025,18 @@ func _main() -> void:
 	_ok("match starts, split for two", game.mode == game.Mode.MATCH and game.split.cams.size() == 2 and game.split.is_split(),
 			"cams %d" % game.split.cams.size())
 	_ok("views: 8 skaters + puck", game.skater_views.size() == 8 and game.puck_view.visible)
+	var was := {}
+	var lost := ""
+	for f in PuckView.MARKS:
+		var v: Variant = game.m.puck.get(f)
+		was[f] = v
+		game.m.puck.set(f, not v if v is bool else v + 2)
+	game.call("_build_draw", 1.0)
+	for f in PuckView.MARKS:
+		if game._draw_puck.get(f) != game.m.puck.get(f):
+			lost += " " + f
+		game.m.puck.set(f, was[f])
+	_ok("the puck as drawn has every mark its streaks, trails, glow and ice are drawn from (#461, #460)", lost == "", lost)
 	_ok("the match is in the tavern, the arena picked: its ice, boards and glass (#51)", _arena_kind() == "tavern"
 			and _arena_missing() == "", "%s%s" % [_arena_kind(), ("; missing " + _arena_missing()) if _arena_missing() != ""
 			else ""])

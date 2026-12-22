@@ -29,7 +29,7 @@ const SHOT_MODE_NAMES := ["Classic", "Precision"]
 ## (scripts/view/shot_arc.gd).
 const DRILL_NAMES := ["Free skate", "Shooting", "Checking", "Goalie", "Tip-ins", "Passing", "One-timers"]
 const DRILL_TEXT := ["The whole rink, the puck and both goalies. Each shot's arc is drawn.",
-		"From between the dots in front of the net, or the Spot below (#378), back there after every shot. Arcs drawn.",
+		"From between the dots in front of the net, or the Spot below, back there after every shot. Arcs drawn.",
 		"Three dummies to hit: one on the boards, one skating laps flat out, one at centre ice. They get back up.",
 		"You in goal: a shooter fires from all over the zone. Saves and goals are counted.",   # #103
 		"In the slot: a teammate shoots low from the point. Get your blade on it (the Monk tips; hold LT to one-time it).",

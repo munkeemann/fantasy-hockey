@@ -40,6 +40,7 @@ const PERFECT_FROM := 10.0     # m: #329, closer in a perfect shot is no better 
 # Passes: how long an opponent has (s) to get to the puck's path before it does
 const PASS_REACT := 0.2        # s before he sets off
 const PASS_REACH := 1.2        # m: his stick and body
+const PASS_RIFT := 2.0         # ... a Riftweaver's: a pass nearer than this is whipped off its line (#460)
 const PASS_SPARE := 0.12       # s to spare a pass nobody forces needs ...
 const PASS_FAR := 0.012        # ... and this much more for every metre beyond PASS_FAR_FROM
 const PASS_FAR_FROM := 12.0
@@ -234,7 +235,7 @@ static func pass_spare(m: Match, s: Skater, mate: Skater) -> float:
 			if o.team == s.team or o.out_of_play() or o.state == Skater.State.DOWN:
 				continue
 			var at := o.pos + o.vel * minf(t, PASS_REACT)
-			var gap := maxf(Vector2(p.x - at.x, p.z - at.z).length() - PASS_REACH, 0.0)
+			var gap := maxf(Vector2(p.x - at.x, p.z - at.z).length() - (PASS_RIFT if Riftweaver.is_riftweaver(o) else PASS_REACH), 0.0)
 			var go := 4.0 if o.is_goalie() else maxf(o.top_speed(false) * 0.8, 4.0)     # (a goalie slides at 4 m/s)
 			var need := gap / go + (PASS_REACT if gap > 0.0 else 0.0)
 			spare = minf(spare, need - t)

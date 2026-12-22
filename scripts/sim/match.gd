@@ -715,6 +715,7 @@ var _ice := {}                 # #107: a release from behind the red line that m
 var _in_zone := [false, false] # #107: the puck was in team t's attacking zone last tick
 var _delay_touch := [-1, -1]   # #107: puck.last_touch when team t's delayed offside began (a new touch by t: whistle)
 var wits := [{}, {}]            # #306: how well each side's bots play (Tournament.WITS); {}: as `difficulty` says
+var _cheering := -1            # the team that scored last (in the GOAL phase: _timers)
 var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: Game's goal replay; 0 in tools, less
                                # than 0 when a person skips the replay early)
 var rng := RandomNumberGenerator.new()
@@ -740,6 +741,7 @@ var goalie_read := [{}, {}]     # #356, per goalie: what it has seen of the carr
 var goalie_left := [Vector3.INF, Vector3.INF]   # #328: where it left a dead puck for a teammate (INF: nowhere)
 var goalie_puck_t := [0.0, 0.0]   # #352: s it has had a loose puck dead at its feet (Goalie._at_puck)
 var dead_by := -1               # #352: the goalie who last stopped the puck dead (no pass: a teammate taking it isn't a receive)
+var aim_pt := Vector3.INF       # where the shot or pass being let go is meant to go (#460: Riftweaver.let_go reads and clears it)
 var _shot := {}                # the shot in flight (#55): who, team, on_target, saved; _end_shot closes it
 var _next_type := ""           # #217: the next shot's type and the goalie's warning (_shoot_as; _let_go spends them)
 var _next_warn := 0.0
@@ -1625,6 +1627,7 @@ func pass_puck(s: Skater, way: Vector3, power: float, by_stick := false) -> void
 		if along > 0.5 and off < PICK_BLADE + PICK_BODY and along < best:
 			best = along
 			to = o.id
+	aim_pt = Riftweaver.meet_point(self, from, way * lerpf(PASS_MIN, PASS_MAX, power), to)   # #460
 	_let_go(s, way * lerpf(PASS_MIN, PASS_MAX, power), false, to, false, power)
 	events[-1]["way"] = way
 	events[-1]["stick"] = by_stick
@@ -3771,6 +3774,7 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 	if it.aim != Vector3.ZERO:
 		# A person's shot (#86: shoot only shoots, the left stick has no say): exactly through the crosshair's point at
 		# shot speed, on a teammate, an opponent or the ice too; on open air a real shot along the ray (shot_velocity).
+		aim_pt = Riftweaver.crosshair_point(self, s, it)   # #460
 		_let_go(s, shot_velocity(s, it.aim_from, it.aim, power), true, -1, one_timer, power, drag)
 	else:
 		release(s, target, shot_speed, true, -1, one_timer, drag)   # a bot's shot (its passes go on A: _bot_pass)
@@ -3846,6 +3850,7 @@ func _remember_stick(s: Skater, it: Intent, dt: float) -> void:
 ## `at`: from there, not the blade (the Monk's tip, #173).
 func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false, drag := 1.0,
 		at := Vector3.INF) -> void:
+	aim_pt = point                                     # #460
 	_let_go(s, release_velocity(s, point, speed, at), is_shot, to, one_timer, speed, drag, at)
 
 
@@ -3964,7 +3969,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 			s.sold_t = -1.0
 			events.append({"kind": "sold_shot", "who": s.id})
 		stats["shots"][s.team] += 1
-		var on_target := Puck.would_score(puck.pos, v, 3.0, drag) == 1 - s.team
+		var on_target := Puck.would_score(puck.pos, puck.vel, 3.0, drag, Vector3.INF, puck.wells) == 1 - s.team
 		if on_target:
 			stats["on_target"][s.team] += 1
 		_shot = {"who": s.id, "team": s.team, "on_target": on_target, "saved": false}
@@ -4036,7 +4041,8 @@ func _timers(s: Skater) -> void:
 				s.set_state(Skater.State.GETUP)
 		Skater.State.GETUP:
 			if s.state_t >= GETUP_TIME:
-				s.set_state(Skater.State.SKATE)
+				# (#455: one who was down when his side scored finishes his fall and gets up first, then joins the cheer)
+				s.set_state(Skater.State.CELEBRATE if phase == Phase.GOAL and s.team == _cheering else Skater.State.SKATE)
 		Skater.State.BLOCK_UP:
 			if s.state_t >= BLOCK_RISE - 0.0001:
 				s.set_state(Skater.State.SKATE)
@@ -4687,6 +4693,7 @@ func _goal(team_net: int) -> void:
 	score[scoring] += 1
 	stats["goals"][scoring] += 1
 	# The scorer: the scoring team's last skater on it, unless a defending skater put it in (an own goal).
+	_cheering = scoring
 	last_scorer = _last_by_team[scoring]
 	if puck.last_touch >= 0 and skaters[puck.last_touch].team != scoring and not skaters[puck.last_touch].is_goalie():
 		last_scorer = -1
@@ -4696,7 +4703,8 @@ func _goal(team_net: int) -> void:
 		goals_by[last_scorer] = int(goals_by.get(last_scorer, 0)) + 1
 	events.append({"kind": "goal", "team": scoring, "who": last_scorer, "n": int(goals_by.get(last_scorer, 0))})
 	for s in skaters:
-		if s.team == scoring and not s.is_goalie() and not s.out_of_play():
+		var floored := s.state == Skater.State.DOWN or s.state == Skater.State.GETUP
+		if s.team == scoring and not s.is_goalie() and not s.out_of_play() and (s.id == last_scorer or not floored):
 			s.set_state(Skater.State.CELEBRATE)
 		s.charge_t = -1.0
 	# The scorer's own celebration (#433): the belly slide on the match's odd goals (the first one too), the knee on the
@@ -4967,6 +4975,7 @@ func _draw_won(t: int, tie: bool) -> void:
 		beaten.no_pick = maxf(beaten.no_pick, DRAW_BEAT)
 	_let_go(s, v, false, int(aim["to"]), false, v.length())
 	draw_to = int(aim["to"])
+	Riftweaver.straight(puck)   # #460: a draw won goes where he sends it, whoever stands over it
 	events[-1]["draw"] = true
 	_ice = {}
 

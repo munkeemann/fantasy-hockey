@@ -8,11 +8,14 @@ extends Node3D
 ## centre ice (the owner, issue #2: "Be larger (even though it might be a bit unrealistic, it makes it easier for
 ## players to see)"); its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to
 ## match). A PuckMarker child (puck_marker.gd) marks the loose puck, or its carrier when it is on a stick.
-## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen, rocket, perfect, blast, guide_t). A Sorcerer's freeze (#159)
+## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen, rocket, perfect, blast, guide_t, rift_turn). A Sorcerer's freeze (#159)
 ## shuts it in an ice flower (#257): a FrozenPuckView child (frozen_puck_view.gd). The barbarian's charged shot in flight (#160,
 ## Puck.blast) glows ember-orange. A Cleric's guided shot (#175) leaves a golden trail: a GuidedTrail child
 ## (guided_trail.gd). In a Rogue's smoke (#174, smoke_hides) it isn't drawn at all.
 
+# The Puck fields only its look reads: Game (the drawn puck) and Replay copy each of these (#461: they were left out, so
+# none of their effects showed in a match). A new effect on the puck adds its field here.
+const MARKS := ["frozen", "rocket", "perfect", "blast", "guide_t", "rift_turn"]
 const VIS := 2.4                 # drawn size over the real one (was 1.6 before issue #2)
 const STREAK_FROM := 9.0         # m/s: no streak below...
 const STREAK_FULL := 24.0        # ...full strength from here
@@ -25,6 +28,8 @@ const ROCKET_MAX := 5.0
 const ROCKET_THICK := 2.2
 # A perfect shot (#329: Puck.perfect): the same streak in gold, between the two.
 const PERFECT_COLOR := Color(1.0, 0.78, 0.3)
+# ... and in violet while it swings round a Riftweaver (#460: Puck.rift_turn).
+const RIFT_COLOR := Color(0.72, 0.5, 1.0)
 const PERFECT_SECONDS := 0.08
 const PERFECT_THICK := 1.9
 const TEX := "res://assets/rink/"
@@ -42,6 +47,7 @@ static var smoke_hides := false # #174: the puck is in a Rogue's smoke as drawn 
 static var carry_shift := Vector3.ZERO   # ticket 245: the carrier's stickhandling draws the puck this far from the sim's
                                 # (its SkaterView sets it each frame before this syncs; a few cm, a view thing only)
 var _trail: GuidedTrail         # the Cleric's guided shot's golden trail (#175), built the first time one is guided
+var _rift_trail: GuidedTrail    # ... a violet one while it swings round a Riftweaver (#460), built the first time
 var _blast_glow: MeshInstance3D # the barbarian's blast shot (#160): an ember glow round it, built the first time
 
 
@@ -185,6 +191,12 @@ func sync(p: Puck, dt: float) -> void:
 		add_child(_trail)
 	if _trail != null:
 		_trail.sync(p, dt)
+	if p.rift_turn != 0.0 and _rift_trail == null:
+		_rift_trail = GuidedTrail.new()
+		_rift_trail.rift = true
+		add_child(_rift_trail)
+	if _rift_trail != null:
+		_rift_trail.sync(p, dt)
 	if p.blast >= 0 and _blast_glow == null:
 		_blast_glow = MeshInstance3D.new()
 		_blast_glow.name = "BlastGlow"
@@ -229,7 +241,10 @@ func sync(p: Puck, dt: float) -> void:
 		var y := z.cross(x)
 		_streak.basis = Basis(x, y, z)
 		_streak.position = Vector3(0, (h - Rink.PUCK_H) * 0.5, 0)
-		if p.rocket:
+		if absf(p.rift_turn) > 0.02:
+			_streak.scale = Vector3(minf(speed * PERFECT_SECONDS, ROCKET_MAX), PERFECT_THICK, PERFECT_THICK)
+			_streak_mat.albedo_color = Color(RIFT_COLOR, 0.9 * k)
+		elif p.rocket:
 			_streak.scale = Vector3(minf(speed * ROCKET_SECONDS, ROCKET_MAX), ROCKET_THICK, ROCKET_THICK)
 			_streak_mat.albedo_color = Color(ROCKET_COLOR, 0.9 * k)
 		elif p.perfect:
