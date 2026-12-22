@@ -11,6 +11,10 @@ extends RefCounted
 const PATH := "user://settings.cfg"
 const DISPLAYS := ["windowed", "borderless"]
 const DISPLAY_NAMES := {"windowed": "Window", "borderless": "Full screen"}
+## Practice's columns of controls on the HUD, "practice_keys" (#465): they fade a while after practice starts (the
+## default), stay up, or are off. The HUD reads it.
+const PRACTICE_KEYS := ["fade", "stay", "off"]
+const PRACTICE_KEYS_NAMES := {"fade": "Fade away", "stay": "Stay", "off": "Off"}
 ## The five soundtrack options, "music" 1-5 (scripts/audio.gd MUSIC, tools/make_music.py TRACKS, in that order).
 ## 1 is the owner's theme, the default (#250: "add this as the default option for the game music"); the others moved one
 ## on, so a file from before it is read through _theme_first.
@@ -63,9 +67,9 @@ const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not
 ## (Directional passing, "dir_pass", #52, went with #86: passing is A's now, always by the left stick, and LT only
 ## shoots. An old settings file's dir_pass is left alone and never read.)
 
-## key -> {section, def, and for numbers: lo, hi, step}. An int is a choice among lo..hi that wraps (music, sound set).
+## key -> {section, def, for numbers: lo, hi, step, for words: of (the choices)}. An int is a choice among lo..hi that wraps (music, sound set).
 const SPEC := {
-	"display": {"section": "video", "def": "windowed"},
+	"display": {"section": "video", "def": "windowed", "of": DISPLAYS},
 	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 3},   # ARENA_NAMES: which arena the matches are played in
 	"ice": {"section": "video", "def": 1, "lo": 1, "hi": 4},     # ICE_NAMES: the ice's look (#185)
 	"difficulty": {"section": "gameplay", "def": 3, "lo": 1, "hi": 4},   # Bot.LEVEL_NAMES: the bots' level (#271; Normal, #392)
@@ -77,6 +81,7 @@ const SPEC := {
 	# #394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity". Rumble.RUMBLE_NAMES: 1 Off,
 	# 2 Light (half strength), 3 Full (the default: Claude's pick); only this PC's people's own pads (scripts/view/rumble.gd).
 	"rumble": {"section": "controls", "def": 3, "lo": 1, "hi": 3},
+	"practice_keys": {"section": "controls", "def": "fade", "of": PRACTICE_KEYS},   # #465: PRACTICE_KEYS_NAMES
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 5},       # which soundtrack option (MUSIC_NAMES)
 	"music_vol": {"section": "audio", "def": 0.7, "lo": 0.0, "hi": 1.0, "step": 0.1},
@@ -111,7 +116,7 @@ const SPEC := {
 ## Kept by DEFAULTS (reset): the person's answer about sharing match logs (#399).
 const KEEP := ["share_logs", "share_asked"]
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
-		["l3_puck_cam", "Puck cam on L3"], ["rumble", "Rumble"],
+		["l3_puck_cam", "Puck cam on L3"], ["rumble", "Rumble"], ["practice_keys", "Practice controls"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["announcer", "Announcer"], ["net_port", "Online port (host and join)"],
 		["share_logs", "Share match logs"]]   # #399
@@ -187,7 +192,7 @@ static func _fit(key: String, v: Variant) -> Variant:
 	if def is int:
 		return clampi(int(v), int(s.lo), int(s.hi)) if (v is int or v is float) else def
 	if def is String:
-		return v if (v is String and v in DISPLAYS) else def
+		return v if (v is String and v in s.of) else def
 	if not (v is float or v is int):
 		return def
 	return snappedf(clampf(float(v), float(s.lo), float(s.hi)), 0.01)
@@ -350,6 +355,8 @@ static func text_of(key: String) -> String:
 	match key:
 		"display":
 			return DISPLAY_NAMES.get(v, str(v))
+		"practice_keys":
+			return PRACTICE_KEYS_NAMES.get(v, str(v))
 		"cam_sens":
 			return "%.1f x" % v
 		"master_vol", "music_vol", "sfx_vol", "voices_vol":
@@ -386,7 +393,7 @@ static func stepped(key: String, dir: int) -> Variant:
 	if v is bool:
 		return not v
 	if v is String:
-		return DISPLAYS[posmod(DISPLAYS.find(v) + dir, DISPLAYS.size())]
+		return s.of[posmod((s.of as Array).find(v) + dir, (s.of as Array).size())]
 	if key == "net_port":
 		return clampi(int(v) + dir, int(s.lo), int(s.hi))   # a number, not a choice: it stops at its ends
 	if v is int:
