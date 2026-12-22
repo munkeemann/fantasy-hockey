@@ -534,6 +534,8 @@ func _build_front() -> void:
 	_front_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_front_text.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
 	col.add_child(_front_text)
+	# Always three lines' room (the longest words), so the logo and the buttons stay put as the focus moves (#458).
+	_front_text.custom_minimum_size.y = 100
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(col)
 	_first["front"] = _buttons["play"]

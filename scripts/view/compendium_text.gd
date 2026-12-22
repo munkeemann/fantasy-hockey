@@ -173,7 +173,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 					move("BOW SHOT", "arrow", "Looses an arrow at your crosshair. It bursts a light skater, knocks down a medium and makes a heavy stumble.",
 						["Takes %s to draw" % secs(Match.BOW_LOOSE)]),
 					move("ROCKET", "rocket", "Charges her next shot. The farther out she shoots it, the faster it flies and the harder it is to read. Lost if she passes or loses the puck, or is knocked down.",
-						["Up to " + speed(Match.ROCKET_SPEED), "At its best from %s out" % feet(Match.RANGE_FAR)]),
+						["Fools the goalie up to %d%% of the time" % roundi(100.0 * Match.RANGE_CHANCE), "At its best from %s out" % feet(Match.RANGE_FAR)]),
 					move("FULL-POWER SHOT", "", "With the meter full, her slap shot is the hardest of all.",
 						[speed(Match.shot_speed_for(r, 1.0))] if not r.is_empty() else [])],
 				"good": ["Long shots with a clear lane", "Light skaters in the open", "Goalies who have to move"],

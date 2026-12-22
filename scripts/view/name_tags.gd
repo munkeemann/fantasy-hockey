@@ -22,6 +22,7 @@ var k := 1.0                   # scale (the cell's)
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip_contents = true      # (a tag past the edge showed in the next person's picture, #458)
 	theme = UiTheme.make()
 
 

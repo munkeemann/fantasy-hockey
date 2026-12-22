@@ -1295,6 +1295,17 @@ func _shooting_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## #458: the front menu's words under the buttons are one to three lines; three lines' room keeps the column still.
+func _front_still(menus: Menus) -> void:
+	var was := menus._front_text.text
+	var sizes := {}
+	for id in UiText.MENU_TEXT:
+		menus._front_focus(String(id))
+		sizes[(menus._front_text.get_parent() as Control).get_combined_minimum_size().y] = id
+	menus._front_text.text = was
+	_ok("the front menu stays put whichever button is in focus (#458)", sizes.size() == 1, str(sizes))
+
+
 ## #454 (the owner's note: "why does the UI get bigger when i select certain classes"): every class's line fits the room
 ## kept for it, so the practice frame is one size whichever card is in focus.
 func _practice_width(menus: Menus) -> void:
@@ -1327,6 +1338,7 @@ func _spot_checks(menus: Menus, hud: Hud) -> void:
 			and ShotDrill.pick == 3, "Free skate \"%s\", Shooting \"%s\", now \"%s\"" % [hidden, shown,
 			menus.state().practice_spot])
 	_practice_width(menus)
+	_front_still(menus)
 	menus.press("practice_ranger")
 	var m: Match = game.m
 	var me: int = game.humans.keys()[0]
