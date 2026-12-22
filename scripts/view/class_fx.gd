@@ -251,9 +251,9 @@ func _scorched(s: Skater, dt: float) -> void:
 		_burn = DragonFire.new()
 		_burn.build(s.id, true)
 		add_child(_burn)
-	if _burn == null:
-		return
-	_burn.visible = on
+	elif not on and _burn != null:
+		_burn.queue_free()   # (not just hidden: what is left of it would show again where he was at the next scorch)
+		_burn = null
 	if on:
 		_burn.burn(s, dt, _legs(s))
 

@@ -331,7 +331,7 @@ func burn(s: Skater, dt: float, legs: Array) -> void:
 	global_transform = Transform3D.IDENTITY
 	var vel := Vector3(s.vel.x, 0.0, s.vel.z)
 	var back := -vel.normalized() if vel.length() > 0.5 else -s.forward()
-	if s.scorch_t > _was_breath and s.scorch_t > DragonKnight.SCORCH_TIME - 0.15:   # (just caught; not a replay cut to later)
+	if s.scorch_t > _was_breath + 0.1 and s.scorch_t > DragonKnight.SCORCH_TIME - 0.15:   # (just caught; not a replay cut to later)
 		_flare(Vector3(s.pos.x, 0.0, s.pos.z))
 	_was_breath = s.scorch_t
 	var k := clampf(s.scorch_t / BURN_FADE, 0.0, 1.0)

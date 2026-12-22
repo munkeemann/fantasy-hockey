@@ -589,11 +589,11 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 		if v > top:
 			v = maxf(v - Match.SLAP_BRAKE * dt, top)
 			vel = heading * v
-	if scorch_t > 0.0:     # #456: on a Dragon-Knight's scorched ice, braked down to the lowered top speed, gliding too
-		# (a glider: down to the middle of his two lowered tops, so coasting costs about what skating on does)
-		var low := back_top() if backward else top if amount > 0.0 else (top + top_speed(true)) * 0.5
-		v = DragonKnight.bite(self, v, low, dt)
+	if scorch_t > 0.0:     # #456: on a Dragon-Knight's scorched ice: a share of its speed gone, gliding too
+		v = DragonKnight.bite(self, v, back_top() if backward else top if amount > 0.0 else top_speed(true), dt)
 		vel = heading * v
+		if DragonKnight.biting(self):
+			top = minf(top, maxf(v, 1.0))   # (no push while it bites, or skating would win the speed straight back)
 	push = 0.0
 	crossover = false
 	var turn_rate := float(st["turn"]) / 2.8

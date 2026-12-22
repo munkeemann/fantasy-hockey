@@ -80,7 +80,7 @@ static func cooldown(ability: String) -> float:
 			"chord": Bard.CHORD_COOLDOWN}.get(ability, 0.0))
 
 
-## How much faster or slower `s` skates now, times its top speed (1: as usual). (A scorched one is braked too: DragonKnight.bite.)
+## How much faster or slower `s` skates now, times its top speed (1: as usual). (A scorched one loses speed too: DragonKnight.bite.)
 static func speed_k(s: Skater) -> float:
 	return (1.0 - DragonKnight.SCORCH_SLOW) if s.scorch_t > 0.0 else 1.0
 

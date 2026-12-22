@@ -62,13 +62,15 @@ Numbers in `scripts/sim/dragon_knight.gd`.
 - Skating faster than `TRAIL_SPEED` 2.5 m/s he leaves little fires on the ice every `TRAIL_GAP` 0.35 m, each burning
   `TRAIL_LIFE` 1 s.
 - An opponent skater within `TRAIL_R` 0.55 m of one is **scorched** for `SCORCH_TIME` 0.8 s, renewed while it stays on the
-  fire: its top speed is 25% lower (`SCORCH_SLOW`) and, while it goes faster than that, it is braked `SCORCH_BRAKE`
-  9 m/s/s, skating or gliding (`DragonKnight.bite`; a glider down to the middle of its lowered skating and sprinting tops).
+  fire: over the first `BITE_TIME` 0.25 s it loses 25% (`SCORCH_SLOW`) of the speed it has, whatever that is, skating or
+  gliding, and can't push; then its top speed stays 25% lower, braked `SCORCH_BRAKE` 9 m/s/s while still above that
+  (`DragonKnight.bite`). The share is of its own speed because about half of those caught are already slower than the
+  lowered top speed.
   Not him, not his teammates, not goalies; nor one down, pinned or thrown. Holy light and a Cleric's holy shield shrug it
   off, and put it out. Ticket 456 (the owner: "it seems like the dragon's trail doesn't slow people"): at first it was
   0.5 s of the lower top speed alone, which a skater already at speed hardly lost anything to, and a glider nothing.
-  Skaters at sprint speed, metres behind after 1.5 s, before and now: a Rogue 1.7 and 3.5 (gliding 0 and 4.2), a Barbarian
-  1.4 and 3.2 (gliding 0 and 3.3). A fire only catches once it is
+  Metres behind after 1.5 s: a sprinting Rogue 4.2 (gliding 4.2), a Barbarian 3.8 (3.7); skating at 7 m/s 3.0 and 2.7,
+  gliding at 7 m/s 2.3. A fire only catches once it is
   `TRAIL_SKIP` 0.25 s old, so the skater right behind or beside him as he passes isn't hit by it.
 
 ## Tuning so far

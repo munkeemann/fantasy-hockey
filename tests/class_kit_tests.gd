@@ -217,7 +217,8 @@ func _dragon() -> void:
 
 
 ## #456, the owner: "it seems like the dragon's trail doesn't slow people". A skater flat out who crosses his fire is
-## braked down to the lowered top speed and ends well behind where she'd have been, gliding or skating; one in holy light
+## braked down to the lowered top speed and ends well behind where she'd have been, gliding or skating; one already slower
+## than that loses the same share of the speed she has (half of those caught are); one in holy light
 ## shrugs it off; a client's own skater worked out ahead (OwnSkater) loses the same speed.
 func _scorch_bites() -> void:
 	for glide in [false, true]:
@@ -226,6 +227,19 @@ func _scorch_bites() -> void:
 		ok(int(on.n) == 1 and float(on.low) < float(off.low) - 1.5 and float(off.z) - float(on.z) > 2.5,
 				"#456: %s across his trail she drops to %.1f m/s (%.1f without) and is %.1f m behind after 1.5 s" % [
 				"gliding" if glide else "sprinting", on.low, off.low, float(off.z) - float(on.z)])
+	for glide in [false, true]:
+		var on := _across(glide, false, true, 7.0)
+		var off := _across(glide, false, false, 7.0)
+		ok(int(on.n) == 1 and float(on.low) < 5.6 and float(on.low) > 4.0 and float(off.z) - float(on.z) > 2.0,
+				"#456: %s across his trail at only 7 m/s she still drops to %.1f m/s (%.1f without) and is %.1f m behind" % [
+				"gliding" if glide else "skating", on.low, off.low, float(off.z) - float(on.z)])
+	# the flames go with the slow: on a class whose ClassFx stays, none are kept to show at the old place next time
+	var fx := ClassFx.new()
+	fx._burn = DragonFire.new()
+	fx.add_child(fx._burn)
+	fx._scorched(Skater.new(), 0.01)
+	ok(fx._burn == null, "#456: the slow over, the flames on the legs are gone, not hidden")
+	fx.free()
 	var lit := _across(false, true)
 	var clear := _across(false, true, false)
 	ok(int(lit.n) == 0 and int(lit.shrugs) == 1 and absf(float(lit.z) - float(clear.z)) < 0.001,
@@ -253,14 +267,14 @@ func _scorch_bites() -> void:
 			"#456: a client's own scorched skater goes as the host's (off %.4f m/s, %.4f m at the most)" % [off_v, off_p])
 
 
-## A Rogue at full speed up the ice across a Dragon-Knight's trail (`fire`: laid there), `lit`: in holy light. Returns
+## A Rogue at `speed` up the ice across a Dragon-Knight's trail (`fire`: laid there), `lit`: in holy light. Returns
 ## {n: times scorched, shrugs, low: her slowest, z: how far up the ice after 1.5 s}.
-func _across(glide: bool, lit: bool, fire := true) -> Dictionary:
+func _across(glide: bool, lit: bool, fire := true, speed := 13.0) -> Dictionary:
 	var m := kit_match(["dragon", "light", "medium"], ["rogue", "medium", "heavy"])
 	var v := m.skaters[3]
 	v.pos = Vector3(6.0, 0.0, -10.0)
 	v.facing = 0.0
-	v.vel = Vector3(0.0, 0.0, 13.0)
+	v.vel = Vector3(0.0, 0.0, speed)
 	v.holy_t = 0.0 if lit else -1.0
 	if fire:
 		for i in 7:
@@ -271,7 +285,7 @@ func _across(glide: bool, lit: bool, fire := true) -> Dictionary:
 		var its := intents(m)
 		if not glide:
 			(its[3] as Intent).move = Vector3(0.0, 0.0, 1.0)
-			(its[3] as Intent).sprint = true
+			(its[3] as Intent).sprint = speed > 10.0
 		m.step(its)
 		out.n += kinds(m.events, "scorched").size()
 		out.shrugs += kinds(m.events, "holy_block").size()
