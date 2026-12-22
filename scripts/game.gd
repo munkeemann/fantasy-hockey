@@ -43,7 +43,8 @@ extends Node3D
 ## in its joined list (a cursor and a spot each, like a local person's; Start is the host's) and their skaters get their
 ## intents from the network (Net.host_intent). A client mirrors the host's match (Net.client_advance) instead of
 ## stepping its own, and sends its people's intents (Net.send_intents); its join screen is the host's (net_lobby), its
-## devices' presses go to the host.
+## devices' presses go to the host. Its own people's skaters are drawn ahead of the mirror, where the host will have them
+## (#448: Net.own, scripts/net/own_skater.gd; _build_draw).
 ##
 ## Command line (after --):  --bots      skip the menus and watch six bots (the broadcast camera)
 ##                           --watch     skip the menus and watch the recorded match of two perfect teams (#349);
@@ -2775,6 +2776,7 @@ func _client_tick(dt: float, presses: Dictionary, away: bool) -> void:
 	for id in humans:
 		mine[id] = Intent.new() if away else _person_intent(id, presses)
 	net.send_intents(mine, away)
+	net.own_step()   # #448: this PC's people's skaters as drawn: at once, not a round trip later
 	if net.advanced:
 		_after_tick(dt, evs)
 	else:
@@ -2882,10 +2884,12 @@ func _on_event(e: Dictionary) -> void:
 		"check":
 			if bool(e.get("down", false)) and String(e.get("tier", "")) != "explode":   # an explode says BOOM! (burst)
 				var by := int(e.get("who", 0))
-				hud.toast("BIG HIT!", UiTheme.team(m.skaters[by].team), 0.8)
+				var throw := float(e.get("throw", 0.0))   # #445: just short of a kill he is sent flying (the Barbarian's yeet)
+				hud.toast("BIG HIT!" if throw < 0.6 else ("YEET!" if m.skaters[by].role == "heavy" else "SENT FLYING!"),
+						UiTheme.team(m.skaters[by].team), lerpf(0.8, 1.1, throw))
 				var target := int(e.get("target", by))
-				split.kick_near(m.skaters[target].pos, 0.5)
-				cam.kick(0.25)
+				split.kick_near(m.skaters[target].pos, lerpf(0.45, 0.7, throw))
+				cam.kick(lerpf(0.22, 0.35, throw))
 		"steal":
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
 				var word := "KNOCKED LOOSE!" if String(e.get("by", "")) in ["hit", "stick"] else "STOLEN!"   # #54, #77
@@ -3120,6 +3124,7 @@ func step_frame(dt: float) -> void:
 	if replay.active and _replay_frame(dt if live else 0.0):
 		return
 	_build_draw(alpha)
+	net.own.ease_puck(_draw_puck, _draw, real)   # #448
 	SkaterView.puck_at = _draw_puck.pos      # (#126: the Sorcerer's ribbon ends at the puck)
 	PuckView.smoke_hides = RogueFx.covers(_draw, _draw_puck.pos)   # (#174: in a Rogue's smoke it isn't drawn)
 	for i in skater_views.size():
@@ -3201,6 +3206,7 @@ func _build_draw(alpha: float) -> void:
 		if from.distance_to(s.pos) < TELEPORT and not (_prev_out[s.id] and not s.out_of_play()):
 			d.pos = from.lerp(s.pos, alpha)
 			d.facing = lerp_angle(_prev_facing[s.id], s.facing, alpha)
+	net.own.draw(_draw, alpha)   # #448: a client's own people's skaters, ahead of the mirror's
 	var p := m.puck
 	_draw_puck.vel = p.vel
 	_draw_puck.spin = p.spin
@@ -3295,7 +3301,8 @@ func _dev_frame(dt: float) -> void:
 		if ov != null:
 			var pc: PlayerCam = split.cams.get(id)
 			if live and pc != null:
-				ov.sync(m, m.skaters[id], _draw[id].pos, _intents.get(id), pc.aim_from(), pc.aim_dir())
+				# (#448: a client's from the skater as drawn, whose blade the shot will leave)
+				ov.sync(m, _draw[id] if net.is_client() else m.skaters[id], _draw[id].pos, _intents.get(id), pc.aim_from(), pc.aim_dir())
 			else:
 				ov.hide_all()
 		var con: DevConsole = dev[id].console

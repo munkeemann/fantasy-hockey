@@ -160,16 +160,17 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1260 passed, 0 failed` |
+| sim | `python tools/run_sim_tests.py` (four Godots side by side, about 3 min; the same in one process, 6 to 8 min: `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check`) | `1308 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
+| a look in motion (real skating: the Monk) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --look=realm_monk` | `MOTION realm_monk ok` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (34 of 34); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 7 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (39 of 39); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `64 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
@@ -179,11 +180,12 @@ with a timeout (a parse error hangs instead of exiting).
 What each proves:
 - **sim**: the rules in the pure sim (`tests/sim_tests.gd`): shooting exactly where aimed, the meter, one-timers,
   goals, saves, checks, the boards, every class and ability. A new test raises the count in the row above: change it
-  in the same commit.
+  in the same commit. A new test is a function and its line in `_init`, nothing more; it must not lean on the test before
+  it, since the parts are dealt from those lines (`tests/test_parts.gd`, #447).
 - **flow_check**: the whole game driven as a person would, through menus, matches, practice, the tournament, the
   compendium (its words checked against a match and readable at 4.5 : 1), replays, both hands.
-- **skater_check**: every built skater's model and clips (hands on the stick, the deke, the block, the carry, a
-  class's ability clip where `Skater.ABILITIES` has one).
+- **skater_check**: every built skater's model and clips (hands on the stick, the deke, the block, the carry, a hit's
+  fall and flight, a class's ability clip where `Skater.ABILITIES` has one).
 - **rink_check**: the ice, boards, glass and nets as drawn match `Rink`, the puck as drawn, and every arena (the
   aisle round the boards clear, the animated crowd's numbers).
 - **sound_check**: every sound has its four set files and a hook, every hooked event is one the sim sends, every
@@ -236,7 +238,8 @@ Godot gotchas that cost time here:
 - `scripts/game.gd` runs a match and feeds the views (also the tournament's `tour_*`: anything that changes the run on
   the host must end in `_tour_tell()`); `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd` (read a
   device only through `Controls`: `Controls.muted` is on while the developer chat is open).
-- `scripts/net/`: online play (`net.gd`, `snap.gd`, `match_file.gd` for recorded matches). Two games play together
+- `scripts/net/`: online play (`net.gd`, `snap.gd`, `own_skater.gd`: a client's own skater drawn at once, `match_file.gd` for
+  recorded matches). Two games play together
   when `Net.PROTO` and the rules' fingerprint match: a new file both ends must agree on goes into `Net.RULES`; a change
   to what's sent needs a new `PROTO`. `docs/DESIGN.md`, "Who can play with whom".
 - `scripts/updater.gd`, `update_install.gd`, `view/update_button.gd`: the in-game updater. `scripts/play_log.gd`: the
@@ -261,6 +264,10 @@ In brief; every step, flag and picture is in `docs/manual/pipelines.md`.
   (`Match.*_TIME`, the goalie's `MOVE_OUT` / `MOVE_HOLD` / `MOVE_BACK`). After any pose change read the build's
   `LETGO`, `REACH` and `INSIDE` lines and look at pictures. `team_shade.py` makes each look's two team uniforms. The
   puck carry is held to the owner's photo (ticket 263, the gold standard).
+- **A move measured from footage** (#450): clips of real skaters, one folder a move, one clip an angle, outside the repo;
+  `python tools/skaters/footage.py compare <folder>` puts our clip beside the skater's and suggests values for
+  `skate_poses.py`, which a person decides on. After changing it: `footage.py --selftest`. How to film, what the numbers
+  mean: `docs/skaters/footage.md`. No frame, clip, face or name of a skater ever goes in the repo.
 - **A class's look**: Meshy or D&D-game bodies, concept art first (`docs/concept/`), each class's stick from Meshy
   stood up by its row in `tools/skaters/prep_stick.py`, its ability clip in `skate_poses.CLIPS`, its effects as view
   pieces (`scripts/view/*_fx.gd`), sounds free synth (`tools/synth_*.py`) through `make_sfx.py --set=`.

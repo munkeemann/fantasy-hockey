@@ -1,6 +1,7 @@
 extends SceneTree
 ## Sim checks: shooting goes exactly where aimed, the meter and fakes, one-timers, goals, saves, checks, the boards.
 ## godot --headless --path . --script tests/sim_tests.gd -- --check [--say: the passing checks too]
+## In parts side by side, much sooner: python tools/run_sim_tests.py
 
 # The line-up the game's bots played until #242 (heavy, medium, light: the Bruiser, now the Barbarian, the Sniper and the
 # Dangler; the last two are hidden now). Most checks below were measured on it and keep it: the plainest skater of each
@@ -12,6 +13,8 @@ var passes := 0
 
 
 func _init() -> void:
+	if preload("res://tests/test_parts.gd").new().run(self):   # --part=2/4: only that share (#447)
+		return
 	_meter()
 	_match_file()
 	_meter_speeds()
@@ -40,6 +43,7 @@ func _init() -> void:
 	_body_explode()
 	_pins()
 	_control_budget()
+	_floored()
 	_open_net()
 	_save_moves()
 	_goalie_196()
@@ -138,6 +142,7 @@ func _init() -> void:
 	_log_share()
 	_tutorial_398()
 	_celebrations_433()
+	preload("res://tests/own_skater_tests.gd").new(self).run()   # #448: a client's own skater, drawn ahead
 	preload("res://tests/class_kit_tests.gd").new(self).run()   # the December classes (#386 on)
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -2192,6 +2197,163 @@ func _control_budget() -> void:
 				others += float(c[id][k])
 	ok(others == 0.0 and absf(m.control_play - (Match.HEAD_TIME + 0.5)) <= 2.0 * tick and m.control_lines()["by"].size() == 6,
 			"nothing else counted (%.3f s), %.2f s of play, six skaters on the end line" % [others, m.control_play])
+
+
+## #445, the owner: "Let's add some animations for the direction and force of impact for checks. Like if it barely doesnt
+## kill you it sends you flying. It would be fun to see barbarian yeet someone". One function floors a skater whatever
+## did it (the check, the arrow, the smite, the blast, the breath): down along the hit, whatever he was winding up
+## stopped, how hard it was. The body goes the way of the hit as he stood; a check just short of a kill throws him through
+## the air (a Barbarian's more than another's of the same score) and he is down exactly as long as before, inside the
+## boards, untouchable as before. The view's pose, the ice's marks and the sim agree.
+func _floored() -> void:
+	var fwd := Vector3(0.0, 0.0, 1.0)
+	for how in ["check", "arrow", "smite", "blast", "breath"]:
+		var m := _empty_match()
+		var h := m.skaters[0]
+		var t := m.skaters[3]
+		h.role = {"arrow": "ranger", "smite": "paladin", "breath": "dragon"}.get(how, "heavy")
+		t.role = {"check": "light", "smite": "light", "arrow": "medium"}.get(how, "heavy")
+		h.pos = Vector3.ZERO
+		h.facing = 0.0
+		t.pos = Match.smite_spot(h) + fwd * 2.5 if how == "smite" else Vector3(0.0, 0.0, 1.4)
+		t.facing = PI
+		t.charge = 0.5
+		t.charge_t = 0.3
+		t.one_timer = true
+		t.pass_t = 0.2
+		t.rock(-fwd, 0.3, 0.2)
+		var secs := 0.0
+		var force := 0.0
+		match how:
+			"check":
+				m._hit(h, t, fwd, 8.0)
+				var sc := Match.hit_score(h, t, 8.0)
+				secs = Match.DOWN_TIME + sc * 0.02
+				force = Match.near_kill(sc) * float(Match.YEET["heavy"])
+			"arrow":
+				h.arrow_vel = fwd * 40.0
+				m._arrow_hit(h, t, t.pos + Vector3.UP)
+				secs = Match.ARROW_DOWN
+				force = Match.ARROW_FORCE
+			"smite":
+				m._smite_strike(h)
+				secs = Match.SMITE_DOWN
+				force = 1.0 - (2.5 - Match.SMITE_KILL_R) / (Match.SMITE_R - Match.SMITE_KILL_R)
+			"blast":
+				m.puck.blast = h.id
+				m.puck.vel = fwd * 30.0
+				m._blast_through(t)
+				secs = Match.BLAST_DOWN
+				force = Match.BLAST_FORCE
+			"breath":
+				h.breath_dir = fwd
+				DragonKnight._breath_lands(m, h)
+				secs = DragonKnight.BREATH_DOWN
+				force = DragonKnight.BREATH_FORCE
+		ok(t.state == Skater.State.DOWN and absf(t.hold_t - secs) < 0.001 and t.down_dir.dot(fwd) > 0.999
+				and absf(t.hit_force - force) < 0.001 and t.charge < 0.0 and t.charge_t < 0.0 and not t.one_timer
+				and t.pass_t < 0.0 and t.wobble == 0.0,
+				"#445: floored by the %s: down %.2f s (%.2f), force %.2f (%.2f), nothing left winding up (%.1f %.1f %s %.1f, wobble %.1f)"
+				% [how, t.hold_t, secs, t.hit_force, force, t.charge, t.charge_t, t.one_timer, t.pass_t, t.wobble])
+	# the way he goes over, as he stood: the head the way of the hit, on his front only when struck from behind
+	for c in [["front", 180.0, false], ["behind", 0.0, true], ["his left", 90.0, false], ["his right", -90.0, false],
+			["behind, at a slant", 40.0, true]]:
+		var s := Skater.new()
+		s.facing = deg_to_rad(c[1])
+		s.set_state(Skater.State.DOWN)
+		s.hold_t = 1.2
+		s.down_dir = fwd
+		for force: float in [0.0, 1.0]:
+			s.hit_force = force
+			s.state_t = s.hold_t
+			# (the clip lies on its back: FALL_PITCH of the way over; turned() is what the view adds)
+			var clip := Basis(Vector3.RIGHT, deg_to_rad(-HitReact.FALL_PITCH))
+			var lies := Basis(Vector3.UP, s.facing) * HitReact.turned(s, 1.0) * clip
+			var head := lies * Vector3.UP
+			var face := lies * Vector3.BACK
+			s.set_state(Skater.State.GETUP)
+			var first := Basis(Vector3.UP, s.facing) * HitReact.turned(s, 1.0) * clip
+			s.state_t = Match.GETUP_TIME
+			var up := HitReact.turned(s, 1.0)
+			s.set_state(Skater.State.DOWN)
+			ok(head.dot(fwd) > 0.98 and (face.y < -0.9 if c[2] else face.y > 0.9) and first.is_equal_approx(lies)
+					and up.is_equal_approx(Basis.IDENTITY),
+					"#445: struck from %s (force %.0f) he lies with his head the way of the hit (%.2f), %s (%.2f), and gets up from there"
+					% [c[0], force, head.dot(fwd), "on his front" if c[2] else "on his back", face.y])
+	# how hard: a check that only just floors drops him where he is; one short of a kill throws him, a Barbarian's most
+	var low := _throw("heavy", Match.KNOCKDOWN + 0.3, 0.0)
+	var mid := _throw("paladin", 15.5, 0.0)
+	var yeet := _throw("heavy", 15.5, 0.0)
+	var top := _throw("heavy", Match.EXPLODE_AT - 0.2, 0.0)
+	ok(low.air == 0.0 and low.high == 0.0 and mid.air > 0.0 and yeet.air > mid.air and yeet.high > mid.high
+			and top.air >= yeet.air and top.high > 1.5 and absf(top.high - Match.FLY_HIGH[1]) < 0.05,
+			"#445: just floored he drops there (%.2f s in the air); a harder check throws him (%.2f s, %.2f m up), a Barbarian's as hard further (%.2f s, %.2f m), just short of a kill %.2f s and %.2f m"
+			% [low.air, mid.air, mid.high, yeet.air, yeet.high, top.air, top.high])
+	var tick := 1.0 / 60.0
+	for r in [low, mid, yeet, top]:
+		ok(absf(r.down - (Match.DOWN_TIME + minf(r.score * 0.02, 0.5))) <= 2.0 * tick and absf(r.up - Match.GETUP_TIME) <= 2.0 * tick
+				and r.air < r.down * 0.65 and r.again == 0,
+				"#445: a throw of %.2f is down as long as any knockdown of its score (%.2f s, then %.2f s up), in the air %.2f s of it, and nobody hits him meanwhile (%d)"
+				% [r.force, r.down, r.up, r.air, r.again])
+	ok(top.far > low.far and top.marks > 0 and top.puffs == 3 and low.puffs == 0 and not top.early,
+			"#445: thrown he comes down %.1f m on (dropped: %.1f m), in %d puffs of snow, and his slide marks the ice (%d) only from there"
+			% [top.far, low.far, top.puffs, top.marks])
+	var wall := _throw("heavy", Match.EXPLODE_AT - 0.2, Rink.HALF_L - 3.0)
+	ok(wall.edge > -0.02 and wall.air > 0.0, "#445: thrown at the boards he stops at them (%.2f m inside)" % wall.edge)
+	# a hit that doesn't floor him rocks him the way it drove him; a whiffed one-timer has no way
+	var ms := _empty_match()
+	var a := ms.skaters[0]
+	var b := ms.skaters[3]
+	a.role = "medium"
+	b.role = "medium"
+	a.pos = Vector3.ZERO
+	b.pos = Vector3(1.0, 0.0, 0.0)
+	ms._hit(a, b, Vector3(1.0, 0.0, 0.0), 7.0)
+	var rocked := b.down_dir
+	ms._whiff(b)
+	ok(rocked.dot(Vector3(1.0, 0.0, 0.0)) > 0.99 and b.wobble > 0.0 and b.down_dir == Vector3.ZERO,
+			"#445: a knock-back staggers him the way of the hit %s, a whiff no way %s" % [rocked, b.down_dir])
+
+
+## A check of `score` by `role` on a light skater in the way of the throw (+z), from `z`: what becomes of him (#445).
+func _throw(role: String, score: float, z: float) -> Dictionary:
+	var m := _empty_match()
+	var h := m.skaters[0]
+	var t := m.skaters[3]
+	h.role = role
+	t.role = "light"
+	t.pos = Vector3(4.0, 0.0, z)
+	h.pos = t.pos - Vector3(0.0, 0.0, 1.0)
+	var from := t.pos
+	m._hit(h, t, Vector3(0.0, 0.0, 1.0), score / Match.hit_score(h, t, 1.0))
+	h.pos = Vector3(-10.0, 0.0, -20.0)
+	var tr := SkateTracks.new()
+	var r := {"score": score, "force": t.hit_force, "air": 0.0, "high": 0.0, "down": 0.0, "up": 0.0, "again": 0, "edge": 99.0,
+			"far": 0.0, "marks": 0, "puffs": 0, "early": false}
+	var its := _intents(m)
+	for k in 150:
+		var was := t.hold_t
+		if t.state == Skater.State.DOWN and k % 10 == 5:
+			m._hit(m.skaters[1], t, Vector3(1.0, 0.0, 0.0), 9.0)   # (another check on him: nothing)
+			r.again += 1 if t.hold_t != was or t.down_dir.z < 0.99 else 0
+		m.step(its)
+		tr.sync([t], Match.DT)
+		if t.state == Skater.State.DOWN:
+			r.down += Match.DT
+			r.air += Match.DT if t.flying() else 0.0
+			r.high = maxf(r.high, t.air_h())
+			r.early = r.early or (t.flying() and tr.count() > 0)
+			if t.flying() or r.air == 0.0 and t.state_t < 0.3:
+				r.far = t.pos.z - from.z
+		elif t.state == Skater.State.GETUP:
+			r.up += Match.DT
+		else:
+			break
+		r.edge = minf(r.edge, -Rink.board_sd(t.pos) - Rink.SKATER_R)
+	r.marks = tr.count()
+	r.puffs = tr.puffs_made
+	tr.free()
+	return r
 
 
 func _pins() -> void:
@@ -7455,11 +7617,11 @@ func _cleric_run(m: Match, ticks: int, who: int, first: Intent) -> Dictionary:
 ## the snapshot.
 func _cleric() -> void:
 	var cl: Dictionary = Skater.ROLES.get("cleric", {})
-	ok(int(cl.get("size", -1)) == 0 and Skater.weight_of("cleric") == "light" and float(cl.get("silence", 0.0)) == 4.0
+	ok(int(cl.get("size", -1)) == 0 and Skater.weight_of("cleric") == "light" and float(cl.get("silence", 0.0)) == 5.0
 			and Skater.ABILITIES.get("realm_cleric") == "shield" and Skater.ABILITIES.get("greenskins_cleric") == "shield"
 			and Skater.PUCK_ABILITIES.get("realm_cleric") == "guided" and Skater.PUCK_ABILITIES.get("greenskins_cleric") == "guided"
 			and UiText.classes().has("cleric"),
-			"#175: the Cleric is a light, both factions' shield and guided shot, silence 4 m, on the class list")
+			"#175: the Cleric is a light, both factions' shield and guided shot, silence 5 m, on the class list")
 	# The shield on the teammate in the crosshair (the further one, past the nearer), at once.
 	var m := _cleric_match()
 	var c := m.skaters[2]
@@ -8353,14 +8515,18 @@ func _skate_tracks() -> void:
 			float(widest.get(2, 0.0)), tr.puffs_made])
 	ok(int(kinds.get(3, 0)) >= 2 and float(widest.get(3, 0.0)) >= 0.15,
 			"#184: a hockey stop lays wide scrapes (%d, %.2f m wide)" % [int(kinds.get(3, 0)), float(widest.get(3, 0.0))])
-	# DOWN: sliding on the ice leaves nothing
+	# DOWN: his skates leave nothing, his body the wide smear of its slide (#445)
 	var n0 := tr.count()
 	s.state = Skater.State.DOWN
 	s.vel = Vector3(0.0, 0.0, 6.0)
 	for k in 60:
 		s.pos += s.vel * Match.DT
 		tr.sync(all, Match.DT)
-	ok(tr.count() == n0, "#184: no marks while knocked down (%d new)" % (tr.count() - n0))
+	var skates := 0
+	for mk in tr.marks().slice(n0):
+		skates += 1 if int(mk["kind"]) != 4 else 0
+	ok(skates == 0 and tr.count() > n0, "#184: knocked down his skates leave no marks (%d), his body its slide (%d, #445)" % [
+			skates, tr.count() - n0])
 	# the fade: half way through LIFE fainter, gone after it; the replay (lay = false) keeps the clock
 	var a0 := float(tr.marks()[-1]["alpha"])
 	tr.sync(all, SkateTracks.LIFE * 0.5, false)
@@ -11843,7 +12009,7 @@ func _conc_hit(m: Match, how: String, speed := 9.0) -> Dictionary:
 	var s := m.skaters[0]
 	var h := m.skaters[3]
 	var out := {"tick": -1, "before": [], "after": []}
-	h.pos = s.pos + Vector3({"check": -1.9, "swing": -1.3, "smite": -2.9, "smite_head": -1.0, "arrow": -5.0, "blast": -9.0}[how], 0.0, 0.0)
+	h.pos = s.pos + Vector3({"check": -1.9, "swing": -1.3, "smite": -2.9, "smite_head": -1.0, "arrow": -5.5, "blast": -9.0}[how], 0.0, 0.0)
 	h.facing = PI * 0.5
 	h.vel = Vector3(speed, 0.0, 0.0) if how == "check" else Vector3.ZERO
 	if how == "blast":
@@ -12161,7 +12327,7 @@ func _tournament() -> void:
 	Tournament.prepare(m, 1, {"strength": 1, "skill": 1})
 	var weak: Skater = m.skaters[3]
 	var plain: Skater = m.skaters[0]
-	ok(is_equal_approx(float(weak.stats()["sprint"]), 12.2 * Tournament.FORM[0]) and plain.stats() == Skater.ROLES["heavy"]
+	ok(is_equal_approx(float(weak.stats()["sprint"]), float(Skater.ROLES["heavy"]["sprint"]) * Tournament.FORM[0]) and plain.stats() == Skater.ROLES["heavy"]
 			and weak.size() == 2 and m.skaters[7].form.is_empty() and (m.wits[0] as Dictionary).is_empty() and not (m.wits[1] as Dictionary).is_empty(),
 			"#306: strength scales that side's stats (%.2f m/s), not the other's, the goalie's or the size class" % float(weak.stats()["sprint"]))
 	Tournament.prepare(m, 1, {"strength": 3, "skill": 3})

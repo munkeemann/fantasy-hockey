@@ -11,7 +11,7 @@
     python tools/balance_suite.py compare <dir> full|quick|<another dir>    two runs against each other
     python tools/balance_suite.py show <dir> [prefix]          the numbers with their 95% intervals, as they stand
     python tools/balance_suite.py fit <dir>                    the class strengths, and what Y is worth in whole matches
-    python tools/balance_suite.py fitcheck [dir]               the fit tried on made-up results with known strengths (3 min)
+    python tools/balance_suite.py fitcheck [dir]               the fit tried on made-up results with known strengths (3 min; the December classes too)
 
 All pieces at once on GitHub's machines instead of this PC (#290): .github/workflows/balance.yml; docs/balance/README.md.
 Each machine plays `run --share=3/20`: the third of twenty shares.
@@ -28,7 +28,8 @@ Intervals: a yes/no metric's is Wilson's, any other's the normal one. Class stre
 worth so much to its team, a team the sum of its three; a logistic fit on won or lost (Bradley-Terry with three a side)
 and a least-squares fit on goal difference, each from 8 classes' worth centred on their average. The intervals are from
 refitting on resampled match-ups (both ends of a match-up stay together: they share a seed). Only one-class and mixed
-teams of the eight count for it.
+teams of the eight count for it. The December classes (NEW, #447) are fitted a second time round, their own match-ups
+added, against the same average of the eight: a run without them fits as ever, and the eight's numbers never move for them.
 """
 import glob
 import hashlib
@@ -43,12 +44,14 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EIGHT = ["barbarian", "paladin", "monk", "ranger", "druid", "sorcerer", "cleric", "rogue"]
-# part -> chunks in the full run (about 3 to 5 minutes each), the long ones first
-CHUNKS = {"match": 48, "uses": 10, "shoot": 40, "tips": 8, "pass": 6, "duel": 4, "check": 4, "stick": 2, "block": 2,
+NEW = ["dragon", "bulwark", "riftweaver", "bard"]      # the December classes; as tools/balance/kit.gd's
+# part -> chunks in the full run (about 200 s each on GitHub's machines, so that no machine is left with one long one)
+CHUNKS = {"match": 148, "uses": 30, "shoot": 44, "tips": 11, "pass": 10, "duel": 16, "check": 7, "stick": 4, "block": 5,
           "loose": 2, "factions": 1, "skate": 1}
-# about how long a chunk of each takes, s: what --share deals the chunks out by
-SECS = {"match": 345, "uses": 377, "shoot": 215, "tips": 218, "pass": 237, "duel": 264, "check": 205, "stick": 213,
-        "block": 254, "loose": 170, "factions": 148, "skate": 1}
+# about how long a chunk of each takes there, s: what --share deals the chunks out by (21 December's run of the eight and
+# the orc, times what the December classes add)
+SECS = {"match": 200, "uses": 206, "shoot": 200, "tips": 203, "pass": 209, "duel": 196, "check": 190, "stick": 186,
+        "block": 220, "loose": 178, "factions": 183, "skate": 2}
 QUICK = 0.12
 DRILLS = [p for p in CHUNKS if p not in ("match", "factions")]
 FREE_Y_PARTS = "uses,duel,loose"               # what measures a Y without the puck, and one with it
@@ -170,18 +173,19 @@ def check(opts):
         if ability not in rep.ABILITIES:
             sys.exit("no ability %s (%s)" % (ability, ", ".join(rep.ABILITIES)))
         opts["classes"] = rep.ABILITIES[ability]
-        opts.setdefault("parts", PUCK_Y_PARTS if ability in rep.PUCK else FREE_Y_PARTS)
-    classes = opts["classes"].split(",") if "classes" in opts else rep.NINE
+        opts.setdefault("parts", PUCK_Y_PARTS if ability in rep.PUCK else FREE_Y_PARTS + (",block" if ability == "ward" else ""))
+    classes = opts["classes"].split(",") if "classes" in opts else rep.RANKED
     for c in classes:
-        if c not in rep.NINE:
-            sys.exit("no class %s (%s)" % (c, ", ".join(rep.NINE)))
+        if c not in rep.RANKED:
+            sys.exit("no class %s (%s)" % (c, ", ".join(rep.RANKED)))
     if "parts" not in opts and name == "full":
         opts["parts"] = ",".join(DRILLS)
     if "matches" in opts:
         opts["parts"] = ",".join([p for p in opts["parts"].split(",") if p != "match"] + ["match"]) if "parts" in opts else None
         if opts["parts"] is None:
             del opts["parts"]
-        opts.setdefault("sets", "single,mixed")
+        opts.setdefault("sets", ",".join((["single,mixed"] if any(c not in NEW for c in classes) else []) +
+                                         (["single_new,mixed_new"] if any(c in NEW for c in classes) else [])))
     opts.setdefault("seed", str(old["seed"]))
     opts.setdefault("dir", "build/balance_suite/check_" + "_".join(
         [name] + ([ability] if ability else classes if "classes" in opts else [])))
@@ -287,6 +291,7 @@ def solve(a, b):
 
 RANKING = ("single", "mixed")      # the sets the eight are ranked on: nothing with an orc, a Dangler or a Y switched off
 ORC = ("orc", "barb_v_orc")        # ... and the ones the orc's own number needs on top
+RANKING_NEW = ("single_new", "mixed_new")      # ... and the December classes'
 
 
 def groups_of(games, sets, classes):
@@ -340,6 +345,7 @@ def fit_once(groups, classes, logistic):
 
 
 def centred(w):
+    """(The eight come first in every list of classes the fit is given.)"""
     mean = sum(w[:8]) / 8
     return [u - mean for u in w]
 
@@ -370,18 +376,22 @@ def share(z):
 def fit(games, boots=1000, seed=1, sets=RANKING):
     """{class: {"win": (win share of an average team with him in it for an average skater, low, high),
     "goals": (goals a match he is worth over an average skater, low, high), "games": matches with him}}. The eight come
-    from `sets` alone; the orc, if he played, from a second fit with his sets added, against the same average."""
+    from `sets` alone; the orc, if he played, from a second fit with his sets added, against the same average, and so the
+    December classes from a third (a run of theirs alone will do for it): a class that isn't in the run isn't in the answer."""
     out = {}
     have = {g["set"] for g in games}
-    for classes, use in ((EIGHT, sets), (EIGHT + ["orc"], tuple(sets) + ORC)):
-        if not have & set(sets) or (len(classes) == 9 and not have & set(ORC)):
+    seen = {c for g in games if g["set"] in RANKING_NEW for c in g["a"] + g["b"]}
+    new = [c for c in NEW if c in seen]
+    for classes, use, needs in ((EIGHT, sets, sets), (EIGHT + ["orc"], tuple(sets) + ORC, ORC),
+                                (EIGHT + new, tuple(sets) + RANKING_NEW, RANKING_NEW)):
+        if not have & set(needs) or needs is ORC and not have & set(sets):
             continue
         groups = groups_of(games, use, classes)
         rng = random.Random(seed)
         win, bw = worths(groups, classes, True, boots, rng)
         gd, bg = worths(groups, classes, False, boots, rng)
         for i, c in enumerate(classes):
-            if c not in out:
+            if (c in EIGHT) == (needs is sets):
                 lo, hi = band(bw, i)
                 out[c] = {"win": (share(win[i]), share(lo), share(hi)), "goals": (gd[i],) + band(bg, i),
                           "games": sum(1 for g in games if g["set"] in use and c in g["a"] + g["b"])}
@@ -456,7 +466,7 @@ def contrasts(games):
 def show_fit(d):
     """`fit <dir>`: the ranking, whether its two halves agree, and what Y is worth, in words."""
     games = load(d)[1]
-    print("Worth of one skater among average ones (win share; goals a match)")
+    print("Worth of one skater among average ones (win share; goals a match); average: the eight of the first classes")
     f = fit(games)
     for c in sorted(f, key=lambda c: (c == "orc", -f[c]["win"][0])):
         print("  %-10s %5.1f%% [%5.1f, %5.1f]  %+.2f [%+.2f, %+.2f]  %d games" % (
@@ -479,11 +489,24 @@ def made_up_lineups(rng):
     return out
 
 
+def made_up_new(rng):
+    """The December classes' line-ups, much as matches.gd plays them (single_new, mixed_new)."""
+    out = [("single_new", [a] * 3, [b] * 3, k) for k in range(3) for i, a in enumerate(NEW) for b in EIGHT + NEW[i + 1:]]
+    for k in range(100):
+        half = 3 - k % 2
+        p = rng.sample(NEW, half) + rng.sample(EIGHT, half)
+        rng.shuffle(p)
+        out.append(("mixed_new",) + ((p[:3], p[3:]) if half == 3 else ([p[0]] * 2 + [p[1]], [p[2]] * 2 + [p[3]])) + (k,))
+    return out
+
+
 def fitcheck(d=None, suites=200, boots=200):
     """`fitcheck [dir]`: the fit on made-up results whose strengths are known. The line-ups are the ones in `dir`
     (tools/balance_suite.gd --part=match --list=1 writes them without playing). Prints how even they are, whether the fit
     finds the strengths, how often its 95% intervals hold them, how often `agreement` cries wolf, and whether games that
     aren't the ranking's can touch it."""
+    rng = random.Random(7)
+    ups_new = made_up_new(rng)
     rng = random.Random(7)
     ups = sorted({(g["set"], tuple(g["a"]), tuple(g["b"]), g["seed"]) for g in load(d)[1]
                   if g["set"] in RANKING}) if d else made_up_lineups(rng)
@@ -552,7 +575,23 @@ def fitcheck(d=None, suites=200, boots=200):
     both = fit(games + wild, 50)
     ok = all(clean[c] == both[c] for c in EIGHT) and "orc" in both and "orc" not in clean
     print("800 wild orc, Dangler and Y-off games added: the ranking %s" % ("is the same to the last digit" if ok else "MOVED"))
-    return 0 if ok else 1
+    # The December classes (#447): found when they are in the run, and the eight never move for them.
+    truth = dict(zip(EIGHT, logit), dragon=0.5, bulwark=-0.4, riftweaver=0.1, bard=0.0)
+    held, wrong, moved, runs = 0, 0.0, 0, min(suites, 60)
+    for n in range(runs):
+        games = []
+        for s, a, b, seed in ups + ups_new:
+            p = share(sum(truth[c] for c in a) - sum(truth[c] for c in b))
+            games += [{"set": s, "a": list(a), "b": list(b), "seed": seed, "draw": False, "ga": int(rng.random() < p), "gb": 0.5}
+                      for _ in range(2)]
+        old, all_ = fit([g for g in games if g["set"] in RANKING], boots), fit(games, boots)
+        moved += any(old[c] != all_[c] for c in EIGHT) or set(old) != set(EIGHT) or set(all_) != set(EIGHT + NEW)
+        for c in NEW:
+            held += all_[c]["win"][1] <= share(truth[c]) <= all_[c]["win"][2]
+            wrong += (all_[c]["win"][2] - all_[c]["win"][1]) / 2
+    print("the December classes: 95%% intervals held the truth %.1f%% of %d, usual interval +-%.1f points; the eight %s" % (
+        100.0 * held / runs / 4, runs * 4, 100 * wrong / runs / 4, "MOVED" if moved else "are the same to the last digit"))
+    return 0 if ok and not moved else 1
 
 
 # --- Showing ---------------------------------------------------------------------------------------------------------
@@ -597,7 +636,7 @@ def main():
         old = rep.read_run(pos[1]) if os.path.isdir(pos[1]) else rep.saved(ROOT, pos[1])
         old.setdefault("date", pos[1])
         old.setdefault("commit", "a run")
-        rep.compare(rep.read_run(pos[0]), old, opts["classes"].split(",") if "classes" in opts else rep.NINE)
+        rep.compare(rep.read_run(pos[0]), old, opts["classes"].split(",") if "classes" in opts else rep.RANKED)
 
 
 if __name__ == "__main__":

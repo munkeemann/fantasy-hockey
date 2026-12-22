@@ -5,7 +5,7 @@ extends Node3D
 ## bless_at, pos), so a client, a replay and the picture tools all see the same.
 ##
 ## - silence (the owner: "Silence: prevents nearby opponents from using active abilities"): a faint pale-gold ring on
-##   the ice at her reach (ROLES "silence", 4 m), breathing slowly, with a softer inner ring; hidden while she is out
+##   the ice at her reach (ROLES "silence", 5 m), breathing slowly, with a softer inner ring; hidden while she is out
 ##   of play or down (then she silences nobody: Match.silencer);
 ## - the blessing (BLESS, the first BEAM_TIME s): a thin beam of gold light from her raised stick to where the teammate
 ##   was (bless_at) and a flash round her hands.
@@ -52,7 +52,7 @@ func build() -> void:
 ## Each frame: `s` the Cleric, `owner_xf` the owner view's transform this frame.
 func update(s: Skater, owner_xf: Transform3D) -> void:
 	var inv := owner_xf.affine_inverse()
-	var reach := float(s.stats().get("silence", 4.0))
+	var reach := float(s.stats().get("silence", 5.0))
 	var on := not s.out_of_play() and s.state != Skater.State.DOWN and s.state != Skater.State.GETUP
 	var at := Vector3(s.pos.x, 0.025, s.pos.z)
 	var breathe := 0.5 + 0.5 * sin(float(s.id) + _phase(s))

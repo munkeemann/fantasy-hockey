@@ -170,6 +170,8 @@ ahead when it's centred; #12, #86); right stick or mouse aim (shots); LT or left
 the crosshair, the left stick has no say, #86); RT or Shift
 sprint; LB or E body check (#75, the owner: "change LB to body check": by size and force it bounces off, stumbles,
 knocks back, knocks down or explodes its target, a cartoon burst, and a smaller skater never explodes a bigger one;
+one floored falls the way he was hit and, just short of exploding, is sent flying, the
+Barbarian's furthest, #445: `hit_react.gd`, `docs/DESIGN.md`, "Hits: which way and how hard";
 into the boards it pins its target there, longer the bigger the checker, #76; see `docs/DESIGN.md`, "The body check"
 and "Pinned to the boards"); X or right mouse deke with the puck, the stick check without it, and at a faceoff the draw: the first centre to tap it
 after the dropped puck hits the ice (NOW! on the HUD) wins the puck, a tap before that locks them out 0.3 s, nobody in
@@ -266,7 +268,7 @@ thorns: a stick check on him tangles the checker, a 0.5 s stumble); the Cleric's
 crosshair (up to 22.5 m), else the nearest within 11.25 m (#280), never herself or a goalie, nobody there nothing and no cooldown;
 with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
 meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable (a bot aims it 2.5 m wide of the post, low, #400); 10 s
-apart (her passive, silence: an opponent within 4 m of her can't use Y); the Rogue's smoke bomb, thrown at the
+apart (her passive, silence: an opponent within 5 m of her can't use Y); the Rogue's smoke bomb, thrown at the
 crosshair's spot (up to 15 m): a cloud 4 m across for 2 s that hides the puck (from people and bots) and makes the
 goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the puck, his sneak attack, since #283 an automatic
 wrap-around: behind their net and skating across, Y takes him round the post he is heading for and tucks it in the near
@@ -568,7 +570,11 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   note on one branch, one squashed pull request for the batch (Sean's rule, below), no GitHub ticket. `Controls.muted` is on while its window is open: read a device only through `Controls`.
 - `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
   version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
-  quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online". Two
+  quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). `own_skater.gd` (#448): a client's own
+  people's skaters drawn where the host will have them, so they answer the stick at once; drawn only, the mirror match is
+  never written to; a change to what `Match.step` does for one skater's skating may need the same in its `_tick_one`
+  (sim_tests' "#448" and net_check's part E say so). A slow line to try things on: `--net-lag=100,10,2` on both ends.
+  `docs/DESIGN.md`, "Your own skater, online". README: "Playing online". Two
   games play together when `Net.PROTO` and the rules' fingerprint match (#350: `Net.RULES`, the files both ends must have
   the same; `tools/rules_print.py` writes the word into a build). A new file the two ends must agree on goes into `RULES`;
   what's sent changing still needs a new PROTO, so that older games can be told apart. `docs/DESIGN.md`, "Who can play with whom".

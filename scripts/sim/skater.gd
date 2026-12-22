@@ -51,8 +51,8 @@ enum State {
 # relative to the field, but not slower than they were before": turn 2.5 / 2.6 (2.2 / 2.3 before #285, 1.6 / 1.7 with it), so
 # at the new speed a quarter turn takes them what it did at the old one, still the longest of all. No class has "reverse" now.
 const ROLES := {
-	"heavy":  {"name": "Barbarian", "top": 9.8, "sprint": 12.2, "push": 9.0, "turn": 2.5, "weight": 1.6, "shot": 30.0,
-		"stamina": 1.0, "size": 2},
+	"heavy":  {"name": "Barbarian", "top": 10.0, "sprint": 12.4, "push": 9.5, "turn": 2.55, "weight": 1.6, "shot": 30.0,
+		"stamina": 1.0, "size": 2},   # (#451: 9.8 / 12.2, 9.0 and 2.5 before; the turn up with the speed, so a quarter turn takes as long)
 	"medium": {"name": "Sniper", "top": 10.0, "sprint": 12.5, "push": 11.5, "turn": 2.8, "weight": 1.0, "shot": 38.0,
 		"stamina": 1.2, "size": 1, "hidden": true},
 	"light":  {"name": "Dangler", "top": 11.0, "sprint": 14.0, "push": 14.0, "turn": 3.6, "weight": 0.7, "shot": 31.0,
@@ -70,7 +70,7 @@ const ROLES := {
 	# attract: her passive's reach, m from the blade (Match._attract: a loose puck that close slides to her stick).
 	# Claude's numbers.
 	"sorcerer": {"name": "Sorcerer", "top": 10.7, "sprint": 13.6, "push": 13.5, "turn": 3.4, "weight": 0.7, "shot": 30.0,
-		"stamina": 1.6, "size": 0, "attract": 2.75},
+		"stamina": 1.6, "size": 0, "attract": 2.5},     # (#451: 2.75 before)
 	# The Druid (#141): a medium (size 1, as the Sniper and the Ranger), a touch quicker than the Sniper with a softer shot;
 	# thorns: its passive, a stick check on it tangles the checker's stick (Match.THORNS_*). Claude's numbers.
 	"druid": {"name": "Druid", "top": 10.2, "sprint": 12.8, "push": 12.0, "turn": 3.0, "weight": 1.0, "shot": 33.0,
@@ -83,7 +83,7 @@ const ROLES := {
 	# The Cleric (#175): a light (size 0, the Dangler's weight), about the Sorcerer's body; silence: its passive's reach, m
 	# from her middle (Match.silencer: an opponent that close can't use Y). Claude's numbers.
 	"cleric": {"name": "Cleric", "top": 10.8, "sprint": 13.7, "push": 13.5, "turn": 3.5, "weight": 0.7, "shot": 30.0,
-		"stamina": 1.6, "size": 0, "silence": 4.0},
+		"stamina": 1.6, "size": 0, "silence": 5.0},     # (#451: 4 before)
 	# The Monk (#173): a medium (size 1), nimble: a touch quicker and lighter than the Sniper, turning well, a softer
 	# shot; tip: its passive, how far from his blade a teammate's shot is tipped (Match._tips; 1.5 x Match.TIP_R).
 	# Claude's numbers.
@@ -198,6 +198,7 @@ var facing := 0.0              # VIEW: yaw in radians; forward is Vector3(sin(fa
 var state := State.SKATE       # VIEW
 var state_t := 0.0             # VIEW: seconds since the state began
 var stride := 0.0              # VIEW: 0..1, the stride cycle: 0 = left skate starts its push, 0.5 = the right one
+var beat := 0.0                # 0..1, the push's own rhythm (its pulse of thrust, BEAT); the skates step to `stride`, quicker at first
 var push := 0.0                # VIEW: 0..1, how hard it's striding now (0 = gliding on both skates)
 var lean := 0.0                # VIEW: -1..1, leaning into a carve (+ = turning to its right)
 var crossover := false         # VIEW: carving hard enough to step over (crossover strides)
@@ -205,6 +206,7 @@ var backward := false          # VIEW: skating backwards (#216: Intent.backward 
                                # body turns to face the other team's end (#344, back_way), the stick moves it any way
                                # (BACK_*); the view runs the stride clip in reverse while it really goes backwards
 var has_puck := false          # VIEW
+var shot_kind := ""            # VIEW: the shot he let go last (Match.SNAP, WRIST, SLAP, "one_timer"; "" a pass), or a bot winds up for
 var charge := -1.0             # VIEW: 0..1 while the shoot button is held (the meter), -1 when not
 var slap_t := -1.0             # VIEW: s since the slap shot's wind-up began (#217: the meter's top, or a bot's slap), the
                                # stick drawn back and the skater slowing (Match.SLAP_SLOW); -1: no slap wound up
@@ -236,7 +238,10 @@ var read_at := -1.0            # goalies (AI): the shot's flight_t at which it m
 var react_at := -1.0           # goalies (AI): the shot's flight_t at which it slides to it (#130: Goalie.REACT / REACT_SET)
 var set_t := 0.0               # goalies (AI): s it has been set: still across the puck's line, squared to it (#130)
 var tight := false             # goalies (#227): set with the puck in close, the pads closed on the five-hole
-var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction; EXPLODED: the way the bits fly)
+var down_dir := Vector3.ZERO   # VIEW: the way the last hit drove it (DOWN: it's sliding that way; EXPLODED: the way the bits
+                               # fly; a wobble: the way it staggers, zero for one with no hit behind it, a whiff)
+var hit_force := 0.0           # VIEW: DOWN: how near the hit that floored it was to killing it, 0..1 (#445: Match._floor);
+                               # from Match.FLY_FROM up it is thrown into the air (air_time, air_h)
 var wobble := 0.0              # VIEW: s left of the wobble after a body check rocked it (#75: a stumble or a knock-back)
 var wobble_amp := 0.0          # VIEW: how hard it wobbles, radians (Match.STUMBLE_WOBBLE, KNOCKBACK_WOBBLE)
 var stick_dir := Vector3.ZERO  # VIEW: STICK (#77): the way the stick check goes on the ice (unit)
@@ -395,8 +400,10 @@ const REVERSE_BRAKE := 11.0    # m/s/s (x the class's "reverse", #285)
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
 	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
 	"rogue": 19.5, "monk": 18.0, "dragon": 13.0, "bulwark": 12.5, "riftweaver": 19.0, "bard": 20.0}
-const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
-const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
+const STRIDE_RATE := 1.8       # stride cycles a second at a standstill: short, quick steps (ticket 442; it was 1.05) ...
+const BEAT := 1.05             # the pulses' cycles a second at a standstill
+const BEAT_TOP := 1.45         # ... and at the top speed: as they were, so he skates the same (no Vector2: it rounds them)
+const STRIDE_RATE_TOP := 1.25  # ... and at the top speed, long strides (it was 1.45; sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
 const SPRINT_DRAIN := 0.3      # stamina a second (/ the class's stamina)
 const STAMINA_BACK := 0.16     # a second
@@ -746,7 +753,8 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 			stride = fmod(stride + dt * rate_c, 1.0)
 			if (before < 0.5 and stride >= 0.5) or stride < before:
 				events.append({"kind": "stride", "who": id, "foot": 1.0 if stride >= 0.5 else -1.0, "power": amount})
-			var half := fmod(stride * 2.0, 1.0)
+			beat = fmod(beat + dt * lerpf(BEAT, BEAT_TOP, clampf(v / top, 0.0, 1.0)) * (1.15 if sprinting else 1.0), 1.0)
+			var half := fmod(beat * 2.0, 1.0)
 			var pulse := 0.35 + 1.3 * sin(PI * half) * sin(PI * half)    # mean 1
 			var room := clampf(1.0 - v / top, 0.0, 1.0)
 			var thrust := float(st["push"]) * (1.25 if sprinting else 1.0) * amount * slow * maxf(room, 0.0) * pulse
@@ -818,6 +826,7 @@ func _skate_back(want: Vector3, amount: float, slow: float, dt: float, events: A
 	var room := clampf(1.0 - vel.length() / btop, 0.0, 1.0)
 	var before := stride
 	stride = fmod(stride + dt * lerpf(STRIDE_RATE, STRIDE_RATE_TOP, 1.0 - room), 1.0)
+	beat = fmod(beat + dt * lerpf(BEAT, BEAT_TOP, 1.0 - room), 1.0)
 	if (before < 0.5 and stride >= 0.5) or stride < before:
 		events.append({"kind": "stride", "who": id, "foot": 1.0 if stride >= 0.5 else -1.0, "power": amount})
 	push = clampf(amount * (0.3 + 0.7 * room), 0.0, 1.0)
@@ -902,6 +911,7 @@ func _cheer(dt: float, st: Dictionary, heading: Vector3, v: float, events: Array
 		v = minf(v + float(st["push"]) * maxf(1.0 - v / top, 0.3) * dt, maxf(v, top))
 	var before := stride
 	stride = fmod(stride + dt * STRIDE_RATE_TOP, 1.0)
+	beat = fmod(beat + dt * BEAT_TOP, 1.0)
 	if (before < 0.5 and stride >= 0.5) or stride < before:
 		events.append({"kind": "stride", "who": id, "foot": 1.0 if stride >= 0.5 else -1.0, "power": 1.0})
 	push = 1.0
@@ -1001,6 +1011,36 @@ func tied_up() -> bool:
 ## (#63) or exploded by a body check (#75). No pickups, nothing bumps into it, bots count it out.
 func out_of_play() -> bool:
 	return state == State.HEADLESS or state == State.EXPLODED
+
+
+## Rocked by a hit, on its feet (#75): it wobbles for `secs`, `amp` radians, staggering along `n` (#445: the way the hit
+## drove it, unit; zero for none). Its stun and its push are the caller's.
+func rock(n: Vector3, secs: float, amp: float) -> void:
+	wobble = secs
+	wobble_amp = amp
+	down_dir = Vector3(n.x, 0.0, n.z)
+
+
+## How long the hit that floored it throws it through the air, s from when it went DOWN (#445): 0, it drops where it is.
+func air_time() -> float:
+	if hit_force < Match.FLY_FROM or (state != State.DOWN and state != State.GETUP):
+		return 0.0
+	var k := (hit_force - Match.FLY_FROM) / (1.0 - Match.FLY_FROM)
+	return minf(lerpf(Match.FLY_TIME[0], Match.FLY_TIME[1], k), hold_t * Match.FLY_SHARE)
+
+
+## In the air now, thrown (#445).
+func flying() -> bool:
+	return state == State.DOWN and state_t < air_time()
+
+
+## How high the throw has its middle above where it would be lying on the ice, m (#445): an arc over air_time, 0 on the ice.
+func air_h() -> float:
+	if not flying():
+		return 0.0
+	var u := state_t / air_time()
+	var k := (hit_force - Match.FLY_FROM) / (1.0 - Match.FLY_FROM)
+	return lerpf(Match.FLY_HIGH[0], Match.FLY_HIGH[1], k) * 4.0 * u * (1.0 - u)
 
 
 func set_state(s: State) -> void:

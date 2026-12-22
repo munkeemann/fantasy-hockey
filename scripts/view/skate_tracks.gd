@@ -8,6 +8,8 @@ extends Node3D
 ##   a sharp turn (lean past CARVE_AT, or crossovers): wider, brighter carve lines, and past PUFF_AT a little puff of
 ##     snow off the outside skate
 ##   a hockey stop (STOP): short, wide, streaky scrapes across the way it slid (the skater view sprays the snow)
+##   floored (#445): the wide smear of the body sliding, from where he lands; one thrown through the air (Skater.flying)
+##     lands in a burst of snow
 ## Cheap on the Steam Deck: every mark is one instance of a single MultiMesh (one draw call), written in place in a
 ## ring of CAP: the oldest is overwritten when the ring is full. The fade is worked out on the GPU from each mark's
 ## birth time (INSTANCE_CUSTOM) and the `now` uniform, so a frame costs only the few marks laid in it.
@@ -33,13 +35,17 @@ const CARVE_A := 0.22
 const STOP_W := 0.2            # m: a hockey stop's scrape (the blade across the way it slides) ...
 const STOP_A := 0.72
 const STOP_GAP := 0.2          # m between the two skates in a stop (front and back, along the slide)
+const SLIDE_W := 0.5           # m: a body sliding on the ice (#445) ...
+const SLIDE_A := 0.5           # ... at SLIDE_FAST m/s and over, fainter as it slows
+const SLIDE_FAST := 7.0
+const SLIDE_FROM := 0.3        # s after he's floored (not thrown) his body is on the ice
 const PUFF_AT := 0.8           # |lean| (and PUFF_SPEED m/s) for a little puff of snow off the outside skate ...
 const PUFF_SPEED := 5.0
 const PUFF_EVERY := 0.9        # ... at most this often a skater
 const PUFFS := 6               # puff emitters, used in turn
 const COLOR := Color(0.6, 0.66, 0.74)   # pale blue-grey: on the near-white ice a white mark would not show
 
-## What marks a skater in this state leaves (DOWN, GETUP, PINNED, HEADLESS, EXPLODED and SAVE: none).
+## What marks a skater in this state leaves (DOWN: _slide; GETUP, PINNED, HEADLESS, EXPLODED and SAVE: none).
 const MARKING := [Skater.State.SKATE, Skater.State.STOP, Skater.State.SHOOT, Skater.State.CHECK, Skater.State.DEKE,
 	Skater.State.GOALIE, Skater.State.BUTTERFLY, Skater.State.CELEBRATE,
 	Skater.State.SWING, Skater.State.STICK, Skater.State.BOW, Skater.State.SMITE, Skater.State.CAST, Skater.State.ROOTS]
@@ -83,11 +89,12 @@ var _b := PackedVector3Array()
 var _w := PackedFloat32Array()
 var _str := PackedFloat32Array()
 var _born := PackedFloat32Array()
-var _kind := PackedByteArray()  # 0 glide, 1 push, 2 carve, 3 stop
+var _kind := PackedByteArray()  # 0 glide, 1 push, 2 carve, 3 stop, 4 a body sliding (#445)
 # per skater: [left skate's last point, right's], whether they hold one, the last puff
 var _last: Array = []
 var _has: Array = []
 var _puff_t: Array = []
+var _flew: Array = []          # in the air, thrown, the frame before (#445)
 var _puffs: Array[CPUParticles3D] = []
 var _puff_next := 0
 var puffs_made := 0            # (the checks)
@@ -140,6 +147,7 @@ func sync(skaters: Array, dt: float, lay := true) -> void:
 		_last.append([Vector3.ZERO, Vector3.ZERO])
 		_has.append(false)
 		_puff_t.append(-99.0)
+		_flew.append(false)
 	for i in skaters.size():
 		var s: Skater = skaters[i]
 		if not lay or s == null:
@@ -221,8 +229,35 @@ func bake() -> MeshInstance3D:
 
 # --- laying ---
 
+## A floored skater (#445): nothing while he falls or flies, a burst of snow where a throw lands him, then the smear of
+## his body along the ice.
+func _slide(i: int, s: Skater, speed: float) -> void:
+	var fly := s.flying()
+	var landed: bool = _flew[i] and not fly
+	_flew[i] = fly
+	if fly or (s.air_time() <= 0.0 and s.state_t < SLIDE_FROM) or speed < MIN_SPEED:
+		_has[i] = false
+		return
+	var way := Vector3(s.vel.x, 0.0, s.vel.z) / speed
+	if landed:
+		for a in [0.0, 0.9, -0.9]:
+			_puff(s.pos + way.rotated(Vector3.UP, a) * 0.3, way.rotated(Vector3.UP, a))
+	if not _has[i]:
+		_last[i] = [s.pos, s.pos]
+		_has[i] = true
+		return
+	var from: Vector3 = _last[i][0]
+	if from.distance_to(s.pos) >= SEG_STOP * 2.0:
+		_lay(from, s.pos, SLIDE_W, SLIDE_A * clampf(speed / SLIDE_FAST, 0.25, 1.0), 4)
+		_last[i] = [s.pos, s.pos]
+
+
 func _skater(i: int, s: Skater) -> void:
 	var speed := Vector2(s.vel.x, s.vel.z).length()
+	if s.state == Skater.State.DOWN:
+		_slide(i, s, speed)
+		return
+	_flew[i] = false
 	if not s.state in MARKING or speed < MIN_SPEED:
 		_has[i] = false
 		return
@@ -310,7 +345,7 @@ func _lay(from: Vector3, to: Vector3, w: float, a: float, kind: int) -> void:
 	var bs := Basis(across * w, Vector3.UP, dir * (ln + w * 0.5))
 	var mid := (from + to) * 0.5
 	_mm.set_instance_transform(k, Transform3D(bs, Vector3(mid.x, Y, mid.z)))
-	_mm.set_instance_custom_data(k, Color(_now, a, 1.0 if kind == 3 else 0.0, float(_laid % 97) / 97.0))
+	_mm.set_instance_custom_data(k, Color(_now, a, 1.0 if kind >= 3 else 0.0, float(_laid % 97) / 97.0))
 	_mm.visible_instance_count = count()
 
 

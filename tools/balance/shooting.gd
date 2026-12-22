@@ -3,7 +3,7 @@ extends "res://tools/balance/kit.gd"
 ## and what the goalie is doing, plain and with Y. Every class plays the same reps from the same seeds: where two classes'
 ## shots are alike (the Barbarian, the Paladin, the Sorcerer and the Cleric all shoot 30) they give the very same goals,
 ## and a difference between classes is surer than their intervals say. For the same reason don't add classes up for one
-## figure: ten classes' n is not ten times the evidence.
+## figure: fourteen classes' n is not fourteen times the evidence.
 ##
 ## THE DRILLS AND THEIR KEYS
 ## - shoot|class|snap/wrist/slap|spot|set/moving/cross|how: the bots' aim (Bot._shot_spot: just inside the post the
@@ -29,7 +29,7 @@ extends "res://tools/balance/kit.gd"
 ## - speed: m/s off the stick; time: s from a bot's decision to shoot (with the slap's 0.3 s wind-up) until it is saved
 ##   or in. A person first holds LT: up to 0.15 s for a snap, 0.75 s for a slap or a wrist at its top;
 ## - gk_set: the goalie was set as it left (Goalie.SET_TIME: then it reads the shot twice as fast);
-## - armed: Y was really on this shot as it left;
+## - armed: Y was really on this shot as it left (the blink: he had blinked);
 ## - blocked (through): the defender stopped or took it; foe_out: the blast put him out or down;
 ## - no_shot: a rep that went wrong (none should).
 
@@ -73,8 +73,11 @@ const RISE := ["ranger", "cleric", "druid"]
 # is shot in the shooting drills, from every spot at a set and a moving goalie: RISE, the Barbarian's blast (straight at
 # the net, no defender: what it does to a plain shot, if anything) and the Sorcerer's mirrors (not at "cross": she slides
 # across before she has it). The Rogue's smoke is her teammate's shot ("smoke", above); the Paladin's holy light, the
-# Monk's burst and the Rogue's wrap-around aren't a shot (README, "Shooting").
-const ARMED := ["ranger", "cleric", "druid", "barbarian", "sorcerer"]
+# Monk's burst and the Rogue's wrap-around aren't a shot (README, "Shooting"). Of the December classes the Dragon-Knight's
+# fire puck (a goal off the rebound in 0.75 s counts, as ever; what the staggered goalie lets in after that is in
+# abilities.gd) and the Riftweaver's blink: as the mirrors, he goes BLINK_DIST across to the spot and shoots at once.
+const ARMED := ["ranger", "cleric", "druid", "barbarian", "sorcerer", "dragon", "riftweaver"]
+const SIDESTEP := ["sorcerer", "riftweaver"]     # ... of them, those whose Y moves them to the spot: not at "cross"
 # THE HOLES (#377, the owner: "make sure you're taking a statistically significant number of shots from each position
 # ... with and without Y active. Make sure you're also aiming them at every opening. Finally have some skating shots
 # too."): every spot (SPOTS and PLACES), at a set goalie, a moving one (he skates across) and "skating" (he skates in at
@@ -149,7 +152,7 @@ func _part_shoot() -> void:
 			job += 1
 			if not mine(job, 2):
 				continue
-			for c in NINE:
+			for c in RANKED:
 				if not wants(c):
 					continue
 				for how in ["plain", "armed"]:
@@ -178,7 +181,7 @@ func _drill(d: String) -> bool:
 func _holes(job: int, k: int, spot: String, goalie: String) -> void:
 	var hole: String = HOLES[k % HOLES.size()]
 	var ty := "snap" if k % 2 == 0 else "wrist"
-	for c in TEN:
+	for c in EVERYONE:
 		if not wants(c):
 			continue
 		for how in ["plain", "armed"]:
@@ -195,12 +198,12 @@ func _holes(job: int, k: int, spot: String, goalie: String) -> void:
 
 ## One rep of a cell for everyone, from the same seed.
 func _shots(job: int, salt: int, k: int, ty: String, spot: String, goalie: String, person: bool) -> void:
-	for c in TEN:
+	for c in EVERYONE:
 		if not wants(c):
 			continue
 		mine(job, salt)
 		_shot_rep(c, ty, spot, k, goalie, "plain", false, person)
-		if c in ARMED and not (c == "sorcerer" and goalie == "cross"):
+		if c in ARMED and not (c in SIDESTEP and goalie == "cross"):
 			mine(job, salt)
 			_shot_rep(c, ty, spot, k, goalie, "armed", false, person)
 	if not wants("rogue"):
@@ -248,10 +251,17 @@ func _shot_rep(c: String, ty: String, spot: String, k: int, goalie: String, how:
 		across = -across
 		start = at - across * 5.0
 	var mirrors := c == "sorcerer" and how == "armed"
-	if mirrors and not moving:     # (moving: she slides across from his start, then skates on to the spot)
+	var blinks := c == "riftweaver" and how == "armed"
+	if (mirrors or blinks) and not moving:     # (moving: she slides across from his start, then skates on to the spot)
 		_face(s, goal)
 		across = Vector3(-cos(atan2(goal.x - at.x, goal.z - at.z)), 0.0, sin(atan2(goal.x - at.x, goal.z - at.z))) * turn
 		start = at - across * Mirrors.GAP      # she ends up on the spot
+		if blinks:
+			for way in [across, -across]:      # (from the side he can stand on)
+				start = at - way * Riftweaver.BLINK_DIST
+				across = way
+				if Riftweaver.clear(start):
+					break
 	s.pos = start
 	_face(s, goal)
 	var mate := m.skaters[1]
@@ -281,7 +291,7 @@ func _shot_rep(c: String, ty: String, spot: String, k: int, goalie: String, how:
 	if how == "armed":
 		var its := _none(m)
 		its[0].ability = true
-		if mirrors:
+		if mirrors or blinks:
 			its[0].move = across
 		_step(m, its)
 	elif cross:
@@ -328,6 +338,8 @@ func _shot_rep(c: String, ty: String, spot: String, k: int, goalie: String, how:
 				st["hold"] += 1)
 	var shot := {}
 	var on := {"armed": how == "armed" and (c == "druid" and s.penguin_t > 0.0 or mirrors and s.mirror_spot != 0)}
+	if m.stats["fire_shots"][0] > 0 or m.stats["blinks"][0] > 0:
+		on["armed"] = true
 	for e in res["seen"]:
 		match str(e["kind"]):
 			"shot":

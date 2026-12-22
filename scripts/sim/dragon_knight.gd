@@ -23,6 +23,7 @@ const BREATH_HALF := PI / 8.0   # 22.5 degrees either side: a 45 degree cone
 const BREATH_HIT := 0.18        # s after the press the flames reach out
 const BREATH_FX := 0.7          # s the flames show (Skater.breath_t)
 const BREATH_DOWN := 1.0        # s a heavy stays down
+const BREATH_FORCE := 0.6       # how hard it throws him (Skater.hit_force, #445): it bursts anyone lighter
 const BREATH_DRAG := 4.0        # m/s/s: he slows while he breathes fire ...
 const STAGGER_TIME := 1.0       # s a goalie who stopped the fire puck is staggered ...
 const STAGGER_LATE := 0.12      # ... reading every shot this much later
@@ -105,16 +106,8 @@ static func _breath_lands(m: Match, s: Skater) -> void:
 			var had := o.has_puck
 			if had:
 				m._knock_loose(o, dir * 3.0 + o.vel * 0.3)
-			o.down_dir = dir
 			o.vel = o.vel * 0.3 + dir * 2.0
-			o.set_state(Skater.State.DOWN)
-			o.hold_t = BREATH_DOWN
-			o.charge_t = -1.0
-			o.charge = -1.0
-			o.one_timer = false
-			o.pass_t = -1.0
-			o.wobble = 0.0
-			m._conc_broken(o, s.id)
+			m._floor(o, dir, BREATH_DOWN, s.id, BREATH_FORCE)
 			m.stats["breath_downs"][s.team] += 1
 			m.events.append({"kind": "breath_hit", "who": s.id, "target": o.id, "tier": "down", "pos": o.pos, "puck": had})
 		else:

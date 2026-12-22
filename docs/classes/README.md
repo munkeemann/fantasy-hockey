@@ -18,7 +18,7 @@ changes in the same commit.
 | [Monk](monk.md) | medium | in the game (ticket 173) | Flurry: nine quick jabs of the stick swept across the half circle in front, knocking loose any puck they touch; with the puck a 3 s burst of speed (1.4 x); tips a teammate's shot on net from 0.9 m, to his crosshair or, facing anywhere, to the open side (ticket 253) |
 | [Ranger](ranger.md) | medium | in the game (tickets 115, 122, 162, 198) | an arrow off the bow-stick that bursts a light, floors a medium, stumbles a heavy; 42 m/s at the meter's top |
 | [Druid](druid.md) | medium | in the game (tickets 141, 156, 164) | Entangling Roots: a line of glowing vines bursts through the ice the way he aims (12 m) and holds every opponent on it in place, on its feet, 1.5 s (ticket 156); with the puck, the penguin: 6 s shape-shifted with 15% better basic stats (ticket 164); thorns: a stick check on him tangles the checker |
-| [Sorcerer](sorcerer.md) | light | in the game (ticket 126; freeze, ticket 159; mirrors, ticket 163) | Freeze: the puck within 3 m of her freezes for 1.5 s, the carrier loses it and nobody can take it till it thaws; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
+| [Sorcerer](sorcerer.md) | light | in the game (ticket 126; freeze, ticket 159; mirrors, ticket 163) | Freeze: the puck within 3 m of her freezes for 1.2 s, the carrier loses it and nobody can take it till it thaws; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
 | [Cleric](cleric.md) | light | in the game (tickets 175, 198) | Holy shield: the Paladin's holy light on a teammate for 2 s; with the puck a guided shot that curves to the net's corner nearest the crosshair, a golden trail behind it; silence: opponents within 4 m can't use Y |
 | [Rogue](rogue.md) | light | in the game (ticket 174) | Smoke bomb: a 4 m cloud for 2 s at the crosshair (15 m) hides the puck and slows the goalie's read of a shot through it; with the puck, a sneak attack: behind their net and skating across, he wraps it round into the near corner by himself; pickpocket: beside or behind a carrier, 25% a second to lift its puck |
 | [Dragon-Knight](dragon.md) | heavy | in the game (ticket 386) | Fire breath: a 45 degree cone of fire 3.5 m toward the crosshair bursts lights and mediums, floors heavies; with the puck a fire shot a goalie can't hold, which staggers him 1 s; scorched ice: opponents crossing his trail are slowed |
@@ -55,7 +55,7 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
 
 | `ROLES` | Top / sprint (m/s) | Push | Turn | Weight | Shot (m/s) | Stamina | Size |
 |---|---|---|---|---|---|---|---|
-| `heavy` (Barbarian) | 9.8 / 12.2 | 9.0 | 1.6 | 1.6 | 30 | 1.0 | 2 |
+| `heavy` (Barbarian) | 10.0 / 12.4 | 9.5 | 2.55 | 1.6 | 30 | 1.0 | 2 |
 | `medium` (Sniper) | 10.0 / 12.5 | 11.5 | 2.8 | 1.0 | 38 | 1.2 | 1 |
 | `light` (Dangler) | 11.0 / 14.0 | 14.0 | 3.6 | 0.7 | 31 | 1.7 | 0 |
 | `ranger` | 10.4 / 13.0 | 12.5 | 3.1 | 0.9 | 34 (42 at the meter's top) | 1.4 | 1 |

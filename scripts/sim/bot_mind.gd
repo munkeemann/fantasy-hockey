@@ -170,6 +170,7 @@ static func wind(m: Match, s: Skater, it: Intent) -> void:
 	it.shoot = false
 	it.sprint = false
 	it.windup = clampf(float(k.t) / float(k.need), 0.05, 1.0)
+	it.shot_type = String(k.type)      # (which one: the view draws a snap's wind-up short, ticket 446)
 	it.move = to.normalized() * (1.0 if to.length() > 7.0 else 0.5)
 
 

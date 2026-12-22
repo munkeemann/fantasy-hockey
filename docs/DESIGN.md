@@ -2090,7 +2090,7 @@ go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_
 attraction)"; #159: "let's update mage so her active is different. let's have her freeze the puck for a moment if
 she's within a short range. handlers lose control and it can't be picked up until it's unfrozen.", in place of #126's
 ice wall). The Sorcerer is a sixth class, `Skater.ROLES["sorcerer"]`: a light (size 0, weight 0.7, as the Dangler), a
-touch slower (top 10.7 / sprint 13.6 m/s, push 13.5, turn 3.4, stamina 1.6, shot 30 m/s), `"attract": 2.75`. Both
+touch slower (top 10.7 / sprint 13.6 m/s, push 13.5, turn 3.4, stamina 1.6, shot 30 m/s), `"attract": 2.5` (2.75 before ticket 451). Both
 factions' Sorcerers (`realm_sorcerer`, the Meshy gnome sorceress; `greenskins_sorcerer`, the D&D game's female goblin)
 have the freeze (`Skater.ABILITIES` `"freeze"`). Light-only rules (the light's poke, a heavy bot hunting a light, a
 light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Match.CAST_*`, `FREEZE_*`, `ATTRACT_*`,
@@ -2100,7 +2100,7 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
   on the ice. Otherwise no cast and no cooldown, a `freeze_none` event with `why` (`far`, `held`, `frozen`, `play`);
   the HUD says TOO FAR / NOT NOW / ALREADY FROZEN. At once: a carrier loses it where it is (`_knock_loose` with no
   speed; his wound-up shot or pass is dropped), a shot in flight ends (`_end_shot`), it stops dead on the ice (a lifted
-  one drops), and `Puck.frozen` is set to `FREEZE_TIME` 1.5 s. `freeze` event: who, pos, from (the carrier, -1 loose).
+  one drops), and `Puck.frozen` is set to `FREEZE_TIME` 1.2 s. `freeze` event: who, pos, from (the carrier, -1 loose).
 - Frozen (`Match._puck`): `Puck.frozen` counts down; meanwhile the puck doesn't move and nothing runs on it: no saves
   or pickups, no goalie cover or play (`Goalie.coverable`, `in_reach`), no stick sweep, no pull (`_attract`). At 0 it
   thaws (`thaw` event), loose and still; pickups run again the next tick. A faceoff's new puck is never frozen.
@@ -2110,7 +2110,7 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
 - The cost: 15 s from one freeze to her next Y (`CAST_COOLDOWN`, #303; 10 before). The HUD's ability icon counts it down (#165).
 - The passive, magic attraction (`Match._attract`, once a tick before the puck moves): with the puck loose in play, on
   the ice (up to `PICK_HIGH`), not in a net, not in either crease (`Match._in_crease`), not frozen, and no faster than
-  `ATTRACT_MAX` 9 m/s, the Sorcerer nearest it whose blade is within her reach (`ROLES` `attract`, 2.75 m) and who
+  `ATTRACT_MAX` 9 m/s, the Sorcerer nearest it whose blade is within her reach (`ROLES` `attract`, 2.5 m) and who
   could take it (`can_act`, `no_pick` 0) draws it: its flat velocity turns toward `ATTRACT_SPEED` 5.5 m/s at her blade
   plus her own velocity, at `ATTRACT_TURN` 30 m/s every second, never upward; she takes it as anyone does
   (`_pickups`). Never a puck on a stick or in a goalie's hold. `pull_t` counts up while she draws it (the ribbon);
@@ -2311,7 +2311,7 @@ As it leaves it is never more than `GUIDE_OFF` 0.9 rad off the line to the corne
 goal line, another shot or `GUIDE_MAX` 2 s ends it (`_guide_end`, a `guide_end` event). Goalies read a guided puck on
 its real way, misjudging it while it bends (#347, "The goalie reads the puck's real way"). The shot's
 on-target test is done again with the curve (`Puck.would_score`'s `guide`). A `guided` event (who, corner, pos). Her
-passive, silence (`ROLES`' `"silence": 4.0`): `_actions` asks `silencer(s)` before any Y; an opponent Cleric in play and
+passive, silence (`ROLES`' `"silence": 5.0`): `_actions` asks `silencer(s)` before any Y; an opponent Cleric in play and
 on her feet within 4 m makes the press nothing (no cooldown, a `silenced` event with who and by; SILENCED on that
 person's HUD). Views: `scripts/view/shield_fx.gd` (the bubble, from `Skater.shielded()`), `cleric_fx.gd` (her silence
 ring and the blessing's beam to `bless_at`), `guided_trail.gd` (a PuckView child: the golden ribbon while `guide_t`
@@ -2454,7 +2454,7 @@ What counts (`Match.control_state`, one a tick, the first that holds; play only,
 | pinned | checked into the boards: no skating, no puck | `hold_t`: `PIN_PER` a point, `PIN_MIN` 0.25 to `PIN_MAX` 2.5 s |
 | rooted | the Druid's vines: no skating (puck, stick and turning kept) | `ROOTS_HOLD_TIME` 1.5 / 1.5 / 1.1 s |
 | stunned | `Skater.stun`, sluggish (55% push): a stumble, a knock-back, the rebuff, thorns, a sold fake, and a whiffed check's own | `STUMBLE_TIME` 0.6, `KNOCKBACK_TIME` 0.8, `REBUFF_STUN` 0.25, `THORNS_TIME` 0.5, `FAKE_STUMBLE` 0.25, `CHECK_MISS` 0.35 s |
-| silenced (apart) | within a Cleric's reach (4 m): Y does nothing; legs and stick kept | while near |
+| silenced (apart) | within a Cleric's reach (5 m): Y does nothing; legs and stick kept | while near |
 
 Not counted: the Sorcerer's freeze (it freezes the puck, not the skater: the carrier only loses it), a skater's own
 moves (a swing, a cast) and a stick check that takes the puck. "A man down": a team with fewer skaters in play
@@ -2633,8 +2633,8 @@ know nothing of it. Numbers are Claude's (constants at the top of the file):
 
 - **Striding.** Each skate draws a thin pale blue-grey line (2.2 cm, alpha 0.3), a mark every 0.6 m it travels, 12 cm
   either side of the skater's middle. The pushing skate swings out up to 14 cm over its half of the stride and draws a
-  little wider and stronger, so the strides show. Slower than 0.8 m/s leaves nothing; so does lying DOWN, GETUP, a pin,
-  a save move or being out of play.
+  little wider and stronger, so the strides show. Slower than 0.8 m/s leaves nothing; so does GETUP, a pin,
+  a save move or being out of play. DOWN, the skates leave nothing and the body a smear (#445, "Hits: which way and how hard").
 - **Sharp turns.** Past a lean of 0.5 (or crossovers) the lines widen into carves (up to 6 cm, stronger); past a lean of
   0.8 at over 5 m/s a little puff of snow flies off the outside skate (at most every 0.9 s a skater; six one-shot
   particle emitters used in turn).
@@ -2654,7 +2654,7 @@ know nothing of it. Numbers are Claude's (constants at the top of the file):
   game's. `docs/match/tracks_top.jpg` (castle, from above) and `tracks_tavern.jpg` (a hockey stop's scrape behind the
   stopper, two skate lines leading in).
 - **Checks.** sim_tests' `_skate_tracks`: marks while striding, wider carves and puffs in a turn, wide scrapes in a stop,
-  none while down, the fade, the cap, and no skater field touched.
+  only the body's smear while down, the fade, the cap, and no skater field touched.
 
 ## The skater fill (#327)
 
@@ -2940,6 +2940,8 @@ The owner, on the design review's "Feel pass: rumble, hit-stop, distinct save so
   | you take a head off or burst someone | kill_landed | 0.55 / 0.4 | 0.14 s |
   | checked, rebuffed, staggered | hit_taken | 0.25 / 0.55 | 0.16 s |
   | knocked down, pinned | knocked_down | 0.35 / 0.85 | 0.28 s |
+  | thrown by a check (#445): again as you land | knocked_down, 50-90% by the throw | | |
+  | your check throws him 0.6 or more (#445) | kill_landed, 90% | | |
   | your head off, exploded | killed | 0.5 / 1.0 | 0.42 s |
   | your shot released | shot | 0.4 / 0.25 times 40-100% by power | 0.09 s |
   | a PERFECT or GREAT release | perfect | 0.7 / 0, twice, 0.09 s apart | 0.05 s each |
@@ -3206,6 +3208,32 @@ exported game could never join one run from the checkout at all: online play rea
 - **Checked** by update_tests (the stamp, the fingerprint, the words, the join screen) and net_check (`export in`, `export
   host`, `older`, `newer`, `version`, `protocol`).
 
+### Your own skater, online (#448)
+
+The host alone runs the match. Until #448 a joined person saw their own skater, like everything else, as the host's
+snapshots showed it: the round trip plus the few ticks a client draws behind them (`DELAY`), some 0.25 s from the stick to
+the first centimetres on a line of 100 ms. Now a client draws its own people's skaters where the host will have them.
+
+- **How.** Each snapshot's packet says which of the person's intents the host last used (online version 63). The client
+  (`scripts/net/own_skater.gd`, `Net.own`) takes the newest snapshot of the skater and steps it on by the intents sent
+  since, through the match's own code (the meter's slow-down, `Skater.skate`, the boards and the nets), on a match of its
+  own, thrown back onto the newest snapshot every tick.
+- **The host still decides everything**: the puck, hits, abilities, goals, the clock. What is worked out is only drawn. The
+  mirror match, which the play log, the sounds, the HUD and the box score read, stays the host's.
+- **When the host disagrees** (a shove, a bot in the way) the difference dies away over some ticks, at most `SLIDE` 0.12 m
+  of it a tick; past `JUMP` 2.5 m, or after a blink, the skater is there at once.
+- **Not guessed**: floored, getting up, pinned, out of play, the wrap-around, celebrations, face-offs, whistles, the host's
+  pause, a bot playing for a quiet PC, and goalies: there the host's version is drawn, gone over to in the same way. Nor
+  the presses (body check, stick check, deke, ability, kneel): they start when a snapshot shows them, and are carried on
+  from there, so that a check at full speed doesn't pull the person back by the lag.
+- **The puck** a person carries is drawn on the blade they see. Taken, let go or stolen, it goes over to or from the host's
+  place in about 0.2 s (`PUCK_EASE`). A loose puck and everybody else are drawn behind, as before, so the person's own
+  skater is ahead of them by the lag: a pass is caught, and a hit lands, where the host has them.
+- **Shots.** The camera and the crosshair follow the drawn skater, which is where the host has it as the shot leaves, so a
+  shot leaves the blade the person saw let go. The meter is still the mirror's; `HELD_LAG` works as before.
+- **Checked** by sim_tests (`tests/own_skater_tests.gd`) and net_check's part E, over a line of 100 ms there and back with
+  jitter and lost packets (`--net-lag`).
+
 ### The Steam Deck, and what is still missing
 
 - **The Steam Deck** (#237, as Slampipe's). `python tools/build_deck.py` exports the "Linux (Steam Deck)" preset (the
@@ -3334,3 +3362,31 @@ belly like a penguin. the other is dropping to one knee and pumping a fist. look
   once and glides on, slowed `KNEE_DRAG`; `celebrate_knee` is down by 0.3 s, pumps at 0.62, 1.07 and 1.52 s and ends
   with the fist punched high, held. The stick stays in the top hand in both.
 - Online version 61: `cheer` and `cheer_t` are skater fields, so they ride the snapshots and recorded matches.
+
+## Hits: which way and how hard (#445)
+
+The owner: "Let's add some animations for the direction and force of impact for checks. Like if it barely doesnt kill you it
+sends you flying. It would be fun to see barbarian yeet someone". Numbers are Claude's.
+
+- **One place floors a skater**: `Match._floor(o, n, secs, by, force)`, for the body check, the arrow, the smite, the blast
+  and the dragon's breath: DOWN for `secs`, `down_dir` the way of the hit, `hit_force` how hard, whatever he was winding up
+  stopped.
+- **How hard** (`Skater.hit_force`, 0..1): a check's is how near its score was to a kill (`Match.near_kill`: 0 at
+  `KNOCKDOWN` 11, 1 at `EXPLODE_AT` 20), the Barbarian's 1.5 times that (`YEET`, at most 1). An arrow 0.3, a smite 1 at
+  the edge of its killing circle down to 0 at its rim, a blast 0.8, the breath 0.6.
+- **The flight** (`Skater.air_time`, `air_h`, `flying`): from `FLY_FROM` 0.25 on he leaves the ice, 0.3 to 0.75 s and 0.15
+  to 1.7 m up by the force, never more than 62% of his time down. It is inside the DOWN he already had: the time out of
+  play, the push along the ice, the boards and that nobody can hit him are as before, so the balance is too.
+- **Drawn** (`scripts/view/hit_react.gd`, `HitReact`), in code over every look's own fall and getup clips. Floored, the
+  body turns so its head goes the way of the hit: on his front if struck from behind (`PRONE`), else on his back, off his
+  side onto it. In the air his legs kick; from a force of 0.55 he goes right over once more. He lands with a small hop.
+  The top hand stays on the stick, and nothing goes through the ice or the boards. Beheaded and exploded look as before.
+- **Staggered** (a stumble, a knock-back; `Skater.rock`): the back bends away from the hit, the head follows late, one
+  skate steps out to catch him and the stick goes with both hands. A whiffed one-timer, with no hit behind it, still wobbles.
+- **On the ice** (`SkateTracks._slide`): three puffs of snow where a thrown skater lands and the wide smear of his slide.
+- **Heard and felt**: the check's crack is up to 3 dB louder and deeper by the force; a thrown skater's thud comes as he
+  lands, with a scrape; the crowd gasps from 0.7. The pads: "Rumble and cues". The HUD says SENT FLYING! from 0.6, YEET!
+  if the Barbarian did it.
+- Online version 62: `hit_force` is a skater field, so it rides the snapshots; the `check` event has `throw` and `air`.
+- **Checks and pictures.** sim_tests' `_floored`, skater_check's `HITS` lines, sound_check. `tools/skaters/hit_shot.gd`
+  plays a real check and exports it moment by moment (its header has the flags).

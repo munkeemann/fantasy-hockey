@@ -23,10 +23,17 @@ extends RefCounted
 const C := {"barbarian": ["heavy", "realm"], "paladin": ["paladin", "realm"], "monk": ["monk", "realm"],
 	"ranger": ["ranger", "realm"], "druid": ["druid", "realm"], "sorcerer": ["sorcerer", "realm"],
 	"cleric": ["cleric", "realm"], "rogue": ["rogue", "realm"], "orc": ["heavy", "greenskins"],
-	"sniper": ["medium", "realm"], "dangler": ["light", "realm"]}
+	"sniper": ["medium", "realm"], "dangler": ["light", "realm"], "dragon": ["dragon", "realm"],
+	"bulwark": ["bulwark", "realm"], "riftweaver": ["riftweaver", "realm"], "bard": ["bard", "realm"]}
 const EIGHT := ["barbarian", "paladin", "monk", "ranger", "druid", "sorcerer", "cleric", "rogue"]
 const NINE := ["barbarian", "paladin", "monk", "ranger", "druid", "sorcerer", "cleric", "rogue", "orc"]
 const TEN := ["barbarian", "paladin", "monk", "ranger", "druid", "sorcerer", "cleric", "rogue", "orc", "sniper"]
+# The December classes (#447). They play beside the others and change nothing for them: each drill's reps are seeded one by
+# one, and their matches are sets of their own (matches.gd), so runs saved before them still compare to the last digit.
+# Keep it so with the next class: add it here, at the end, never to EIGHT, NINE or TEN.
+const NEW := ["dragon", "bulwark", "riftweaver", "bard"]
+const RANKED := NINE + NEW     # everyone a drill compares ...
+const EVERYONE := TEN + NEW    # ... and with the neutral Sniper
 
 const OFF := 0
 const BOT := 1
@@ -191,13 +198,19 @@ func _eager(m: Match, s: Skater, it: Intent) -> void:
 					if s.guide_armed:
 						return
 					Bot._guided_at(m, s, it)
+				"fire_puck":
+					if s.fire_armed:
+						return
+					DragonKnight.bot_carry(m, s, it)
+				"ward_pass":
+					Bulwark.bot_carry(m, s, it)
 				"mirrors":
 					var near := Bot._nearest_opponent(m, s)
 					if near == null or near.pos.distance_to(s.pos) >= Bot.MIRRORS_NEAR or (near.pos - s.pos).dot(g - s.pos) <= 0.0:
 						return
 					Bot._mirrors_at(m, s, it, _flat(g - s.pos))
 				_:
-					return      # the penguin has no dice, and the wrap-around is a whole carry's plan (Bot._wrap_at)
+					return      # the penguin and the blink have no dice, the wrap-around is a whole carry's plan (Bot._wrap_at)
 		else:
 			match s.ability():
 				"swing":
@@ -219,7 +232,7 @@ func _eager(m: Match, s: Skater, it: Intent) -> void:
 						return
 					Bot._shield_at(m, s, m.skaters[m.puck.holder], it)
 				_:
-					return
+					return      # (nor have the breath, the ward, the blink and the chord: the bots press at once)
 		if it.ability or m.rng.state == was:
 			return
 

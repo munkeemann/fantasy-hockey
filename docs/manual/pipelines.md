@@ -112,6 +112,15 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   --mode=cycle|run|stand|moves --view=three|front|side|back|player|top [--side=-1] [--fps --from --to]`, rendered by
   `render_shot.py ... --frames=<dir> [--frame0=N]` (ten frames a run: many skinned characters in one scene render
   slowly) and put side by side into a GIF by `python tools/skaters/make_clip.py`.
+- **A move measured from footage of real skaters** (#450, `docs/skaters/footage.md`): put the clips outside the repo, one
+  folder a move, one clip an angle (`hockey-footage/stride/side.mp4`, `back.mp4`, `front34.mp4`).
+  1. `python tools/skaters/footage.py ready` says what is missing (the tracker lives in a Python of its own:
+     `FOOTAGE_PYTHON`, `FOOTAGE_MODEL`; the tool never downloads it).
+  2. `python tools/skaters/footage.py compare <folder>` (with `GODOT` set, against today's clip) writes `report.md`,
+     `plots.png`, `figures.png` and `measures.json` to `build/footage/<move>`.
+  3. Read the differences from the top, decide which of the suggested constants to try in `skate_poses.py`, build, look at
+     pictures. A leg straighter than ours is told but not suggested, and so is a hand: the owner's calls.
+  After a pose change that the self-test's own clips should follow: `footage.py ours` (Godot), then `--selftest`.
 - **The Ranger** (#115, the owner: "I want the Ranger to be an elf with a cloak ... their hockey stick, which is also a
   bow"): `realm_ranger` is the D&D game's wood elf ranger (`hero_ranger`: her own hooded cloak and quiver, greens
   recoloured blue). `greenskins_ranger` is the orc huntress (`body_orc_f`), given a hooded cloak and a quiver by the
@@ -300,6 +309,9 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   one script for every Meshy stick: a new one is one row, see `docs/skaters/README.md`, "Modelled sticks");
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
+- **Pictures of a hit** (#445): `$GODOT --headless --path . --script res://tools/skaters/hit_shot.gd -- <out_dir> --name=yeet
+  --by=heavy --on=light --cells=front:7.3@0.1,front:7.3@0.4` plays a real check a cell (from where, the run in m/s, seconds
+  after it lands); then `render_shot.py` on the .glb and .json.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
   --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|goalcam|cut|roam|goalie|penguin [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
   camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the

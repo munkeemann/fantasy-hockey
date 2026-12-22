@@ -14,7 +14,8 @@ extends Node3D
 ## goalie_save / goalie_save_r, the save moves goalie_glove, goalie_blocker, goalie_pad_l, goalie_pad_r and goalie_five
 ## (#104: Skater.save_move at move_t), and the barbarian's swing (#63).
 ## Head off (#63): a HEADLESS skater's head is hidden and a copy of it flies off, tumbling (_head).
-## Body checks (#75): a stumble or a knock-back rocks the body (Skater.wobble); an EXPLODED skater is gone in a cartoon
+## Body checks (#75): a stumble or a knock-back rocks the body (Skater.wobble; the way he was hit, and a fall's or a throw's:
+## HitReact, #445); an EXPLODED skater is gone in a cartoon
 ## burst, a puff of snow and bits of its kit flying along the hit (_burst), until it's back on an own end-zone dot (#131).
 ## Pinned to the boards (#76): leaning into them (the check's pose, held), shoved against them, shaking.
 ## The stick check (#77): the poke's jab, the body turned part way toward where the stick goes (STICK_TURN).
@@ -71,6 +72,18 @@ const BURST_SWELL := 0.04              # s: the body swells to 1.12 ...
 const BURST_GONE := 0.08               # ... and is gone by this
 const BURST_G := 12.0                  # m/s/s on the bits
 const BURST_PUFFS := 16               # snow puffs: they balloon out from where it stood and melt away
+# The snap, the wrist shot and the pass (ticket 446), for a look with their clips: how far the wind-up draws the puck from
+# the sim's (toward the stick side, ahead: skate_poses.py's WRIST_BACK and PASS_BACK), and where a release starts (the
+# puck has gone: the blade is already sweeping).
+# (the puck DRAW_FACE ahead of the blade's middle: in front of its face, not through it)
+const DRAW_FACE := 0.035
+const DRAW_BACK := 4.0            # m/s, the most: about the clips' own cross-fade
+const WRIST_BACK := Vector2(0.12, -0.38 + DRAW_FACE)
+const PASS_BACK := Vector2(0.05, -0.24 + DRAW_FACE)
+const SWEEP_FROM := 0.02
+const RELEASES := {"slap": "shoot_release", "wrist": "wrist_release", "snap": "snap_release", "pass": "pass_release"}
+const START_SLOW := 2.5                # m/s: up to here the stride is the quick first steps (ticket 442) ...
+const START_FAST := 6.5                # ... and from here the long stride
 const BACK_LEGS := 0.3                 # m/s: how fast he must move back (or ahead) with RB held for the stride to turn round
 const WOOD := Color(0.55, 0.36, 0.18)
 const LEATHER := Color(0.25, 0.16, 0.1)
@@ -97,7 +110,7 @@ var _player: AnimationPlayer
 var _ring: MeshInstance3D
 var _spray: CPUParticles3D
 var _len := {}                         # clip -> seconds
-var _w := {"move": 0.0, "stride": 0.0, "cross": 0.0, "act": 0.0, "slot": 0.0}
+var _w := {"move": 0.0, "stride": 0.0, "cross": 0.0, "act": 0.0, "slot": 0.0, "start": 1.0, "back": 0.0}
 var _t := {"idle": 0.0, "glide": 0.0, "cross": 0.0, "loop": 0.0}
 var _slot_clip := ["", ""]             # the action clip in slot a / b
 var _slot_t := [0.0, 0.0]
@@ -109,7 +122,12 @@ var _goalie := false                   # a goalie look: its goalie clips hold th
                                        # the catching glove on the left; every other clip holds it on the left
 var _lean := 0.0
 var _hands: StickHands                 # the stickhandling layer (ticket 245: scripts/view/stick_hands.gd), null for a look without it
+var _hit: HitReact                     # how he takes a hit (#445: scripts/view/hit_react.gd), every look
 var _deke_hands: DekeHands             # the deke drawn on the real puck (#390: scripts/view/deke_hands.gd), every look
+var _shot := "pass"                    # what he winds up for, or just let go: a key of RELEASES
+var shot_back := Vector2.ZERO         # how far his wind-up has drawn the puck
+var _legs: SkateLegs                   # the legs skating on under a shot (ticket 443: scripts/view/skate_legs.gd), null for a look without
+var _real := false                     # the look has the real skating's clips (ticket 442: "skate_start", "skate_back")
 var puck_shift := Vector3.ZERO         # where this skater's puck is drawn from the sim's this frame (ticket 245; zero without the layer)
 var _last_state := -1
 var _last_action := ""
@@ -203,6 +221,8 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_monk_fx = null
 	_hands = null
 	_deke_hands = null
+	_hit = null
+	_legs = null
 	puck_shift = Vector3.ZERO
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
@@ -233,6 +253,9 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_build_head()
 	_hands = StickHands.make(look, _model)
 	_deke_hands = DekeHands.make(look, _model)
+	_hit = HitReact.make(_deke_hands)
+	_real = _len.has("skate_start") and _len.has("skate_back")
+	_legs = SkateLegs.make(_deke_hands) if _real else null
 	lit_by_fill(self)
 
 
@@ -265,7 +288,7 @@ func sync(s: Skater, dt: float) -> void:
 	var lean_to := lean_x if s.state == Skater.State.SKATE else 0.0
 	_lean = move_toward(_lean, lean_to, dt * 4.0)
 	_lean_node.rotation = Vector3(0.0, 0.0, -_lean * LEAN_MAX)
-	if s.wobble > 0.0 and (s.state == Skater.State.SKATE or s.whiff > 0.0):
+	if s.wobble > 0.0 and (s.down_dir == Vector3.ZERO or _hit == null) and (s.state == Skater.State.SKATE or s.whiff > 0.0):
 		# rocked by a body check (#75): a quick wobble, back and forth and side to side, dying away
 		var w := s.wobble_amp * minf(s.wobble / 0.35, 1.0) * sin(s.wobble * WOBBLE_HZ)
 		_lean_node.rotation.x += w * 0.7
@@ -305,15 +328,22 @@ func sync(s: Skater, dt: float) -> void:
 		_fallback_pose(s)
 		return
 	_drive(s, dt, lean_x, sim_x)
+	if _hit != null:
+		_hit.apply(s, _lean_node, _w.act, _spray)   # #445: the way and the force of a hit: the fall, the throw, the stagger
 	if _deke_hands != null:
 		# #390, #414: the blade on a deke's or a dangle's puck, the body moving with it (legs, chest, head)
 		_deke_hands.apply(s, dt, _last_action == "")
+	puck_shift = Vector3.ZERO
 	if _hands != null:
 		# stickhandling (ticket 245): the stick laid on the drawn puck and the hands on the stick, fading with the actions
 		# (and with a dangle's body, #414)
 		var dh := _deke_hands.weight if _deke_hands != null else 0.0
 		puck_shift = _hands.apply(s, dt, (1.0 - _w.act) * (1.0 - dh))
+	if _legs != null and _w.act > 0.001:
+		_legs.onto_stick(_slot_clip[_slot])
 	if s.has_puck:
+		if shot_back != Vector2.ZERO:      # the wind-up's draw (ticket 446)
+			puck_shift += s.right() * (s.stick_side * shot_back.x) + s.forward() * shot_back.y
 		PuckView.carry_shift = puck_shift
 	_head(s)
 
@@ -324,11 +354,20 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	var action := ""
 	var at := 0.0
 	var loop_t: float = _t.loop
+	var drawn := Vector2.ZERO
+	if s.state != Skater.State.SHOOT:
+		_shot = _winding(s)
+	elif s.swing_t < 0.0 and s.whiff <= 0.0:
+		# what the sim says left his stick, not a guess from the wind-up (a one-timer let go late never showed one)
+		_shot = {Match.SNAP: "snap", Match.WRIST: "wrist", Match.SLAP: "slap", "one_timer": "slap"}.get(s.shot_kind, "pass")
 	_t.loop += dt
 	match s.state:
 		Skater.State.STOP:
 			action = "hockey_stop"
 			at = s.state_t
+		Skater.State.SHOOT when _len.has("wrist_release") and _shot != "slap" and s.swing_t < 0.0 and s.whiff <= 0.0:
+			action = RELEASES[_shot]
+			at = SWEEP_FROM + s.state_t * (_clip_len(action) - SWEEP_FROM) / Match.SHOOT_TIME
 		Skater.State.SHOOT:
 			action = "shoot_release"
 			at = RELEASE_HIT + s.state_t * (_clip_len(action) - RELEASE_HIT) / Match.SHOOT_TIME
@@ -347,7 +386,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			at = _fit(action, s.state_t, Match.STICK_TIME)
 		Skater.State.DOWN, Skater.State.HEADLESS, Skater.State.EXPLODED:
 			action = "fall"
-			at = s.state_t
+			at = HitReact.fall_at(s)   # #445: drawn out over a throw through the air
 		Skater.State.PINNED:
 			action = "check"
 			at = _clip_len("check") * PIN_POSE
@@ -431,6 +470,17 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 				# #217: the slap's wind-up: from the wrist shot's draw up to the full wind-up, held there (the stick high)
 				action = "shoot_windup"
 				at = lerpf(WRIST_DRAW, 0.999, clampf(s.slap_t / Match.SLAP_WINDUP, 0.0, 1.0)) * _clip_len("shoot_windup")
+			elif s.charge >= 0.0 and s.has_puck and _len.has("wrist_windup"):
+				action = "wrist_windup"
+				# (a bot's snap: drawn back as little as a person's tap of LT)
+				var u := clampf(s.charge, 0.0, 1.0) * (Match.SNAP_T / Match.FILL if _shot == "snap" and s.charge_t < 0.0 else 1.0)
+				at = u * _clip_len(action)
+				drawn = WRIST_BACK * smoothstep(0.0, 1.0, u)
+			elif s.pass_charge >= 0.0 and s.has_puck and _len.has("pass_windup"):
+				action = "pass_windup"
+				var u := clampf(s.pass_charge, 0.0, 1.0)
+				at = u * _clip_len(action)
+				drawn = PASS_BACK * smoothstep(0.0, 1.0, u)
 			elif s.charge >= 0.0 and s.has_puck:
 				# a wrist shot draws the stick back only part way (#217: WRIST_DRAW at the meter's top; the slap goes on)
 				action = "shoot_windup"
@@ -478,14 +528,20 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	_w.slot = move_toward(_w.slot, float(_slot), dt / fast)
 	_w.act = move_toward(_w.act, 1.0 if action != "" else 0.0, dt / (ACT_FADE * 1.5))
 	_last_action = action
+	# (eased: a wrist shot's draw that turns into a slap, a deke or a stop lets the puck slide back, as the clips fade)
+	shot_back = shot_back.move_toward(drawn * _w.act, dt * DRAW_BACK) if s.has_puck else Vector2.ZERO
 	# skating underneath: idle when still, glide, the stride by push, crossovers in hard carves
 	var moving := speed > 0.4 or s.push > 0.05
 	_w.move = move_toward(_w.move, 1.0 if moving else 0.0, dt * 3.0)
-	_w.stride = move_toward(_w.stride, clampf(s.push * 1.6, 0.0, 1.0), dt * FADE * 0.6)
+	# (real skating: a full stride at any speed while he pushes at all, not a half one as the push falls off near the top)
+	var stride_to := smoothstep(0.02, 0.22, s.push) if _real else clampf(s.push * 1.6, 0.0, 1.0)
+	_w.stride = move_toward(_w.stride, stride_to, dt * FADE * 0.6)
 	var want_cross := s.crossover and s.state == Skater.State.SKATE
-	_w.cross = move_toward(_w.cross, 1.0 if want_cross else 0.0, dt * 5.0)
-	if want_cross:
-		var c := "crossover" if lean_x * _mirror > 0.0 else "crossover_r"
+	var c := "crossover" if lean_x * _mirror > 0.0 else "crossover_r"
+	# (real skating: a turn that goes straight into the other one comes out of the first before it starts the next)
+	var other: bool = _real and want_cross and c != _cross_clip and _w.cross > 0.02 and not _flipped
+	_w.cross = move_toward(_w.cross, 1.0 if want_cross and not other else 0.0, dt * (10.0 if other else 5.0))
+	if want_cross and not other:
 		if c != _cross_clip and _len.has(c):
 			_cross_clip = c
 			(_tree.tree_root as AnimationNodeBlendTree).get_node(&"cross").animation = StringName(c)
@@ -504,8 +560,17 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		_back_legs = false
 	elif absf(along) > BACK_LEGS:
 		_back_legs = along < 0.0
-	if _back_legs:
+	if _back_legs and not _real:
 		phase = -phase
+	if _real:
+		_w.start = move_toward(_w.start, 1.0 - smoothstep(START_SLOW, START_FAST, speed), dt * 4.0)
+		_w.back = move_toward(_w.back, 1.0 if _back_legs else 0.0, dt * 5.0)
+		_tree.set(p + "start_t/seek_request", fposmod(phase, 1.0) * _clip_len("skate_start"))
+		_tree.set(p + "back_t/seek_request", fposmod(phase, 1.0) * _clip_len("skate_back"))
+		_tree.set(p + "first/blend_amount", _w.start)
+		_tree.set(p + "backward/blend_amount", _w.back)
+		if s.push > 0.02:      # the crossover keeps the stride's time: the inside skate drives under on its own push
+			_t.cross = fposmod(phase + (0.5 if _cross_clip == "crossover_r" else 0.0), 1.0) * _clip_len(_cross_clip)
 	_tree.set(p + "stride_t/seek_request", fposmod(phase, 1.0) * _clip_len("skate_stride"))
 	_tree.set(p + "cross_t/seek_request", _t.cross)
 	_tree.set(p + "act0_t/seek_request", _slot_t[0])
@@ -514,8 +579,32 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	_tree.set(p + "turn/blend_amount", _w.cross)
 	_tree.set(p + "move/blend_amount", _w.move)
 	_tree.set(p + "acts/blend_amount", _w.slot)
+	if _legs != null and _legs.wants(_slot_clip[_slot], _w.act, speed, dt):
+		_tree.set(p + "out/blend_amount", 0.0)
+		_tree.advance(0.0)
+		_legs.read()
+		_tree.set(p + "out/blend_amount", _w.act)
+		_tree.advance(0.0)
+		var Xi := _legs._rig._skel.global_transform.affine_inverse()
+		_legs.apply(Xi * s.pos, (Xi.basis * Vector3.UP).normalized(), Xi.basis.y.length(), _slot_clip[_slot])
+		return
 	_tree.set(p + "out/blend_amount", _w.act)
 	_tree.advance(0.0)
+	if _legs != null and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.SHOOT]:
+		_legs.on_ice()
+
+
+## What he is winding up for (ticket 446): the release's clip once it's gone. Nothing wound up: a pass off the blade.
+func _winding(s: Skater) -> String:
+	if s.slap_t >= 0.0 or s.one_timer:
+		return "slap"
+	if s.charge >= 0.0:
+		if s.charge_t < 0.0:      # a bot's: it holds no meter, the sim says which
+			return "snap" if s.shot_kind == Match.SNAP else "wrist"
+		return "wrist" if s.charge_t >= Match.SNAP_T else "snap"
+	if s.pass_charge >= 0.0 or s.state_t > 0.1:
+		return "pass"
+	return _shot
 
 
 func _set_slot_anim(slot: int, clip: String) -> void:
@@ -538,7 +627,7 @@ func _build_tree() -> void:
 	var bt := AnimationNodeBlendTree.new()
 	var y := 0.0
 	for pair in [["idle", "idle"], ["glide", "skate_glide"], ["stride", "skate_stride"], ["cross", "crossover"],
-			["act0", "idle"], ["act1", "idle"]]:
+			["start", "skate_start"], ["back", "skate_back"], ["act0", "idle"], ["act1", "idle"]]:
 		var a := AnimationNodeAnimation.new()
 		a.animation = StringName(pair[1] if _len.has(pair[1]) else "idle")
 		bt.add_node(StringName(pair[0]), a, Vector2(0, y))
@@ -547,11 +636,16 @@ func _build_tree() -> void:
 		bt.connect_node(StringName(pair[0] + "_t"), 0, StringName(pair[0]))
 		y += 120.0
 	_cross_clip = "crossover"
-	for b in ["loco", "turn", "move", "acts", "out"]:
+	for b in ["first", "backward", "loco", "turn", "move", "acts", "out"]:
 		bt.add_node(StringName(b), AnimationNodeBlend2.new(), Vector2(400, y))
 		y += 120.0
 	bt.connect_node(&"loco", 0, &"glide_t")
-	bt.connect_node(&"loco", 1, &"stride_t")
+	# the stride: the long one, the quick first steps, backwards (ticket 442; a look without them: the long one alone)
+	bt.connect_node(&"first", 0, &"stride_t")
+	bt.connect_node(&"first", 1, &"start_t")
+	bt.connect_node(&"backward", 0, &"first")
+	bt.connect_node(&"backward", 1, &"back_t")
+	bt.connect_node(&"loco", 1, &"backward")
 	bt.connect_node(&"turn", 0, &"loco")
 	bt.connect_node(&"turn", 1, &"cross_t")
 	bt.connect_node(&"move", 0, &"idle_t")

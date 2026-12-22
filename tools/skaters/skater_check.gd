@@ -60,6 +60,7 @@ func _run() -> void:
 	_expect(v.fallback, "missing look falls back to the capsule")
 	_check_shift(root)
 	_check_carry(root)
+	_check_hits(root)
 	print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
 	quit(0 if fails == 0 else 1)
 
@@ -123,8 +124,8 @@ func _check_carry(root: Node3D) -> void:
 					var top := gt * bp.origin
 					var heel := gt * (bp * Vector3(0.0, stick_len / gt.basis.y.length(), 0.0))
 					var d := (heel - top).normalized()
-					var carried: bool = step[0] in ["stand", "stride", "glide"] and v._hands.weight > 0.99
-					worst.shift = maxf(worst.shift, v.puck_shift.length())
+					var carried: bool = step[0] in ["stand", "stride", "glide"] and v._hands.weight > 0.999
+					worst.shift = maxf(worst.shift, v.puck_shift.length() - v.shot_back.length())   # (ticket 446: a wind-up draws the puck back on the blade)
 					for h in [["top", "RightHand"], ["bottom", "LeftHand"]]:
 						var hp := gt * skel.get_bone_global_pose(skel.find_bone(h[1])).origin
 						var along := (hp - top).dot(d)
@@ -225,6 +226,144 @@ func _blade_in_puck(xf: Transform3D, pts: PackedVector3Array, pk: Vector3) -> fl
 	return deep
 
 
+## Hits as drawn (#445: scripts/view/hit_react.gd), for every skater look: floored from the front, behind and a side, just
+## dropped and thrown as hard as it goes, both stick sides, through DOWN, GETUP and back to skating, sliding on as the sim
+## has him. Thrown, his middle rises over 1.4 m and all of him leaves the ice; not thrown, he never does. He comes to lie on
+## the ice (his middle under 0.45 m, his head the way of the hit), over the sim's own spot, nothing of him through the ice,
+## the top hand on the stick all along, and no jump: not sliding, and no faster into the getup and out of it than the
+## clips by themselves move (`alone`: the same fall without the layer, which is quick). And a knock-back:
+## the head goes the way of the hit, both hands stay on the stick (each as the clip has it), no jump.
+func _check_hits(root: Node3D) -> void:
+	for look in LOOKS + CLIP_ONLY_LOOKS:
+		if look.ends_with("goalie"):
+			continue
+		var alone := 0.0
+		var v := SkaterView.new()
+		root.add_child(v)
+		v.setup(look, 0, Color(0.2, 0.55, 1.0))
+		var skel := v._model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var id := {}
+		for b in ["Hips", "Head", "RightHand", "LeftHand", "RightFoot", "LeftFoot", "RightLeg", "LeftLeg", "fb_stick"]:
+			id[b] = skel.find_bone(b)
+		var at := func(b: String) -> Vector3: return skel.global_transform * skel.get_bone_global_pose(id[b]).origin
+		var off_stick := func(b: String) -> float:
+			var bp := skel.global_transform * skel.get_bone_global_pose(id["fb_stick"])
+			var d := bp.basis.y.normalized()
+			var r: Vector3 = at.call(b) - bp.origin
+			return (r - d * r.dot(d)).length()
+		var size := v._deke_hands._size
+		var worst := {"up": 99.0, "clear": 99.0, "drop_up": 0.0, "lies": 0.0, "head": 1.0, "over": 0.0, "through": 0.0, "grip": 0.0,
+				"land": 0.0, "getup": 0.0, "rock": 99.0, "rock_grip": 0.0, "rock_jump": 0.0}
+		for side in [1.0, -1.0]:
+			for deg in [999.0, 180.0, 0.0, 90.0, -90.0]:
+				for force in [0.0, 1.0]:
+					var layer := v._hit
+					if deg == 999.0:
+						v._hit = null
+					var s := _skater("light", 0)
+					s.stick_side = side
+					s.pos = Vector3.ZERO
+					s.facing = deg_to_rad(deg)
+					if deg == 999.0:
+						s.facing = PI
+					s.vel = Vector3(0, 0, 5)
+					for i in 40:
+						v.sync(s, DT)
+					s.set_state(Skater.State.DOWN)
+					s.down_dir = Vector3(0, 0, 1)
+					s.hit_force = force
+					s.hold_t = 1.25
+					var air := s.air_time()
+					var peak := 0.0
+					var clear := 0.0
+					var last := {}
+					for i in 130:
+						s.state_t += DT
+						s.pos += s.vel * DT
+						s.vel *= 0.97
+						if s.state == Skater.State.DOWN and s.state_t >= s.hold_t:
+							s.set_state(Skater.State.GETUP)
+						elif s.state == Skater.State.GETUP and s.state_t >= Match.GETUP_TIME:
+							s.set_state(Skater.State.SKATE)
+						v.sync(s, DT)
+						var low := INF
+						for b in ["Head", "RightFoot", "LeftFoot", "RightLeg", "LeftLeg", "RightHand", "LeftHand", "Hips"]:
+							var p: Vector3 = at.call(b)
+							low = minf(low, p.y)
+							var loc := p - s.pos
+							if last.has(b):
+								var jump: float = (loc - last[b]).length()
+								if deg == 999.0:
+									if i * DT > s.hold_t - 0.05 and b in ["Head", "Hips"]:
+										alone = maxf(alone, jump)
+								elif s.state == Skater.State.DOWN and i * DT > maxf(air, 0.4) + 0.04 and i * DT < s.hold_t - 0.05:
+									worst.land = maxf(worst.land, jump)
+								elif i * DT > s.hold_t - 0.05 and b in ["Head", "Hips"]:
+									worst.getup = maxf(worst.getup, jump)
+							last[b] = loc
+						if deg == 999.0:
+							continue
+						worst.through = minf(worst.through, low)
+						worst.grip = maxf(worst.grip, off_stick.call("RightHand"))
+						if s.flying():
+							peak = maxf(peak, (at.call("Hips") as Vector3).y)
+							clear = maxf(clear, low)
+						elif s.state == Skater.State.DOWN and force == 0.0:
+							worst.drop_up = maxf(worst.drop_up, low)
+						if s.state == Skater.State.DOWN and absf(s.state_t - s.hold_t + 0.05) < DT:
+							var hips: Vector3 = at.call("Hips")
+							worst.lies = maxf(worst.lies, hips.y)
+							worst.over = maxf(worst.over, Vector2(hips.x - s.pos.x, hips.z - s.pos.z).length())
+							var h: Vector3 = at.call("Head") - hips
+							worst.head = minf(worst.head, Vector3(h.x, 0.0, h.z).normalized().z)
+					v._hit = layer
+					if force > 0.0 and deg != 999.0:
+						worst.up = minf(worst.up, peak)
+						worst.clear = minf(worst.clear, clear)
+			# a knock-back on his feet, from each side: against the same skater not hit
+			for deg in [180.0, 0.0, 90.0, -90.0]:
+				var s := _skater("light", 0)
+				s.stick_side = side
+				s.pos = Vector3.ZERO
+				s.facing = deg_to_rad(deg)
+				for i in 40:
+					v.sync(s, DT)
+				var was: Vector3 = at.call("Head") - at.call("RightFoot")
+				var grip0: float = maxf(off_stick.call("RightHand"), off_stick.call("LeftHand"))
+				s.rock(Vector3(0, 0, 1), Match.KNOCKBACK_TIME, Match.KNOCKBACK_WOBBLE)
+				var far := 0.0
+				var last := {}
+				for i in 60:
+					v.sync(s, DT)
+					far = maxf(far, (at.call("Head") as Vector3).z)
+					worst.rock_grip = maxf(worst.rock_grip, maxf(off_stick.call("RightHand"), off_stick.call("LeftHand")) - grip0)
+					for b in ["Head", "Hips", "RightHand", "LeftHand", "RightFoot", "LeftFoot"]:
+						var p: Vector3 = at.call(b)
+						if last.has(b):
+							worst.rock_jump = maxf(worst.rock_jump, (p - last[b]).length())
+						last[b] = p
+					s.wobble = maxf(s.wobble - DT, 0.0)
+				var head0: Vector3 = at.call("Head")
+				worst.rock = minf(worst.rock, far - head0.z)
+				_expect((was - (at.call("Head") - at.call("RightFoot"))).length() < 0.12, look + ": after a stagger he stands as before")
+		print("HITS %-18s size %.2f thrown %.2f m up, clear of the ice by %.2f; lies %.2f m up, head %.2f along the hit, %.2f m off the sim's spot; lowest %.2f; stick hand %.3f m off it; frames: sliding %.3f, getting up %.3f (the clips alone %.3f); knock-back: head %.2f m, hands %.3f off the stick, frame %.3f"
+				% [look, size, worst.up, worst.clear, worst.lies, worst.head, worst.over, worst.through, worst.grip, worst.land, worst.getup, alone,
+				worst.rock, worst.rock_grip, worst.rock_jump])
+		_expect(worst.up > 1.4 and worst.clear > 0.5, "%s: thrown, he flies (%.2f m up, %.2f m clear)" % [look, worst.up, worst.clear])
+		_expect(worst.drop_up < 0.45 * maxf(size, 1.0), "%s: just dropped, he stays on the ice (%.2f m)" % [look, worst.drop_up])
+		_expect(worst.lies < 0.45 * maxf(size, 1.0) and worst.head > 0.9 and worst.over < 0.45,
+				"%s: he lies on the ice where the sim has him, his head the way of the hit (%.2f m up, %.2f, %.2f m off)" % [look,
+				worst.lies, worst.head, worst.over])
+		_expect(worst.through > -0.05, "%s: nothing of him through the ice (%.2f m)" % [look, worst.through])
+		_expect(worst.grip < 0.14 * maxf(size, 1.0), "%s: the top hand stays on the stick (%.3f m)" % [look, worst.grip])
+		_expect(worst.land < 0.16 and worst.getup < alone + 0.05, "%s: no jump sliding (%.3f m a frame) or getting up (%.3f)" % [look,
+				worst.land, worst.getup])
+		_expect(worst.rock > 0.17 * size and worst.rock_grip < 0.06 and worst.rock_jump < 0.2,
+				"%s: a knock-back throws his head the way of the hit (%.2f m), hands on the stick (%.3f m), no jump (%.3f)" % [look,
+				worst.rock, worst.rock_grip, worst.rock_jump])
+		v.queue_free()
+
+
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		fails += 1
@@ -284,6 +423,8 @@ func _check_look(root: Node3D, look: String) -> void:
 	if goalie:
 		want += GOALIE_CLIPS
 	var ability := String(Skater.ABILITIES.get(look, ""))
+	if look == "realm_monk":   # real skating and shots of their own (#442, #446); the others at their next rebuild
+		want += ["skate_start", "skate_back", "wrist_windup", "wrist_release", "snap_release", "pass_windup", "pass_release"]
 	if ability == "swing":
 		want.append("swing")   # the barbarian's bat swing (#63); other looks get the clip at their next rebuild
 	if ability == "arrow":
@@ -508,7 +649,9 @@ func _check_look(root: Node3D, look: String) -> void:
 				var d := Vector2(heel.x - s.blade().x, heel.z - s.blade().z).length()
 				var key := "%s side %+d" % [run[0], int(side)]
 				worst[key] = [snappedf(d, 0.01), snappedf(heel.y, 0.01)]
-				_expect(d < 0.3 and absf(heel.y) < 0.08, "%s %s: blade heel %.2f m from Skater.blade(), %.2f m up" % [
+				# (real skating, ticket 442: without the puck the stick swings with the stride, over the ice)
+				var far := 0.42 if v._real and run[0] == "stride" else 0.3
+				_expect(d < far and absf(heel.y) < 0.08, "%s %s: blade heel %.2f m from Skater.blade(), %.2f m up" % [
 						look, key, d, heel.y])
 			if goalie and run[0] in ["goalie", "butterfly"]:     # the stick on the side the sim puts the puck
 				var bp := skel.get_bone_global_pose(stick)
