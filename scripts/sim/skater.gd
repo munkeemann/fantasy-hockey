@@ -198,6 +198,7 @@ var facing := 0.0              # VIEW: yaw in radians; forward is Vector3(sin(fa
 var state := State.SKATE       # VIEW
 var state_t := 0.0             # VIEW: seconds since the state began
 var stride := 0.0              # VIEW: 0..1, the stride cycle: 0 = left skate starts its push, 0.5 = the right one
+var beat := 0.0                # 0..1, the push's own rhythm (its pulse of thrust, BEAT); the skates step to `stride`, quicker at first
 var push := 0.0                # VIEW: 0..1, how hard it's striding now (0 = gliding on both skates)
 var lean := 0.0                # VIEW: -1..1, leaning into a carve (+ = turning to its right)
 var crossover := false         # VIEW: carving hard enough to step over (crossover strides)
@@ -395,8 +396,9 @@ const REVERSE_BRAKE := 11.0    # m/s/s (x the class's "reverse", #285)
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
 	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
 	"rogue": 19.5, "monk": 18.0, "dragon": 13.0, "bulwark": 12.5, "riftweaver": 19.0, "bard": 20.0}
-const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
-const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
+const STRIDE_RATE := 1.8       # stride cycles a second at a standstill: short, quick steps (ticket 442; it was 1.05) ...
+const BEAT := Vector2(1.05, 1.45)   # pulses' cycles a second, at a standstill and at the top speed: as they were, so he skates the same
+const STRIDE_RATE_TOP := 1.25  # ... and at the top speed, long strides (it was 1.45; sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
 const SPRINT_DRAIN := 0.3      # stamina a second (/ the class's stamina)
 const STAMINA_BACK := 0.16     # a second
@@ -746,7 +748,8 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 			stride = fmod(stride + dt * rate_c, 1.0)
 			if (before < 0.5 and stride >= 0.5) or stride < before:
 				events.append({"kind": "stride", "who": id, "foot": 1.0 if stride >= 0.5 else -1.0, "power": amount})
-			var half := fmod(stride * 2.0, 1.0)
+			beat = fmod(beat + dt * lerpf(BEAT.x, BEAT.y, clampf(v / top, 0.0, 1.0)) * (1.15 if sprinting else 1.0), 1.0)
+			var half := fmod(beat * 2.0, 1.0)
 			var pulse := 0.35 + 1.3 * sin(PI * half) * sin(PI * half)    # mean 1
 			var room := clampf(1.0 - v / top, 0.0, 1.0)
 			var thrust := float(st["push"]) * (1.25 if sprinting else 1.0) * amount * slow * maxf(room, 0.0) * pulse
