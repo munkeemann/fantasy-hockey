@@ -45,8 +45,9 @@ const PUCK_RATE := 80.0         # flames a second off the burning puck (twice th
 const TRAIL_RATE := 14.0        # puffs a second from each burning point of the trail
 const FIRE_LIGHT := Color(1.0, 0.52, 0.18)
 const ADD_GLOW := 1.0           # the embers' added strength (vertex alpha x this; the pictures' FireAdd materials too)
-const BURN_RATE := 95.0        # flames a second off a scorched skater's legs
-const BURN_SMOKE := 26.0        # ... and puffs of smoke behind him
+const BURN_RATE := 130.0       # flames a second off a scorched skater's legs
+const BURN_SMOKE := 40.0        # ... and puffs of smoke behind him
+const BURN_TALL := 1.6          # x their width: the flames on the legs are tongues, not balls
 const BURN_FADE := 0.22         # s: they die down over the last of the slow
 const BURN_SOFT := 0.06         # m: SOFT for the flames on the legs (they are against the legs: SOFT would hide them)
 const FLARE := 14               # flames thrown up where he crossed the trail
@@ -102,6 +103,7 @@ static func _puff_mat(path: String, add: bool) -> StandardMaterial3D:
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if add else BaseMaterial3D.BLEND_MODE_MIX
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true   # (#456: without it the game drew every puff and ember 1 m wide, whatever its size)
 	m.particles_anim_h_frames = GRID
 	m.particles_anim_v_frames = GRID
 	m.particles_anim_loop = false
@@ -341,15 +343,15 @@ func burn(s: Skater, dt: float, legs: Array) -> void:
 		var up := pow(_rng.randf(), 1.5)       # (more of them low, at the skate)
 		var at: Vector3 = (legs[leg] as Vector3).lerp(legs[leg + 1], up) + back * _rng.randf_range(0.0, 0.08)
 		at += s.right() * _rng.randf_range(-0.06, 0.06)
-		_add_puff([at, vel * _rng.randf_range(0.72, 0.95) + Vector3(0.0, _rng.randf_range(0.5, 1.1), 0.0), 0.0,
-				_rng.randf_range(0.2, 0.32), 0.07, _rng.randf_range(0.13, 0.2) * (1.0 - 0.3 * up), _rng.randf_range(-0.4, 0.4),
+		_add_puff([at, vel * _rng.randf_range(0.8, 1.0) + Vector3(0.0, _rng.randf_range(0.6, 1.3), 0.0), 0.0,
+				_rng.randf_range(0.17, 0.28), 0.06, _rng.randf_range(0.115, 0.185) * (1.0 - 0.3 * up), _rng.randf_range(-0.4, 0.4),
 				_rng.randf_range(-2.0, 2.0), 1.2, 1.5, _rng.randf_range(0.8, 1.0), 4])
 	_spawn.y += BURN_SMOKE * dt * k
 	while _spawn.y >= 1.0:
 		_spawn.y -= 1.0
 		var from: Vector3 = ((legs[1] as Vector3) + (legs[3] as Vector3)) * 0.5
 		_add_puff([from + back * _rng.randf_range(0.15, 0.35), vel * _rng.randf_range(0.2, 0.4) + Vector3(0.0, _rng.randf_range(0.5, 0.9), 0.0),
-				0.0, _rng.randf_range(0.45, 0.65), 0.1, _rng.randf_range(0.2, 0.32), _rng.randf_range(-0.6, 0.6),
+				0.0, _rng.randf_range(0.4, 0.6), 0.08, _rng.randf_range(0.14, 0.22), _rng.randf_range(-0.6, 0.6),
 				_rng.randf_range(-1.0, 1.0), 2.0, 0.6, _rng.randf_range(0.7, 0.95), 5])
 	if _rng.randf() < 16.0 * dt * k:
 		_ember(legs[1], vel * 0.5 + Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf_range(0.8, 1.8), _rng.randf_range(-0.6, 0.6)),
@@ -399,7 +401,7 @@ func _step(dt: float) -> void:
 			vel.y += float(p[9]) * dt   # the hot gas rising as it slows
 		pos += vel * dt
 		# (the flipbook's flame stands about 1.3 of its width's radius below its middle)
-		var floor_y := maxf(ICE_Y, float(look(p)[1]) * 1.3) if int(p[11]) == 0 else float(look(p)[1]) * 1.2
+		var floor_y := maxf(ICE_Y, float(look(p)[1]) * 1.3) if int(p[11]) == 0 else float(look(p)[1]) * 1.2 * tall(p)
 		if int(p[11]) != 0:
 			pos.y = maxf(pos.y, floor_y)   # (a flame on the ice stands on it, not half through it)
 		elif pos.y < floor_y:
@@ -436,13 +438,18 @@ static func look(p: Array) -> Array:
 	var kind := int(p[11])
 	var fire := k * clampf(u / 0.04, 0.0, 1.0) * (1.0 - smoothstep(0.65, 1.0, u))
 	var smoke := k * clampf((u - 0.15) / 0.3, 0.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, u)) \
-			* float([0.55, 0.3, 0.12, 0.0, 0.1, 0.8][kind])
+			* float([0.55, 0.3, 0.12, 0.0, 0.1, 0.9][kind])
 	if kind == 5:
 		return [0.4 + 0.35 * u, r, 0.0, smoke]     # (the sheet's smoke after the flame: dark, then thinning to grey)
 	# the simulated puff burns through the sheet's first FIRE_PHASE, then it is smoke: the breath's puffs burn out and
 	# go on into the smoke; the trail's and the puck's are flame all their short lives
 	var phase := u * FIRE_PHASE * float([1.45, 0.95, 0.95, 0.6, 0.95][kind])
 	return [phase, r, fire, smoke]
+
+
+## How tall a puff is drawn, times its width.
+static func tall(p: Array) -> float:
+	return BURN_TALL if int(p[11]) == 4 else 1.0
 
 
 func _draw() -> void:
@@ -453,7 +460,7 @@ func _draw() -> void:
 		var p: Array = _puffs[i]
 		var lk := look(p)
 		var w := float(lk[1]) / FILL * 2.0
-		var xf := Transform3D(Basis().scaled(Vector3(w, w, w)), p[0])
+		var xf := Transform3D(Basis().scaled(Vector3(w, w * tall(p), w)), p[0])
 		var cd := Color(float(p[6]), 0.0, float(lk[0]), 0.0)
 		fm.set_instance_transform(i, xf)
 		fm.set_instance_custom_data(i, cd)
@@ -515,7 +522,7 @@ func bake(cam: Vector3) -> MeshInstance3D:
 	for p in _puffs:
 		var lk := look(p)
 		var w := float(lk[1]) / FILL * 2.0
-		fire.append([p[0], w, float(p[6]), float(lk[0]), float(lk[2]) * _fade])
+		fire.append([p[0], w, float(p[6]), float(lk[0]), float(lk[2]) * _fade, tall(p)])
 		smoke.append([p[0], w, float(p[6]), float(lk[0]), float(lk[3]) * _fade])
 	var embers := []
 	for e in _embers:
@@ -538,7 +545,7 @@ func bake(cam: Vector3) -> MeshInstance3D:
 	return mi
 
 
-## One layer's quads ([pos, width, rotation, phase (-1: flat on the ice), alpha]) in STEPS strengths.
+## One layer's quads ([pos, width, rotation, phase (-1: flat on the ice), alpha, height x width (1 left out)]) in STEPS strengths.
 static func _bake_layer(am: ArrayMesh, quads: Array, cam: Vector3, sheet: String, add: bool, what: String) -> void:
 	const STEPS := 6
 	var img := Image.load_from_file(ProjectSettings.globalize_path(sheet))
@@ -566,7 +573,7 @@ static func _bake_layer(am: ArrayMesh, quads: Array, cam: Vector3, sheet: String
 				var u0 := r0.cross(f).normalized()
 				var rot := float(q[2])
 				right = (r0 * cos(rot) + u0 * sin(rot)) * w
-				up = (u0 * cos(rot) - r0 * sin(rot)) * w
+				up = (u0 * cos(rot) - r0 * sin(rot)) * w * (float(q[5]) if q.size() > 5 else 1.0)
 			var uv0 := Vector2.ZERO
 			var uv1 := Vector2.ONE
 			if float(q[3]) >= 0.0:
