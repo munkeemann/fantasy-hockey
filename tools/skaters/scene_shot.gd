@@ -5,6 +5,7 @@ extends SceneTree
 ##   Godot_console --headless --path . --script res://tools/skaters/scene_shot.gd -- <out_dir> --sheet=poses|stride|goalie
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
+##       [--cells=stride@0.125,stride@0.5]   (any moment of the stride's cycle, #450)
 ##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
 ##       [--cells=deke@0.06,deke@0.18,dekel@0.18]   (any moment of a deke with the puck, #390: deke@ deke_dir -1, dekel@ +1)
 ##       [--cells=toe@0.06,across@0.1,shield@0.3,shieldb@0.3]   (any moment of a dangle, #218, #414)
@@ -172,6 +173,10 @@ func _cell(what: String) -> Array:
 			var gt := float(what.get_slice("@", 1))
 			return ["%s %.2f s" % [String(dk[0]).trim_suffix("@"), gt], Skater.State.SKATE, {"has_puck": true,
 					"vel": Vector3(0, 0, 5), "push": 0.0, "dangle_kind": dk[1], "dangle_side": dk[2], "state_t": gt}]
+	# any moment of the stride (#450): stride@0.125 is an eighth of the way through its cycle
+	if what.begins_with("stride@"):
+		var u := float(what.get_slice("@", 1))
+		return ["stride %.3f" % u, Skater.State.SKATE, {"vel": Vector3(0, 0, 7), "push": 1.0, "stride": u}]
 	# any moment of the smite (#143): smite@0.25 is 0.25 s into it
 	if what.begins_with("smite@"):
 		var at := float(what.get_slice("@", 1))
@@ -321,7 +326,7 @@ func _run() -> void:
 		s.pos = Vector3(c[2], 0.0, c[3])
 		s.facing = c[4]
 		var label := what
-		if what.begins_with("stride"):
+		if what.begins_with("stride") and not what.begins_with("stride@"):
 			var k := int(what.substr(6))
 			_pose(v, s, Skater.State.SKATE, {"vel": Vector3(0, 0, 7), "push": 1.0, "stride": k / 8.0})
 			label = "stride %.3f" % (k / 8.0)

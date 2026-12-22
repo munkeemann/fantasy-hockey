@@ -261,6 +261,10 @@ In brief; every step, flag and picture is in `docs/manual/pipelines.md`.
   (`Match.*_TIME`, the goalie's `MOVE_OUT` / `MOVE_HOLD` / `MOVE_BACK`). After any pose change read the build's
   `LETGO`, `REACH` and `INSIDE` lines and look at pictures. `team_shade.py` makes each look's two team uniforms. The
   puck carry is held to the owner's photo (ticket 263, the gold standard).
+- **A move measured from footage** (#450): clips of real skaters, one folder a move, one clip an angle, outside the repo;
+  `python tools/skaters/footage.py compare <folder>` puts our clip beside the skater's and suggests values for
+  `skate_poses.py`, which a person decides on. After changing it: `footage.py --selftest`. How to film, what the numbers
+  mean: `docs/skaters/footage.md`. No frame, clip, face or name of a skater ever goes in the repo.
 - **A class's look**: Meshy or D&D-game bodies, concept art first (`docs/concept/`), each class's stick from Meshy
   stood up by its row in `tools/skaters/prep_stick.py`, its ability clip in `skate_poses.CLIPS`, its effects as view
   pieces (`scripts/view/*_fx.gd`), sounds free synth (`tools/synth_*.py`) through `make_sfx.py --set=`.
