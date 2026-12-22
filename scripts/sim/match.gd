@@ -631,7 +631,7 @@ const PICK_AGAIN := 3.0        # s before he can pick the same carrier's pocket 
 # The Cleric's class ability (#175, the owner: "place holy shield around ally, protecting them for 2s similar to the
 # Paladins active"): Y without the puck. The teammate in her crosshair (a person's: the camera's ray, as the Druid's
 # roots pick, up to SHIELD_RANGE_AIM; a bot's: the teammate nearest its Intent.target), or with nobody there the
-# nearest teammate within SHIELD_RANGE, gets the Paladin's holy light for HOLY_TIME (Skater.holy_t, shield_by: checks,
+# nearest teammate within SHIELD_RANGE, gets the Paladin's holy light for SHIELD_TIME (Skater.holy_t, shield_by: checks,
 # stick checks and bumps can't move it or take its puck; whatever else holy light keeps off, the shield keeps off too).
 # It lands at once (a save has to be quick); she turns to the teammate and raises the stick meanwhile (BLESS, the bless
 # clip). Never herself and never a goalie (Claude's choices: the shield is for a teammate, the goalie has its own
@@ -640,6 +640,7 @@ const PICK_AGAIN := 3.0        # s before he can pick the same carrier's pocket 
 const SHIELD_RANGE := 11.25    # m, her middle to the teammate's, with nobody in the crosshair: the nearest that close
 const SHIELD_RANGE_AIM := 22.5 # m: a teammate in the crosshair this far off still gets it
 const SHIELD_SLACK := 0.5      # m: the crosshair's ray may pass this far outside a body and still pick it
+const SHIELD_TIME := 3.0       # s it lasts (#477, the owner: "Yeah bump it to 3 for now"; before, HOLY_TIME's 2)
 const SHIELD_COOLDOWN := 8.0   # s from one shield (or guided shot) to the next (#451: 10 before, the Paladin's holy light's)
 const BLESS_TIME := 0.6        # s: the cast (the bless clip): the stick raised to the teammate and back
 const BLESS_TURN := 8.0        # rad/s she turns to the teammate through the cast
@@ -907,7 +908,7 @@ func step(intents: Array, dt := DT) -> void:
 		if s.smite_t >= 0.0:
 			s.smite_t = s.smite_t + dt if s.smite_t + dt < SMITE_FX else -1.0
 		if s.holy_t >= 0.0:      # the Paladin's holy light (#161)
-			s.holy_t = s.holy_t + dt if s.holy_t + dt < HOLY_TIME else -1.0
+			s.holy_t = s.holy_t + dt if s.holy_t + dt < holy_time(s) else -1.0
 			if s.holy_t < 0.0:
 				_holy_over(s)
 		if s.roots_t >= 0.0:
@@ -2591,6 +2592,11 @@ func _rocket_shot(s: Skater) -> void:
 	events.append({"kind": "rocket", "who": s.id, "pos": puck.pos, "vel": puck.vel, "dist": dist, "edge": edge,
 			"late": late})
 	stats["rockets"][s.team] += 1
+
+
+## How long the light on `s` lasts: a Cleric's shield SHIELD_TIME, a Paladin's own HOLY_TIME (#477).
+static func holy_time(s: Skater) -> float:
+	return SHIELD_TIME if s.shield_by >= 0 else HOLY_TIME
 
 
 ## The Paladin's holy light (#161): Y with the puck. He is filled with light for HOLY_TIME (Skater.holy_t; see HOLY_TIME's

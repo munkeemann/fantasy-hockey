@@ -7756,12 +7756,12 @@ func _cleric() -> void:
 	it = Intent.new()
 	it.ability = true
 	_aim_at(it, m.skaters[2], m.skaters[0].pos + Vector3(0.0, 1.0, 0.0))
-	seen = _cleric_run(m, int(Match.HOLY_TIME * 60.0) + 5, 2, it)
+	seen = _cleric_run(m, int(Match.SHIELD_TIME * 60.0) + 5, 2, it)
 	var he: Array = seen.get("holy_end", [])
 	ok(he.size() == 1 and int(he[0].who) == 0 and int(he[0].get("shield", -1)) == 2 and not m.skaters[0].holy()
-			and m.skaters[0].shield_by == -1 and absf((int(he[0].tick) + 1) / 60.0 - Match.HOLY_TIME) < 0.03
+			and m.skaters[0].shield_by == -1 and absf((int(he[0].tick) + 1) / 60.0 - Match.SHIELD_TIME) < 0.03
 			and m.skaters[2].state == Skater.State.SKATE,
-			"#175: the shield lasts 2 s (%.2f) and ends" % ((int(he[0].tick) + 1) / 60.0 if he.size() == 1 else -1.0))
+			"#175: the shield lasts 3 s (%.2f) and ends" % ((int(he[0].tick) + 1) / 60.0 if he.size() == 1 else -1.0))
 	# The guided shot: the crosshair 1 m outside each post, low and high: the puck ends in that corner, curving.
 	var corners_ok := 0
 	var curved := 0.0

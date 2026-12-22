@@ -46,7 +46,7 @@ stands each on its blade into `assets/sticks/realm_cleric_stick.glb` / `greenski
 ## Active (Y), without the puck: holy shield
 
 The teammate in her crosshair (a person's: the camera's ray, up to 22.5 m, passing within 0.5 m of the body), or with
-nobody there the nearest teammate within 11.25 m (30 and 15 m before ticket 280), gets the Paladin's holy light for 2 s (`Skater.holy_t`, with
+nobody there the nearest teammate within 11.25 m (30 and 15 m before ticket 280), gets the Paladin's holy light for 3 s (2 s before ticket 477, the owner: "Yeah bump it to 3 for now"; `Skater.holy_t`, with
 `shield_by` naming her): no body check knocks him down, back, over or into the boards, no stick check takes his puck and
 no bump moves him, and (ticket 177's `Match.untouchable`) arrows, roots, swings, smites and
 blasts shrug off him too. It lands at once; she turns to him and raises the stick meanwhile (the `bless` clip, 0.6 s, slowing
@@ -57,7 +57,7 @@ TEAMMATE. Cooldown 8 s (ticket 451; 10 s before, the Paladin's).
 teammate pops at once; the cooldown stays spent. A stumble, a knock-back or a pin doesn't end it. (A shielded Paladin who
 lights up himself is in his own light from then on: her fall doesn't end that.)
 
-Constants: `Match.SHIELD_RANGE`, `SHIELD_RANGE_AIM`, `SHIELD_SLACK`, `SHIELD_COOLDOWN`, `BLESS_TIME`; `Match.shield_target`,
+Constants: `Match.SHIELD_RANGE`, `SHIELD_RANGE_AIM`, `SHIELD_SLACK`, `SHIELD_TIME`, `SHIELD_COOLDOWN`, `BLESS_TIME`; `Match.shield_target`,
 `_shield`.
 
 ## Active (Y), with the puck: the guided shot
@@ -127,7 +127,7 @@ behind her) or `--moment=shield` (`shield.json`).
 ## Counters: what beats it
 
 - Knock HER down: the shield on her teammate pops (ticket 301).
-- The shield only helps the one teammate for 2 s, and a carrier can still lose the puck to a goalie, a pass picked off
+- The shield only helps the one teammate for 3 s, and a carrier can still lose the puck to a goalie, a pass picked off
   or a shot blocked.
 - The guided shot is only her own soft shot (up to 30 m/s) and from further out the goalie reads the curve in
   time: get her away from the net; a skater in the way ends the magic; armed, a check that takes her puck (or her pass) loses the charge.

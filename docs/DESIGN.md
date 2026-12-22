@@ -2317,7 +2317,7 @@ Greenskins' Meshy goblin temple monk. Y (V) without the puck: `Match.shield_targ
 crosshair's ray passes within `SHIELD_SLACK` 0.5 m of, up to `SHIELD_RANGE_AIM` 22.5 m (a bot's: the teammate nearest
 its `Intent.target`), else the nearest teammate within `SHIELD_RANGE` 11.25 m (#280: 25% less than before); never herself, never a goalie. Nobody:
 no cast, no cooldown, a `shield_none` event (NO TEAMMATE). Someone: `_shield` gives him the Paladin's holy light at
-once (`holy_t` from 0 for `HOLY_TIME` 2 s, `shield_by` her id: everything holy light keeps off, the shield keeps off,
+once (`holy_t` from 0 for `SHIELD_TIME` 3 s, `shield_by` her id: everything holy light keeps off, the shield keeps off,
 #161's `_holy_check`, `holy_block`, the bump wall, and #177's `Match.untouchable`: arrows, roots, swings,
 smites and blasts shrug off him too), and she goes into `State.BLESS` (`BLESS_TIME` 0.6 s, the `bless`
 clip; she turns to him at `BLESS_TURN` and slows by `BLESS_DRAG`). A `shield` event (who, target, pos, dist); the

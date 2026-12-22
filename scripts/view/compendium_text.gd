@@ -227,7 +227,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 			return {"line": "The best friend on the ice. She shields teammates and silences the other side.",
 				"moves": [
 					move("HOLY SHIELD", "shield", "Shields the teammate in your crosshair, or else the nearest one. No check, stick or ability gets at them. Knock her down and it ends.",
-						["Lasts " + secs(Match.HOLY_TIME), "Aimed up to " + feet(Match.SHIELD_RANGE_AIM), "Nearest within " + feet(Match.SHIELD_RANGE)]),
+						["Lasts " + secs(Match.SHIELD_TIME), "Aimed up to " + feet(Match.SHIELD_RANGE_AIM), "Nearest within " + feet(Match.SHIELD_RANGE)]),
 					move("GUIDED SHOT", "guided", "Charges her next shot. It curves to the corner of the net nearest your crosshair. Lost if she passes or loses the puck, or is knocked down.", []),
 					move("SILENCE", "", "Opponents near her can't use their class ability.",
 						["Within " + feet(float(r.get("silence", 0.0)))])],
