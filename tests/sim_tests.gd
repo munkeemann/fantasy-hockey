@@ -227,6 +227,26 @@ func _celebrations_433() -> void:
 			"#433: the same goal slides the same way every time (deterministic: online and replays agree)")
 	var names: Array = NetSnap.fields()["skater"]
 	ok(names.has(&"cheer") and names.has(&"cheer_t"), "#433: which celebration, and the dive, go online and into replays")
+	# #455: a teammate who is down when his side scores finishes his fall and gets up, then cheers; a floored scorer
+	# celebrates at once, as he did.
+	var fl := _empty_match()
+	fl._last_by_team[0] = fl.skaters[1].id
+	fl.puck.last_touch = fl.skaters[1].id
+	fl.puck.last_team = 0
+	for i in 4:
+		fl.skaters[i].pos = Vector3(i * 4.0 - 6.0, 0.0, 0.0)
+	fl._floor(fl.skaters[0], Vector3(0.0, 0.0, 1.0), 1.2, 3, 0.9)
+	fl._floor(fl.skaters[1], Vector3(0.0, 0.0, 1.0), 1.2, 3, 0.9)
+	fl._floor(fl.skaters[3], Vector3(0.0, 0.0, 1.0), 1.2, 0, 0.9)
+	fl._goal(1)
+	var at_once := fl.skaters[1].state == Skater.State.CELEBRATE and fl.skaters[1].cheer == Skater.CHEER_SLIDE
+	var seen := []
+	for k in int((1.2 + Match.GETUP_TIME + 0.1) / Match.DT):
+		if seen.is_empty() or seen[-1] != fl.skaters[0].state:
+			seen.append(fl.skaters[0].state)
+		fl.step(_intents(fl))
+	ok(at_once and seen == [Skater.State.DOWN, Skater.State.GETUP, Skater.State.CELEBRATE] and fl.skaters[3].state == Skater.State.SKATE,
+			"#455: down when his side scores, a teammate falls, gets up and then cheers (%s); the scorer at once (%s)" % [seen, at_once])
 	# An own goal: no scorer, nobody slides.
 	var og := _empty_match()
 	og.skaters[3].pos = Vector3(0.0, 0.0, 5.0)

@@ -715,6 +715,7 @@ var _ice := {}                 # #107: a release from behind the red line that m
 var _in_zone := [false, false] # #107: the puck was in team t's attacking zone last tick
 var _delay_touch := [-1, -1]   # #107: puck.last_touch when team t's delayed offside began (a new touch by t: whistle)
 var wits := [{}, {}]            # #306: how well each side's bots play (Tournament.WITS); {}: as `difficulty` says
+var _cheering := -1            # the team that scored last (in the GOAL phase: _timers)
 var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: Game's goal replay; 0 in tools, less
                                # than 0 when a person skips the replay early)
 var rng := RandomNumberGenerator.new()
@@ -4036,7 +4037,8 @@ func _timers(s: Skater) -> void:
 				s.set_state(Skater.State.GETUP)
 		Skater.State.GETUP:
 			if s.state_t >= GETUP_TIME:
-				s.set_state(Skater.State.SKATE)
+				# (#455: one who was down when his side scored finishes his fall and gets up first, then joins the cheer)
+				s.set_state(Skater.State.CELEBRATE if phase == Phase.GOAL and s.team == _cheering else Skater.State.SKATE)
 		Skater.State.BLOCK_UP:
 			if s.state_t >= BLOCK_RISE - 0.0001:
 				s.set_state(Skater.State.SKATE)
@@ -4687,6 +4689,7 @@ func _goal(team_net: int) -> void:
 	score[scoring] += 1
 	stats["goals"][scoring] += 1
 	# The scorer: the scoring team's last skater on it, unless a defending skater put it in (an own goal).
+	_cheering = scoring
 	last_scorer = _last_by_team[scoring]
 	if puck.last_touch >= 0 and skaters[puck.last_touch].team != scoring and not skaters[puck.last_touch].is_goalie():
 		last_scorer = -1
@@ -4696,7 +4699,8 @@ func _goal(team_net: int) -> void:
 		goals_by[last_scorer] = int(goals_by.get(last_scorer, 0)) + 1
 	events.append({"kind": "goal", "team": scoring, "who": last_scorer, "n": int(goals_by.get(last_scorer, 0))})
 	for s in skaters:
-		if s.team == scoring and not s.is_goalie() and not s.out_of_play():
+		var floored := s.state == Skater.State.DOWN or s.state == Skater.State.GETUP
+		if s.team == scoring and not s.is_goalie() and not s.out_of_play() and (s.id == last_scorer or not floored):
 			s.set_state(Skater.State.CELEBRATE)
 		s.charge_t = -1.0
 	# The scorer's own celebration (#433): the belly slide on the match's odd goals (the first one too), the knee on the

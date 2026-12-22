@@ -47,7 +47,8 @@ const LOOSE := 2.0             # m/s his arms and legs are flung about
 const FAST := 15.0             # m/s a point goes at most
 const WAIST := 0.8             # radians his back bends at most ...
 const NECK := 0.75             # ... and his neck
-const FLAT_IN := 0.42          # s after landing his hips and shoulders are down (never left kneeling or on a side)
+const PAST := 0.35             # radians past those he is ever drawn
+const FLAT_IN := 0.42          # s after landing all of him is down (never left kneeling, on a side or doubled up)
 const LEASH := [0.04, 0.3]     # of the way back to the sim's spot, a step: near it, and from LEASH_FAR
 const LEASH_FAR := 0.5         # m
 const OWN := 0.5               # of the way from the clips to the ragdoll: under it the clips' own twist comes in
@@ -88,10 +89,15 @@ var _ci := PackedInt32Array()  # the lengths: from, to, at least, at most
 var _cj := PackedInt32Array()
 var _lo := PackedFloat32Array()
 var _hi := PackedFloat32Array()
+var _fold := 0                 # which of them are knee to shoulder (two), at least this far apart in the air, and lying
+var _folded := [0.0, 0.0]
+var _flat := 0.0
 var _com0 := 1.0
 var _air := 0.0
 var _high := 0.0
 var _hold := 1.0
+var _axis := Vector3.RIGHT     # what he goes over about, and how fast (rad/s)
+var _spin := 0.0
 var _down := false             # he has landed
 var _roof := 99.0
 var _quiet := 0
@@ -197,9 +203,12 @@ func _stand(at: Transform3D) -> void:
 	var th := _span(LH, LK, k)
 	_limit(LK, RK, 0.16 * _size, th * 1.45)
 	_limit(LA, RA, 0.16 * _size, th * 2.4)
+	_fold = _lo.size()            # (the next two: knee to shoulder, each side)
+	_flat = 0.75 * (_span(LH, LS, k) + th)
 	for e in [[LK, LS, 0.62], [RK, RS, 0.62], [LK, NK, 0.7], [RK, NK, 0.7], [LW, W, 0.5], [RW, W, 0.5], [LE, W, 0.5], [RE, W, 0.5],
 			[SH, W, 0.9], [SH, HD, 0.7]]:
 		_limit(e[0], e[1], th * float(e[2]), 99.0)
+	_folded = [_lo[_fold], _lo[_fold + 1]]
 	_pel0 = _frame(_p0[LH], _p0[RH], _p0[W])
 	_chest0 = _frame(_p0[LS], _p0[RS], _p0[W])
 	_head0 = _face(_p0)
@@ -231,9 +240,10 @@ func _begin(s: Skater, key: Array, at: Transform3D) -> void:
 	var d := Vector3(sin(deg_to_rad(deg * 2.0)), 0.0, cos(deg_to_rad(deg * 2.0)))
 	var com := _middle()
 	_com0 = com.y
+	_axis = Vector3.UP.cross(d)
+	_spin = lerpf(SPIN[0], SPIN[1], force) * rng.randf_range(0.85, 1.15)
 	var loose := 0.4 + force
-	var turn := Vector3.UP.cross(d) * lerpf(SPIN[0], SPIN[1], force) * rng.randf_range(0.85, 1.15) \
-			+ Vector3.UP * rng.randf_range(-TWIST, TWIST) * loose + d * rng.randf_range(-1.5, 1.5) * loose
+	var turn := _axis * _spin + Vector3.UP * rng.randf_range(-TWIST, TWIST) * loose + d * rng.randf_range(-1.5, 1.5) * loose
 	for i in N:
 		var lag := 1.0
 		if i in [LW, RW, LA, RA, ST, SH]:
@@ -332,12 +342,17 @@ func _step(t: float) -> void:
 		var u := t / _air
 		by.y = lerpf(_com0, 0.25 * _size, smoothstep(0.0, 1.0, u)) + _high * 4.0 * u * (1.0 - u) - com.y
 		by *= 0.25
+		_spun(com)
 	else:
 		by *= lerpf(LEASH[0], LEASH[1], clampf(by.length() / LEASH_FAR, 0.0, 1.0))
 	for i in N:
 		_p[i] += by
 		_q[i] += by
 	_roof = 99.0 if flying else lerpf(1.3, 0.2, smoothstep(0.0, minf(FLAT_IN, (_hold - _air) * 0.7), t - _air)) * _size
+	# (and he sprawls: knees no nearer his shoulders than this, or he would lie doubled up)
+	var fold := 0.0 if flying else smoothstep(0.0, FLAT_IN, t - _air)
+	for n in 2:
+		_lo[_fold + n] = lerpf(_folded[n], maxf(_folded[n], _flat), fold)
 	for pass_ in PASSES:
 		_lengths(_ci.size() if pass_ % 2 == 0 else RIGID)
 		if pass_ % 2 == 0:
@@ -364,6 +379,22 @@ func _step(t: float) -> void:
 	_rest = _quiet >= STILL_FOR and t > _air + FLAT_IN
 
 
+## In the air he keeps going over: what his joints took out of the spin is put back.
+func _spun(com: Vector3) -> void:
+	var l := 0.0
+	var m := 0.0
+	for i in BODY:
+		var r := _p[i] - com
+		var arm := _axis.cross(r)
+		var w: float = 1.0 / LIGHT[i]
+		l += arm.dot(_p[i] - _q[i]) * w
+		m += arm.length_squared() * w
+	var more := (_spin * H - l / maxf(m, 0.01)) * 0.1
+	if more > 0.0:
+		for i in BODY:
+			_q[i] -= _axis.cross(_p[i] - com) * more
+
+
 ## The first `count` lengths (the bones', then the limits) put right once.
 func _lengths(count: int) -> void:
 	for n in count:
@@ -388,7 +419,7 @@ func _lengths(count: int) -> void:
 ## The back and the neck bend so far and no further, any way (lengths alone let him fold inside out); a knee bends one way.
 func _joints() -> void:
 	var pel := _frame(_p[LH], _p[RH], _p[W])
-	_cone(pel * _pel0.inverse(), _frame(_p[LS], _p[RS], _p[W]) * _chest0.inverse(), WAIST, _p[W], [LS, RS, NK, HD, HF], [LH, RH], 0.3, 0.55)
+	_cone(pel * _pel0.inverse(), _frame(_p[LS], _p[RS], _p[W]) * _chest0.inverse(), WAIST, _p[W], [LS, RS, NK, HD, HF], [LH, RH], 0.42, 0.55)
 	_cone(_frame(_p[LS], _p[RS], _p[W]) * _chest0.inverse(), _face(_p) * _head0.inverse(), NECK, _p[NK], [HD, HF], [], 1.0, 0.0)
 	var f := pel.z * _fore
 	for g in [[LH, LK, LA], [RH, RK, RA]]:
@@ -443,7 +474,7 @@ func _solid() -> void:
 		var y := _p[i].y
 		if y < r:
 			_p[i].y = r
-		elif i <= NK and y > _roof:
+		elif y > _roof and i < BODY:
 			_move(i, Vector3(0.0, (_roof - y) * 0.8, 0.0))
 		if _near:
 			var at := _to_rink * _p[i]
@@ -509,6 +540,8 @@ func pose(t: float, k: float, at: Transform3D, swung := Basis.IDENTITY) -> void:
 			p[i] = _was[i].lerp(p[i], f)
 	var back := at.affine_inverse()
 	var b := _body(p)
+	b.chest = _within(b.chest, WAIST + PAST)       # (a hard landing can bend the points past their limits for a moment)
+	b.head = _within(b.head, NECK + PAST)
 	b.hip += swung * (b.pel as Basis) * _hip_off()
 	b.pel = swung * (b.pel as Basis)
 	var own := 0.0
@@ -585,6 +618,12 @@ func _body(p: PackedVector3Array) -> Dictionary:
 	way.append((p[SH] - p[ST]).normalized() * chest)
 	return {"hip": (p[LH] + p[RH]) * 0.5, "pel": pel, "chest": pel.inverse() * chest, "head": chest.inverse() * _face(p) * _head0.inverse(),
 			"way": way, "grip": (p[ST] - p[RW]) * _limb(chest, p[SH] - p[ST], ST, SH)}
+
+
+static func _within(b: Basis, most: float) -> Basis:
+	var q := DekeHands._quat(b)
+	var ang := q.angle_to(Quaternion.IDENTITY)
+	return Basis(Quaternion.IDENTITY.slerp(q, most / ang)) if ang > most else b
 
 
 ## `k` of the way from pointing `a` to pointing `b`, by `mid` the more they are opposite.

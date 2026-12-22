@@ -34,9 +34,10 @@ const STAGGER_AMP := 62.0      # ... this many more a radian of Skater.wobble_am
 const STAGGER_BODY := 0.3      # of it the whole body leans, the rest bends the back
 const STEP := 0.22             # m the skate steps out, at a stumble; a knock-back's goes 1.5 times as far
 const RISE := 3.0              # m/s at most he is lifted (or let down) getting up: a leg of that clip swings low for a frame
+const LEGS_DOWN := 0.25        # s his legs take to sink onto the ice, once he is down
 const LET_GO := 0.2            # s a ragdoll takes to give way when his fall is cut short (his side scored: up he gets)
-const RAG_ROUND := 0.95        # of GETUP_TIME one sent flying takes to come round (his head may lie any way) ...
-const RAG_FADE := 0.75         # ... and to go from lying as he fell to the getup clip
+const RAG_ROUND := 0.8         # of GETUP_TIME one sent flying takes to come round (his head may lie any way) ...
+const RAG_FADE := 0.8          # ... and to go from lying as he fell to the getup clip
 const LIE_STICK := 0.05        # m the stick's butt lies above the ice
 
 var _ik: DekeHands             # its bones and its two-bone limbs
@@ -128,9 +129,9 @@ static func turned(s: Skater, tipped: float) -> Basis:
 
 
 ## Getting up, `t` s into it, from lying with his head toward `d`, on his front or his back: whichever way he lay, round to
-## the way he faces as he gets a knee under him (`by`: of the time it takes).
-static func _rising(d: Vector3, front: bool, t: float, by := 0.6) -> Basis:
-	var e := 1.0 - smoothstep(0.0, by, t / Match.GETUP_TIME)
+## the way he faces as he gets a knee under him.
+static func _rising(d: Vector3, front: bool, t: float) -> Basis:
+	var e := 1.0 - smoothstep(0.0, 0.6, t / Match.GETUP_TIME)
 	var yaw := atan2(d.x, d.z) if front else atan2(-d.x, -d.z)
 	return Basis(Vector3.UP, yaw * e) * Basis(Vector3.RIGHT, deg_to_rad((90.0 if front else -90.0) + FALL_PITCH) * e)
 
@@ -179,22 +180,36 @@ func _thrown(s: Skater, lean: Node3D, acting: float) -> void:
 		return
 	# up from the way he lies: the clip laid that way, the ragdoll giving way to it
 	var size := _ik._size
-	var turn := _rising(_rag.lies, _rag.front, s.state_t, RAG_ROUND)
+	# (he may lie any way: the shortest way round. And the further round he lies, the less he sits up as the clip does, from his
+	# back, and the more his hips go straight from how they lay to how the clip has them: else he'd go over on his head)
+	var laid := _rising(_rag.lies, _rag.front, 0.0)
+	var lay := laid.get_rotation_quaternion()
+	var sat := _rag.risen(_skeleton_in(view), Basis.IDENTITY).get_rotation_quaternion()
+	var e := smoothstep(0.0, RAG_ROUND, s.state_t / Match.GETUP_TIME)
+	# (each turn's sign settled once, and slerpni: half a turn apart, slerp would change its mind about the way round)
+	if sat.w < 0.0:
+		sat = -sat
+	if lay.w < 0.0:
+		lay = -lay
+	var hips := (lay.slerpni(Quaternion.IDENTITY, e) * sat).slerpni(lay.slerpni(sat, e), 2.0 * acos(minf(lay.w, 1.0)) / PI).normalized()
+	var turn := Basis(hips * sat.inverse())
 	var hip := _at(view, _ik._hips)
 	lean.transform = Transform3D(turn, hip - turn * hip)
 	_limp = 1.0 - smoothstep(0.0, RAG_FADE, s.state_t / Match.GETUP_TIME)
 	if _limp > 0.0:
 		var in_view0 := _skeleton_in(view)
-		_rag.pose(s.hold_t, _limp, in_view0, _rag.risen(in_view0, _rising(_rag.lies, _rag.front, 0.0) * turn.inverse()))
+		_rag.pose(s.hold_t, _limp, in_view0, _rag.risen(in_view0, laid * turn.inverse()))
 	_on_ice(view, lean, size, maxf(_limp, clampf(turn.get_rotation_quaternion().get_angle() / 0.5, 0.0, 1.0)))
 	_skates_up(view, size)
+	_on_ice(view, lean, size, 0.0)
 	# the stick never through the ice: tipped up in his top hand
 	var in_view := _skeleton_in(view)
 	var stick := in_view * _skel.get_bone_global_pose(_ik._stick)
 	var dir := stick.basis.y.normalized()
 	if stick.origin.y + dir.y * _ik._len < 0.02:
+		var held := _at(view, _ik._arm["r"].hand)
 		var out := DekeHands._turn_from(dir, _laid(stick.origin, Vector3(stick.origin.x + dir.x, 0.02, stick.origin.z + dir.z), _ik._len))
-		_place(_ik._stick, in_view.affine_inverse() * Transform3D(out * stick.basis, stick.origin))
+		_place(_ik._stick, in_view.affine_inverse() * Transform3D(out * stick.basis, held + out * (stick.origin - held)))
 
 
 ## Something else ended his fall (his side scored, a faceoff): the ragdoll lets go over LET_GO, not in a frame.
@@ -217,12 +232,14 @@ func _skeleton_in(view: Node3D) -> Transform3D:
 	return view.global_transform.affine_inverse() * _skel.global_transform
 
 
-## His lowest part put on the ice, `k` of the way.
+## His lowest part put on the ice, `k` of the way (all of it when he is well under).
 func _on_ice(view: Node3D, lean: Node3D, size: float, k: float) -> void:
 	var low := INF
-	for p in _parts(view, size) + [_at(view, _ik._arm["r"].hand).y - 0.04 * size, _at(view, _ik._arm["l"].hand).y - 0.04 * size]:
+	for p in _parts(view, size):
 		low = minf(low, float(p))
-	lean.position.y -= low * k
+	for g in ["r", "l"]:
+		low = minf(low, minf(_at(view, _ik._arm[g].hand).y, _at(view, _ik._arm[g].lo).y) - 0.04 * size)
+	lean.position.y += maxf(-low * k, -low - 0.04 * size)
 
 
 # ---------------------------------------------------------------- floored and launched
@@ -242,8 +259,12 @@ func _floored(s: Skater, lean: Node3D, acting: float) -> void:
 	lean.transform = Transform3D(turn * base, hip - turn * hip)
 	if air > 0.0 and not getup:
 		_flail(s, view, air)
+	var legs := 0.0
 	if way(s).z > PRONE:
 		_on_front(view, way(s), lying)
+	elif air <= 0.0:
+		legs = lying if getup else smoothstep(FALL_DOWN, FALL_DOWN + LEGS_DOWN, s.state_t)
+		_legs_down(view, way(s), legs)
 	# up out of the ice, or down onto it: his lowest part on it, whichever way up he is
 	var low := INF
 	for p in _parts(view, size):
@@ -251,7 +272,7 @@ func _floored(s: Skater, lean: Node3D, acting: float) -> void:
 	var y := -low
 	var off := clampf(turn.get_rotation_quaternion().get_angle() / 0.5, 0.0, 1.0)   # (his back as baked: as it was)
 	if getup or air <= 0.0:
-		y *= off
+		y *= maxf(off, legs) if y > 0.0 else off
 	else:
 		var u := s.state_t / air
 		if u < 1.0:
@@ -319,6 +340,18 @@ func _on_front(view: Node3D, d: Vector3, k: float) -> void:
 			var to := along.lerp((-d + Vector3.DOWN * float(part[2]) + along * 0.25).normalized(), k * 0.85).normalized()
 			_turn(view, part[0], DekeHands._turn_from(along, to))
 	_turn(view, _ik._head, _tip(d, deg_to_rad(-38.0) * k))
+
+
+## Lying on his back or a side (`k` 0..1): his legs, up off the ice in the clip, sink onto it, still a little apart (#455).
+func _legs_down(view: Node3D, d: Vector3, k: float) -> void:
+	if k <= 0.0:
+		return
+	for g in ["r", "l"]:
+		var leg: Dictionary = _ik._leg[g]
+		for part in [[leg.up, leg.lo, 0.1], [leg.lo, leg.hand, 0.05]]:
+			var along := (_at(view, part[1]) - _at(view, part[0])).normalized()
+			var to := (Vector3(along.x, 0.0, along.z) * 0.6 - d + Vector3.DOWN * float(part[2])).normalized()
+			_turn(view, part[0], DekeHands._turn_from(along, along.lerp(to, k * 0.95).normalized()))
 
 
 ## The stick and the hands: never under the ice, and lying on it once he is down (`lying` 0..1). The top hand stays on
