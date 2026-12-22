@@ -62,8 +62,8 @@ rune-written blue shaft and a horned skull on black runed wood (`prep_stick.py` 
   Nothing on a puck slower than 2 m/s.
 - **Loose pucks, rebounds and the other side's passes** bend for real.
 - **Shots, anyone's,** swing round him and still land where the crosshair is: as one leaves, the sim works out how far
-  off to the side it must start (`Riftweaver.solve`), round where he stands at that moment, so his moving or blinking
-  afterwards changes nothing. When there is no such way (a post in it, more than 26 degrees off) it flies straight.
+  off to the side it must start (`Riftweaver.solve`). While it flies the pull goes with him as he skates (after a blink it
+  slides over to him), and the puck is steered back a little each tick, so it still lands there (`Riftweaver._follow`). When there is no such way (a post in it, more than 26 degrees off) it flies straight.
 - **His own side's passes** are worked out the same way and keep their speed, so they arrive where they were sent. A pass
   to him, and his own shots and passes, fly straight. So do a Cleric's guided shot and a faceoff won.
 - The goalie follows a bent shot by its real way, with a small misread while it still bends (`Goalie.RIFT_MISS`).

@@ -20,6 +20,7 @@ func run() -> void:
 	_rift_pass()
 	_rift_shots()
 	_rift_mate()
+	_rift_follow()
 	_bard()
 
 
@@ -596,6 +597,49 @@ func _rift_mate() -> void:
 		m.give_puck(m.skaters[3])
 		says.append(BotMind.pass_spare(m, m.skaters[3], m.skaters[4]))
 	ok(float(says[0]) < float(says[1]) - 0.02, "#460: a bot gives a Riftweaver's side of the ice more room (%.2f s to spare, past a Rogue %.2f)" % says)
+
+
+## A shot let go as he skates by: it swings round where he is, not where he was, smoothly, and still lands on the crosshair.
+func _rift_follow() -> void:
+	var g := Rink.target_goal(1)
+	var sg := signf(g.z)
+	var said := []
+	var good := true
+	for c in [[Vector3(2.0, 0.0, g.z - sg * 9.0), Vector3(0.0, 0.0, sg)], [Vector3(4.0, 0.0, g.z - sg * 8.0), Vector3(-1.0, 0.0, 0.0)],
+			[Vector3(1.8, 0.0, g.z - sg * 9.0), Vector3(0.0, 0.0, -sg)]]:
+		var m := kit_match(["riftweaver", "light", "medium"], ["ranger", "medium", "heavy"])
+		for o in m.skaters:
+			o.pos = Vector3(-11.0 + o.id * 2.0, 0.0, -sg * 26.0)
+		for k in [m.goalie(0), m.goalie(1)]:
+			k.pos = Vector3(13.0, 0.0, 0.0)
+		var w := m.skaters[0]
+		w.pos = c[0]
+		w.vel = c[1] * 9.0
+		w.facing = atan2(w.vel.x, w.vel.z)
+		w.no_pick = 9.0
+		var s := m.skaters[3]
+		s.pos = Vector3(0.0, 0.0, g.z - sg * 18.0)
+		s.facing = 0.0 if sg > 0.0 else PI
+		m.give_puck(s)
+		m.release(s, Vector3(0.4, 0.0, g.z), 28.0, true)
+		var its := intents(m)
+		its[0].move = c[1]
+		var near := INF
+		var gap := INF
+		var x := INF
+		for k in 90:
+			var was := m.puck.pos
+			m.step(its)
+			var d := Vector2(m.puck.pos.x - w.pos.x, m.puck.pos.z - w.pos.z).length()
+			if d < near and not m.puck.wells.is_empty():
+				near = d
+				gap = Vector2(m.puck.wells[0].x - w.pos.x, m.puck.wells[0].z - w.pos.z).length()
+			if (m.puck.pos.z - g.z) * sg >= 0.0:
+				x = lerpf(was.x, m.puck.pos.x, (g.z - was.z) / (m.puck.pos.z - was.z))
+				break
+		said.append("%.2f m from him, lands %.3f m off" % [gap, absf(x - 0.4)])
+		good = good and gap < 0.1 and absf(x - 0.4) < 0.03
+	ok(good, "#460: he skates on while a shot flies: it swings round where he is and still lands on the crosshair: %s" % [said])
 
 
 # --- the Bard (#388) -------------------------------------------------------------------------------------------------

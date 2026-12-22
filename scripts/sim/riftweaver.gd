@@ -10,9 +10,9 @@ extends RefCounted
 ##   #460 "I want the puck to curve when it passes near him like it's slingshotting off his gravitational orbit": a puck
 ##   going by within WARP_R of his middle swings round him and leaves faster (bend, run each puck sub-step by
 ##   Puck.glide). Loose pucks, rebounds and the other side's passes bend for real. A shot, anyone's, and his own side's
-##   passes are solved as they leave (let_go): sent off to the side by just what the bend brings back, round where he
-##   stands then, so they still go where they were sent; with no such way they fly straight. His own shots and passes don't
-##   bend round himself. The view bends the picture round him (scripts/view/class_fx.gd).
+##   passes are solved as they leave (let_go): sent off to the side by just what the bend brings back, so they still go
+##   where they were sent; with no such way they fly straight. As he skates on the pull goes with him, and the puck is
+##   steered back each tick by what that changes (_follow). His own shots and passes don't bend round himself. The view bends the picture round him (scripts/view/class_fx.gd).
 ## Claude's numbers, first guesses: tuned lightly with selfplay.
 
 const BLINK_COOLDOWN := 6.0
@@ -42,6 +42,8 @@ const SOLVE_CHECK := 0.025      # ... and at most, flown past the posts and boar
 const SOLVE_WALL := 0.12       # (... and against the boards, where it comes in at another angle)
 const SOLVE_STEP := 0.3         # m a sub-step of its rough flights (the real ones: Puck.SUBSTEP)
 const SOLVE_T := 2.5            # s it looks ahead
+const FOLLOW := 0.4             # m a tick a solved shot's well follows him (faster than he skates; after a blink it slides over)
+const FOLLOW_TURN := 0.12       # rad a tick it is steered back at most
 
 
 static func is_riftweaver(s: Skater) -> bool:
@@ -147,8 +149,8 @@ static func _pulls(m: Match, s: Skater) -> bool:
 
 
 ## This tick's wells: none on a puck held, in a net, frozen or out of play; round where the Riftweavers stand now for a loose
-## one; for one let go and not touched since, the ones it was solved round, where they stood then (and for a pass, the
-## other side's as they stand).
+## one; for one let go and not touched since, the ones it was solved round, which follow them (_follow; and for a pass,
+## the other side's as they stand).
 static func _set_wells(m: Match) -> void:
 	var pk := m.puck
 	var w := PackedVector3Array()
@@ -160,6 +162,7 @@ static func _set_wells(m: Match) -> void:
 	elif pk.in_goal < 0 and pk.frozen <= 0.0 and m.phase == Match.Phase.PLAY:
 		var side := 2                      # whose pull at it: 2 both, -1 nobody's but the lock's
 		if not pk.rift_lock.is_empty():
+			_follow(m)
 			w = (pk.rift_lock["at"] as PackedVector3Array).duplicate()
 			side = pk.rift_lock["live"]
 		for s in m.skaters:
@@ -219,7 +222,7 @@ static func bend(pk: Puck, h: float) -> void:
 
 ## Is this a shot or a pass still on the bent way it was solved for?
 static func bent(pk: Puck) -> bool:
-	return pk.rift_lock.has("to") and is_equal_approx(float(pk.rift_lock["t"]), pk.flight_t)
+	return pk.rift_lock.get("bent", false) and is_equal_approx(float(pk.rift_lock["t"]), pk.flight_t)
 
 
 ## The puck flies on straight, no well pulling at it, till something touches it.
@@ -273,12 +276,14 @@ static func let_go(m: Match, s: Skater, is_shot: bool) -> void:
 	if not is_shot:
 		pk.rift_lock["live"] = 1 - s.team
 	var at := PackedVector3Array()
+	var who := PackedInt32Array()
 	for o in m.skaters:
 		if o == s or not _pulls(m, o) or not is_shot and o.team != s.team:
 			continue
 		if not is_shot and pt != Vector3.INF and o.blade().distance_to(pt) < 1.5:
 			continue
 		at.append(Vector3(o.pos.x, WARP_GAIN if is_shot else 0.0, o.pos.z))
+		who.append(o.id)
 	if at.is_empty():
 		return
 	var way := solve(pk, at, pt)
@@ -287,13 +292,89 @@ static func let_go(m: Match, s: Skater, is_shot: bool) -> void:
 	pk.vel = way["vel"]
 	pk.wells = at
 	pk.rift_lock["at"] = at
+	pk.rift_lock["who"] = who
 	pk.rift_lock["to"] = way["to"]
-	pk.curve_miss = Vector2(m.rng.randf(), 0.0)      # (how far the goalie misjudges it: Goalie.curve_off)
+	if way["bent"]:
+		_mark_bent(m)
+
+
+## The puck in flight swings round a well on its way: the goalie reads it so, and misjudges it by a share drawn here
+## (Goalie.curve_off).
+static func _mark_bent(m: Match) -> void:
+	m.puck.rift_lock["bent"] = true
+	m.puck.curve_miss = Vector2(m.rng.randf(), 0.0)
+
+
+## Each tick of a solved flight: its wells follow the Riftweavers, at most FOLLOW a tick, and the puck is steered by what
+## that changes, so it still ends where it was sent. When that takes more than FOLLOW_TURN, or there is no way (he skates
+## across its line), the well stays where it was this tick: the way it is on still gets there.
+static func _follow(m: Match) -> void:
+	var pk := m.puck
+	var lock := pk.rift_lock
+	if not lock.has("who"):
+		return
+	var to: Vector3 = lock["to"]
+	var u := Vector3(to.x - pk.pos.x, 0.0, to.z - pk.pos.z)
+	var d := u.length()
+	if d < 0.5 or u.x * pk.vel.x + u.z * pk.vel.z <= 0.0:
+		lock.erase("who")
+		return
+	u /= d
+	var was: PackedVector3Array = lock["at"]
+	var at := was.duplicate()
+	var moved := false
+	var close := false
+	for i in at.size():
+		var s := m.skaters[lock["who"][i]]
+		if _pulls(m, s):
+			at[i] = was[i].move_toward(Vector3(s.pos.x, was[i].y, s.pos.z), FOLLOW)
+			moved = moved or at[i].distance_squared_to(was[i]) > 1e-8
+		for w: Vector3 in [was[i], at[i]]:
+			var on := clampf((w.x - pk.pos.x) * u.x + (w.z - pk.pos.z) * u.z, 0.0, d)
+			close = close or Vector2(pk.pos.x + u.x * on - w.x, pk.pos.z + u.z * on - w.z).length() < WARP_R + 0.3
+	if lock["live"] >= 0:                  # a pass the other side's well has hold of isn't steered back out of it
+		for s in m.skaters:
+			if s.team == lock["live"] and _pulls(m, s) and Vector2(s.pos.x - pk.pos.x, s.pos.z - pk.pos.z).length() < WARP_R:
+				lock.erase("who")
+				return
+	if not moved:
+		return
+	if not close:
+		lock["at"] = at
+		return
+	var up := pk.vel.y > 0.5 or pk.airborne()
+	var k: float = lock.get("k", 1.0)      # how far its end moves for each radian it is steered, times d: kept from tick to tick
+	var a := 0.0
+	var b := 0.0
+	var a0 := 0.0
+	var e0 := 0.0
+	for n in 6:
+		if absf(a) > FOLLOW_TURN or absf(b) > FOLLOW_TURN:
+			return
+		var r := _flight(pk, _way(pk.vel, a, b), at, u, d, false, at)
+		if not r["there"]:
+			return
+		var p: Vector3 = r["pos"]
+		var e := Vector3(p.x - to.x, 0.0, p.z - to.z).dot(Vector3.UP.cross(u))
+		var h := p.y - to.y if up else 0.0
+		if n > 0 and absf(a - a0) > 1e-6 and (e - e0) / (a - a0) > d * 0.2:
+			k = (e - e0) / (a - a0) / d
+		if absf(e) < SOLVE_NEAR * 2.0 and absf(h) < SOLVE_NEAR * 2.0:
+			pk.vel = _way(pk.vel, a, b)
+			lock["at"] = at
+			lock["k"] = k
+			if not lock.get("bent", false) and float(r["near"]) < WARP_R:
+				_mark_bent(m)
+			return
+		a0 = a
+		e0 = e
+		a -= e / (k * d)
+		b -= h / d
 
 
 ## The way puck `pk` has to leave to go round the wells `at` and still pass where it would have gone straight: through `pt`,
-## or the first thing its straight flight meets (`pt` INF, or behind that). {"vel", "to"}; {} when it goes by no well, or
-## there is no way: it flies straight then. Pure.
+## or the first thing its straight flight meets (`pt` INF, or behind that). {"vel", "to", "bent"} (not bent: it goes by no
+## well as they stand); {} when there is no way: it flies straight then. Pure.
 static func solve(pk: Puck, at: PackedVector3Array, pt := Vector3.INF) -> Dictionary:
 	var v0 := pk.vel
 	var u := Vector3(v0.x, 0.0, v0.z)
@@ -309,15 +390,13 @@ static func solve(pk: Puck, at: PackedVector3Array, pt := Vector3.INF) -> Dictio
 	for w in at:
 		var on := clampf((w.x - pk.pos.x) * u.x + (w.z - pk.pos.z) * u.z, 0.0, minf(reach, v0.length() * SOLVE_T))
 		by = by or Vector2(pk.pos.x + u.x * on - w.x, pk.pos.z + u.z * on - w.z).length() < WARP_R
-	if not by:
-		return {}
 	var ref := _flight(pk, v0, PackedVector3Array(), u, reach, reach == INF, at)
-	if float(ref["near"]) >= WARP_R:
-		return {}
 	var to: Vector3 = ref["pos"]
 	var d := Vector3(to.x - pk.pos.x, 0.0, to.z - pk.pos.z).dot(u)
 	if d < 0.5:
 		return {}
+	if not by or float(ref["near"]) >= WARP_R:
+		return {"vel": v0, "to": to, "bent": false}
 	var f := func(a: float, b: float, step := Puck.SUBSTEP) -> Array:
 		var r := _flight(pk, _way(v0, a, b), at, u, d, false, at, step)
 		var p: Vector3 = r["pos"]
@@ -331,7 +410,7 @@ static func solve(pk: Puck, at: PackedVector3Array, pt := Vector3.INF) -> Dictio
 	var ok := SOLVE_CHECK if reach != INF else SOLVE_WALL
 	if (last["pos"] as Vector3).distance_to(to) > ok or float(last["near"]) < Match.PICK_BODY and float(ref["near"]) >= Match.PICK_BODY:
 		return {}
-	return {"vel": v, "to": to}
+	return {"vel": v, "to": to, "bent": true}
 
 
 ## `v` turned `a` rad across and `b` up, its speed kept.
@@ -419,6 +498,7 @@ static func _flight(pk: Puck, v: Vector3, at: PackedVector3Array, u: Vector3, re
 	p.vel = v
 	p.wells = at
 	p.drag = pk.drag
+	p.rift_turn = pk.rift_turn
 	var ev: Array = []
 	var near := INF
 	var gone := 0.0

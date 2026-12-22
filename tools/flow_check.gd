@@ -3998,6 +3998,10 @@ func _main() -> void:
 	_ok("match starts, split for two", game.mode == game.Mode.MATCH and game.split.cams.size() == 2 and game.split.is_split(),
 			"cams %d" % game.split.cams.size())
 	_ok("views: 8 skaters + puck", game.skater_views.size() == 8 and game.puck_view.visible)
+	game.m.puck.rift_turn = 0.5
+	game.call("_build_draw", 1.0)
+	_ok("the puck as drawn knows it swings round a Riftweaver (#460: its violet streak)", game._draw_puck.rift_turn == 0.5)
+	game.m.puck.rift_turn = 0.0
 	_ok("the match is in the tavern, the arena picked: its ice, boards and glass (#51)", _arena_kind() == "tavern"
 			and _arena_missing() == "", "%s%s" % [_arena_kind(), ("; missing " + _arena_missing()) if _arena_missing() != ""
 			else ""])
