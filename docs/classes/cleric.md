@@ -95,14 +95,34 @@ while she's in play and on her feet; goalies have no Y. `Match.silencer`.
 
 - The shield: a teammate carrying the puck within 11.25 m with an opponent closing in on him (the Paladin's holy-light
   test), now and then (12% a tick).
-- The guided shot: carrying the puck 7-20 m in front of the net (not from a sharp angle), now and then (3% a tick)
-  she arms it, and armed there she shoots it (90% of the meter since ticket 451; 75% before). Since ticket 400 (the owner:
-  "let's have the cleric bot aim further from the net") she aims it 2.5 m outside the post, low, on the side her usual
-  shot would pick, and it leaves that way and curves into that low corner (`Bot.guided_spot`, `GUIDE_WIDE`). Before, a
-  bot's guided shot always left at the middle of the net, so it hardly curved. In the balance suite's guided drill
-  (bot's aim, six spots), 16% scored before and 33% after; at a set goalie, 9% before and 43% after. Her plain shot from
-  the same spots scores 14%.
-  Since ticket 364 a guided shot let go in a gold band is a perfect one (the wrist's 40.7 m/s, the slap's 47.6), bots' too.
+- The guided shot (`scripts/sim/cleric_bot.gd`, ticket 481; the owner: "for both cleric and rift maker give bots strategies
+  to take advantage of the curve"). Measured one shooter against the goalie, then in bot matches:
+  - **Where she aims it**: past the post on the side away from her, low, 26 degrees outside the corner from 8 m and closer
+    up to 46 from 11 m on. The goalie takes a bending puck to have come round further than it has, so a wide curve across
+    him pulls him off the post it is bound for. In the middle she takes the side he leaves more open. A high
+    corner did no better.
+  - **When**: Y as soon as the curve beats her plain shot (half the ticks, less on the lower levels): 7-16 m out, no
+    sharper than 60 degrees, a curve free of opponents and mates. Not within 9 m straight in front (20 degrees) with the lane open:
+    there her plain shot scores as often. With a man in that lane she goes round him, on whichever side is free.
+  - **Setting it up**: with Y ready, from 19 m in and nobody within 2.5 m, she carries the puck to a spot 9 m out and 23
+    degrees off to her side before she arms it, for 3 s at most.
+  - **Her misses**: how wide she aims is off by about 10 degrees (Expert) to 19 (Easy), and 15% (Expert) to 42% (Easy) of
+    the time she reads the goalie wrong and takes the other post.
+  - She shoots it at 90% of the meter (ticket 451). A guided shot let go in a gold band is a perfect one (ticket 364).
+  - What it did (22 Dec, Expert bots, before and after):
+
+| Scored | Before | After | Her plain shot |
+|---|---|---|---|
+| alone against the goalie, 7-14 m (1,200 shots each, the same moments) | 33% | 43% | 26% |
+| ... the goalie set as it left | 26% | 34% | 21% |
+| ... the goalie not set | 42% | 51% | 37% |
+| a man 4 m in front of her in the lane (450 each, set or skating in) | 12% | 36% | 0% |
+| bot matches, three Clerics against three Danglers (20 and 24 games) | 14 of 85 (16%) | 49 of 103 (48%) | 16-21% |
+| bot matches, one Cleric a game (36 games each) | 13 of 47 (28%) | 16 of 43 (37%) | 14-24% |
+
+With one Cleric a team she still gets only about one guided shot a game: the shield (8 a game) uses the same cooldown.
+Her team's goals and results didn't move by more than chance there.
+
 - Otherwise she plays as any light. A bot near an opponent Cleric doesn't press Y at all. Selfplay's `c`:
   `--lineup=hmc,hml`.
 
@@ -144,6 +164,7 @@ behind her) or `--moment=shield` (`shield.json`).
 - Ticket 301: concentration: floored or killed, her shield and her armed shot end.
 - Ticket 347: the goalie follows the guided shot's curve, less surely the harder it bends.
 - Ticket 400: a bot aims its guided shot wide of the post, low, so it curves in.
+- Ticket 481: bots pick the moment and the post for the guided shot, and carry the puck to a spot for it.
 
 ## Open questions
 

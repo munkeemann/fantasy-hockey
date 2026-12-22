@@ -34,7 +34,7 @@ extends RefCounted
 ## - a puck in a Rogue's smoke (#174) is hidden: bots see it where it was last seen (Match.seen_pos), unless it's on
 ##   their own stick (think).
 ## - the Cleric's shield (#175): on a teammate carrying the puck with an opponent closing in on him (_shield_at); with
-##   the puck, now and then she arms her guided shot from range in front of the net and shoots it (_guided_at, #198). A Cleric
+##   the puck, she arms her guided shot where the curve beats a plain one and shoots it (ClericBot, #481). A Cleric
 ##   plays as any light otherwise. Near an opponent Cleric (her silence) a bot doesn't press Y at all.
 ## - the Monk (#173): the flurry on an opponent carrier whose puck is in the half circle in front of him (_flurry_at);
 ##   with the puck, the burst on a breakaway (_burst_at); his tips: with a teammate carrying the puck deep in the zone
@@ -255,16 +255,10 @@ const SMOKE_OUT := 3.5         # m out from the goal line toward the carrier: th
 const WRAP_NET := 14.0         # m: the Rogue carrying it this close to the net makes up his mind about a wrap-around (#283) ...
 const WRAP_CHANCE := 0.4       # ... this often he goes for it
 # The Cleric (#175). Claude's numbers: the shield on a teammate carrier as an opponent closes in on him (the Paladin's
-# holy light's HOLY_NEAR / HOLY_CLOSING / HOLY_ELBOW), now and then; the guided shot from GUIDE_MIN to GUIDE_FAR out in
-# front of the net, now and then while she carries it there (closer in, an ordinary shot).
+# holy light's HOLY_NEAR / HOLY_CLOSING / HOLY_ELBOW), now and then; the guided shot is
+# ClericBot's (#481).
 const SHIELD_CHANCE := 0.12    # a tick, while a teammate carrier is being closed on
-const GUIDE_MIN := 7.0         # m from the net
-const GUIDE_FAR := 20.0
-const GUIDE_CHANCE := 0.03     # a tick, while she carries it in that band in front of the net
-# #400 (the owner: "let's have the cleric bot aim further from the net"): her armed shot is aimed this far outside the
-# post on _shot_spot's side, low (Match.GUIDE_LOW), and leaves that way, so the magic bends it into the corner. The #377
-# guided drill: 0 to 3 m outside all about 20%, 2-3 m low the best (22-23%), against 9-10% for her plain shot.
-const GUIDE_WIDE := 2.5
+const GUIDE_FAR := 20.0        # m from the net: armed, she shoots it from here in (the rest: scripts/sim/cleric_bot.gd)
 # The Sorcerer's mirrors (#163). Claude's numbers: carrying into a defender close ahead (before the deke would), now and
 # then; which spot she takes is a coin of three (the stick left, right or centred).
 const MIRRORS_NEAR := 5.0      # m: a defender ahead this close
@@ -912,14 +906,10 @@ static func _reach_time(o: Skater, at: Vector3) -> float:
 	return (-v + sqrt(v * v + 2.0 * a * gap)) / a
 
 
-## Where a bot aims the Cleric's armed shot (#400): GUIDE_WIDE outside the post on the side _shot_spot picks (the one the
-## goalie leaves more of), at a low corner's height, on the goal line. It leaves that way and curves in to the corner.
+## Where a bot aims the Cleric's armed shot (#400, #481): ClericBot.aim, wide of the post away from her, low. It leaves
+## that way and curves in to the corner.
 static func guided_spot(m: Match, s: Skater) -> Vector3:
-	var g := Rink.target_goal(s.team)
-	var side := signf(_shot_spot(m, s).x - g.x)
-	if side == 0.0:
-		side = 1.0
-	return Vector3(g.x + side * (Rink.NET_W * 0.5 + GUIDE_WIDE), Match.GUIDE_LOW, g.z)
+	return ClericBot.aim(m, s)
 
 
 ## The spot in the net to shoot at: the side the goalie leaves more of, low or high.
@@ -2361,35 +2351,10 @@ static func _wrap_at(m: Match, s: Skater, it: Intent) -> void:
 	it.sprint = false
 
 
-## The Cleric's guided shot (#175, #198): carrying the puck GUIDE_MIN to GUIDE_FAR in front of the net (not from a
-## sharp angle): armed (Skater.guide_armed), she shoots it now, aimed wide of the post on the side _shot_spot picks
-## (guided_spot, #400; Match._guided_shot bends it into that low corner), at Match.GUIDE_POWER; not armed and ready, now and then
-## (GUIDE_CHANCE) Y arms it instead of whatever _carry chose (she shoots it on a later tick).
+## The Cleric's guided shot (#175, #198, #481): when she arms it, where she carries it first and where she aims it, all in
+## scripts/sim/cleric_bot.gd.
 static func _guided_at(m: Match, s: Skater, it: Intent) -> bool:
-	if s.puck_ability() != "guided" or not s.has_puck or not s.can_act() or s.had_t < 0.2 \
-			or m.phase != Match.Phase.PLAY:
-		return false
-	if not s.guide_armed and s.ability_cd > 0.0:
-		return false
-	var g := Rink.target_goal(s.team)
-	var depth := (s.pos.z - g.z) * -Rink.attack_sign(s.team)
-	var dist := Vector2(s.pos.x - g.x, s.pos.z - g.z).length()
-	if depth < 3.0 or dist < GUIDE_MIN or dist > GUIDE_FAR or absf(s.pos.x - g.x) > depth * 1.2 + 2.0:
-		return false
-	if not s.guide_armed and m.rng.randf() >= GUIDE_CHANCE:
-		return false
-	it.pass_held = false
-	it.check = false
-	it.target = guided_spot(m, s) if s.guide_armed else _shot_spot(m, s)
-	if s.guide_armed:
-		it.shoot = true
-		it.power = Match.GUIDE_POWER
-		it.ability = false
-	else:
-		it.shoot = false
-		it.power = 0.0
-		it.ability = true
-	return true
+	return ClericBot.carry(m, s, it)
 
 
 ## The Druid's penguin (ticket 164): when it's ready, with the puck, on its feet, from PENGUIN_FROM m before the

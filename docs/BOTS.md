@@ -24,6 +24,8 @@ its numbers at the top.
   steps stay on top. Nothing looks at the score to help or hold back anyone.
 - **Habits**: the Barbarian goes for hits others wouldn't, the Ranger shoots from up to 18 m, the Rogue hangs on to the
   puck, the Sorcerer and the Cleric give it up early, the Paladin stays home, the Druid is first to a loose puck.
+  Since #481 the Cleric carries the puck to a spot for her guided shot, and shoots it when the curve beats a plain shot
+  (`ClericBot`; `docs/classes/cleric.md`, "How bots use it").
 
 The usual line-up, 10 games on seed 100 a level (about 300 shots each):
 
