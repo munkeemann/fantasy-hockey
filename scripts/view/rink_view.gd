@@ -427,7 +427,7 @@ func _mat(key: String) -> StandardMaterial3D:
 			m.cull_mode = BaseMaterial3D.CULL_BACK
 			m.roughness = 1.0
 			m.vertex_color_use_as_albedo = true
-			m.albedo_color = _baked(Color(0.72, 0.7, 0.76))     # the fans stay a step darker than the ice (_firelit)
+			m.albedo_color = _baked(Color(0.92, 0.9, 0.98))     # the fans stay a step darker than the ice (_firelit), the far rows still to be seen
 		"banner":
 			m.albedo_texture = _tex("banner.png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
