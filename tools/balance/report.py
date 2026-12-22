@@ -10,11 +10,14 @@ import subprocess
 
 EIGHT = ["barbarian", "paladin", "monk", "ranger", "druid", "sorcerer", "cleric", "rogue"]
 NINE = EIGHT + ["orc"]
+NEW = ["dragon", "bulwark", "riftweaver", "bard"]      # the December classes (#447): not in runs saved before them
+RANKED = NINE + NEW
 ABILITIES = {"swing": "barbarian", "smite": "paladin", "flurry": "monk", "freeze": "sorcerer", "arrow": "ranger",
              "roots": "druid", "smoke": "rogue", "shield": "cleric", "blast": "barbarian", "holy_light": "paladin",
              "burst": "monk", "rocket": "ranger", "penguin": "druid", "mirrors": "sorcerer", "sneak": "rogue",
-             "guided": "cleric"}
-PUCK = ["blast", "holy_light", "burst", "rocket", "penguin", "mirrors", "sneak", "guided"]
+             "guided": "cleric", "breath": "dragon", "fire_puck": "dragon", "ward": "bulwark", "ward_pass": "bulwark",
+             "blink": "riftweaver", "blink_loose": "riftweaver", "chord": "bard"}
+PUCK = ["blast", "holy_light", "burst", "rocket", "penguin", "mirrors", "sneak", "guided", "fire_puck", "ward_pass", "blink"]
 MOVE = ("moving", "cross")
 QUICK_SHOTS = ("snap", "wrist")
 # tools/balance/shooting.gd's spots: CLOSE (MOVING_SPOTS, the only ones at "cross"), the rest of SPOTS, and PLACES (#377,
@@ -32,7 +35,8 @@ def armed_hole(k, c):
 
 
 # What is asked of each class: (part, label, metric, unit, which keys: a function of the key's pieces and the class).
-# "%" a share, "s" seconds, "" a plain number. Pairs of classes are averaged over the eight others' places, no orc.
+# "%" a share, "s" seconds, "" a plain number. Pairs of classes are averaged over the eight first classes' places, no orc
+# and no December class: a new class is measured against the same eight as the old ones, and their numbers never move for it.
 HEAD = [
     ("shoot", "shots scored, goalie on the move", "goal", "%",
      lambda k, c: k[0] == "shoot" and k[1] == c and k[2] in QUICK_SHOTS and k[3] in CLOSE and k[4] in MOVE and k[5] == "plain"),
@@ -81,11 +85,16 @@ HEAD = [
      lambda k, c: k[0] == "check" and k[2] == c and k[1] in EIGHT and k[3] == "boards" and k[4] == "plain"),
     ("check", "puck lost to a body check, with Y", "loose", "%",
      lambda k, c: k[0] == "check" and k[2] == c and k[1] in EIGHT and k[3] == "open" and k[4] == "armed"),
+    ("check", "carriers caught for a body check in 2.5 s", "tried", "%",
+     lambda k, c: c == "riftweaver" and k[0] == "check" and k[2] == c and k[1] in EIGHT and k[3] == "open" and k[4] == "plain"),
+    ("check", "... caught, with Y (the blink)", "tried", "%",
+     lambda k, c: c == "riftweaver" and k[0] == "check" and k[2] == c and k[1] in EIGHT and k[3] == "open" and k[4] == "armed"),
     ("stick", "stick checks that free the puck", "loose", "%",
      lambda k, c: k[0] == "stick" and k[1] == c and k[2] in EIGHT and k[4] == "plain"),
     ("stick", "puck lost to a stick check", "loose", "%",
      lambda k, c: k[0] == "stick" and k[2] == c and k[1] in EIGHT and k[4] == "plain"),
     ("block", "shots blocked, racing into the lane", "blocked", "%", lambda k, c: k == ["block", c, "race"]),
+    ("block", "shots blocked, his ward up in the lane", "blocked", "%", lambda k, c: k == ["block", c, "ward"]),
     ("duel", "one-on-one rushes scored", "goal", "%",
      lambda k, c: k[0] == "duel" and k[1] == c and k[2] in EIGHT and k[3] == "bot"),
     ("duel", "... scored, nobody using Y", "goal", "%",
@@ -169,13 +178,18 @@ def compare(new, old, classes, parts=None, say=print):
     """Prints what moved between two runs, for `classes`. With the same scale and seed both played the very same moments:
     a number nothing touched comes out the same to the last digit, and one that moved did move, though perhaps only by
     other luck. So three verdicts: "same" (to the last digit), "inside the noise" (it moved by less than the two
-    samples' chance alone could explain), "CHANGED" (by more). Returns {class: [(label, old, new, verdict)]}."""
+    samples' chance alone could explain), "CHANGED" (by more). A class the old run doesn't have (#447: it was saved before
+    the class came) is printed as it stands. Returns {class: [(label, old, new, verdict)]}."""
     s = suite()
     alike = new["scale"] == old["scale"] and new["seed"] == old["seed"]
     say("Old: %s, %s, scale %g, seed %d. New: scale %g, seed %d%s" % (old["date"], old["commit"], old["scale"], old["seed"],
         new["scale"], new["seed"], "" if alike else " (NOT the same moments: nothing can come out \"same\")"))
     out, moved, sure = {}, 0, 0
     for c in classes:
+        if c in NEW and not has_class(old, c):
+            if has_class(new, c):
+                as_it_stands(new, c, parts, say)
+            continue
         rows = []
         for part, label, metric, unit, want in HEAD:
             if parts and part not in parts or part not in new["secs"]:
@@ -213,6 +227,22 @@ def compare(new, old, classes, parts=None, say=print):
     return out
 
 
+def has_class(run, c):
+    """Whether class `c` played in the run at all."""
+    return any(c in k.split("|") for k in run["acc"])
+
+
+def as_it_stands(run, c, parts, say):
+    """Class `c`'s own numbers with their intervals, where there is nothing to set them against."""
+    say("\n%s: not in the saved run, so its numbers as they stand" % c.capitalize())
+    for part, label, metric, unit, want in HEAD:
+        if parts and part not in parts:
+            continue
+        v = cell(run["acc"], metric, lambda k: want(k, c))
+        if v:
+            say("  %-6s %-42s %6s%s  [%s, %s]  n %d" % (part, label, fmt(v[0], unit), unit, fmt(v[1], unit), fmt(v[2], unit), v[3]))
+
+
 def game_id(g):
     return g["set"], g["seed"], tuple(g["a"]), tuple(g["b"]), g["end"]
 
@@ -227,9 +257,13 @@ def match_compare(new, old, classes, say):
     rest = [g for i, g in was.items() if i not in now] + list(now.values())
     f0, f1 = s.fit(old["games"], 400), s.fit(rest, 400)
     for c in classes:
-        mine = [i for i in was if i[0] in s.RANKING and c in i[2] + i[3]]
+        sets = s.RANKING_NEW if c in NEW else s.RANKING
+        mine = [i for i in was if i[0] in sets and c in i[2] + i[3]]
         again = [i for i in mine if i in now]
         if not again:
+            if c in NEW and c in f1 and any(c in i[2] + i[3] for i in now):
+                say("  %s: win share %.1f%% [%.1f, %.1f], %+.2f goals a match [%+.2f, %+.2f]: new here, %d matches" % (
+                    (c.capitalize(),) + tuple(100 * x for x in f1[c]["win"]) + f1[c]["goals"] + (f1[c]["games"],)))
             continue
         ds = {}
         for i in again:
@@ -259,6 +293,7 @@ def write(root, name="full"):
     r = saved(root, name)
     out = os.path.join(root, "docs", "balance")
     acc = r["acc"]
+    shown = NINE + [c for c in NEW if has_class(r, c)]      # (a run saved before a class came goes without it)
     md = ["# Every number", "", "Written by `python tools/balance_suite.py report`. Brackets: 95% intervals. n: how many "
           "tries. A dash: the class has no such thing. Shares are in percent.", ""]
     with open(os.path.join(out, "classes.csv"), "w", encoding="utf-8", newline="") as f:
@@ -266,7 +301,7 @@ def write(root, name="full"):
         w.writerow(["part", "what", "class", "value", "low", "high", "n"])
         part0 = ""
         for part, label, metric, unit, want in HEAD:
-            cells = {c: cell(acc, metric, lambda k: want(k, c)) for c in NINE}
+            cells = {c: cell(acc, metric, lambda k: want(k, c)) for c in shown}
             if not any(cells.values()):
                 continue
             for c, v in cells.items():
@@ -275,7 +310,7 @@ def write(root, name="full"):
             if part == "uses":
                 continue
             if part != part0:
-                md += ["", "## " + part, "", "| | " + " | ".join(c.capitalize() for c in NINE) + " |", "|---" * 10 + "|"]
+                md += ["", "## " + part, "", "| | " + " | ".join(c.capitalize() for c in shown) + " |", "|---" * (len(shown) + 1) + "|"]
                 part0 = part
             md.append("| %s%s | " % (label, " (%s)" % unit if unit else "") + " | ".join(
                 "-" if not v else (fmt(v[0], unit) if part == "skate" else "%s [%s, %s]" % tuple(fmt(x, unit) for x in v[:3]))
@@ -297,13 +332,13 @@ def write(root, name="full"):
         md += ["", "## shoot: goals by spot, every opening, goalie %s (plain / Y first)" % mode, "",
                "Percent. \"moving\": he skates across the spot; \"skating\": in at the net. The Rogue's Y first: a "
                "teammate's shot through her smoke. A dash: no such shot.", "",
-               "| | " + " | ".join(c.capitalize() for c in NINE) + " |", "|---" * 10 + "|"]
+               "| | " + " | ".join(c.capitalize() for c in shown) + " |", "|---" * (len(shown) + 1) + "|"]
         for sp in SPOT_ORDER:
             def by(c, armed, sp=sp, mode=mode):
                 v = cell(acc, "goal", lambda k: (armed_hole(k, c) if armed else k[0] == "holes" and k[1] == c
                          and k[5] == "plain") and k[2] == sp and k[3] == mode)
                 return fmt(v[0], "%") if v else "-"
-            md.append("| %s | " % sp.replace("_", " ") + " | ".join("%s / %s" % (by(c, False), by(c, True)) for c in NINE)
+            md.append("| %s | " % sp.replace("_", " ") + " | ".join("%s / %s" % (by(c, False), by(c, True)) for c in shown)
                       + " |")
     gk = sorted({k.split("|")[4] for k in acc if k.startswith("guided|")})
     if gk:
@@ -320,10 +355,10 @@ def write(root, name="full"):
     for title, pre, metric in (("check: the puck freed, attacker (rows) on carrier, open ice", "check", "loose"),
                                ("stick: the puck freed, checker (rows) on carrier", "stick", "loose")):
         md += ["", "## " + title, "", "Percent; a single pair is good to about 11 points.", "",
-               "| | " + " | ".join(c.capitalize() for c in NINE) + " |", "|---" * 10 + "|"]
-        for a in NINE:
+               "| | " + " | ".join(c.capitalize() for c in shown) + " |", "|---" * (len(shown) + 1) + "|"]
+        for a in shown:
             md.append("| %s | " % a.capitalize() + " | ".join(
-                fmt((cell(acc, metric, lambda k: k == [pre, a, d, "open", "plain"]) or [float("nan")])[0], "%") for d in NINE) + " |")
+                fmt((cell(acc, metric, lambda k: k == [pre, a, d, "open", "plain"]) or [float("nan")])[0], "%") for d in shown) + " |")
     if r["games"]:
         f = suite().fit(r["games"])
         order = sorted(f, key=lambda c: (c == "orc", -f[c]["win"][0]))
@@ -335,14 +370,15 @@ def write(root, name="full"):
         chart(os.path.join(out, "ranking.png"), "Win share in 3v3 bot matches",
               "One skater of the class among average ones. Dot: best guess. Bar: 95% interval. Line: even.",
               [(c.capitalize() + (" (Greenskins)" if c == "orc" else ""),) + tuple(100 * x for x in f[c]["win"]) for c in order], 50, "%.0f%%")
+        three = [c for c in shown if c != "orc"]
         md += ["", "## Use in 3v3 matches (bots), a skater a match", "",
-               "| | " + " | ".join(c.capitalize() for c in EIGHT) + " |", "|---" * 9 + "|"]
+               "| | " + " | ".join(c.capitalize() for c in three) + " |", "|---" * (len(three) + 1) + "|"]
         for lab, m in (("Y pressed", "uses"), ("of them with the puck", "puck_uses"), ("opponents hit or held", "hits"),
                        ("seconds those were out", "out_s"), ("pucks freed by Y", "loose"), ("armed shots", "armed_shots"),
                        ("armed goals", "armed_goals"), ("goals", "goals"), ("shots", "shots"), ("steals", "steals"),
                        ("pucks lost to a steal", "stolen"), ("knocked down", "downed"), ("seconds with the puck", "puck_s")):
-            md.append("| %s | " % lab + " | ".join(fmt((cell(acc, m, lambda k: k[0] == "play" and k[1] in suite().RANKING
-                      and k[2] == c and k[3] == "bot") or [float("nan")])[0], "") for c in EIGHT) + " |")
+            md.append("| %s | " % lab + " | ".join(fmt((cell(acc, m, lambda k: k[0] == "play" and k[1] in (suite().RANKING_NEW if c in NEW else suite().RANKING)
+                      and k[2] == c and k[3] == "bot") or [float("nan")])[0], "") for c in three) + " |")
     rows = []
     for ab in ABILITIES:
         v = cell(acc, "d_net", lambda k: k == ["uses", ABILITIES[ab], ab, "fair"])

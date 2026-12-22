@@ -11,6 +11,11 @@ extends "res://tools/balance/kit.gd"
 ## - mirror: a class against itself, with its Y on against off (bot_v_off) and eager against on (eager_v_bot). Clerics
 ##   silence each other, so hers are against three Danglers, who have no Y (cleric_off, cleric_bot, cleric_eager: take
 ##   one from the other; twice the seeds, because a difference of two sets is noisier). And barb_v_orc;
+## - single_new, mixed_new, mirror_new (#447): the same for the December classes (NEW), beside the old sets so that these
+##   stay the matches they were: each new class against the eight and the other new ones; line-ups of new and old classes
+##   together (six different ones, three of them new, and doubles, two of the four new); and Y on against off (the
+##   mirror's names, bot_v_off and eager_v_bot: eager only where a bot throws dice for it, NEW_DICE). `fit` ranks them in a
+##   second go, against the same average of the eight, whose own ranking they don't touch;
 ## - selfplay: not in the run; seeds 1, 2 ... exactly as tools/selfplay.gd --lineup=prd,kcg plays them, to compare.
 ## Everyone is of the Realm but the orc's team: part `factions` shows that this changes nothing but the heavy.
 ## A match still level after OT_MAX s of overtime is a draw (half a win); one won in overtime is a win by one goal.
@@ -24,6 +29,11 @@ const PARTS := {"match": "_part_match_sets", "skate": "_part_skate", "factions":
 const SINGLE_SEEDS := 5        # seeds a pair of one-class teams (each from both ends)
 const MIXED := 150             # mixed line-ups (each from both ends)
 const ORC_MIXED := 16
+# The December classes' own, 524 more matches: 11 pairs a class and 3 seeds are as many one-class match-ups as an old class
+# has (7 and 5), and 100 mixed line-ups put each in about 62, so their win shares are good to about +-4 points (an old one's: 3; `fitcheck`).
+const SINGLE_NEW_SEEDS := 3
+const MIXED_NEW := 100
+const NEW_DICE := ["dragon", "bulwark"]     # the blink and the chord are pressed at once: eager would be the same match
 const MIRROR := 8              # seeds a class and contrast, each from both ends
 const OT_MAX := 120.0          # s of overtime before a match counts as a draw (as tools/balance_check.gd)
 const AFTER := 8.0             # s after a Y in which a goal either way is counted ("use|" keys)
@@ -31,7 +41,7 @@ const HELD_AFTER := 2.0        # ... and when it's asked whose puck it is
 
 
 func _part_match_sets() -> void:
-	_part_match(str(args.get("sets", "single,mixed,orc,mirror")).split(","))
+	_part_match(str(args.get("sets", "single,mixed,orc,mirror,single_new,mixed_new,mirror_new")).split(","))
 
 
 ## The list of matches: [set, team A (3 classes), team B, A's modes, B's modes, seed]. Each is played from both ends.
@@ -61,6 +71,19 @@ func _fixtures(sets: PackedStringArray) -> Array:
 				out.append(["bot_v_off", _three(c), _three(c), bot, off, k])
 				out.append(["eager_v_bot", _three(c), _three(c), eager, bot, k])
 			out.append(["barb_v_orc", _three("barbarian"), _three("orc"), bot, bot, k])
+	if "single_new" in sets:
+		for k in _few(SINGLE_NEW_SEEDS):
+			for i in NEW.size():
+				for d in EIGHT + NEW.slice(i + 1):
+					out.append(["single_new", _three(NEW[i]), _three(d), bot, bot, k])
+	if "mixed_new" in sets:
+		_deal(out, "mixed_new", reps(MIXED_NEW), 14)
+	if "mirror_new" in sets:
+		for k in _few(MIRROR):
+			for c in NEW:
+				out.append(["bot_v_off", _three(c), _three(c), bot, off, k])
+				if c in NEW_DICE:
+					out.append(["eager_v_bot", _three(c), _three(c), eager, bot, k])
 	for f in out:
 		f[5] = hash([seed0, f[0], f[1], f[2], f[5]]) % 1000000000      # every match-up its own seed
 	if "selfplay" in sets:
@@ -84,10 +107,10 @@ func _three(c: String) -> Array:
 func _deal(out: Array, set_name: String, n: int, salt: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([seed0, salt])
-	var names: Array = EIGHT + ["orc"]
+	var names: Array = RANKED
 	var seen := [{}, {}]
 	for g in n:
-		var shape := g % 2 if set_name == "mixed" else 0
+		var shape := g % 2 if set_name != "orc" else 0
 		var count: Dictionary = seen[shape]
 		var best: Array = []
 		var best_cost := INF
@@ -95,6 +118,11 @@ func _deal(out: Array, set_name: String, n: int, salt: int) -> void:
 		for t in 40:
 			var p: Array = EIGHT.duplicate()
 			_shuffle(p, r)
+			if set_name == "mixed_new":      # half of them the new classes, anywhere in the two teams
+				var fresh: Array = NEW.duplicate()
+				_shuffle(fresh, r)
+				p = fresh.slice(0, 2) + p.slice(0, 2) if shape == 1 else fresh.slice(0, 3) + p.slice(0, 3)
+				_shuffle(p, r)
 			var a: Array = p.slice(0, 3)
 			var b: Array = p.slice(3, 6)
 			if set_name == "orc":
@@ -163,8 +191,8 @@ func _part_match(sets: PackedStringArray) -> void:
 
 ## One whole bot match. Per skater and match it counts what its class did (key "play|set|class|mode"):
 ## uses, puck_uses: Y spent in all, and with the puck (a press for nothing, silenced say, isn't one);
-## armed_shots, armed_goals: shots its ability was on (the blast, the rocket, the guided shot, a wrap-around, any shot read late through its smoke) and those that went in as that shot;
-## hits, loose: opponents its Y struck or held (the freeze and the flurry: pucks; the blast's defenders too), and how often that
+## armed_shots, armed_goals: shots its ability was on (the blast, the rocket, the guided shot, a wrap-around, the fire puck, any shot read late through its smoke) and those that went in as that shot;
+## hits, loose: opponents its Y struck or held (the freeze, the flurry and the ward: pucks; the blast's defenders too), and how often that
 ## took the puck off a carrier; out_s: s of play those opponents were then down, getting up, pinned, rooted or out;
 ## shrugs: hits its holy light (the Paladin's own, the Cleric's shield) turned away;
 ## on: shots on target; downs, downed: knockdowns by body checks; pick, thorns, attracts, tips, silenced: the passives
@@ -192,6 +220,7 @@ func _game(a: Array, b: Array, ma: Array, mb: Array, seed_value: int, set_name: 
 	var pend: Array = []            # ... on the one about to be ("smoke_shot" comes just before its "shot")
 	var open: Array = []            # Ys spent in the last AFTER s: [key, team, s since, asked whose puck]
 	var vict := {}                  # skater put out of the play by an ability -> whose
+	var fire := [0, 0]              # fire pucks shot so far, by team (they send no event as they leave)
 	var ot_t := 0.0
 	var draw := false
 	var ticks := 0
@@ -238,8 +267,9 @@ func _game(a: Array, b: Array, ma: Array, mb: Array, seed_value: int, set_name: 
 					per[w]["on"] += 1 if e["on_target"] else 0
 					armed = pend
 					pend = []
-					if e.get("blast", false):
+					if e.get("blast", false) or int(m.stats["fire_shots"][m.skaters[w].team]) > fire[m.skaters[w].team]:
 						armed.append(w)
+						fire[m.skaters[w].team] = int(m.stats["fire_shots"][m.skaters[w].team])
 					for x in armed:
 						per[x]["armed_shots"] += 1
 				"rocket", "guided", "wrap_shot":          # (these come after their "shot")
@@ -294,6 +324,14 @@ func _game(a: Array, b: Array, ma: Array, mb: Array, seed_value: int, set_name: 
 				"blast_hit":
 					per[w]["hits"] += 1
 					vict[int(e["target"])] = w
+				"breath_hit":
+					per[w]["hits"] += 1
+					per[w]["loose"] += 1 if e["puck"] else 0
+					vict[int(e["target"])] = w
+				"ward_hit":
+					per[w]["hits"] += 1
+				"absorb":
+					per[w]["blocks"] += 1 if e["shot"] else 0
 				"roots":
 					for h in e["held"]:
 						per[w]["hits"] += 1
@@ -344,10 +382,10 @@ func _close(_m: Match, u: Array, scored: int) -> void:
 
 
 ## The factions are looks only, the heavy aside: the same minute of play with them swapped comes out the same, every
-## position every tick, the score and every stat. "same" is 1 for seven classes; the Barbarian's must be 0 (swapped he is
+## position every tick, the score and every stat. "same" is 1 for every class but one; the Barbarian's must be 0 (swapped he is
 ## the orc), which shows that the test can see a difference.
 func _part_factions() -> void:
-	for c in EIGHT:
+	for c in EIGHT + NEW:
 		if not wants(c):
 			continue
 		for k in reps(2):
@@ -374,13 +412,14 @@ func _part_factions() -> void:
 
 # --- Skating ---
 
-## Numbers, not chances: one run each, the same every time. "puck": with the puck; "y": the Monk's burst, the penguin.
+## Numbers, not chances: one run each, the same every time. "puck": with the puck; "y": the Monk's burst, the penguin (the
+## blink is 3 m every 6 s at any speed: nothing to measure).
 func _part_skate() -> void:
 	if chunk != 0:
 		return
 	var up := Intent.new()
 	up.move = Vector3(0, 0, 1)
-	for c in TEN:
+	for c in EVERYONE:
 		if not wants(c):
 			continue
 		for form in ["plain", "y"]:

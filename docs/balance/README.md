@@ -3,6 +3,9 @@
 Measured three times: 15 December 2026 (ticket 243, before any tuning), 16 December (ticket 288, after that day's balance
 round) and later on 16 December (tickets 291, 292 and 294: the heavies' turning, their bots, the new stick check).
 
+**The Dragon-Knight, the Bulwark, the Riftweaver and the Bard are in the suite since 21 December (ticket 447) but not measured
+yet:** no number on this page is theirs until the owner asks for a run. How they are measured: "The December classes", below.
+
 ## Later on 16 December: the heavies catch up
 
 The owner: "let's up the turning radius on heavies. ... I think their lack of mobility is a huge factor in their win rate right
@@ -195,6 +198,8 @@ important too. make sure we're shooting from different spots as well."):
   inside a post before #400, leaving at the net's middle; since #400 `Bot.guided_spot`: "bot"), as a person through the bot's spot ("p_post") or 0 to 3 m outside
   the post, low or high ("w1_low" ...), from six spots at a set and a moving goalie, with her plain shot beside it, a
   bot's ("plain") and a person's ("p_plain").
+- **And of the December classes (#447):** the Dragon-Knight's fire puck, and the Riftweaver's blink: he stands 3 m to the side,
+  blinks to the spot and shoots at once (as the mirrors; not after a pass across).
 - **Not here, and why:** the Paladin's holy light (2 s nothing knocks him down: no change to the shot), the Monk's burst
   (a faster stride, no change to the shot) and the Rogue's wrap-around (a shot of its own from behind the net: the
   abilities part, "sneak").
@@ -369,6 +374,31 @@ How often a bot uses Y in a match:
 
 Change one thing at a time, then run the check for it (next).
 
+## The December classes
+
+The Dragon-Knight, the Bulwark, the Riftweaver and the Bard (ticket 447) play everything the other eight do, from the same
+seeds. **The old classes' numbers don't move for them:** the drills' tries are seeded one by one, so the old ones come out the
+same to the last digit; a class's averages over its opponents ("body checks", "one-on-one rushes") stay averages over the first eight, for the
+new ones too; and their 3v3 matches are added beside the old 948, none of which changed.
+
+- **3v3 matches, 524 more** (1,472 in all): `single_new` (three of a new class against three of each other class, 38 pairs,
+  228 matches), `mixed_new` (100 line-ups of new and old classes together, 200 matches) and Y on against off (96, under the
+  old names `bot_v_off` and `eager_v_bot`).
+- **The ranking:** the eight are fitted first, from their own 580 matches as ever, then the new ones in a second go against the
+  same average of the eight. So 50% still means "as good as an average one of the first eight". A saved run without the new
+  classes gives the same ranking as before; set against one, a new class's numbers are printed as they stand.
+- **What Y is worth** (the one-press test): the fire breath, the fire puck, the ward, the ward pass, the blink past a
+  defender (`blink`), the blink to a loose puck (`blink_loose`: a stage of its own, a loose puck with an opponent nearer) and
+  the power chord. Two abilities of one class can have different waits here, so "a minute of cooldown" uses each one's own.
+- **Checks:** the Riftweaver also meets them with his blink; since a blink's work is that the check never comes, tables.md has
+  how often a checker got to him at all, with it and without.
+- **Blocking:** the Bulwark also races into the lane on his feet with his ward up ("ward"), beside kneeling and standing. That row says
+  most about the ward: in the one-press test bots raise it as a carrier comes at them, who then seldom shoots (a small try: 0 of 37
+  caught a puck).
+- **Not measured:** the Bard has no Y with the puck. His song lifts his teammates, so in the drills where he is alone it does
+  nothing: only the matches, the passing and the one-press test see it. The scorched ice, the big body and the warp are
+  passives, always on.
+
 ## Which command after which change
 
 `python tools/balance_suite.py ...` with `GODOT` set. **The full suite is not a step for every change.** Each check plays
@@ -382,15 +412,19 @@ and what moved is marked CHANGED (more than luck explains) or "inside the noise"
 | ... and how it does in 3v3 | `check --class=monk --matches` | 17 min (6 for the drills, 11 for his 258 matches) |
 | One part of the game (tips, passing, checks, blocks, shots) | `check --part=tips` | 5 min (tips; by their size 1 to 14 for the others) |
 | The goalie, the bots, the puck: anything everyone feels | `check --quick` | 12 to 13 min |
-| A new class, several classes at once, or before a release | on GitHub (below), 7 min; or here `run`, then `save <dir> full` and `report` | 50 min with `--jobs=10` (75 with 4) |
+| A new class, several classes at once, or before a release | on GitHub (below), 15 to 18 min; or here `run`, then `save <dir> full` and `report` | about 75 min with `--jobs=10` |
 
-Times are wall-clock on the owner's PC with 4 Godots at once (`--jobs=4`) while other work was running. The full run had a fifth for its first 41 minutes.
+Times are wall-clock on the owner's PC with 4 Godots at once (`--jobs=4`) while other work was running. The full run had a fifth for its first 41 minutes. They are from before
+the December classes: a check of a whole part or of everything now takes about half as long again (the last row is an estimate).
 
 - **Cooldowns:** the one-press test presses Y once, so it can't feel a cooldown except in "a minute of cooldown". For a
   cooldown, add `--matches`.
 - **`--quick`** can only show big changes: a class's win share is good to about 8 to 12 points, against 3 to 4 in the full run.
-- **A new class:** add it to the lists at the top of `tools/balance/kit.gd`, `tools/balance/report.py` and
-  `tools/balance_suite.py`, and its abilities to `BANDS` in `tools/balance/abilities.gd`.
+- **A new class:** add it to `C` and to `NEW` in `tools/balance/kit.gd` and to `NEW` in `tools/balance/report.py` and
+  `tools/balance_suite.py` (never to the older lists: the saved numbers hang on them), its abilities to `ABILITIES` in
+  `report.py` and to `BANDS` and `_hit_of` in `tools/balance/abilities.gd` (and to `_eager` in `kit.gd` if its bot throws dice for it), and
+  to `ARMED` (shooting) or `PRESS_Y` (passing) where it belongs there. A new class in `NEW` changes the December classes' own
+  match-ups (`single_new`, `mixed_new`): give it sets of its own if a saved run of theirs is to stay comparable.
 - **After a change is kept,** the saved numbers are old. Run the full suite once the round of changes is done, not after
   each, and `save` it.
 - **Tried on a real change:** the orc warlord's new abilities, already on master, against these numbers. The check saw it:
@@ -408,7 +442,9 @@ gh workflow run balance.yml -f size=full
 gh workflow run balance.yml --ref my-branch -f size=full -f classes=barbarian,paladin -f parts=match
 ```
 
-or the repo's Actions page, "Balance suite", "Run workflow". `size=quick` is the small one. The full suite took 6.5 minutes there on 16 December, the quick one 3. Each machine plays a twentieth
+or the repo's Actions page, "Balance suite", "Run workflow". `size=quick` is the small one. The full suite took 6.5 minutes there on 16 December, the quick one 3,
+and with more shooting in it 11.5 on the 18th and 13 on the 21st. The December classes are half as much play again: expect
+15 to 18 minutes; only theirs (`-f classes=dragon,bulwark,riftweaver,bard`) 6 to 8. Each machine plays a twentieth
 (`run --share=3/20`); the last job prints old against new on the run's own page. It writes nothing to the repo: to keep a
 run, `gh run download <id> -n balance-run -D build/balance_suite/<name>`, then `save <dir> full` and `report`.
 

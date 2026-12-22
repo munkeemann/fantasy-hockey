@@ -1,7 +1,7 @@
 extends "res://tools/balance/kit.gd"
 ## The balance suite: tip-ins, one-timers and passing (ticket 243).
 ##
-## KEYS (class = one of TEN):
+## KEYS (class = one of EVERYONE):
 ##   tip|<class>|top           a low point shot past his blade in the slot, LT held at the meter's top. The Monk's passive
 ##                             tips it; everyone else one-times it (the sim has no other tip). The meter's middle gave the
 ##                             same goals in a pilot, so it isn't played
@@ -37,13 +37,15 @@ const PASSES := {"standing": 200, "moving": 500, "pressed": 600, "pressed_y": 60
 const PASS_ERR := {"standing": 8.0, "moving": 15.0, "pressed": 8.0, "pressed_y": 8.0}
 const REACT := 0.25            # s before the receiver goes for a pass
 # Y under pressure: the passer's own with-the-puck Y, or ("mate") the receiver's on the passer. The others' Y with the puck
-# (blast, rocket, guided) only arms a shot, or needs the net (the wrap-around).
-const PRESS_Y := {"paladin": "own", "monk": "own", "druid": "own", "sorcerer": "own", "cleric": "mate"}
+# (blast, rocket, guided, fire puck) only arms a shot, or needs the net (the wrap-around). The Bard's chord isn't here: a
+# receiver starts 10 m off or more, and it reaches 9.
+const PRESS_Y := {"paladin": "own", "monk": "own", "druid": "own", "sorcerer": "own", "cleric": "mate",
+	"bulwark": "own", "riftweaver": "own"}
 
 
 func _part_tips() -> void:
 	for k in reps(TIPS):
-		for c in TEN:
+		for c in EVERYONE:
 			if wants(c) and mine(k, 2):
 				_tip_rep(c, "top")
 		for c in ["monk", "sniper"]:
@@ -54,7 +56,7 @@ func _part_tips() -> void:
 			if only.is_empty() and mine(k, 2):
 				_tip_rep("", how)
 	for k in reps(ONETIMERS):
-		for c in TEN:
+		for c in EVERYONE:
 			for how in ["top", "mid", "catch"]:
 				if how == "catch" and k >= reps(CATCHES):
 					continue
@@ -205,7 +207,7 @@ func _one_timer_rep(c: String, how: String) -> void:
 func _part_pass() -> void:
 	for how in PASSES:
 		for k in reps(PASSES[how]):
-			for c in TEN:
+			for c in EVERYONE:
 				if how == "pressed_y" and not PRESS_Y.has(c):
 					continue
 				if wants(c) and mine(k, 5):
