@@ -178,8 +178,8 @@ var _lamps: Array = []                # [[an arena's lamp, its energy, its colou
 var _cloth: Array = []                # the banners' mesh arrays, hanging still
 const LAMP_MORE := 0.45               # each lamp by this share more at a goal: the ice near it hardly notices
 const FLAME_MORE := 0.3               # ... and the small flames
-const RIPPLE := 0.75                   # m the foot of a banner swings, the scoring side's; the other side's OTHER_SIDE of it
-const OTHER_SIDE := 0.35
+const RIPPLE := 0.75                   # m the foot of a banner swings, the scoring side's; the other side's (where the scorer looks) OTHER_SIDE of it
+const OTHER_SIDE := 0.85
 const BANNER_H := 4.6
 
 
