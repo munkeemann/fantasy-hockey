@@ -5,6 +5,10 @@ extends SceneTree
 ## out of the ice, the blade at the puck while a shot is drawn, the legs moving under it.
 ##   Godot_console --headless --path . --script res://tools/skaters/motion_check.gd -- --look=realm_monk [--verbose=1]
 ## Ends with "MOTION ok" or the failures.
+##   ... -- --sizes [--part=1/4] [--look=realm_monk]
+## Every look instead (or one, or a part of them), both hands, at SIZE_RATE steps a second: dekes both ways, dangles,
+## wind-ups and shots, one after another, and no bone may leave its rest size (#453, #454: the squashed arm, the thin
+## head). Ends with "SIZES ok" or the failures.
 
 const DT := 1.0 / 60.0
 const HAND_OFF_SHAFT := 0.03    # m: how much further from the shaft a hand may be than in the glide
@@ -13,6 +17,9 @@ const SLAP_JUMP := 0.40         # ... and in the slap's own swing: the hands rea
 const PUCK_JUMP := 0.07         # ... and the puck as drawn, against the sim's
 const UNDER := 0.03             # m a skate's ankle may be lower than in the glide
 const LEGS := 0.8               # m/s: the least the skates move against the body winding up at speed
+
+const SIZE_RATE := 165.0        # steps a second for --sizes: rounding that builds up does it by the frame (the owner's screen)
+const SIZE_OFF := 0.05          # a bone's size (or its place on its parent) may be this share off its rest at most
 
 var _done := false
 
@@ -23,11 +30,21 @@ func _process(_d: float) -> bool:
 	_done = true
 	var look := "realm_monk"
 	var verbose := false
+	var sizes := false
+	var part := "1/1"
+	var one := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look="):
 			look = a.get_slice("=", 1)
+			one = look
+		sizes = sizes or a == "--sizes"
+		if a.begins_with("--part="):
+			part = a.get_slice("=", 1)
 		verbose = verbose or a == "--verbose=1"
-	_run(look, verbose)
+	if sizes:
+		_sizes(one, part)
+	else:
+		_run(look, verbose)
 	return false
 
 
@@ -158,3 +175,122 @@ func _run(look: String, verbose: bool) -> void:
 func _most(worst: Dictionary, n: String, x: float, limit: float, part: String, f: int) -> void:
 	if not worst.has(n) or x - limit > float(worst[n][0]) - float(worst[n][1]):
 		worst[n] = [x, limit, part, f]
+
+
+# ---------------------------------------------------------------- every bone keeps its size (#453, #454)
+## [name, seconds, what he does]: once round takes about 9 s, long enough for the old rounding to show on every look.
+const SIZE_PLAN := [["carry", 0.3, ""], ["deke", 0.38, "deke"], ["carry", 0.2, ""], ["deke the other way", 0.38, "deke_l"],
+		["toe drag", 0.4, "toe"], ["carry", 0.15, ""], ["across", 0.5, "across"], ["carry", 0.15, ""],
+		["shield", 0.4, "shield"], ["carry", 0.15, ""], ["wrist wind-up", 0.5, "wrist"], ["wrist shot", 0.3, "shoot"],
+		["carry", 0.2, ""], ["slap wind-up", 0.8, "slap"], ["slap shot", 0.3, "shoot"]]
+const SIZE_ROUNDS := 2
+
+
+func _sizes(one: String, part: String) -> void:
+	var looks: Array[String] = []
+	for f in DirAccess.get_files_at("res://assets/skaters"):
+		if f.ends_with(".json") and f.get_basename().get_slice("_", 0) in ["realm", "greenskins"] and (one == "" or f.get_basename() == one):
+			looks.append(f.get_basename())
+	var bad := 0
+	var n := 0
+	var root := Node3D.new()
+	get_root().add_child(root)
+	for i in looks.size():
+		if i % maxi(int(part.get_slice("/", 1)), 1) != int(part.get_slice("/", 0)) - 1:
+			continue
+		n += 1
+		for side in [1.0, -1.0]:
+			var off := _size_off(root, looks[i], side)
+			if float(off[0]) > SIZE_OFF:
+				bad += 1
+				print("  FAIL %s, %s: %d bones off their rest size, first %s in %s after %.1f s; at worst %s, %.0f%% off (at most %.0f%%)" % [
+						looks[i], "left stick" if side > 0.0 else "right stick", off[5], off[1], off[2], off[3], off[4], float(off[0]) * 100.0, SIZE_OFF * 100.0])
+	if n == 0:
+		bad += 1
+		print("  FAIL no look to check")
+	print("SIZES %d looks %s" % [n, "ok" if bad == 0 else "%d failures" % bad])
+	quit(0 if bad == 0 else 1)
+
+
+## The worst any bone of the look got off its rest size: [share, the first bone over, in what, when, the worst bone, how many].
+func _size_off(root: Node3D, look: String, side: float) -> Array:
+	var dt := 1.0 / SIZE_RATE
+	var v := SkaterView.new()
+	root.add_child(v)
+	v.setup(look, 0, Color.WHITE)
+	var sk := v._skel
+	# a size or a place a clip moves itself (the Ranger's arrow, the hips, the stick) is the clip's
+	var moved := {}
+	for clip in v._player.get_animation_list():
+		var an := v._player.get_animation(clip)
+		for t in an.get_track_count():
+			var bone := String(an.track_get_path(t).get_concatenated_subnames())
+			if an.track_get_type(t) in [Animation.TYPE_SCALE_3D, Animation.TYPE_POSITION_3D]:
+				moved[[an.track_get_type(t), bone]] = true
+	var s := Skater.new()
+	s.role = look.get_slice("_", 1)
+	if not Skater.ROLES.has(s.role):
+		s.role = "medium"
+	s.look = look
+	s.stick_side = side
+	var ev: Array[Dictionary] = []
+	var it := Intent.new()
+	it.move = Vector3(0, 0, 1)
+	var out := [0.0, "", "", 0.0, "", 0]
+	var over := {}
+	var time := 0.0
+	for step in SIZE_PLAN.size() * SIZE_ROUNDS:
+		var plan: Array = SIZE_PLAN[step % SIZE_PLAN.size()]
+		var what: String = plan[2]
+		s.has_puck = what != "shoot"
+		s.slap_t = -1.0
+		s.dangle = {"toe": Skater.DANGLE_TOE, "across": Skater.DANGLE_ACROSS, "shield": Skater.DANGLE_SHIELD}.get(what, 0)
+		s.deke_dir = -1.0 if what == "deke_l" else 1.0
+		s.shot_kind = (Match.SLAP if String(plan[0]).begins_with("slap") else Match.WRIST) if what == "shoot" else ""
+		s.set_state({"deke": Skater.State.DEKE, "deke_l": Skater.State.DEKE, "shoot": Skater.State.SHOOT}.get(what, Skater.State.SKATE))
+		var u := 0.0
+		while u < float(plan[1]):
+			u += dt
+			time += dt
+			s.charge = clampf(u / 0.5, 0.0, 1.0) if what in ["wrist", "slap"] else -1.0
+			s.charge_t = u if what in ["wrist", "slap"] else -1.0
+			if what == "slap" and u > 0.5:
+				s.slap_t = u - 0.5
+			s.dangle_t = u if s.dangle != 0 else -1.0
+			var to_f := Skater.HAND_F
+			var to_z := Skater.HAND_Z
+			match what:
+				"toe": to_z = Skater.HAND_Z - Match.TOE_BACK
+				"across": to_f = -(Match.BACKHAND + Match.BACKHAND_REACH)
+				"shield": to_z = Match.PUCK_SHIELD_Z
+			s.hand_f = move_toward(s.hand_f, to_f, dt * 5.0)
+			s.hand_z = move_toward(s.hand_z, to_z, dt * 5.0)
+			ev.clear()
+			s.state_t += dt
+			s.skate(it, dt, ev, Vector3(0, 0, 40))
+			s.pos = Vector3.ZERO
+			v.sync(s, dt)
+			for b in sk.get_bone_count():
+				var bone := String(sk.get_bone_name(b))
+				var rest := sk.get_bone_rest(b)
+				var far := 0.0
+				if not moved.has([Animation.TYPE_SCALE_3D, bone]):
+					var a := sk.get_bone_pose_scale(b)
+					var r := rest.basis.get_scale()
+					far = maxf(absf(a.x / r.x - 1.0), maxf(absf(a.y / r.y - 1.0), absf(a.z / r.z - 1.0)))
+				if not moved.has([Animation.TYPE_POSITION_3D, bone]) and rest.origin.length() > 1e-4:
+					far = maxf(far, sk.get_bone_pose_position(b).distance_to(rest.origin) / rest.origin.length())
+				if not is_finite(far):
+					far = 1e9
+				if far > SIZE_OFF:
+					if over.is_empty():
+						out[1] = bone
+						out[2] = plan[0]
+						out[3] = time
+					over[bone] = true
+				if far > float(out[0]):
+					out[0] = far
+					out[4] = bone
+	out[5] = over.size()
+	v.queue_free()
+	return out

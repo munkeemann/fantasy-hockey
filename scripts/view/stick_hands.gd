@@ -212,8 +212,8 @@ func apply(s: Skater, dt: float, free: float) -> Vector3:
 	var head_b := _skel.get_bone_global_pose(_head).basis
 	var cp := _skel.get_bone_global_pose(_chest)
 	var turn := Basis(up, deg_to_rad(CHEST_YAW) * out * weight) * Basis((_ms * Vector3(0, 0, 1)).normalized(), deg_to_rad(-CHEST_ROLL) * out * weight)
-	_skel.set_bone_global_pose(_chest, Transform3D(turn * cp.basis, cp.origin))
-	_skel.set_bone_global_pose(_head, Transform3D(head_b, _skel.get_bone_global_pose(_head).origin))
+	DekeHands.face_to(_skel, _chest, turn * cp.basis)
+	DekeHands.face_to(_skel, _head, head_b)
 	# the top hand swings against the blade; the blade's heel beside the drawn puck, lifted as it crosses over it
 	var t_des := t_b + _ms * Vector3(-TOP_SWING * out, 0.0, 0.02 * (1.0 - out)) * (k * _size)
 	var puck := Xi * (s.blade() + puck_shift)
@@ -240,7 +240,7 @@ func apply(s: Skater, dt: float, free: float) -> Vector3:
 	var roll := deg_to_rad(CUP) * side * weight
 	var rest_d := _stick_rest.y.normalized()
 	var sb := Basis(d_f, roll) * _stick_frame(d_f, up) * _stick_frame(rest_d, _ms * Vector3.UP).transposed() * _stick_rest
-	_skel.set_bone_global_pose(_stick, Transform3D(sb, t_f))
+	DekeHands.place(_skel, _stick, Transform3D(sb, t_f))
 	# the hands onto the shaft
 	var off := HAND_OFF * _size * k
 	var want_gap := (GAP + GAP_SLIDE * out) * L
@@ -288,6 +288,6 @@ func _hand(which: String, t: Vector3, d: Vector3, want: float, lo: float, hi: fl
 	var nrm := pp.cross(dhat).normalized()
 	var ru := _frame_map(c.d0u, c.h0, (el - sh).normalized(), nrm) * (c.rest_up as Basis)
 	var rf := _frame_map(c.d0f, c.h0, (wn - el).normalized(), nrm) * (c.rest_lo as Basis)
-	_skel.set_bone_global_pose(c.up, Transform3D(ru, sh))
-	_skel.set_bone_global_pose(c.lo, Transform3D(rf, el))
-	_skel.set_bone_global_pose(c.hand, Transform3D(hand_basis, wn))
+	DekeHands.face_to(_skel, c.up, ru)
+	DekeHands.face_to(_skel, c.lo, rf)
+	DekeHands.face_to(_skel, c.hand, hand_basis)
