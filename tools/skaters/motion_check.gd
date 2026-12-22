@@ -226,6 +226,10 @@ func _elbow(root: Node3D, look: String, side: float, verbose: bool) -> Array[Str
 				if steady:
 					_most(worst, "the top elbow over his shoulder", el.y - sh.y, ELBOW_OVER, part[0], f)
 			prev = el
+			if f % 20 == 10:          # paused (no time passes): he stays as he was
+				v.sync(s, 0.0)
+				_most(worst, "the top elbow jumps as the game is paused", (v._mirror_node.global_transform.affine_inverse() * sk.global_transform
+						* sk.get_bone_global_pose(arm.lo).origin).distance_to(el), 0.005, part[0], f)
 	for n in worst:
 		var w: Array = worst[n]
 		var line := "%s: %s %.3f (at most %.3f) in %s, frame %d" % ["left stick" if side > 0.0 else "right stick", n, w[0], w[1], w[2], w[3]]

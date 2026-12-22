@@ -248,7 +248,7 @@ func apply(s: Skater, dt: float, free: float) -> Vector3:
 		var hj := _heel(puck + side_x * ((oj - out) * SWING * weight * k), tj, d_b, up, side_x, bj, lj, k)
 		ride += (hj - tj).length() / HOP_SAMPLES
 	ride /= k
-	_ride = ride if _fresh or dt <= 0.0 or _hop >= 1.0 else lerpf(_ride, ride, 1.0 - exp(-dt / (RIDE_EASE * (1.0 - _hop))))
+	_ride = ride if _fresh or _hop >= 1.0 else lerpf(_ride, ride, 1.0 - exp(-dt / (RIDE_EASE * (1.0 - _hop))))
 	var slip := clampf(_ride * k - (heel - t_des).length() + TOP_GRIP * _size * k, 0.0, 0.2 * L)
 	# blended with the clips' own stick by this layer's weight; the blade's end is kept, the butt follows
 	var heel_f := heel_b.lerp(heel, weight)
@@ -336,9 +336,9 @@ func _hand(which: String, t: Vector3, d: Vector3, want: float, lo: float, hi: fl
 	var ring := sqrt(maxf(0.0, 1.0 - cos_a * cos_a)) * a
 	var clip_el := _skel.get_bone_global_pose(c.lo).origin
 	var el := mid + _across(elbow, dhat) * ring
-	if _fresh:
-		c["el"] = clip_el
-	el = (c.el as Vector3).lerp(el, 1.0 - exp(-dt / ELBOW_EASE)) if dt > 0.0 else el
+	if _fresh:                 # (a still picture, no time passing: there at once; a paused game: it stays where it is)
+		c["el"] = clip_el if dt > 0.0 else el
+	el = (c.el as Vector3).lerp(el, 1.0 - exp(-dt / ELBOW_EASE))
 	el = mid + _across(el - mid, dhat) * ring
 	c["el"] = el
 	el = mid + _across(clip_el.lerp(el, weight) - mid, dhat) * ring
