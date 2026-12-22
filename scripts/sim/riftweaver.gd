@@ -15,7 +15,7 @@ extends RefCounted
 ##   steered back each tick by what that changes (_follow). His own shots and passes don't bend round himself. The view bends the picture round him (scripts/view/class_fx.gd).
 ## Claude's numbers, first guesses: tuned lightly with selfplay.
 
-const BLINK_COOLDOWN := 6.0
+const BLINK_COOLDOWN := 9.0    # (#478; 6 at first)
 const BLINK_DIST := 3.05        # m: the owner's 10 ft
 const BLINK_MIN := 1.0          # m: shorter than this and it doesn't go
 const BLINK_STEP := 0.15        # m: how finely a blocked blink is cut back
