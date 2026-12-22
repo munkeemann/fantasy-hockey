@@ -141,7 +141,7 @@ static func _rising(d: Vector3, front: bool, t: float) -> Basis:
 
 ## Every frame, after the clips. `lean`: SkaterView's node the whole body hangs on; `acting`: how much of an action
 ## clip shows (0..1); `spray`: its snow.
-func apply(s: Skater, lean: Node3D, acting: float, spray: CPUParticles3D) -> void:
+func apply(s: Skater, lean: Node3D, acting: float, spray: SnowSpray) -> void:
 	if _on:
 		lean.position = Vector3.ZERO
 		_on = false
@@ -158,8 +158,7 @@ func apply(s: Skater, lean: Node3D, acting: float, spray: CPUParticles3D) -> voi
 		var land := s.air_time()
 		var down := s.state == Skater.State.GETUP or land <= 0.0 or s.state_t >= land
 		if down and not _landed and spray != null:
-			spray.amount = int(lerpf(30.0, 70.0, s.hit_force))
-			spray.restart()
+			spray.throw(s.pos, s.vel, lerpf(0.45, 1.0, s.hit_force), PI, s.vel * 0.5)   # all round him, on along his slide
 		_landed = down
 		return
 	_landed = true

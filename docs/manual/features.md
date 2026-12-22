@@ -546,6 +546,11 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 - Skate tracks (#184): `scripts/view/skate_tracks.gd` (`SkateTracks`), thin marks the skates leave on the ice, wider
   in hard turns and hockey stops, fading over 25 s, at most 4096 (one MultiMesh ring); a view only, made by Game per
   match and fed the drawn skaters each frame (a replay lays none). `docs/DESIGN.md`, "Skate tracks".
+- Snow off the skates (#466, "soft snow instead of white squares"): `scripts/view/snow_spray.gd` (`SnowSpray`), a low cloud
+  of soft mist with small flakes in it, thrown the way he slides by a hockey stop (more the faster and the heavier he is), all
+  round by a landing, a burst and a respawn, a wisp by a hard turn; gone within about a second. At most 36 pieces and one
+  draw call a skater, stepped by the views' own time, so a replay shows it at its speed. Its texture is
+  `python tools/make_snow_puff.py` (free), then `--import`.
 - `scripts/play_log.gd` (#68, as complete as Slampipe's): while a person plays, each launch of the game is logged to
   `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`, every match in it: the settings at the start
   and every change, each person's input edges (presses and let-gos with the meter, the left stick as it moves),

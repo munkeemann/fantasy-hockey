@@ -68,6 +68,7 @@ func _run() -> void:
 	_check_hits(root)
 	_check_falls(root)
 	_check_tail(root)
+	_check_snow(root)
 	print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
 	quit(0 if fails == 0 else 1)
 
@@ -783,6 +784,75 @@ func _skinned(mi: MeshInstance3D, skel: Skeleton3D) -> PackedVector3Array:
 				p += (xf[a[Mesh.ARRAY_BONES][i * per + k]] as Transform3D) * pv[i] * w
 		out.append(p)
 	return out
+
+
+## The snow off the skates (#466: SnowSpray): a painted texture that is clear at the edges of each of its pieces (no bare
+## square); a real stop through the view throws it the way he slides, more of it for a heavy at speed than for a slow
+## light one; its flakes shrink and all of it fades to nothing, low over the ice, stands still in a pause and is not drawn once gone.
+func _check_snow(root: Node3D) -> void:
+	var mat := SnowSpray.material()
+	_expect(mat.albedo_texture != null and mat.vertex_color_use_as_albedo, "the snow has a texture and can fade")
+	if mat.albedo_texture == null:
+		return
+	var img := mat.albedo_texture.get_image()
+	var cell := img.get_width() / SnowSpray.GRID
+	var edge := 0.0
+	for y in img.get_height():
+		for x in img.get_width():
+			if x % cell in [0, cell - 1] or y % cell in [0, cell - 1]:
+				edge = maxf(edge, img.get_pixel(x, y).a)
+	_expect(edge < 0.02, "the snow's pieces are clear at the edge of their squares (%.2f)" % edge)
+	var thrown := {}
+	for role: String in ["heavy", "light"]:
+		var v := SkaterView.new()
+		root.add_child(v)
+		v.setup("nowhere_" + role, 0, Color(0.2, 0.55, 1.0))
+		var s := _skater(role, 0)
+		s.vel = Vector3(0.0, 0.0, 10.0 if role == "heavy" else 4.0)
+		v.sync(s, DT)
+		_expect(v._spray.flying() == 0 and not v._spray.visible, "no snow from a %s just gliding" % role)
+		s.set_state(Skater.State.STOP)
+		var last := 1.0
+		var low := 1.0
+		var top := 0.0
+		var ahead := 0.0
+		var largest := []
+		var still := true
+		var frames := 0
+		while frames < 200:
+			s.vel = s.vel.move_toward(Vector3.ZERO, float(Skater.STOP_DECEL[role]) * DT)
+			s.pos += s.vel * DT
+			v.sync(s, DT)
+			if v._spray.flying() == 0:
+				break
+			thrown[role] = v._spray.flying()
+			frames += 1
+			last = 0.0
+			var big := 0.0
+			for i in v._spray.flying():
+				var f := v._spray.flake(i)
+				if f.alpha <= 0.0:
+					continue
+				last = maxf(last, f.alpha)
+				if int(f.cell) < SnowSpray.GRID:
+					big = maxf(big, f.size)   # (the flakes; the mist spreads as it thins)
+				top = maxf(top, (f.pos as Vector3).y + f.size * 0.3)
+				low = minf(low, (f.pos as Vector3).y)
+				if frames == 12:
+					ahead += signf((f.pos as Vector3).z - s.pos.z)
+			largest.append(big)
+			if frames == 12:
+				var at: Vector3 = v._spray.flake(0).pos
+				v.sync(s, 0.0)
+				still = at == v._spray.flake(0).pos
+		_expect(frames > 15 and frames < 90 and not v._spray.visible, "a %s's snow is gone, and not drawn, in under 1.5 s (%d frames)" % [role, frames])
+		_expect(last < 0.1 and largest[-1] < largest[4] * 0.5, "a %s's snow shrinks and fades to nothing (last frame %.2f solid, flakes %.3f m)" % [role, last, largest[-1]])
+		_expect(low > 0.0 and top < 0.75, "a %s's snow stays above the ice and low (%.3f to %.2f m)" % [role, low, top])
+		_expect(ahead > 0.0, "a %s's snow flies the way he slides" % role)
+		_expect(still, "the snow stands still in a pause")
+		v.queue_free()
+	_expect(int(thrown.heavy) >= int(thrown.light) * 2, "a heavy's hard stop throws far more than a light one's slow stop (%d, %d)" % [thrown.heavy, thrown.light])
+	print("  snow: a heavy at 10 m/s %d pieces, a light at 4 m/s %d" % [thrown.heavy, thrown.light])
 
 
 func _expect(ok: bool, what: String) -> void:
