@@ -203,7 +203,7 @@ func tick(m: Match, intents: Array) -> void:
 		row["@k"] = m.puck.pos
 		_write(row)
 	for e in m.events:
-		if (e["kind"] == "shot" or (e["kind"] == "pass" and not e.get("draw", false))) and _people.has(int(e["who"])):
+		if (e["kind"] == "shot" and not e.get("ward", false) or (e["kind"] == "pass" and not e.get("draw", false))) and _people.has(int(e["who"])):
 			_release(e, intents, t)
 	for id in _people:
 		var s := m.skaters[int(id)]

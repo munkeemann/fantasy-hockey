@@ -15,7 +15,7 @@ const CLASSES := ["dragon", "bulwark", "riftweaver", "bard"]
 
 ## Every count these classes add to Match.stats (per team, as the others).
 const STATS := ["breaths", "breath_bursts", "breath_downs", "fire_arms", "fire_shots", "fire_saves", "fire_goals",
-		"scorches", "wards", "ward_deflects", "ward_passes", "ward_saved", "absorbs", "blinks", "blink_puck", "warps",
+		"scorches", "wards", "ward_deflects", "ward_shots", "ward_passes", "ward_saved", "absorbs", "blinks", "blink_puck", "warps",
 		"chords", "inspired"]
 
 

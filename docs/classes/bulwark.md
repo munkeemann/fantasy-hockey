@@ -37,13 +37,32 @@ Greenskins' toe is dropped, `loose`).
 
 Numbers in `scripts/sim/bulwark.gd`.
 
-- A wall of pale blue light `WARD_OUT` 0.75 m in front of him, 2 m wide (`WARD_HALF` 1 m either side), for `WARD_TIME`
-  2 s. It turns toward the crosshair (a bot's: toward the puck) at up to `WARD_TURN` 7 rad/s while he skates on.
+- A wall of pale blue light `WARD_OUT` 0.75 m in front of him, 4 m wide (`WARD_HALF` 2 m either side; 2 m wide before
+  ticket 470, the owner: "widen his shield significantly, about twice the width for now"), for `WARD_TIME` 2 s. It turns toward the crosshair (a bot's: toward the puck) at up to `WARD_TURN` 7 rad/s while he skates on.
 - A loose puck that reaches it from in front, under `WARD_HIGH` 1.9 m, bounces off as off a mirror, keeping `WARD_KEEP` 70%
   of its speed: shots, passes, rebounds, either side's (not a ward pass of his own side's). A shot from the other side
   counts as a block. Pucks from behind it pass through it.
+- Never puts a puck down through the boards or past the net's front, where the wide wall reaches into them.
 - Down early if he is knocked down or out.
 - **Cooldown:** 9 s (`WARD_COOLDOWN`).
+
+### Turning shots on net (ticket 470)
+
+The owner: "have him deflect shots on goal on offense using his shield. Like have him put the shield up at an angle so it
+goes on net."
+
+- Stand on the far side of the shot's way from where it should go, and put the crosshair halfway between the shooter and
+  the net. The puck leaves at the angle it came in at.
+- **How forgiving** (26 m/s shots 2.5 to 4 m wide of the middle of an empty net, from the point, the middle and the dot;
+  Y pressed 0.6 s before the shot, measured in 2 degree steps): how much of the crosshair's circle still scores is 8 to 26
+  degrees 3 m out from the goal line (18 on average, 9 either way), 6 to 16 at 5 m (12, 6 either way), 8 to 10 at 8 m; from
+  the dot at 8 m, 6 or less, the shot running almost along the wall.
+- A teammate's shot coming at the front of the ward is left to it by his own stick (`Bulwark.cant_take`), and for
+  `WARD_NO_PICK` 0.2 s after it bounces: the blade, out in front of the ward, took nearly every one that came in where he
+  faces. Not while he holds LT for a one-timer. Passes and opponents' shots his stick still takes, as before.
+- **Credit**, as the Monk's tip: a teammate's shot or pass that is on net off the ward is the Bulwark's shot on goal (the
+  goalie reads it anew, a save counts), a goal is his and the shooter gets the assist. Off the ward and not on net it is
+  nobody's new shot. An opponent's shot off the ward or his big body is a block on the scoreboard too.
 
 ## With the puck (Y): Ward pass (Claude's)
 
@@ -66,11 +85,15 @@ Numbers in `scripts/sim/bulwark.gd`.
 
 - **Ward:** an opponent carrier within 12 m and 18 m of his net, him in its lane to the net (within 1.6 m of the line),
   winding up or within 6 m; or a hard shot (8 m/s or more) coming straight at him from 10 m. Before any kneeling block.
+- **Ward on offence** (ticket 470): within 11 m of their net, a teammate's shot going wide that will meet the ward within
+  0.6 s: once he has seen it (his reaction time) he raises the ward turned to send it on net, and holds still. Never for
+  a shot that is on net already.
 - **Ward pass:** with an opponent within 6 m, now and then (3% a tick), then the pass as usual.
 - Habit (`BotMind.HABITS`): stays home like the Paladin, a little less. Tournament job: front.
 
 ## The view
 
-`scripts/view/class_fx.gd`: the ward (a pale blue wall with a bright rim, rising and falling), the blue glow on his
+`scripts/view/class_fx.gd`: the ward (a pale blue wall with a bright rim over the top and down both ends, fainter ribs every
+metre, rising and falling; drawn only as far as the boards), the blue glow on his
 blade and round the puck of a ward pass, the ring at his feet when a puck dies on him. Icons: an arc with a puck off it,
 and an arrow in a ring. Sounds are the game's own.

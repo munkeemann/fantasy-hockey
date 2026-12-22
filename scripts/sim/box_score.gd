@@ -14,7 +14,7 @@ extends RefCounted
 ##   on_goal  a shot on target (#55) that reached the goalie or went in; a goal with no shot (a pass, a knocked puck) is
 ##            a shot on goal too, as in hockey, so on_goal = the goalie's saves + goals, always
 ##   kills    an opponent's head off (the bat, the smite) or burst (a check, the blast shot, an arrow)
-##   blocks   an opponent's shot stopped by a skater on its way: it bounces off them, they go down on a knee for it, knock it
+##   blocks   an opponent's shot stopped by a skater on its way: it bounces off them (or a Bulwark's ward), they go down on a knee for it, knock it
 ##            away with the stick, freeze it, or take it while it was on target. Not one back off the boards or a post
 ##   steals   the puck taken or knocked off a carrier (the `steal` events)
 ##   saves    a goalie's, of shots on goal
@@ -118,7 +118,7 @@ func step(m: Match) -> void:
 				# taken off the shot: on target, or down on a knee for it
 				if not _stopped.is_empty() and (bool(_stopped["on"]) or m.skaters[who].state == Skater.State.BLOCK):
 					_block(m, who, _stopped)
-			"block":
+			"block", "ward_hit", "absorb":      # (#470: off the Bulwark's ward or his big body)
 				_block(m, who, _stopped)
 			"stick_hit", "flurry_hit":
 				if int(e.get("from", -1)) < 0 and not _shot.is_empty() and not bool(_shot["done"]):

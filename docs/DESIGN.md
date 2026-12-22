@@ -2864,7 +2864,7 @@ match, a rematch too, starts a new one; overtime counts; practice keeps none.
 | shot | 10 | every shot off the stick, a tip too |
 | on goal | 10 more | the shot was going in (#55) and reached the goalie, or went in. A goal off a pass or a knocked puck is a shot and a shot on goal too, so a team's shots on goal are always the other goalie's saves plus its own goals |
 | kill | 30 | an opponent's head off (the bat, the smite) or burst (a check, the blast shot, an arrow); a knockdown isn't |
-| block | 30 | an opponent's shot stopped by a skater on its way: off the body, down on a knee, knocked away with the stick, frozen, or taken on the blade while it was going in. Not one back off the boards or a post |
+| block | 30 | an opponent's shot stopped by a skater on its way: off the body, down on a knee, knocked away with the stick, frozen, off a Bulwark's ward or his big body, or taken on the blade while it was going in. Not one back off the boards or a post |
 | steal | 15 | the puck taken or knocked off a carrier by the stick, the body or the Rogue's fingers |
 | save | 25 | the goalie's, of a shot on goal; taken back if that shot then trickles in |
 

@@ -344,10 +344,18 @@ func _bulwark() -> void:
 			and int(m.stats["blocks"][0]) == 1,
 			"#387: a 22 m/s shot at the ward bounces back off it (%.1f m/s back), a block" % m.puck.vel.z)
 	# Wide of it, the puck goes by.
-	loose(m, Vector3(1.5, 0.5, 6.0), Vector3(0.0, 0.0, -22.0))
-	for k in 30:
-		m.step(intents(m))
-	ok(m.puck.pos.z < -3.0, "#387: a shot 1.5 m to the side of his middle goes past the ward (%.1f m wide of it)" % Bulwark.WARD_HALF)
+	var by := []
+	for x: float in [Bulwark.WARD_HALF - 0.1, Bulwark.WARD_HALF + 0.1]:
+		loose(m, Vector3(x, 0.5, 6.0), Vector3(0.0, 0.0, -22.0))
+		b.ward_t = 1.0
+		b.ward_dir = Vector3(0.0, 0.0, 1.0)
+		for k in 30:
+			var its := intents(m)
+			(its[0] as Intent).aim_from = Vector3(0.0, 2.6, -5.4)       # (a person's crosshair, straight ahead)
+			(its[0] as Intent).aim = (Vector3(0.0, 0.0, 8.0) - Vector3(0.0, 2.6, -5.4)).normalized()
+			m.step(its)
+		by.append(m.puck.pos.z < -3.0)
+	ok(by == [false, true], "#387: a shot just inside the ward's end bounces off it, one just outside goes past (%.1f m to a side)" % Bulwark.WARD_HALF)
 	# It turns with a person's crosshair, and comes down after its time.
 	var mt := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
 	var bt := mt.skaters[0]
