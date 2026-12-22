@@ -260,7 +260,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 			_player.get_animation(&"getup") if _len.has("getup") else null)
 	_real = _len.has("skate_start") and _len.has("skate_back")
 	_legs = SkateLegs.make(_deke_hands) if _real else null
-	_two = TwoHands.make(look, _deke_hands, _player.get_animation(&"skate_glide")) if not _real and not _goalie and _len.has("skate_glide") else null
+	_two = TwoHands.make(look, _deke_hands, _player.get_animation(&"skate_glide"), _model) if not _real and not _goalie and _len.has("skate_glide") else null
 	lit_by_fill(self)
 
 
