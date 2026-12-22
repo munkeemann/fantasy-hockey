@@ -82,6 +82,7 @@ const SPEC := {
 	# #394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity". Rumble.RUMBLE_NAMES: 1 Off,
 	# 2 Light (half strength), 3 Full (the default: Claude's pick); only this PC's people's own pads (scripts/view/rumble.gd).
 	"rumble": {"section": "controls", "def": 3, "lo": 1, "hi": 3},
+	"hit_stop": {"section": "controls", "def": true},   # #485: the biggest hits' bodies hang an instant (HitStop)
 	"practice_keys": {"section": "controls", "def": "fade", "of": PRACTICE_KEYS},   # #465: PRACTICE_KEYS_NAMES
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 5},       # which soundtrack option (MUSIC_NAMES)
@@ -117,7 +118,7 @@ const SPEC := {
 ## Kept by DEFAULTS (reset): the person's answer about sharing match logs (#399).
 const KEEP := ["share_logs", "share_asked"]
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
-		["l3_puck_cam", "Puck cam on {L3|gamepad L3}"], ["rumble", "Rumble"], ["practice_keys", "Practice controls"],
+		["l3_puck_cam", "Puck cam on {L3|gamepad L3}"], ["rumble", "Rumble"], ["hit_stop", "Freeze on big hits"], ["practice_keys", "Practice controls"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["announcer", "Announcer"], ["net_port", "Online port (host and join)"],
 		["share_logs", "Share match logs"]]   # #399
@@ -125,7 +126,7 @@ const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["di
 ## name on its tab and ORDER's rows on it. Every ORDER row is on one page (the flow check makes sure); PAGE_ROWS is the
 ## most a page may have.
 const PAGES := [["GAME", ["display", "arena", "ice", "difficulty"]],
-		["CONTROLS", ["cam_sens", "invert_y", "l3_puck_cam", "rumble", "practice_keys"]],
+		["CONTROLS", ["cam_sens", "invert_y", "l3_puck_cam", "rumble", "hit_stop", "practice_keys"]],
 		["SOUND", ["master_vol", "music", "music_vol", "sound_set", "sfx_vol", "voices_vol", "announcer"]],
 		["ONLINE", ["net_port", "share_logs"]]]
 const PAGE_ROWS := 7

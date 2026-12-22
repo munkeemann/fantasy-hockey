@@ -54,6 +54,9 @@ const LIGHTS := 6
 const STONE := Color(0.95, 0.96, 1.0)   # tints of assets/rink/elven/stone.jpg
 const STONE_DIM := Color(0.78, 0.8, 0.86)
 const LANTERN_WARM := Color(1.0, 0.68, 0.34)
+const LANTERN_GLOW := 1.7               # their glass ...
+const HALO_GLOW := 1.5                  # ... and halos shine this much
+const LANTERN_MORE := 0.8               # by this share more at a goal
 
 const CROWD_CELLS := 10                 # crowd.png: 5 elves plain, then the 5 holding lanterns; frames top and bottom
 const CROWD_LIT := 5                    # cells from here on hold a lantern ...
@@ -110,6 +113,7 @@ func build() -> void:
 		remove_child(c)
 		c.queue_free()
 	_flames.clear()
+	_moment_reset()
 	patrons.clear()
 	_props.clear()
 	_real = 0
@@ -158,7 +162,7 @@ func build() -> void:
 	for nm in ["Lanterns", "LanternPosts"]:
 		var lm := get_node_or_null(nm) as MeshInstance3D
 		if lm != null and lm.mesh.get_surface_count() > 0:
-			var g := _glowing(lm.mesh.surface_get_material(0), 1.7)
+			var g := _glowing(lm.mesh.surface_get_material(0), LANTERN_GLOW)
 			if g != null:
 				lm.mesh.surface_set_material(0, g)     # (on the mesh, so the picture tools' export has it)
 	_in_shade(lit)       # #472: the moon is on the ice; the galleries lie in blue shade, lit by their lanterns
@@ -217,7 +221,7 @@ func _mat(key: String) -> StandardMaterial3D:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			m.emission_enabled = true
 			m.emission = LANTERN_WARM
-			m.emission_energy_multiplier = 1.5
+			m.emission_energy_multiplier = HALO_GLOW
 		"ecrowd":
 			m.albedo_texture = _elv_tex("crowd.png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -244,6 +248,26 @@ func _glowing(src_mat: Material, energy: float) -> Material:
 	m.emission = LANTERN_WARM
 	m.emission_energy_multiplier = energy
 	return m
+
+
+## A goal's moment (#485): every lantern, its halo and the light it throws turn the scoring team's colour.
+func moment(team: int, level: float, t: float) -> void:
+	var c := team_color(team)
+	_lamps_up(level, c)
+	var k := minf(level, 1.0)
+	var more := 1.0 + LANTERN_MORE * level * (0.92 + 0.08 * sin(t * 5.0))
+	var glow := _mat("glow")
+	glow.albedo_color = Color.WHITE.lerp(c, k) * Color(more, more, more, 1.0)
+	glow.emission = LANTERN_WARM.lerp(c, k)
+	glow.emission_energy_multiplier = HALO_GLOW * more
+	for nm in ["Lanterns", "LanternPosts"]:
+		var lm := get_node_or_null(nm) as MeshInstance3D
+		if lm == null or lm.mesh.get_surface_count() == 0:
+			continue
+		var glass := lm.mesh.surface_get_material(0) as StandardMaterial3D
+		if glass != null and glass.emission_enabled:
+			glass.emission = LANTERN_WARM.lerp(c, k)
+			glass.emission_energy_multiplier = LANTERN_GLOW * more
 
 
 func set_wall_fade(on: bool) -> void:
