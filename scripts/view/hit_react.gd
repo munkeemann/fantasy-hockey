@@ -8,8 +8,9 @@ extends RefCounted
 ##    rolling onto his back before he gets up. The whole body turns in the view (the fall and getup clips are of a
 ##    skater on his back: this turns them), never sinks in the ice, and the stick and the hands come to lie on it.
 ##  - launched (Skater.air_time > 0: Skater.hit_force, how near the hit was to killing him): he leaves the ice in an arc
-##    (Skater.air_h, the sim's clock), legs and free arm flailing, over once in the air from TUMBLE_AT, lands with a hop and a
-##    puff of snow, and slides on as the sim has him.
+##    (Skater.air_h, the sim's clock) as a ragdoll (#455: Ragdoll), spinning loosely, lands in a heap and a puff of snow,
+##    slides on as the sim has him, and gets up from the way he lies. (Without a ragdoll, a view with no fall clip: legs and
+##    arm flailing, over once from TUMBLE_AT.)
 ##  - rocked (Skater.wobble with a down_dir: a stumble, a knock-back, a shove): the upper body tips away from the hit, the
 ##    head whipping after it, one skate stepping out to catch him, and comes back. (A wobble with no direction, a whiffed
 ##    one-timer, is still SkaterView's own.)
@@ -177,6 +178,8 @@ func _thrown(s: Skater, lean: Node3D, acting: float) -> void:
 		_limp = acting
 		lean.basis = Basis(stood.get_rotation_quaternion().slerp(Quaternion.IDENTITY, acting))
 		_rag.pose(s.state_t, acting, _skeleton_in(view))
+		# (his fingers hang past the wrist's point: never a hand well under the ice)
+		lean.position.y += maxf(-minf(_at(view, _ik._arm["r"].hand).y, _at(view, _ik._arm["l"].hand).y) - 0.03, 0.0)
 		return
 	# up from the way he lies: the clip laid that way, the ragdoll giving way to it
 	var size := _ik._size
@@ -286,7 +289,7 @@ func _floored(s: Skater, lean: Node3D, acting: float) -> void:
 			y *= lerpf(1.0, off, smoothstep(HOP_TIME, HOP_TIME + 0.2, s.state_t - air))
 	if getup:
 		if s.state_t >= _y_t:
-			y = move_toward(_y, y, RISE * (s.state_t - _y_t))
+			y = maxf(move_toward(_y, y, RISE * (s.state_t - _y_t)), y - 0.11 * size)
 		_y_t = s.state_t
 	else:
 		_y_t = 0.0

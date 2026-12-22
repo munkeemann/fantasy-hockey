@@ -430,7 +430,8 @@ A Developer setting, off by default, until ticket 86 made every pass go the left
 - **In the game** (ticket 445): a hit shows which way it came from and how hard it was. A skater knocked down falls away
   from it: onto his back from the front, onto his front from behind, over his side from a side; one only rocked is thrown
   the same way and catches himself with a step. The nearer a knockdown was to exploding him, the further he's sent flying,
-  up to a tumble 1.7 m up, and he lands in a puff of snow and slides. The Barbarian throws hardest (YEET!). He's down no
+  up to 1.7 m up, tumbling loose like a rag doll, never twice the same (ticket 455), and he lands in a heap and a puff
+  of snow, slides, and gets up from the way he lies. The Barbarian throws hardest (YEET!). He's down no
   longer than before. The owner: "Like if it barely doesnt kill you it sends you flying. It would be fun to see barbarian
   yeet someone".
 - **In the game** (ticket 76): a check into the boards pins the skater (up to 2.5 s) and the puck squirts loose along

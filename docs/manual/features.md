@@ -171,7 +171,7 @@ the crosshair, the left stick has no say, #86); RT or Shift
 sprint; LB or E body check (#75, the owner: "change LB to body check": by size and force it bounces off, stumbles,
 knocks back, knocks down or explodes its target, a cartoon burst, and a smaller skater never explodes a bigger one;
 one floored falls the way he was hit and, just short of exploding, is sent flying, the
-Barbarian's furthest, #445: `hit_react.gd`, `docs/DESIGN.md`, "Hits: which way and how hard";
+Barbarian's furthest, #445, as a ragdoll, #455: `hit_react.gd`, `ragdoll.gd`, `docs/DESIGN.md`, "Hits: which way and how hard";
 into the boards it pins its target there, longer the bigger the checker, #76; see `docs/DESIGN.md`, "The body check"
 and "Pinned to the boards"); X or right mouse deke with the puck, the stick check without it, and at a faceoff the draw: the first centre to tap it
 after the dropped puck hits the ice (NOW! on the HUD) wins the puck, a tap before that locks them out 0.3 s, nobody in

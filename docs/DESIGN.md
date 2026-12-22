@@ -3379,8 +3379,18 @@ sends you flying. It would be fun to see barbarian yeet someone". Numbers are Cl
   play, the push along the ice, the boards and that nobody can hit him are as before, so the balance is too.
 - **Drawn** (`scripts/view/hit_react.gd`, `HitReact`), in code over every look's own fall and getup clips. Floored, the
   body turns so its head goes the way of the hit: on his front if struck from behind (`PRONE`), else on his back, off his
-  side onto it. In the air his legs kick; from a force of 0.55 he goes right over once more. He lands with a small hop.
-  The top hand stays on the stick, and nothing goes through the ice or the boards. Beheaded and exploded look as before.
+  side onto it, and once he's down his legs sink onto the ice. The top hand stays on the stick, and nothing goes through
+  the ice or the boards. Beheaded and exploded look as before.
+- **Sent flying, a ragdoll** (#455, the owner: "make the 'goes flying' do ragdoll physics instead of a set spin";
+  `scripts/view/ragdoll.gd`): 18 points for his joints with his own bone lengths, thrown from the pose he was hit in, spinning
+  4 to 12 rad/s by the force. How it twists comes from who he is and which way and how hard he was hit, so no two throws look
+  alike. His middle stays on the sim's flight and slide, mostly within 20 cm of its spot; boards, glass and nets stop
+  him; he lies flat by 0.42 s after landing and gets up from the way he lies, the shortest way round. The stick stays in his
+  top hand. It is only drawn: nothing in the sim or in what is sent knows of it. It runs in steps of 1/120 s on
+  `Skater.state_t` from the start of the fall, with no random numbers, so a client, a replay, slow motion and one who joins
+  half way see the same fall (against the boards nearly the same: where he was hit is worked back from where he is now).
+- **Down when his side scores** (#455): a teammate of the scorer who is down finishes the fall, gets up and then cheers. The
+  scorer himself cheers at once; if he was down the ragdoll lets go over 0.2 s.
 - **Staggered** (a stumble, a knock-back; `Skater.rock`): the back bends away from the hit, the head follows late, one
   skate steps out to catch him and the stick goes with both hands. A whiffed one-timer, with no hit behind it, still wobbles.
 - **On the ice** (`SkateTracks._slide`): three puffs of snow where a thrown skater lands and the wide smear of his slide.
@@ -3388,5 +3398,6 @@ sends you flying. It would be fun to see barbarian yeet someone". Numbers are Cl
   lands, with a scrape; the crowd gasps from 0.7. The pads: "Rumble and cues". The HUD says SENT FLYING! from 0.6, YEET!
   if the Barbarian did it.
 - Online version 62: `hit_force` is a skater field, so it rides the snapshots; the `check` event has `throw` and `air`.
-- **Checks and pictures.** sim_tests' `_floored`, skater_check's `HITS` lines, sound_check. `tools/skaters/hit_shot.gd`
+- **Checks and pictures.** sim_tests' `_floored`, skater_check's `HITS` and `FALLS` lines (150 throws each for nine looks; only
+  those with `--falls`), sound_check. `tools/skaters/hit_shot.gd`
   plays a real check and exports it moment by moment (its header has the flags).

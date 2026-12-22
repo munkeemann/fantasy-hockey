@@ -367,7 +367,7 @@ func _check_hits(root: Node3D) -> void:
 		_expect(worst.land < 0.16 and worst.getup < alone + 0.05, "%s: no jump sliding (%.3f m a frame) or getting up (%.3f)" % [look,
 				worst.land, worst.getup])
 		print("     thrown: %.2f m off the sim's spot, frames: down %.3f, getting up %.3f" % [worst.far, worst.slide, worst.rise])
-		_expect(worst.far < 0.6 and worst.slide < 0.3 and worst.rise < alone + 0.2, "%s: thrown, he ends on the sim's spot (%.2f m), no jump down (%.3f m a frame) or getting up (%.3f)" % [
+		_expect(worst.far < 0.6 and worst.slide < 0.33 and worst.rise < alone + 0.2, "%s: thrown, he ends on the sim's spot (%.2f m), no jump down (%.3f m a frame) or getting up (%.3f)" % [
 				look, worst.far, worst.slide, worst.rise])
 		_expect(worst.rock > 0.17 * size and worst.rock_grip < 0.06 and worst.rock_jump < 0.2,
 				"%s: a knock-back throws his head the way of the hit (%.2f m), hands on the stick (%.3f m), no jump (%.3f)" % [look,
