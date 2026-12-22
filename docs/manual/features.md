@@ -268,7 +268,7 @@ thorns: a stick check on him tangles the checker, a 0.5 s stumble); the Cleric's
 crosshair (up to 22.5 m), else the nearest within 11.25 m (#280), never herself or a goalie, nobody there nothing and no cooldown;
 with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
 meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable (a bot aims it 2.5 m wide of the post, low, #400); 10 s
-apart (her passive, silence: an opponent within 4 m of her can't use Y); the Rogue's smoke bomb, thrown at the
+apart (her passive, silence: an opponent within 5 m of her can't use Y); the Rogue's smoke bomb, thrown at the
 crosshair's spot (up to 15 m): a cloud 4 m across for 2 s that hides the puck (from people and bots) and makes the
 goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the puck, his sneak attack, since #283 an automatic
 wrap-around: behind their net and skating across, Y takes him round the post he is heading for and tucks it in the near

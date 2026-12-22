@@ -25,7 +25,7 @@ slower than the Dangler and the Sorcerer's soft shot.
 |---|---|---|---|---|---|---|
 | 10.8 / 13.7 m/s | 13.5 m/s/s | 3.5 | 0.7 | 30 m/s | 1.6 (about 5.3 s of sprint) | 0 |
 
-Her hockey stop brakes at 19 m/s/s. Her silence's reach is in the same entry (`"silence": 4.0`).
+Her hockey stop brakes at 19 m/s/s. Her silence's reach is in the same entry (`"silence": 5.0`).
 
 ## Bodies per faction
 
@@ -51,7 +51,7 @@ nobody there the nearest teammate within 11.25 m (30 and 15 m before ticket 280)
 no bump moves him, and (ticket 177's `Match.untouchable`) arrows, roots, swings, smites and
 blasts shrug off him too. It lands at once; she turns to him and raises the stick meanwhile (the `bless` clip, 0.6 s, slowing
 a little). Never herself and never a goalie (Claude's choices). Nobody to shield: no cast, no cooldown, the HUD says NO
-TEAMMATE. Cooldown 10 s (the Paladin's).
+TEAMMATE. Cooldown 8 s (ticket 451; 10 s before, the Paladin's).
 
 **Concentration** (ticket 301): the shield lasts only while SHE stays up. Knocked down or killed, the bubble on her
 teammate pops at once; the cooldown stays spent. A stumble, a knock-back or a pin doesn't end it. (A shielded Paladin who
@@ -87,7 +87,7 @@ Constants: `Match.GUIDE_POWER` (a bot's shot), `GUIDE_IN`, `GUIDE_LOW`, `GUIDE_O
 
 ## Passive: silence
 
-An opponent skater within 4 m of her (middle to middle) can't use Y: the press does nothing, spends no cooldown, and
+An opponent skater within 5 m of her (middle to middle; 4 m before ticket 451) can't use Y: the press does nothing, spends no cooldown, and
 the HUD says SILENCED (a `silenced` event). Any Y move, with the puck or without; one already under way goes on. Only
 while she's in play and on her feet; goalies have no Y. `Match.silencer`.
 
@@ -96,7 +96,7 @@ while she's in play and on her feet; goalies have no Y. `Match.silencer`.
 - The shield: a teammate carrying the puck within 11.25 m with an opponent closing in on him (the Paladin's holy-light
   test), now and then (12% a tick).
 - The guided shot: carrying the puck 7-20 m in front of the net (not from a sharp angle), now and then (3% a tick)
-  she arms it, and armed there she shoots it (75% of the meter, 28 m/s; 32 since ticket 365). Since ticket 400 (the owner:
+  she arms it, and armed there she shoots it (90% of the meter since ticket 451; 75% before). Since ticket 400 (the owner:
   "let's have the cleric bot aim further from the net") she aims it 2.5 m outside the post, low, on the side her usual
   shot would pick, and it leaves that way and curves into that low corner (`Bot.guided_spot`, `GUIDE_WIDE`). Before, a
   bot's guided shot always left at the middle of the net, so it hardly curved. In the balance suite's guided drill
@@ -111,7 +111,7 @@ while she's in play and on her feet; goalies have no Y. `Match.silencer`.
 - The shield: `scripts/view/shield_fx.gd`, a gold bubble round the teammate with two bands turning on it, a halo ring
   on the ice and a gold light; it flashes as it lands and flickers in its last half second. The Paladin's gold.
 - The blessing: `scripts/view/cleric_fx.gd`, a thin gold beam from her raised stick to the teammate for the first 0.4 s.
-- The silence: the same file, a faint pale-gold ring on the ice at her 4 m reach, hidden while she is down or out.
+- The silence: the same file, a faint pale-gold ring on the ice at her 5 m reach, hidden while she is down or out.
 - The armed shot: `scripts/view/charge_fx.gd`, a gold glow round her blade with motes circling it (the Ranger's is
   green).
 - The guided shot: `scripts/view/guided_trail.gd`, a golden ribbon along the puck's path, brightest at the puck, fading
@@ -131,7 +131,7 @@ behind her) or `--moment=shield` (`shield.json`).
   or a shot blocked.
 - The guided shot is only her own soft shot (up to 30 m/s) and from further out the goalie reads the curve in
   time: get her away from the net; a skater in the way ends the magic; armed, a check that takes her puck (or her pass) loses the charge.
-- The silence needs her within 4 m: a skater stays away from her before using Y, or knocks her down (then she
+- The silence needs her within 5 m: a skater stays away from her before using Y, or knocks her down (then she
   silences nobody).
 
 ## Tickets
@@ -149,4 +149,4 @@ behind her) or `--moment=shield` (`shield.json`).
 
 - Whether the guided shot should have a cooldown of its own (today it shares the shield's).
 - Whether the shield should reach further than 11.25 m with nobody in the crosshair.
-- The numbers: shield and guided shot cooldown 10 s, silence 4 m, a bot's guided shot 75% power.
+- The numbers: shield and guided shot cooldown 8 s, silence 5 m, a bot's guided shot 90% power.

@@ -7617,11 +7617,11 @@ func _cleric_run(m: Match, ticks: int, who: int, first: Intent) -> Dictionary:
 ## the snapshot.
 func _cleric() -> void:
 	var cl: Dictionary = Skater.ROLES.get("cleric", {})
-	ok(int(cl.get("size", -1)) == 0 and Skater.weight_of("cleric") == "light" and float(cl.get("silence", 0.0)) == 4.0
+	ok(int(cl.get("size", -1)) == 0 and Skater.weight_of("cleric") == "light" and float(cl.get("silence", 0.0)) == 5.0
 			and Skater.ABILITIES.get("realm_cleric") == "shield" and Skater.ABILITIES.get("greenskins_cleric") == "shield"
 			and Skater.PUCK_ABILITIES.get("realm_cleric") == "guided" and Skater.PUCK_ABILITIES.get("greenskins_cleric") == "guided"
 			and UiText.classes().has("cleric"),
-			"#175: the Cleric is a light, both factions' shield and guided shot, silence 4 m, on the class list")
+			"#175: the Cleric is a light, both factions' shield and guided shot, silence 5 m, on the class list")
 	# The shield on the teammate in the crosshair (the further one, past the nearer), at once.
 	var m := _cleric_match()
 	var c := m.skaters[2]

@@ -370,7 +370,7 @@ const SWING_ARC := 1.62        # radians (93 degrees) either side of straight ah
 # #282 (the owner: "barbarian swing increase range by 25%, reduce cooldown by 25%"): the reach 1.9 -> 2.375 m, the wait
 # 7 -> 5.25 s; the blast (#160, his Y with the puck) keeps its 7 s (BLAST_COOLDOWN).
 const SWING_REACH := 2.375     # m, middle to middle: the stick's far end some 1.7 m out, plus the body it meets and a little
-const SWING_TURN := 3.0        # rad/s it can still turn toward the stick in the wind-up (then it's committed)
+const SWING_TURN := 4.0        # rad/s it can still turn toward the stick in the wind-up (then it's committed; #451: 3 before)
 const SWING_DRAG := 3.0        # m/s/s: it slows through the swing, feet planted
 const SWING_COOLDOWN := 5.25   # s from a swing's start to his next Y
 const HEAD_TIME := 3.0         # s headless, out of play, before it is back on an own end-zone dot (#131; 3 s since #157, 1 s before)
@@ -465,14 +465,14 @@ const CAST_COOLDOWN := 15.0    # s from a freeze to her next Y (#303, the owner:
 const CAST_TURN := 6.0         # rad/s she turns through the cast to face the puck
 const CAST_DRAG := 2.5         # m/s/s: she slows a little through the cast, gliding on
 const FREEZE_RANGE := 3.0      # m from her middle to the puck's: a short-range move (#279, the owner: "reduce range by 25%"; 4 before)
-const FREEZE_TIME := 1.5       # s it stays frozen
+const FREEZE_TIME := 1.2       # s it stays frozen (#451: 1.5 before)
 # The Sorcerer's passive (#126, the owner: "let's make her have a longer range for picking up the puck (with magic
-# attraction)"): a loose puck on the ice within her reach (Skater.ROLES "attract", 2.75 m from her blade; everyone's
+# attraction)"): a loose puck on the ice within her reach (Skater.ROLES "attract", 2.5 m from her blade; everyone's
 # is PICK_BLADE 0.6 from the blade or PICK_BODY 0.7 from the body) and slower than ATTRACT_MAX slides to her blade at
 # ATTRACT_SPEED (turning to it at ATTRACT_TURN), then she takes it as anyone does (_pickups). Never a puck on a stick
 # or in a goalie's hold (only a loose one), nor one in a crease (the goalie's to cover), nor while she can't play it.
 # Claude's numbers.
-const ATTRACT_SPEED := 5.5     # m/s toward her blade (on top of her own speed): 2.75 m in about half a second
+const ATTRACT_SPEED := 5.5     # m/s toward her blade (on top of her own speed): 2.5 m in about half a second
 const ATTRACT_TURN := 30.0     # m/s/s: how fast the puck's way bends to the pull
 const ATTRACT_MAX := 9.0       # m/s: a faster puck (a pass, a shot) goes by
 # The Paladin's class ability (#123, the owner: "For his ability lets make him smite the area around him, knocking
@@ -637,7 +637,7 @@ const PICK_AGAIN := 3.0        # s before he can pick the same carrier's pocket 
 const SHIELD_RANGE := 11.25    # m, her middle to the teammate's, with nobody in the crosshair: the nearest that close
 const SHIELD_RANGE_AIM := 22.5 # m: a teammate in the crosshair this far off still gets it
 const SHIELD_SLACK := 0.5      # m: the crosshair's ray may pass this far outside a body and still pick it
-const SHIELD_COOLDOWN := 10.0  # s from one shield (or guided shot) to the next (the Paladin's holy light's)
+const SHIELD_COOLDOWN := 8.0   # s from one shield (or guided shot) to the next (#451: 10 before, the Paladin's holy light's)
 const BLESS_TIME := 0.6        # s: the cast (the bless clip): the stick raised to the teammate and back
 const BLESS_TURN := 8.0        # rad/s she turns to the teammate through the cast
 const BLESS_DRAG := 2.0        # m/s/s: she slows a little, gliding on
@@ -653,13 +653,13 @@ const BLESS_DRAG := 2.0        # m/s/s: she slows a little, gliding on
 # boards, a post), the goal line or GUIDE_MAX ends the magic: then it's a puck like any other. Goalies read it on the
 # way it will really go (#347: Goalie.guided_path), but misjudge where it comes in while it still bends
 # (Goalie.curve_off). The shield's cooldown (one ability_cd for both). Numbers chosen by Claude.
-const GUIDE_POWER := 0.75      # of the meter: a bot's guided shot, 28 m/s for the Cleric (shot_speed_for; Bot._guided_at)
+const GUIDE_POWER := 0.9       # of the meter: a bot's guided shot (shot_speed_for; Bot._guided_at; #451: 0.75 before)
 const GUIDE_IN := 0.32         # m inside the posts and under the bar: the corner it's bound for (the puck's middle)
 const GUIDE_LOW := 0.2         # m: a low corner's height
 const GUIDE_OFF := 0.9         # rad (52 degrees): the most the crosshair's way may be off the corner's as it leaves
 const GUIDE_MAX := 2.0         # s: the magic gives out
 # The Cleric's passive (#175, the owner: "Silence: prevents nearby opponents from using active abilities"): an opponent
-# skater within her reach (Skater.ROLES "silence", 4 m middle to middle) can't use Y: its press does nothing, spends no
+# skater within her reach (Skater.ROLES "silence", 5 m middle to middle) can't use Y: its press does nothing, spends no
 # cooldown and makes a "silenced" event (the HUD says SILENCED to a person). Any of her Y moves, with the puck or
 # without; one already under way goes on. Only while she's in play (not out of play, not down); goalies have no Y.
 # Concentration (#301, the owner: "I also like concentration for "channeled" actives. If a ranger charges her shot, or a

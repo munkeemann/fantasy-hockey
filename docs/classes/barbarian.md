@@ -31,9 +31,9 @@ he is nearly as fast as a medium in a straight line; since ticket 291 he turns a
 
 | Top / sprint | Push | Turn | Weight | Hardest shot | Stamina | Size |
 |---|---|---|---|---|---|---|
-| 9.8 / 12.2 m/s (9.0 / 11.0 before ticket 285) | 9.0 m/s/s | 2.5 (the lowest; 2.2 before ticket 285, 1.6 with it) | 1.6 (the heaviest skater) | 30 m/s | 1.0 (about 3 s of sprint) | 2 |
+| 10.0 / 12.5 m/s (9.8 / 12.2 before ticket 451, 9.0 / 11.0 before ticket 285) | 9.5 m/s/s (9.0 before ticket 451) | 2.55 (2.5 before ticket 451, 2.2 before ticket 285, 1.6 with it) | 1.6 (the heaviest skater) | 30 m/s | 1.0 (about 3 s of sprint) | 2 |
 
-His hockey stop brakes at 13 m/s/s, the longest stop with the Paladin's. Measured sprinting, alone (before ticket 285,
+His hockey stop brakes at 13 m/s/s, the longest stop with the Paladin's. Measured sprinting, alone, before ticket 451 (before ticket 285,
 then the Sniper): 30 m from rest 3.6 s (3.8; 3.3), a 90 degree turn 1.10 s and 8.1 m wide (1.12 s, 7.4 m; 1.02 s, 7.7 m),
 turning right round 1.7 s (1.7; 1.7), a stop from 10 m/s 3.8 m (3.8; 2.9).
 
@@ -74,7 +74,7 @@ Numbers from `scripts/sim/match.gd` (`SWING_*`), all Claude's.
 
 - **Y** (V on the keyboard), only without the puck: the stick has to be free.
 - He faces where the left stick points (straight ahead when it's centred) and can still turn that way slowly in the
-  wind-up (3 rad/s), then he's committed. He slows through the swing (3 m/s/s), feet planted.
+  wind-up (4 rad/s since ticket 451, 3 before), then he's committed. He slows through the swing (3 m/s/s), feet planted.
 - **Timing:** a 0.45 s wind-up anyone can read; the swing itself 0.2 s, the stick sweeping level at head height from
   93 degrees to his stick side to 93 degrees to the other; a follow-through; 1.0 s for the whole move.
 - **Reach:** 2.375 m, his middle to theirs (ticket 282; 1.9 m before). The stick's end is about 1.7 m out and the other

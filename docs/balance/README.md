@@ -6,6 +6,31 @@ round) and later on 16 December (tickets 291, 292 and 294: the heavies' turning,
 **The Dragon-Knight, the Bulwark, the Riftweaver and the Bard are in the suite since 21 December (ticket 447) but not measured
 yet:** no number on this page is theirs until the owner asks for a run. How they are measured: "The December classes", below.
 
+## 21 December: the shots' and bots' rounds, and a small tuning after it
+
+The owner: "Can you run balance suite quick?" The full suite on GitHub on master as it stood that evening, the same 948 matches,
+against "Later on 16 December" below. In between: shots about 10 mph faster, one-timers and tips by holding LT, goalies that read a
+guided shot's curve, the blast through kneeling defenders, bots that play the zone and contain a wide carrier.
+
+| Class | 16 Dec, later | 21 Dec | His own matches |
+|---|---|---|---|
+| Sorcerer | 59% | **60%** [56, 63] | no change |
+| Paladin | 49% | **53%** [49, 56] | can't tell: +0.39 goals [-0.00, +0.78] |
+| Druid | 52% | **53%** [50, 55] | no change |
+| Monk | 45% | **52%** [48, 55] | **better**, +0.69 goals [+0.32, +1.06] |
+| Ranger | 50% | **50%** [47, 53] | no change |
+| Rogue | 51% | **48%** [45, 51] | no change |
+| Cleric | 50% | **43%** [40, 46] | **worse**, -0.59 goals [-0.94, -0.23] |
+| Barbarian | 45% | **43%** [40, 46] | no change |
+
+The Sorcerer's freeze was worth +0.19 goals a use; the Cleric's shield fell from +0.18 to -0.01, and her guided shot no longer beat a
+plain one on a moving goalie (45% against 50%); the Barbarian's swing connected 48% of the time (61%).
+
+**Tuned after it** (ticket 451, the owner: "Yes, tune them"), small steps, **not measured yet**: the Sorcerer's freeze lasts 1.2 s (1.5) and
+her pull reaches 2.5 m (2.75); the Cleric's Y comes back in 8 s (10), her silence reaches 5 m (4) and her bots shoot the guided shot at 90%
+of the meter (75%); the Barbarian skates 10.0 / 12.5 m/s (9.8 / 12.2), pushes 9.5 (9.0), turns 2.55 (2.5: the same quarter turn at the new
+speed) and follows a target faster in his swing's wind-up, 4 rad/s (3).
+
 ## Later on 16 December: the heavies catch up
 
 The owner: "let's up the turning radius on heavies. ... I think their lack of mobility is a huge factor in their win rate right

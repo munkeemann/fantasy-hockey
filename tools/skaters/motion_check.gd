@@ -84,6 +84,8 @@ func _run(look: String, verbose: bool) -> void:
 				if f == 0 and part[5] == "shoot":
 					s.shot_kind = {"wrist away": Match.WRIST, "slap away": Match.SLAP}.get(part[0], "")
 					s.set_state(Skater.State.SHOOT)
+				if f == 0 and part[5] == "down":
+					s.pos = Vector3.ZERO      # (he has skated far out of any rink by now, and a floored body is kept inside the boards: HitReact)
 				if f == 0 and part[5] in ["deke", "down"]:
 					s.deke_dir = 1.0
 					s.set_state(Skater.State.DEKE if part[5] == "deke" else Skater.State.DOWN)

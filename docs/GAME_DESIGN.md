@@ -109,7 +109,7 @@ than strength."
 | | Barbarian (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) | Paladin (heavy, ticket 123) | Sorcerer (light, ticket 126) | Druid (medium, ticket 141) | Rogue (light, ticket 174) | Cleric (light, ticket 175) | Monk (medium, ticket 173) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | In a line | slow to start, fast once going, hard to stop and turn, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards | freezes the puck on Y; loose pucks slide to her stick | a line of roots on Y holds opponents in place; thorns on whoever stick checks him | a smoke bomb on Y hides the puck; picks a carrier's pocket | a holy shield for a teammate on Y; silences opponents near her | a flurry of jabs on Y; tips teammates' shots |
-| Top speed / sprinting | 9.8 / 12.2 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s | 9.6 / 12 m/s | 10.7 / 13.6 m/s | 10.2 / 12.8 m/s | 10.9 / 13.8 m/s | 10.8 / 13.7 m/s | 10.3 / 12.9 m/s |
+| Top speed / sprinting | 10 / 12.5 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s | 9.6 / 12 m/s | 10.7 / 13.6 m/s | 10.2 / 12.8 m/s | 10.9 / 13.8 m/s | 10.8 / 13.7 m/s | 10.3 / 12.9 m/s |
 | Turns | widest | in between | tightest | between the Sniper and the Dangler | a touch tighter than the Barbarian | a touch wider than the Dangler | a touch tighter than the Sniper | a hair wider than the Dangler | a hair wider than the Dangler | as the Ranger |
 | Sprint from full stamina | about 3 s | about 4 s | about 6 s | about 4.7 s | about 3.7 s | about 5.3 s | about 4.3 s | about 5.3 s | about 5.3 s | about 4.7 s |
 | Shot speed (a slap leaves 15% faster, ticket 228) | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s | 30 m/s | 33 m/s | 31 m/s | 30 m/s | 32 m/s |
@@ -582,7 +582,7 @@ where the checker's stick isn't.
   a freeze to her next Y (ticket 303; 10 s before). Bots freeze an opponent's puck in reach, never their own team's. It looks like an ice flower:
   crystal petals snap shut round the puck, shiver as the thaw nears, then spring open and shatter (ticket 257, the
   owner's pick, look 2 of `docs/concept/freeze_puck.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
-  picking up the puck (with magic attraction)"): a loose puck on the ice within 2.75 m of her blade (everyone else's
+  picking up the puck (with magic attraction)"): a loose puck on the ice within 2.5 m of her blade (everyone else's
   reach is 0.6 m) slides to her stick along a wavy ribbon of pale blue magic with sparkles (the owner's pick, look 2),
   gently, in about half a second; never a puck on a stick, in a goalie's hold or frozen, nor one in a crease, in the air
   or going faster than 9 m/s (passes and shots go by). All numbers are Claude's.

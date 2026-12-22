@@ -51,8 +51,8 @@ enum State {
 # relative to the field, but not slower than they were before": turn 2.5 / 2.6 (2.2 / 2.3 before #285, 1.6 / 1.7 with it), so
 # at the new speed a quarter turn takes them what it did at the old one, still the longest of all. No class has "reverse" now.
 const ROLES := {
-	"heavy":  {"name": "Barbarian", "top": 9.8, "sprint": 12.2, "push": 9.0, "turn": 2.5, "weight": 1.6, "shot": 30.0,
-		"stamina": 1.0, "size": 2},
+	"heavy":  {"name": "Barbarian", "top": 10.0, "sprint": 12.5, "push": 9.5, "turn": 2.55, "weight": 1.6, "shot": 30.0,
+		"stamina": 1.0, "size": 2},   # (#451: 9.8 / 12.2, 9.0 and 2.5 before; the turn up with the speed, so a quarter turn takes as long)
 	"medium": {"name": "Sniper", "top": 10.0, "sprint": 12.5, "push": 11.5, "turn": 2.8, "weight": 1.0, "shot": 38.0,
 		"stamina": 1.2, "size": 1, "hidden": true},
 	"light":  {"name": "Dangler", "top": 11.0, "sprint": 14.0, "push": 14.0, "turn": 3.6, "weight": 0.7, "shot": 31.0,
@@ -70,7 +70,7 @@ const ROLES := {
 	# attract: her passive's reach, m from the blade (Match._attract: a loose puck that close slides to her stick).
 	# Claude's numbers.
 	"sorcerer": {"name": "Sorcerer", "top": 10.7, "sprint": 13.6, "push": 13.5, "turn": 3.4, "weight": 0.7, "shot": 30.0,
-		"stamina": 1.6, "size": 0, "attract": 2.75},
+		"stamina": 1.6, "size": 0, "attract": 2.5},     # (#451: 2.75 before)
 	# The Druid (#141): a medium (size 1, as the Sniper and the Ranger), a touch quicker than the Sniper with a softer shot;
 	# thorns: its passive, a stick check on it tangles the checker's stick (Match.THORNS_*). Claude's numbers.
 	"druid": {"name": "Druid", "top": 10.2, "sprint": 12.8, "push": 12.0, "turn": 3.0, "weight": 1.0, "shot": 33.0,
@@ -83,7 +83,7 @@ const ROLES := {
 	# The Cleric (#175): a light (size 0, the Dangler's weight), about the Sorcerer's body; silence: its passive's reach, m
 	# from her middle (Match.silencer: an opponent that close can't use Y). Claude's numbers.
 	"cleric": {"name": "Cleric", "top": 10.8, "sprint": 13.7, "push": 13.5, "turn": 3.5, "weight": 0.7, "shot": 30.0,
-		"stamina": 1.6, "size": 0, "silence": 4.0},
+		"stamina": 1.6, "size": 0, "silence": 5.0},     # (#451: 4 before)
 	# The Monk (#173): a medium (size 1), nimble: a touch quicker and lighter than the Sniper, turning well, a softer
 	# shot; tip: its passive, how far from his blade a teammate's shot is tipped (Match._tips; 1.5 x Match.TIP_R).
 	# Claude's numbers.

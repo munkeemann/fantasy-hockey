@@ -27,7 +27,7 @@ softer-shooting than the Dangler.
 
 | Top / sprint | Push | Turn | Weight | Shot | Stamina | Size | Pull reach |
 |---|---|---|---|---|---|---|---|
-| 10.7 / 13.6 m/s | 13.5 m/s/s | 3.4 | 0.7 | 30 m/s | 1.6 (about 5.3 s of sprint) | 0 | 2.75 m from her blade |
+| 10.7 / 13.6 m/s | 13.5 m/s/s | 3.4 | 0.7 | 30 m/s | 1.6 (about 5.3 s of sprint) | 0 | 2.5 m from her blade (2.75 before ticket 451) |
 
 Her hockey stop brakes at 19 m/s/s. Light-only rules (the light's longer, quicker poke, a heavy bot hunting a light
 carrier, a light dodging a bigger skater head-on) go by `Skater.weight_of`, so they hold for her too.
@@ -60,7 +60,7 @@ ticket 159.
 - **What happens, at once:** the puck freezes where it is.
   - Whoever had it loses it, right where it was on his blade. A shot or pass he was winding up goes nowhere.
   - A puck sliding or flying stops dead; a lifted one drops to the ice. A shot in flight ends there.
-- **Frozen for 1.5 s:** nothing moves it and nobody takes it. That covers its old carrier skating over it, anyone
+- **Frozen for 1.2 s** (ticket 451; 1.5 s before): nothing moves it and nobody takes it. That covers its old carrier skating over it, anyone
   standing on it, the goalie (no cover, no play), a stick check, and her own pull.
 - **Then it thaws:** loose and still, for whoever gets there first. Standing on it, you have it the next frame.
 - **Concentration** (ticket 301): the ice lasts only while she stays up. Knocked down or killed, it shatters at once
@@ -72,7 +72,7 @@ ticket 159.
 - **Cooldown:** 15 s (ticket 303, the owner: "increase the timer on her freeze by 50%"; 10 s before). The ability icon beside the crosshair (a snowflake)
   counts it down (ticket 165).
 
-She ends the cast facing the puck, so a puck that thaws within her pull's reach (2.75 m of her blade) slides straight
+She ends the cast facing the puck, so a puck that thaws within her pull's reach (2.5 m of her blade) slides straight
 to her. Freeze it from close in, and it is usually hers.
 
 Measured in the sim tests: a loose puck 3.8 m off sliding at 6 m/s freezes the frame Y is pressed, moves 0 m while
@@ -115,9 +115,9 @@ end at 4.0 s.
 
 ## Passive: magic attraction
 
-A longer reach for the puck: a loose puck on the ice within 2.75 m of her blade (everyone else's is 0.6 m from the
+A longer reach for the puck: a loose puck on the ice within 2.5 m of her blade (everyone else's is 0.6 m from the
 blade or 0.7 m from the body) slides to her stick. Its way bends toward her blade (30 m/s every second) until it glides
-there at 5.5 m/s plus her own speed, then she takes it as anyone does: from 2.6 m out she has it in about half a
+there at 5.5 m/s plus her own speed, then she takes it as anyone does: from its edge she has it in about half a
 second, never more than 9 cm a frame. A gentle pull, not a jump.
 
 - **Loose pucks only:** never off a stick, never out of a goalie's hold.
@@ -173,7 +173,7 @@ The owner's picks: the ice flower (look 2) for the freeze, and the ribbon (look 
 ## Counters: what beats it
 
 - **Keep away from her:** the freeze reaches 3 m. Carry wide of her, or pass before you get close.
-- **Wait by it:** it thaws in 1.5 s, loose and still. Be the one standing on it.
+- **Wait by it:** it thaws in 1.2 s, loose and still. Be the one standing on it.
 - **Pass hard:** a puck over 9 m/s goes past her pull (though she can still freeze it in range).
 - **She can't freeze while she has the puck,** and the pull never takes a carried puck.
 - **She's a light:** a body check knocks her about, a hard one floors her, and that ends her freeze (ticket 301): the
@@ -195,7 +195,7 @@ The owner's picks: the ice flower (look 2) for the freeze, and the ribbon (look 
 
 ## Open questions
 
-- All numbers above (3 m, 1.5 s), once the owner has played it.
+- All numbers above (3 m, 1.2 s), once the owner has played it.
 - Should she be able to freeze a puck her own teammate is carrying? Today a person can (bots never do).
 - The mirrors (Claude's choices, but the 3.5 m between them, the owner's): 4 s, her speed turned at the net as they go up, only checks pop them
   (skating through one doesn't), her name tag and the puck marker hidden meanwhile, bots guessing the real one 40%.

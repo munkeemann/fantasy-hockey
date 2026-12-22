@@ -2090,7 +2090,7 @@ go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_
 attraction)"; #159: "let's update mage so her active is different. let's have her freeze the puck for a moment if
 she's within a short range. handlers lose control and it can't be picked up until it's unfrozen.", in place of #126's
 ice wall). The Sorcerer is a sixth class, `Skater.ROLES["sorcerer"]`: a light (size 0, weight 0.7, as the Dangler), a
-touch slower (top 10.7 / sprint 13.6 m/s, push 13.5, turn 3.4, stamina 1.6, shot 30 m/s), `"attract": 2.75`. Both
+touch slower (top 10.7 / sprint 13.6 m/s, push 13.5, turn 3.4, stamina 1.6, shot 30 m/s), `"attract": 2.5` (2.75 before ticket 451). Both
 factions' Sorcerers (`realm_sorcerer`, the Meshy gnome sorceress; `greenskins_sorcerer`, the D&D game's female goblin)
 have the freeze (`Skater.ABILITIES` `"freeze"`). Light-only rules (the light's poke, a heavy bot hunting a light, a
 light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Match.CAST_*`, `FREEZE_*`, `ATTRACT_*`,
@@ -2100,7 +2100,7 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
   on the ice. Otherwise no cast and no cooldown, a `freeze_none` event with `why` (`far`, `held`, `frozen`, `play`);
   the HUD says TOO FAR / NOT NOW / ALREADY FROZEN. At once: a carrier loses it where it is (`_knock_loose` with no
   speed; his wound-up shot or pass is dropped), a shot in flight ends (`_end_shot`), it stops dead on the ice (a lifted
-  one drops), and `Puck.frozen` is set to `FREEZE_TIME` 1.5 s. `freeze` event: who, pos, from (the carrier, -1 loose).
+  one drops), and `Puck.frozen` is set to `FREEZE_TIME` 1.2 s. `freeze` event: who, pos, from (the carrier, -1 loose).
 - Frozen (`Match._puck`): `Puck.frozen` counts down; meanwhile the puck doesn't move and nothing runs on it: no saves
   or pickups, no goalie cover or play (`Goalie.coverable`, `in_reach`), no stick sweep, no pull (`_attract`). At 0 it
   thaws (`thaw` event), loose and still; pickups run again the next tick. A faceoff's new puck is never frozen.
@@ -2110,7 +2110,7 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
 - The cost: 15 s from one freeze to her next Y (`CAST_COOLDOWN`, #303; 10 before). The HUD's ability icon counts it down (#165).
 - The passive, magic attraction (`Match._attract`, once a tick before the puck moves): with the puck loose in play, on
   the ice (up to `PICK_HIGH`), not in a net, not in either crease (`Match._in_crease`), not frozen, and no faster than
-  `ATTRACT_MAX` 9 m/s, the Sorcerer nearest it whose blade is within her reach (`ROLES` `attract`, 2.75 m) and who
+  `ATTRACT_MAX` 9 m/s, the Sorcerer nearest it whose blade is within her reach (`ROLES` `attract`, 2.5 m) and who
   could take it (`can_act`, `no_pick` 0) draws it: its flat velocity turns toward `ATTRACT_SPEED` 5.5 m/s at her blade
   plus her own velocity, at `ATTRACT_TURN` 30 m/s every second, never upward; she takes it as anyone does
   (`_pickups`). Never a puck on a stick or in a goalie's hold. `pull_t` counts up while she draws it (the ribbon);
@@ -2311,7 +2311,7 @@ As it leaves it is never more than `GUIDE_OFF` 0.9 rad off the line to the corne
 goal line, another shot or `GUIDE_MAX` 2 s ends it (`_guide_end`, a `guide_end` event). Goalies read a guided puck on
 its real way, misjudging it while it bends (#347, "The goalie reads the puck's real way"). The shot's
 on-target test is done again with the curve (`Puck.would_score`'s `guide`). A `guided` event (who, corner, pos). Her
-passive, silence (`ROLES`' `"silence": 4.0`): `_actions` asks `silencer(s)` before any Y; an opponent Cleric in play and
+passive, silence (`ROLES`' `"silence": 5.0`): `_actions` asks `silencer(s)` before any Y; an opponent Cleric in play and
 on her feet within 4 m makes the press nothing (no cooldown, a `silenced` event with who and by; SILENCED on that
 person's HUD). Views: `scripts/view/shield_fx.gd` (the bubble, from `Skater.shielded()`), `cleric_fx.gd` (her silence
 ring and the blessing's beam to `bless_at`), `guided_trail.gd` (a PuckView child: the golden ribbon while `guide_t`
@@ -2454,7 +2454,7 @@ What counts (`Match.control_state`, one a tick, the first that holds; play only,
 | pinned | checked into the boards: no skating, no puck | `hold_t`: `PIN_PER` a point, `PIN_MIN` 0.25 to `PIN_MAX` 2.5 s |
 | rooted | the Druid's vines: no skating (puck, stick and turning kept) | `ROOTS_HOLD_TIME` 1.5 / 1.5 / 1.1 s |
 | stunned | `Skater.stun`, sluggish (55% push): a stumble, a knock-back, the rebuff, thorns, a sold fake, and a whiffed check's own | `STUMBLE_TIME` 0.6, `KNOCKBACK_TIME` 0.8, `REBUFF_STUN` 0.25, `THORNS_TIME` 0.5, `FAKE_STUMBLE` 0.25, `CHECK_MISS` 0.35 s |
-| silenced (apart) | within a Cleric's reach (4 m): Y does nothing; legs and stick kept | while near |
+| silenced (apart) | within a Cleric's reach (5 m): Y does nothing; legs and stick kept | while near |
 
 Not counted: the Sorcerer's freeze (it freezes the puck, not the skater: the carrier only loses it), a skater's own
 moves (a swing, a cast) and a stick check that takes the puck. "A man down": a team with fewer skaters in play
