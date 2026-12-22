@@ -3,8 +3,44 @@
 Measured three times: 15 December 2026 (ticket 243, before any tuning), 16 December (ticket 288, after that day's balance
 round) and later on 16 December (tickets 291, 292 and 294: the heavies' turning, their bots, the new stick check).
 
-**The Dragon-Knight, the Bulwark, the Riftweaver and the Bard are in the suite since 21 December (ticket 447) but not measured
-yet:** no number on this page is theirs until the owner asks for a run. How they are measured: "The December classes", below.
+Measured twice more since: 21 December, and 22 December with **the Dragon-Knight, the Bulwark, the Riftweaver and the Bard** for
+the first time. How those four are measured: "The December classes", below.
+
+## 22 December: the four new classes
+
+The owner: "Then run the new test suite on GitHub to pick up how the new classes fare". The full suite on GitHub (1,472 matches),
+with the tuning of ticket 451 in it, the Riftweaver's gravity, the new checks and the Bulwark's 4 m ward (ticket 470). 50% is as good
+as an average one of the first eight; the brackets are where luck alone could put it.
+
+| Class | 21 Dec | 22 Dec | Goals a match against an average skater |
+|---|---|---|---|
+| Riftweaver | new | **62%** [58, 66] | +0.76 |
+| Dragon-Knight | new | **59%** [55, 62] | +0.45 |
+| Sorcerer | 60% | **56%** [53, 59] | +0.38 |
+| Druid | 53% | **53%** [50, 56] | +0.12 |
+| Monk | 52% | **52%** [49, 55] | +0.09 |
+| Paladin | 53% | **51%** [48, 55] | +0.09 |
+| Bard | new | **50%** [47, 54] | -0.11 |
+| Ranger | 50% | **49%** [46, 52] | -0.11 |
+| Rogue | 48% | **48%** [45, 51] | -0.03 |
+| Barbarian | 43% | **46%** [44, 49] | -0.19 |
+| Cleric | 43% | **44%** [41, 47] | -0.35 |
+| Bulwark | new | **41%** [37, 45] | -0.58 |
+
+- **Riftweaver:** nearly all of it is his blink. Three of him who use Y beat three who don't in 16 of 16 matches, by 5.1 goals (the next
+  best is the Sorcerer's 2.9). A blink to a loose puck is worth +0.14 goals a use, one past a defender +0.09.
+- **Dragon-Knight:** his breath does its job 98% of the time, takes opponents out for 2.3 s a use and is worth +0.17 goals. His
+  fire puck is worth nothing or a little less (-0.06).
+- **Bulwark:** the slowest end to end (6.7 s; the Dragon-Knight 6.4, the light ones 5.2). His ward up in the lane blocks 87% of shots (75%
+  without), but pressed as a carrier comes at him it seldom meets a puck (5% of uses) and is worth nothing. His matches do go better
+  with Y than without (+0.8 goals in 16 matches, few enough for luck). Turning a mate's wide shot in is in the matches only as often as
+  his bots find it.
+- **Bard:** average, and hard to judge from bots: his song lifts his mates.
+- **The tuning of ticket 451:** the Sorcerer came down from 60% to 56% and the Barbarian went up from 43% to 46%, as meant; the Cleric stayed
+  at 44%. Each of those steps is within what luck can do.
+
+These are bots' matches: what a person gets out of a class can differ. Nothing was tuned after this run. The saved run
+(`results_full.json`) is still 16 December's; the tables further down are its too.
 
 ## 21 December: the shots' and bots' rounds, and a small tuning after it
 
