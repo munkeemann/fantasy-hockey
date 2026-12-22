@@ -7,8 +7,8 @@ extends Node3D
 ##   ice         one flat rounded rectangle (y = 0), the painted markings, fine scratches up close (detail texture)
 ##   boards      oak planks round the rounded rectangle, BOARD_H tall, a kick plate in the defending team's colour
 ##               (team 0 blue in the -z half, team 1 orange in the +z half), a dark wooden cap
-##   glass       from the boards to GLASS_H, iron posts every few metres and a slim iron rail along the top (it marks
-##               where the puck can leave)
+##   glass       from the boards to GLASS_H, iron posts every few metres and a slim iron rail along the top (from there up
+##               the walls are magic: scripts/view/ward_wall.gd, put up by Game, #484)
 ##   nets        red posts and crossbar exactly at Rink.posts() / NET_H (centres), white frame round the back on the
 ##               ice and at the top, white netting on the sides, back and top (Rink.net_box)
 ##   arena       a flagstone walkway, a bowl of stone stands (a painted crowd on every row), braziers on the parapet,
@@ -444,6 +444,11 @@ func _emit(p: Pack, mat_key: String, node_name: String, shadow := false) -> Mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi
+
+
+## Which of WardWall.LOOKS the magic walls over the glass wear here (#484; Game puts them up).
+func ward_look() -> String:
+	return "castle"
 
 
 ## Wall fade overrides for the boards, the trim, the glass and its posts (see the top), or back to the plain materials.

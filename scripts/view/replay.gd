@@ -159,6 +159,16 @@ func record(m: Match) -> void:
 	_n += 1
 
 
+## Ticks recorded so far (one that comes now is recorded as this), and the one the replay is at (#484: the magic walls
+## show their hits again by it).
+func ticks() -> int:
+	return _n
+
+
+func at_tick() -> float:
+	return float(_goal_at) + u * 60.0
+
+
 ## The tick just recorded scored (by `who`, an index in the skaters, -1 an own goal; `how` they celebrate): its replay waits for start().
 func mark_goal(who: int = -1, how: int = 0) -> void:
 	if _n <= 0:

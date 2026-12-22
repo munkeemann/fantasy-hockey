@@ -107,6 +107,17 @@ func _check_files() -> void:
 				missing.append("%s_%d" % [n, i + 1])
 	_report("every sound has its %d set files (%d sounds)" % [AUDIO.SETS, AUDIO.SOUNDS.size()], missing.is_empty(),
 			"missing: %s" % str(missing))
+	var more := {}
+	for n in AUDIO.MORE:
+		for i in AUDIO.SETS:
+			for w in AUDIO.MORE_WAYS:
+				more["%s_%d%s.wav" % [n, i + 1, w]] = true
+	var there := {}
+	for f in DirAccess.get_files_at(AUDIO.MORE_DIR):
+		if f.ends_with(".wav"):
+			there[f] = true
+	_report("%d of them have %d more takes in every set, and no other file is there (%d files) (#484)" % [AUDIO.MORE.size(),
+			AUDIO.MORE_WAYS.size(), there.size()], there.size() == more.size() and there.has_all(more.keys()), str(there.keys()))
 	var extra := []
 	for f in DirAccess.get_files_at(dir):
 		if not f.ends_with(".wav"):
@@ -221,8 +232,22 @@ func _check_game() -> void:
 			au.play(n)
 			var want: AudioStream = au._streams[n][k - 1]
 			var got: AudioStream = au.last_stream.get(n)
-			if got == null or got != want or not _is_file(got, "%s%s_%d.wav" % [AUDIO.SFX_DIR, n, k]):
+			var others: Array = au._more[n][k - 1] if au._more.has(n) else []   # (#484: that set's other takes)
+			if got == null or (got != want and not others.has(got)) or not _is_file(want, "%s%s_%d.wav" % [AUDIO.SFX_DIR, n, k]):
 				set_bad.append("set %d %s" % [k, n])
+	var twice := []
+	var used := {}
+	for n in AUDIO.MORE:   # #484: never the same take twice running, and every one gets its turn
+		used[n] = {}
+		for i in 40:
+			var before: AudioStream = au.last_stream.get(n)
+			au.play(n)
+			used[n][au.last_stream[n]] = true
+			if au.last_stream[n] == before:
+				twice.append(n)
+		if used[n].size() != 1 + AUDIO.MORE_WAYS.size():
+			twice.append("%s %d takes" % [n, used[n].size()])
+	_report("the %d sounds heard most: all three takes play, never one twice running (#484)" % AUDIO.MORE.size(), twice.is_empty(), str(twice))
 	_report("each of the 4 sound sets resolves: every sound plays its set's own file (%d sounds x 4)" % AUDIO.SOUNDS.size(),
 			set_bad.is_empty(), str(set_bad))
 	# a missing set's file falls back to another set's
@@ -419,7 +444,7 @@ func _check_picks(game, au) -> void:
 	var heard := func(n: String) -> String:
 		au.last_stream.erase(n)
 		au.play(n)
-		return String(au.last_stream[n].resource_path).get_file()
+		return String(au.last_stream[n].resource_path).get_file().replace("b.wav", ".wav").replace("c.wav", ".wav")   # (#484: any of that set's takes)
 	Settings.put("sound_set", 2)
 	write.call('{"sfx": {"shot": 3, "nonsense": 9}, "music": 2, "music_at": 100, "voices_off": ["a_1.ogg"]}')
 	var got: Array = [heard.call("shot"), heard.call("pass"), au.music_i, SoundPicks.voice_off("a_1.ogg"), SoundPicks.voice_off("b_1.ogg")]
@@ -450,13 +475,16 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "draw_go", "pos": Vector3.ZERO}, ["faceoff"]],   # #167: the dropped puck lands (the draw's signal)
 		[{"kind": "whistle", "who": -1, "why": "icing", "team": 0, "pos": near, "dot": Vector3.ZERO}, ["whistle"]],   # #107
 		[{"kind": "whistle", "who": 7, "why": "cover", "pos": near, "dot": Vector3.ZERO}, ["whistle"]],
-		[{"kind": "shot", "who": 0, "power": 1.0, "lifted": false, "one_timer": true}, ["shot"]],
+		[{"kind": "shot", "who": 0, "power": 1.0, "lifted": false, "one_timer": true}, ["shot", "boards"]],   # #484: a big one: wood under it
+		[{"kind": "shot", "who": 0, "power": 0.5, "lifted": false, "one_timer": false}, ["shot"]],
 		[{"kind": "whiff", "who": 0, "why": "early", "t": -0.2, "d": 4.0, "pos": near}, ["deke"]],   # #348: a swing at nothing
 		[{"kind": "pass", "who": 0, "to": 1}, ["pass"]],
 		[{"kind": "receive", "who": 0}, ["receive"]],
 		[{"kind": "stop", "who": 0, "power": 0.8}, ["stop"]],
 		[{"kind": "boards", "pos": near, "speed": 14.0, "glass": false}, ["boards"]],
 		[{"kind": "boards", "pos": near, "speed": 14.0, "glass": true}, ["glass"]],
+		[{"kind": "boards", "pos": near, "speed": 20.0, "glass": false}, ["boards", "glass"]],   # #484: the glass rattles
+		[{"kind": "boards", "pos": near + Vector3(0.0, Rink.GLASS_H + 1.0, 0.0), "speed": 14.0, "glass": true}, ["ward_chime"]],   # #484
 		[{"kind": "post", "pos": near, "speed": 15.0}, ["post"]],
 		[{"kind": "goal_line", "team_net": 1, "pos": near, "speed": 20.0}, ["net"]],
 		[{"kind": "save", "who": 7, "pos": near, "speed": 12.0}, ["save"]],
@@ -540,6 +568,34 @@ func _check_moments(game, au, m: Match) -> void:
 	var hard := int(au.plays.get("ooh", 0)) - o0
 	_report("the crowd gasps after a post (%d at once, %d after 0.5 s), not again within %.0f s (%d), at a hard save (%d)" % [
 			right_away, after, AUDIO.OOH_GAP, again, hard], right_away == 0 and after == 1 and again == 1 and hard == 2)
+	# #484: a hard shot just past the net gets a groan; one that was saved on the way, or in practice, doesn't
+	var groans := []
+	for how in ["wide", "saved", "far", "practice"]:
+		au._ooh_t = -99.0
+		au._later.clear()
+		game.practice = how == "practice"
+		var end := Vector3(9.0 if how == "far" else 2.5, 0.5, Rink.HALF_L * Rink.attack_sign(a.team))
+		au.event({"kind": "shot", "who": 0, "power": 0.9, "speed": 34.0})
+		if how == "saved":
+			au.event({"kind": "save", "who": 7, "pos": near, "speed": 20.0})
+		au.event({"kind": "boards", "pos": end, "speed": 20.0, "glass": false})
+		groans.append(au._later.size())
+	game.practice = false
+	au._later.clear()
+	_report("a groan for a hard shot just past the net only (wide, saved, far wide, practice: %s) (#484)" % str(groans), groans == [1, 0, 0, 0])
+	var was := [m.clock, m.score.duplicate(), m.puck.pos]
+	var buzz := [AUDIO._buzz_wanted(m)]
+	m.clock = 40.0
+	buzz.append(AUDIO._buzz_wanted(m))
+	m.puck.pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -4.0)
+	buzz.append(AUDIO._buzz_wanted(m))
+	m.score[0] += 3
+	buzz.append(AUDIO._buzz_wanted(m))
+	m.clock = was[0]
+	m.score = was[1]
+	m.puck.pos = was[2]
+	_report("the crowd rises in a close last minute and with the puck near a net (%s dB) (#484)" % str(buzz),
+			buzz == [0.0, AUDIO.CROWD_LATE, AUDIO.CROWD_LATE + AUDIO.CROWD_CLOSE, AUDIO.CROWD_CLOSE])
 	# a goal: the horn and the cheer, the skaters ducked, the crowd swelled
 	for i in 120:
 		au._process(DT)
@@ -1148,7 +1204,14 @@ func _check_announcer() -> void:
 	_report("a goal with no shot called names its scorer (%s); an own goal is just Goal! (%s)" % [names[0] if names.size() > 0 else "-",
 			names[1] if names.size() > 1 else "-"], names.size() == 2 and String(names[0]).ends_with("+scores")
 			and String(names[0]).begins_with("who_") and names[1] == "goal")
+	# #484: "What a save!" only for a real one: two of a hard shot, close in, a move that got there
+	var plain := {"speed": 32.0, "part": "pad_l", "move": "pad_l", "reflex": false}
+	var great: Array = [Announcer.great_save(plain, 12.0, 0.4), Announcer.great_save(plain, 4.0, 0.3), Announcer.great_save(plain, 4.0, 3.0),
+			Announcer.great_save({"speed": 41.0, "part": "torso", "move": "none", "reflex": true}, 12.0, 0.4),
+			Announcer.great_save({"speed": 41.0, "part": "glove", "move": "glove", "reflex": false}, 12.0, 0.4)]
+	_report("What a save! wants two of a hard shot, close in, a move that got there (%s) (#484)" % str(great), great == [false, true, false, false, true])
 	# --- two bot matches, every piece counted as there
+	var saves := {"big_save": 0, "saved": 0}
 	var by := {}
 	var clash := 0
 	var over_voice := 0
@@ -1179,6 +1242,8 @@ func _check_announcer() -> void:
 		for i in calls.size():
 			var c: Array = calls[i]
 			by[c[1]] = int(by.get(c[1], 0)) + 1
+			if c[1] == "save":
+				saves[c[2][0]] += 1
 			talk += float(c[4])
 			goal_calls += int(c[1] == "goal")
 			if i > 0 and float(c[0]) < float(calls[i - 1][0]) + float(calls[i - 1][4]) - 0.001 and c[1] != "over":
@@ -1197,6 +1262,7 @@ func _check_announcer() -> void:
 	var rate := total / (play_s / 60.0)
 	print("      announcer in %.0f s of two bot matches (%d goals): %d calls, %.1f a minute, talking %.0f%% of the time: %s" % [
 			play_s, goals, total, rate, 100.0 * talk / play_s, str(by)])
+	print("      saves called: %s" % str(saves))
 	_report("in bot matches the announcer calls %.1f times a minute (3 to 16), never over itself (%d) or a skater (%d), %d of %d goals called" % [
 			rate, clash, over_voice, goal_calls, goals],
 			rate >= 3.0 and rate <= 16.0 and clash == 0 and over_voice == 0 and goal_calls == goals and by.get("start", 0) == 2

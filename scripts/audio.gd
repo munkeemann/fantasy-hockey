@@ -10,6 +10,9 @@ extends Node
 ##     tools/loop_music.py);
 ##   - Settings "sound_set" 1-4: which take of every sound plays (assets/audio/sfx/<name>_<set>.wav). A set's file that
 ##     is missing falls back to another set's, so a sound never goes quiet because one take is gone.
+## The sounds heard most (MORE, #484) have two more takes in every set (assets/audio/sfx/more/, made from the set's own by
+## tools/synth_takes.py): the three play in turn at random, never one twice running. How fast the puck goes, how hard the hit is and who
+## makes it change the level, the pitch and what is layered under it.
 ## Each file loads through Godot's import when there is one, else straight from the file (a fresh checkout run from
 ## play.bat has no import cache), so nothing has to be imported first. Sounds that repeat a lot get a small random
 ## pitch and volume spread (SOUNDS "pv", "dv"), so a run of strides isn't one sample machine-gunned.
@@ -36,6 +39,11 @@ const MUSIC := ["frostbreak_theme", "folk_rock", "war_drums", "celtic_punk", "ca
 const MUSIC_LOOP_AT := {"frostbreak_theme": 14.494}
 const SETS := 4                # Settings "sound_set" 1-4: <name>_1.wav ... <name>_4.wav (make_sfx.py N_SETS)
 
+## Two more takes of these in every set: <name>_<set>b.wav and c (#484: "don't sound the same every time").
+const MORE_DIR := SFX_DIR + "more/"
+const MORE := ["shot", "pass", "receive", "boards", "glass", "ward_chime", "save", "check", "knockdown", "steal"]
+const MORE_WAYS := ["b", "c"]
+
 ## name -> db: the mix (on top of the file's own level, set by make_sfx.py), max: how many may play at once,
 ## pv / dv: the random spread on every play (pitch, as a share either way; volume, dB either way).
 const SOUNDS := {
@@ -43,10 +51,11 @@ const SOUNDS := {
 	"stop": {"db": -3.0, "max": 3, "pv": 0.05, "dv": 1.0},
 	"deke": {"db": -3.0, "max": 3, "pv": 0.05, "dv": 1.0},
 	"shot": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
-	"pass": {"db": -2.0, "max": 3, "pv": 0.05, "dv": 1.0},
-	"receive": {"db": -5.0, "max": 3, "pv": 0.06, "dv": 1.5},
+	"pass": {"db": 0.5, "max": 3, "pv": 0.05, "dv": 1.0},
+	"receive": {"db": -2.0, "max": 3, "pv": 0.06, "dv": 1.5},
 	"boards": {"db": 0.0, "max": 3, "pv": 0.05, "dv": 1.0},
 	"glass": {"db": -1.0, "max": 2, "pv": 0.04, "dv": 1.0},
+	"ward_chime": {"db": -1.0, "max": 2, "pv": 0.03, "dv": 1.0},   # #484: the magic wall over the glass (tools/synth_ward.py)
 	"post": {"db": 0.0, "max": 2, "pv": 0.02},
 	"net": {"db": 0.0, "max": 1},
 	"save": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},
@@ -80,8 +89,8 @@ const GLOBAL := ["goal_horn", "cheer", "crowd", "end_horn", "ooh", "faceoff", "w
 ## files, every file is here, every sound is used and every event is one the sim sends.
 const HOOKS := {
 	"draw_go": ["faceoff"], "whistle": ["whistle"], "stride": ["stride"], "stop": ["stop"],
-	"shot": ["shot"], "pass": ["pass"], "receive": ["receive"],
-	"boards": ["boards", "glass"], "post": ["post", "ooh"], "goal_line": ["net"],
+	"shot": ["shot", "boards"], "pass": ["pass"], "receive": ["receive"],
+	"boards": ["boards", "glass", "ward_chime", "ooh"], "post": ["post", "ooh"], "goal_line": ["net"],
 	"save": ["save", "ooh"], "block": ["save"], "cover": ["save"],
 	"check": ["check", "knockdown"], "steal": ["steal"],
 	"goal": ["goal_horn", "cheer", "ooh"], "over": ["end_horn", "cheer"],
@@ -144,6 +153,14 @@ const STRIDE_NEAR := -8.0      # dB: strides from further than this (about 24 m)
 const STRIDE_GAP := 0.08       # s between any two strides (a person's own skater always)
 const OOH_GAP := 8.0           # s: the crowd gasps at most this often
 const OOH_SAVE := 30.0         # m/s: a save of a shot this hard gets a gasp
+# #484: the crowd follows the game a little (never in practice). A hard shot just past the net: a low groan.
+const MISS_SECS := 1.3         # s after the shot that the puck must meet the end boards ...
+const MISS_WIDE := 5.0         # ... this near the middle (m), with nobody having stopped it ...
+const MISS_SPEED := 24.0       # ... and the shot at least this fast (m/s)
+const CROWD_LATE := 3.0        # dB up in the last minute of a close game (one goal or none in it), and in overtime
+const CROWD_CLOSE := 2.0       # dB up while the puck is near a net (loose, or the attackers have it)
+const CROWD_CLOSE_R := 11.0    # m
+const CROWD_EASE := 2.5        # dB a second, both ways
 const PITCH := {"heavy": 0.88, "medium": 1.0, "light": 1.12, "goalie": 0.84}   # heavier skaters sound lower
 
 static var current: Node = null    # the one playing (Menus calls Audio.ui through it)
@@ -151,6 +168,11 @@ static var headless_play := false  # tools: start the players under the headless
 
 var game: Node                     # scripts/game.gd
 var plays := {}                    # name -> how many times it started (tools/sound_check.gd counts these)
+var _more := {}                    # name -> per set, its other takes (MORE)
+var _loose_v := 0.0                # m/s: the puck, last time it was nobody's (how hard a catch is)
+var _shot_t := -99.0               # _clock of a shot still on its way (-99: none), and the end it goes to (z's sign)
+var _shot_end := 0.0
+var _buzz := 0.0                   # dB: the crowd up with the game now (CROWD_LATE, CROWD_CLOSE)
 var last_stream := {}              # name -> the stream it played last (sound_check: the sets resolve)
 var loaded := {}                   # file key -> how it loaded: "import", "file" or "missing"
 var music: AudioStreamPlayer
@@ -193,6 +215,16 @@ func _ready() -> void:
 		for i in SETS:
 			row.append(_load(SFX_DIR + "%s_%d.wav" % [n, i + 1], "%s_%d" % [n, i + 1]))
 		_streams[n] = row
+		if n in MORE:
+			var sets: Array = []
+			for i in SETS:
+				var others: Array = []
+				for w in MORE_WAYS:
+					var s := _load(MORE_DIR + "%s_%d%s.wav" % [n, i + 1, w], "%s_%d%s" % [n, i + 1, w])
+					if s != null:
+						others.append(s)
+				sets.append(others)
+			_more[n] = sets
 		if n == "crowd":
 			for s in row:
 				_loop_wav(s as AudioStreamWAV)
@@ -241,6 +273,8 @@ func _exit_tree() -> void:
 		announcer.hush()
 		announcer._streams.clear()
 	_streams.clear()
+	_more.clear()
+	last_stream.clear()
 	_tracks.clear()
 	var wi := AudioServer.get_bus_index("World")
 	if wi >= 0:
@@ -296,6 +330,24 @@ func stream(name: String) -> AudioStream:
 		if o != null:
 			return o
 	return null
+
+
+## The takes a sound may play now: stream()'s, and with it that set's other ones (MORE).
+func choices(name: String) -> Array:
+	var s := stream(name)
+	var out := [s] if s != null else []
+	var i := clampi(SoundPicks.set_for(name, sound_set), 0, SETS - 1)
+	if s != null and _more.has(name) and s == _streams[name][i]:
+		out.append_array(_more[name][i])
+	return out
+
+
+## One of them, never the one it played last (where there is more than one).
+func _next_take(name: String) -> AudioStream:
+	var all := choices(name)
+	if all.size() > 1:
+		all.erase(last_stream.get(name))
+	return all[randi() % all.size()] if not all.is_empty() else null
 
 
 ## How many of a sound's sets have a file (0: missing).
@@ -382,7 +434,7 @@ static func ui(kind: String) -> void:
 func play(name: String, db: float = 0.0, pitch: float = 1.0, _global: bool = true) -> void:
 	if not SOUNDS.has(name):
 		return
-	var s := stream(name)
+	var s := _next_take(name)
 	if s == null:
 		return
 	var spec: Dictionary = SOUNDS[name]
@@ -537,7 +589,23 @@ func _crowd(mode: String, dt: float) -> void:
 		want += CROWD_PRACTICE
 	if _clock < _swell_until:
 		want += CROWD_SWELL
+	_buzz = move_toward(_buzz, _buzz_wanted(game.m) if mode == "MATCH" and not bool(game.practice) else 0.0, CROWD_EASE * dt)
+	want += _buzz
 	crowd.volume_db = move_toward(crowd.volume_db, want, (30.0 if want > crowd.volume_db else 8.0) * dt)
+
+
+## How far the game has the crowd up right now (#484), dB.
+static func _buzz_wanted(m: Match) -> float:
+	if m.phase != Match.Phase.PLAY:
+		return 0.0
+	var up := 0.0
+	if m.overtime or (m.clock <= 60.0 and absi(m.score[0] - m.score[1]) <= 1):
+		up += CROWD_LATE
+	for t in 2:   # near the net team t defends, and not safe on one of its own sticks
+		var h := m.puck.holder
+		if m.puck.pos.distance_to(Rink.own_goal(t)) < CROWD_CLOSE_R and (h < 0 or m.skaters[h].team != t):
+			up += CROWD_CLOSE
+	return up
 
 
 ## The crowd loop's level right now (dB; -80 when it isn't on).
@@ -563,11 +631,18 @@ func _after(secs: float, name: String, db: float = 0.0, pitch: float = 1.0) -> v
 
 
 ## The crowd gasps (a post, a hard save), not too often, a moment after the play.
-func _ooh() -> void:
+func _ooh(db: float = 0.0, pitch: float = 1.0) -> void:
 	if _clock - _ooh_t < OOH_GAP:
 		return
 	_ooh_t = _clock
-	_after(0.2, "ooh", 0.0, randf_range(0.96, 1.04))
+	_after(0.2, "ooh", db, pitch * randf_range(0.96, 1.04))
+
+
+## The puck met the boards at `at` (#484): a groan when it was a hard shot just past the net.
+func _missed(at: Vector3) -> void:
+	if _clock - _shot_t < MISS_SECS and at.z * _shot_end > Rink.GOAL_Z and absf(at.x) < MISS_WIDE and not bool(game.practice):
+		_ooh(-1.0, 0.8)
+	_shot_t = -99.0
 
 
 # --- sim events ---
@@ -614,32 +689,49 @@ func event(e: Dictionary) -> void:
 						lerpf(0.95, 1.06, f2) * _pitch(who) ** 0.3 * (0.82 if perfect else 1.0))
 				if perfect:
 					play_at("ice_shatter", who.pos, -3.0, randf_range(1.5, 1.6))
+				if f2 > 0.7:   # #484: a big one has some wood under it, more the harder it is and the heavier he is
+					play_at("boards", who.pos, lerpf(-15.0, -8.0, (f2 - 0.7) / 0.3), randf_range(1.35, 1.6) * _pitch(who))
+				if float(e.get("speed", 0.0)) >= MISS_SPEED:
+					_shot_t = _clock
+					_shot_end = Rink.attack_sign(who.team)
 		"whiff":
 			# #348: a one-timer's swing at nothing: the stick through the air (the dekes' swish, low and slow: no crack)
 			if who != null:
 				play_at("deke", who.pos, 1.0, 0.82 * _pitch(who))
 		"pass":
 			if who != null:
-				play_at("pass", who.pos, 0.0, randf_range(0.96, 1.06))
+				var pf := clampf((m.puck.vel.length() - 8.0) / 18.0, 0.0, 1.0)   # #484: a touch pass taps, a hard one cracks
+				play_at("pass", who.pos, lerpf(-3.0, 1.0, pf), lerpf(0.94, 1.08, pf) * _pitch(who) ** 0.4)
 				_pass_by = who.id
 		"receive":
 			if who != null:
-				play_at("receive", who.blade(), 0.0, randf_range(0.94, 1.08))
+				var cf := clampf((_loose_v - 5.0) / 20.0, 0.0, 1.0)   # #484: a hard one smacks onto the blade
+				play_at("receive", who.blade(), lerpf(-3.0, 2.0, cf), lerpf(0.92, 1.1, cf) * _pitch(who) ** 0.4)
 				if _pass_by >= 0 and _pass_by < m.skaters.size() and m.skaters[_pass_by].team != who.team:
 					cue("picked_off", _pass_by)   # #394
 			_pass_by = -1
 		"boards":
 			var f3 := clampf((float(e.get("speed", 4.0)) - 2.0) / 18.0, 0.0, 1.0)
-			var nm := "glass" if bool(e.get("glass", false)) else "boards"
-			play_at(nm, at, lerpf(-15.0, 0.0, f3), lerpf(0.94, 1.05, f3))
+			if WardWall.off_ward(e):   # #484: the magic wall over the glass: a chime, higher the harder it hit
+				play_at("ward_chime", at, lerpf(-10.0, 1.0, f3), lerpf(0.9, 1.12, f3))
+			else:
+				var glass := bool(e.get("glass", false))
+				play_at("glass" if glass else "boards", at, lerpf(-15.0, 0.0, f3), lerpf(0.94, 1.05, f3))
+				if not glass and f3 > 0.75:   # #484: a big one on the planks sets the glass over them rattling
+					play_at("glass", at, lerpf(-17.0, -11.0, (f3 - 0.75) / 0.25), randf_range(0.72, 0.82))
+			_missed(at)
 		"post":
+			_shot_t = -99.0
 			play_at("post", at, lerpf(-6.0, 0.0, clampf(float(e.get("speed", 10.0)) / 20.0, 0.0, 1.0)))
 			_ooh()
 		"goal_line":
 			play_at("net", at, 0.0, randf_range(0.97, 1.03))
 		"save":
+			_shot_t = -99.0
 			var sp := float(e.get("speed", 10.0))
-			play_at("save", at, lerpf(-7.0, 0.0, clampf((sp - 6.0) / 20.0, 0.0, 1.0)), randf_range(0.94, 1.04))
+			# #484: the glove claps, the blocker knocks, the pads and the chest thud
+			var on: float = {"glove": 1.16, "blocker": 1.08, "torso": 0.92}.get(String(e.get("part", "")), 1.0)
+			play_at("save", at, lerpf(-7.0, 0.0, clampf((sp - 6.0) / 20.0, 0.0, 1.0)), randf_range(0.95, 1.04) * on)
 			if sp >= OOH_SAVE:
 				_ooh()
 		"cover":
@@ -647,6 +739,7 @@ func event(e: Dictionary) -> void:
 			play_at("save", at, -6.0, 0.85)
 		"block":
 			# a shot off a skater's shins: the pad thud, higher and smaller
+			_shot_t = -99.0
 			play_at("save", at, -4.0, 1.25)
 		"check":
 			var t := int(e.get("target", -1))
@@ -655,7 +748,7 @@ func event(e: Dictionary) -> void:
 				var force := float(e.get("force", 6.0))
 				var throw := float(e.get("throw", 0.0))   # #445: the nearer to a kill, the louder and deeper the crack
 				play_at("check", tg.pos, lerpf(-9.0, 0.0, clampf((force - 2.0) / 12.0, 0.0, 1.0)) + 3.0 * throw,
-						_pitch(who) * lerpf(1.0, 0.8, throw))
+						sqrt(_pitch(who) * _pitch(tg)) * lerpf(1.0, 0.8, throw))   # (#484: by the two of them)
 				if bool(e.get("down", false)) and float(e.get("air", 0.0)) <= 0.0:   # (thrown: it thuds as he lands, tick)
 					play_at("knockdown", tg.pos, 0.0, _pitch(tg) * randf_range(0.97, 1.03))
 				if throw >= 0.7:
@@ -936,8 +1029,11 @@ func tick(_dt: float) -> void:
 	if game == null or game.m == null:
 		return
 	var m: Match = game.m
+	if m.puck.holder < 0:
+		_loose_v = m.puck.vel.length()   # (#484)
 	if m != _m:
 		_m = m
+		_shot_t = -99.0
 		_was_state = []
 		_was_swing_t = []
 		_cd_was = {}
