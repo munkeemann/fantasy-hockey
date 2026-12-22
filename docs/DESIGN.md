@@ -2339,8 +2339,9 @@ on her feet within 4 m makes the press nothing (no cooldown, a `silenced` event 
 person's HUD). Views: `scripts/view/shield_fx.gd` (the bubble, from `Skater.shielded()`), `cleric_fx.gd` (her silence
 ring and the blessing's beam to `bless_at`), `guided_trail.gd` (a PuckView child: the golden ribbon while `guide_t`
 runs, fading after). Bots (`Bot._shield_at`, `_guided_at`): the shield on a teammate carrier within 11.25 m with an
-opponent closing on him (`SHIELD_CHANCE` 12% a tick); the guided shot from `GUIDE_MIN` 7 to `GUIDE_FAR` 20 m in front
-of the net (`GUIDE_CHANCE` 3% a tick she arms it; armed there, she shoots it at once); a bot within an opponent Cleric's silence doesn't press Y. Online version 24
+opponent closing on him (`SHIELD_CHANCE` 12% a tick); the guided shot where the
+curve beats a plain one, aimed past the post away from her (`ClericBot`, #481: `docs/classes/cleric.md`, "How bots use it");
+a bot within an opponent Cleric's silence doesn't press Y. Online version 24
 (the new fields go out in the snapshots by themselves). Stats `shields`, `shield_none`, `guided`, `silenced`; selfplay
 prints a `shields` line, its `c` is the Cleric. The class page: `docs/classes/cleric.md`.
 
