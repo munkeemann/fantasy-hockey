@@ -15,7 +15,7 @@ def blender(args, tag):
     r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python"] + args, cwd=ROOT, creationflags=LOW,
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     lines = (r.stdout + r.stderr).splitlines()
-    keep = [l for l in lines if l.startswith(("PATRON", "CROWD", "SLIM")) or "Error" in l or "Traceback" in l]
+    keep = [l for l in lines if l.startswith(("PATRON", "CROWD", "SLIM", "PROP", "CAST")) or "Error" in l or "Traceback" in l]
     if r.returncode != 0 or any("Traceback" in l for l in keep):
         keep += lines[-12:]
         sys.exit("%s failed\n%s" % (tag, "\n".join(keep)))

@@ -548,6 +548,10 @@ func _check_moments(game, au, m: Match) -> void:
 		if got != want:
 			wrong.append("%s -> %s (want %s)" % [c[0].kind, str(got.keys()), str(c[1])])
 	_report("each event plays its own sound (%d moments)" % cases.size(), wrong.is_empty(), "; ".join(wrong))
+	var drums0 := int(au.plays.get("war_drum", 0))      # #487: the castle's two drummers on one beat: one stroke is heard
+	au.drums([[near, -7.0], [near + Vector3(0, 0, 40), -7.0]])
+	au.drums([])
+	_report("the castle's war drums: a stroke of the two is heard once", int(au.plays.get("war_drum", 0)) - drums0 == 1, "")
 	# the crowd gasps a moment after a post, and after a hard save (not twice within OOH_GAP)
 	au._later.clear()   # the post fed above queued its own gasp
 	au._ooh_t = -99.0

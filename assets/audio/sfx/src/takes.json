@@ -1165,6 +1165,40 @@
    "text": "A crisp confirm sound: a light wooden knock and one short bright ring of a small brass bell. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
   }
  },
+ "war_drum": {
+  "1": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.9,
+   "text": "synthesised by tools/synth_drum.py: (74.0, 0.35, 0.21, 0.5)"
+  },
+  "2": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.9,
+   "text": "synthesised by tools/synth_drum.py: (66.0, 0.42, 0.25, 0.4)"
+  },
+  "3": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.9,
+   "text": "synthesised by tools/synth_drum.py: (82.0, 0.3, 0.18, 0.6)"
+  },
+  "4": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.9,
+   "text": "synthesised by tools/synth_drum.py: (70.0, 0.5, 0.2, 0.55)"
+  }
+ },
  "ward_chime": {
   "1": {
    "cost": "0",

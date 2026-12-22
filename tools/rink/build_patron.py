@@ -4,7 +4,7 @@ clip of its own:
 
   blender -b --factory-startup --python tools/rink/build_patron.py -- <src_anims.glb> <out.glb>
       [--tris=3000] [--tex=512] [--keep=idle,cheer,...] [--tray=<tray.glb>] [--lute=<lute.glb>]
-      [--lantern=<lantern.glb>] [--fan=<painted.jpg> --scarf=u,v,u,v]
+      [--lantern=<lantern.glb>] [--fan=<painted.jpg> --scarf=u,v,u,v] [--cast=drummer|maid|bearer --prop=<glb> --skin=<jpg>]
 
 --tray adds the clip "tray": the idle with the right hand up by the shoulder, palm up, a tray of tankards on it (a
 serving maid). --lute adds "lute": the idle with a lute held across the belly, the left hand on its neck, the right
@@ -12,6 +12,8 @@ strumming. --lantern adds "lantern" (the elven arena, #203): the idle with the r
 head height, a lantern hanging from it, bobbing a little. The prop is part of the mesh (a second material), skinned to one bone, so it costs no node of its own.
 --fan (#483, fan_assets.py) puts a team's colours on the character and a scarf round its neck, and adds the clips "roar"
 (hopping, fists in the air), "slump" (hands on the head) and "bang" (fists on the glass in front).
+--cast (#487, cast_assets.py) makes one of the arenas' own characters, with what it holds and clips of its own; its CAST line says
+how fast its walk goes over the ground (ArenaCast.STRIDE: the feet slide when they differ).
 tools/rink/tavern_assets.py runs this for every patron. The characters face -y in Blender, their left is +x.
 """
 import bpy, math, os, sys
@@ -41,6 +43,9 @@ LUTE = opt("lute")
 LANTERN = opt("lantern")
 FAN = opt("fan")
 SCARF = opt("scarf")
+CAST = opt("cast")
+PROP = opt("prop")
+SKIN = opt("skin") or FAN
 
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
@@ -72,8 +77,8 @@ if tris0 > TRIS:
     body.modifiers.move(len(body.modifiers) - 1, 0)
     bpy.ops.object.modifier_apply(modifier=m.name)
 tris1 = sum(len(p.vertices) - 2 for p in body.data.polygons)
-if FAN:                          # a team's colours: the character's texture painted (fan_assets.py), and a scarf
-    img = bpy.data.images.load(os.path.abspath(FAN))
+if SKIN:                         # a team's colours: the character's texture painted (fan_assets.py), and a scarf
+    img = bpy.data.images.load(os.path.abspath(SKIN))
     img.name = os.path.splitext(os.path.basename(OUT))[0]
     for mat in body.data.materials:
         for n in mat.node_tree.nodes:
@@ -116,6 +121,10 @@ def add_prop(path, bone, place_world, length):
             bpy.data.objects.remove(o, do_unlink=True)
     prop.parent = None
     me = prop.data
+    for i, mat in enumerate(me.materials):          # a second one of the same prop (#487: a mallet in each fist): one material
+        for has in list(body.data.materials)[1:]:
+            if has.name.split(".")[0] == mat.name.split(".")[0]:
+                me.materials[i] = has
     lo = Vector((1e9,) * 3)
     hi = Vector((-1e9,) * 3)
     for vx in me.vertices:
@@ -136,14 +145,19 @@ def add_prop(path, bone, place_world, length):
     bpy.ops.object.join()
 
 
-def bake(name, pose_fn, src="idle", setup=None):
-    """A new clip `name`: `src` with pose_fn(frame_fraction) laid over each frame (arms aimed and reached)."""
+def bake(name, pose_fn, src="idle", setup=None, frames_=0):
+    """A new clip `name`: `src` with pose_fn(frame_fraction) laid over each frame (arms aimed and reached). frames_: this
+    many frames long, `src` once through under them."""
     act = bpy.data.actions[src]
     f0, f1 = int(act.frame_range[0]), int(act.frame_range[1])
+    was = f1 - f0
+    if frames_:
+        f1 = f0 + frames_
     set_action(act)
     frames = {}
     for f in range(f0, f1 + 1):
-        bpy.context.scene.frame_set(f)
+        at = f0 + (f - f0) * was / (f1 - f0)
+        bpy.context.scene.frame_set(int(at), subframe=at - int(at))
         view.update()
         if f == f0 and setup is not None:
             setup()
@@ -253,10 +267,18 @@ if FAN:
     made.append(bake("slump", slump_pose).name)
     made.append(bake("bang", R.bang).name)
 
+DROP = []                        # clips only used to make others
+if CAST:
+    import cast_pose                            # noqa: E402
+    cast_pose.make(CAST, R, bake, add_prop, os.path.abspath(PROP), DROP)
+
 for img in bpy.data.images:     # the body's texture TEX, a held prop's half that (it is a hand's size)
     size = TEX if img in BODY_IMAGES else TEX // 2
     if img.size[0] > size:
         img.scale(size, size * img.size[1] // img.size[0])
+for a in list(bpy.data.actions):
+    if a.name in DROP:
+        bpy.data.actions.remove(a)
 if "idle" not in KEEP:
     bpy.data.actions.remove(bpy.data.actions["idle"])
 set_action(bpy.data.actions[0] if bpy.data.actions else None)

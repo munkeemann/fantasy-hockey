@@ -2876,6 +2876,87 @@
    "why": []
   }
  },
+ "war_drum": {
+  "1": {
+   "atk_ms": 6.0,
+   "bright": 176,
+   "clip": 0,
+   "cut_db": -31.4,
+   "gain_db": -0.4,
+   "hits": 2,
+   "lead_ms": 0,
+   "len": 0.697,
+   "loud": -16.0,
+   "low": 0.571,
+   "peak": -3.5,
+   "rate": 44100,
+   "ring_s": 0.58,
+   "score": 2.0,
+   "steady_db": 0.0,
+   "why": [
+    "extra hits 2.0"
+   ]
+  },
+  "2": {
+   "atk_ms": 8.0,
+   "bright": 134,
+   "clip": 0,
+   "cut_db": -28.9,
+   "gain_db": 0.2,
+   "hits": 2,
+   "lead_ms": 0,
+   "len": 0.85,
+   "loud": -16.0,
+   "low": 0.636,
+   "peak": -2.9,
+   "rate": 44100,
+   "ring_s": 0.78,
+   "score": 2.67,
+   "steady_db": 0.0,
+   "why": [
+    "slow attack 0.7",
+    "extra hits 2.0"
+   ]
+  },
+  "3": {
+   "atk_ms": 6.0,
+   "bright": 201,
+   "clip": 0,
+   "cut_db": -30.4,
+   "gain_db": 0.6,
+   "hits": 1,
+   "lead_ms": 0,
+   "len": 0.736,
+   "loud": -16.0,
+   "low": 0.535,
+   "peak": -2.5,
+   "rate": 44100,
+   "ring_s": 0.64,
+   "score": 0.0,
+   "steady_db": 0.0,
+   "why": []
+  },
+  "4": {
+   "atk_ms": 6.0,
+   "bright": 184,
+   "clip": 0,
+   "cut_db": -30.7,
+   "gain_db": 0.7,
+   "hits": 2,
+   "lead_ms": 0,
+   "len": 0.802,
+   "loud": -16.0,
+   "low": 0.589,
+   "peak": -2.4,
+   "rate": 44100,
+   "ring_s": 0.69,
+   "score": 2.0,
+   "steady_db": 0.0,
+   "why": [
+    "extra hits 2.0"
+   ]
+  }
+ },
  "ward_chime": {
   "1": {
    "atk_ms": 0.0,

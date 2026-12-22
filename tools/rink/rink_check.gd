@@ -180,6 +180,7 @@ func _init() -> void:
 	_stats(rink, ms, "castle")
 	_ice_looks(rink, "")
 	_ward(rink, "", "castle")
+	_cast(rink, "")
 	root.remove_child(rink)
 	rink.free()
 
@@ -193,6 +194,7 @@ func _init() -> void:
 	_tavern(tav)
 	_ice_looks(tav, "tavern ")
 	_ward(tav, "tavern ", "tavern")
+	_cast(tav, "tavern ")
 	_stats(tav, ms, "tavern")
 	root.remove_child(tav)
 	tav.free()
@@ -207,6 +209,7 @@ func _init() -> void:
 	_elven(elv)
 	_ice_looks(elv, "elven ")
 	_ward(elv, "elven ", "elven")
+	_cast(elv, "elven ")
 	_stats(elv, ms, "elven")
 	root.remove_child(elv)
 	elv.free()
@@ -447,6 +450,151 @@ func _ward(rink: RinkView, pre: String, look: String) -> void:
 	ward.free()
 
 
+## The arena's own characters (#487, ArenaCast): there, out of the aisle round the boards and off the ice wherever they go,
+## clear of the painted crowd, their feet holding the floor as they walk; and what each does: the drummers' strokes by
+## what the match is doing (both on one beat, none in practice), the dragon's flights; the maid ducking from a puck on the
+## glass near her and from no other; the lantern bearers' lanterns up at a goal, facing the ice.
+func _cast(rink: RinkView, pre: String) -> void:
+	var life := rink.life
+	var cast := life.cast
+	var m := Match.new([Match.USUAL, Match.USUAL], ["realm", "greenskins"])
+	m.phase = Match.Phase.PLAY
+	life.rest()
+	var near := [1e9]
+	var strokes := [0]
+	var slide := []            # how fast the lower foot goes over the floor while its owner walks along at a steady pace
+	var foot := {}
+	var run := func(secs: float, practice := false) -> void:
+		for i in int(secs * 60.0):
+			life.watch(m, practice)
+			life.advance(1.0 / 60.0)
+			strokes[0] += cast.struck().size()
+			for a in cast.actors:
+				near[0] = minf(near[0], Rink.board_sd(a.node.position))
+				a.ap.advance(1.0 / 60.0)
+				if cast.kind == "castle" or i % 3 != 0:
+					continue
+				var sk := a.node.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+				var feet := []
+				for b in ["LeftToeBase", "RightToeBase"]:
+					feet.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin)
+				var was: Array = foot.get(a.node, [])
+				var k := 0 if feet[0].y < feet[1].y else 1
+				if a.clip == "walk_" and was.size() == 3 and was[2] and a.speed > 0.6 and absf(feet[0].y - feet[1].y) > 0.05:
+					slide.append(Vector2(feet[k].x - was[k].x, feet[k].z - was[k].z).length() * 20.0)
+				foot[a.node] = feet + [a.clip == "walk_" and a.speed > 0.6]
+	var fans := (rink.get_node("Crowd") as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var crowd := func() -> float:      # m from a character to the nearest painted fan on its floor (99: none there)
+		var best := 99.0
+		for a in cast.actors:
+			var p: Vector3 = a.node.position
+			for i in range(0, fans.size(), 4):
+				if absf(fans[i].y - p.y) < 1.2:
+					var c := Geometry3D.get_closest_point_to_segment(Vector3(p.x, fans[i].y, p.z), fans[i], fans[i + 1])
+					best = minf(best, Vector2(c.x - p.x, c.z - p.z).length())
+		return best
+	match cast.kind:
+		"castle":
+			var got := []
+			for what in ["practice", "rest", "rush", "late", "goal"]:
+				m.clock = 30.0 if what == "late" else 170.0
+				m.skaters[0].pos = Vector3(0, 0, 16)
+				m.skaters[0].vel = Vector3(0, 0, 8)
+				m.skaters[0].has_puck = what == "rush"
+				m.puck.pos = m.skaters[0].pos if what == "rush" else Vector3.ZERO
+				if what == "goal":
+					life.event({"kind": "goal", "team": 1, "who": 3}, m, false)
+					m.phase = Match.Phase.GOAL
+				run.call(1.0, what == "practice")
+				strokes[0] = 0
+				run.call(10.0, what == "practice")
+				got.append([strokes[0], cast.actors[0].clip, cast.actors[1].clip])
+				if what in ["practice", "rest"] and strokes[0] > 0:
+					got.append("heard")
+			_check_in(pre, cast.actors.size() == 2 and str(got) == str([[0, "rest", "rest"], [0, "slow", "slow"], [44, "beat", "beat"],
+					[32, "beat", "beat"], [68, "wild", "wild"]]) and near[0] > RinkView.WALK and crowd.call() > 1.0,
+					"drummers: 2, strokes heard in 10 s in practice, at rest, on a rush, in a close last minute, at a goal (two drums) %s; %.1f m from the boards, %.1f m from the fans" % [
+					got, near[0], crowd.call()])
+			life.rest()
+			m.phase = Match.Phase.PLAY
+			m.skaters[0].has_puck = false
+			m.clock = Match.LENGTH
+			cast.flights = 0
+			var low := 1e9
+			var close := 1e9
+			var ends := {}
+			for i in int(Match.LENGTH * 60.0):
+				m.clock -= 1.0 / 60.0
+				life.watch(m, false)
+				life.advance(1.0 / 60.0)
+				if cast.u >= 0.0:
+					low = minf(low, cast.dragon.position.y)
+					close = minf(close, Vector2(cast.dragon.position.x, cast.dragon.position.z).length())
+					if absf(cast.dragon.position.x) < 20.0:
+						ends[signf(cast.dragon.position.z)] = true
+			var of_match := cast.flights
+			life.rest()
+			run.call(2.0, true)
+			var hidden := not cast.dragon.visible
+			m.overtime = true
+			life.event({"kind": "goal", "team": 1, "who": 3}, m, true)
+			run.call(2.0, true)
+			var practice := cast.flights - of_match
+			life.event({"kind": "goal", "team": 1, "who": 3}, m, false)
+			run.call(2.0)
+			var names := []
+			for un in (cast.dragon.material_override as ShaderMaterial).shader.get_shader_uniform_list():
+				names.append(String(un.name))
+			_check_in(pre, of_match == 3 and hidden and practice == 0 and cast.flights == of_match + 1 and cast.dragon.visible and low > 30.0
+					and close > 90.0 and ends.size() == 2 and names.has("beat") and names.has("seen"),
+					"dragon: %d flights in 3 minutes of play, past both ends %s, %.0f m up and %.0f m out at least; none in practice; one for an overtime winner; the shader compiles %s" % [
+					of_match, ends.keys(), low, close, names])
+			life.rest()
+		"tavern":
+			run.call(60.0)
+			var clear: float = crowd.call()
+			slide.sort()
+			var far := cast.ducks
+			var a: Dictionary = cast.actors[0]
+			life.event({"kind": "boards", "glass": true, "speed": 20.0, "pos": Vector3(a.at, 4.0, -a.end * Rink.HALF_L)}, m, false)     # (the other end's ducks)
+			life.event({"kind": "boards", "glass": false, "speed": 20.0, "pos": Vector3(a.at, 0.5, a.end * Rink.HALF_L)}, m, false)
+			var still: bool = a.clip != "duck" and a.state != "duck"
+			life.event({"kind": "boards", "glass": true, "speed": 20.0, "pos": Vector3(a.at, 4.0, a.end * Rink.HALF_L)}, m, false)
+			run.call(0.2)
+			var down: bool = a.clip == "duck"
+			run.call(4.0)
+			var up: bool = a.clip != "duck"
+			life.event({"kind": "goal", "team": 0, "who": 0}, m, false)
+			m.phase = Match.Phase.GOAL
+			run.call(2.0)
+			var watching: bool = a.clip == "tray" and (a.node.basis.z as Vector3).z * a.end < -0.95
+			_check_in(pre, cast.actors.size() == 2 and near[0] > RinkView.WALK and clear > 0.4 and far == 0 and still and down and up and watching
+					and slide.size() > 40 and slide[slide.size() / 2] < 0.25,
+					"maids: 2, %.1f m from the boards at least, %.2f m from the painted guests, a planted foot slides %.2f m/s; ducks from the glass near her only %s, up again %s, watches a goal %s" % [
+					near[0], clear, slide[slide.size() / 2], still and down, up, watching])
+		"elven":
+			run.call(60.0)
+			var clear: float = crowd.call()
+			slide.sort()
+			var carried: float = cast.actors[0].halo.global_position.y
+			life.event({"kind": "goal", "team": 0, "who": 0}, m, false)
+			m.phase = Match.Phase.GOAL
+			run.call(2.5)
+			var up := 0
+			for a in cast.actors:
+				var out := Rink.board_normal(a.node.position)
+				if a.clip == "raise" and absf((a.node.basis.z as Vector3).dot(out)) > 0.95 and a.halo.global_position.y > carried + 0.4:
+					up += 1
+			m.phase = Match.Phase.PLAY
+			run.call(3.0)
+			var on := cast.actors.filter(func(a: Dictionary) -> bool: return a.clip == "walk_").size()
+			_check_in(pre, cast.actors.size() == 4 and near[0] > RinkView.WALK and clear > 0.4 and up == 4 and on == 4 and slide.size() > 40
+					and slide[slide.size() / 2] < 0.25,
+					"lantern bearers: 4, %.1f m from the boards at least, %.2f m from the painted elves, a planted foot slides %.2f m/s; %d raise their lanterns to the ice at a goal, %d walk on after" % [
+					near[0], clear, slide[slide.size() / 2], up, on])
+	life.rest()
+
+
 func _check_in(pre: String, good: bool, what: String) -> void:
 	_check(good, pre + what)
 
@@ -469,7 +617,8 @@ func _tavern(tav: TavernView) -> void:
 			if (mi as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadows += 1
 		too_close = minf(too_close, Rink.board_sd(pt.position))
-	n += tav.life.glass.size()
+	n += tav.life.glass.size() + tav.life.cast.actors.size()
+	looping += tav.life.cast.actors.filter(func(a: Dictionary) -> bool: return a.ap.is_playing()).size()
 	looping += _fans(tav, "tavern ")
 	_check(n >= 30 and n <= 50 and looping == n and shadows == 0,
 			"tavern patrons: %d animated (want 30 to 50), %d looping, %d meshes casting shadows" % [n, looping, shadows])
@@ -526,7 +675,8 @@ func _elven(elv: ElvenView) -> void:
 			if (mi as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadows += 1
 		too_close = minf(too_close, Rink.board_sd(pt.position))
-	n += elv.life.glass.size()
+	n += elv.life.glass.size() + elv.life.cast.actors.size()
+	looping += elv.life.cast.actors.filter(func(a: Dictionary) -> bool: return a.ap.is_playing()).size()
 	looping += _fans(elv, "elven ")
 	_check(n >= 30 and n <= 50 and looping == n and shadows == 0,
 			"elven elves: %d animated (want 30 to 50), %d looping, %d meshes casting shadows" % [n, looping, shadows])

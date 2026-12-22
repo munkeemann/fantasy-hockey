@@ -193,6 +193,30 @@ Claude's.
 - **Not the sim's**: driven by the match's events and state only, so it is the same online, in a watched match and in a
   replay (which has them come in before the goal and jump after it).
 
+## Characters to spot (#487, 22 Dec 2026)
+
+One or two in every arena with a life of their own (`scripts/view/arena_cast.gd`, `ArenaCast`; the arena's `life.cast`).
+The owner on the idea: "i like all of those. go ahead". The places, the paces and the numbers are Claude's.
+
+- **The castle's drummers**: a troll at a war drum on a timber stage in the stands behind each net, both on the same beat,
+  for neither side. Mallets on the drum in practice, a slow stroke at rest (not heard: the music plays), 2.2 strokes a
+  second on a rush, 1.6 in a close last minute and overtime, 3.4 at a goal (`PLAYS`). The strokes heard are `war_drum`
+  (`tools/synth_drum.py`, free), the nearer drum's only, quiet and quieter with distance; none in a replay.
+- **The castle's dragon**: dark against the sky, 42 m across, 118 m out and 43 m up, past one end, round the +x side and
+  past the other in about 50 s, a few wing beats and a glide. It comes when 20, 90 and 160 s of a match have been played
+  and after an overtime winner, at the end the puck went in; never in practice. One mesh; its shader bends the wings.
+- **The tavern's barmaids**: one along the rail of each end gallery with a tray of tankards, serving the row behind her at
+  four stops. A puck at 7 m/s or more into the glass or the magic wall within 7.5 m of her: she ducks, then looks
+  what that was (in practice too). At a goal she stops and watches. No guests on her way (`keep_off_tavern`).
+- **The elves' lantern bearers**: two on the flat roof over each end's arcade, against the night sky. (In the upper gallery
+  itself, where they were first, arches, hanging lanterns and banners hid them.) At a goal they turn to the ice and
+  raise their lanterns, which take the scorer's colour with the arena's own.
+- **Feet**: the walks were made to go back evenly under a planted foot (`cast_pose.py`, `steady`), 1.15 m/s at the clip's
+  own pace (`ArenaCast.STRIDE`); the rink check measures the slide.
+- **Cost**: castle 2 skinned figures and 2 drums (6 draws) and the dragon while it flies; tavern 2 figures, elven 4 and
+  their halos, taken off those arenas' own patrons (`MAX_REAL`), so the number of skinned figures is as it was. No shadows.
+- **Pictures**: `rink_shot.gd --cast=<rest|rush|goal|duck>[:<s>]` and `--fly=<m>` (the dragon that far along its way).
+
 ## The tavern: the Rowdy Alehouse (#51, 13 Dec 2026)
 
 The owner: "Next, let's make a new arena. this is a rink in the middle of a giant tavern with two levels. in the

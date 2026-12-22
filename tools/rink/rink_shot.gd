@@ -7,6 +7,8 @@ extends SceneTree
 ## --arena=tavern builds the tavern (TavernView, #51) instead, its patrons posed as the moment finds them, and gives a
 ## camera outside the hall the "hide" list (the near roof timbers the game hides from such a camera). --arena=elven
 ## builds the elven galleries (ElvenView, #203), its elves posed as the moment finds them.
+## --cast=<rest|rush|goal|duck>[:<s>] (#487): the arena's own characters and its crowd <s> seconds (6) into that; duck: s after
+## a puck hit the glass by each of the tavern's maids. --fly=<m>: the castle's dragon that far along its way.
 ## Writes <out_dir>/rink.glb and <out_dir>/<name>.json for each camera. tools/rink/render_all.py runs this and the
 ## renders (at below-normal priority) and writes the PNGs.
 ## The named cameras:
@@ -61,9 +63,15 @@ func _init() -> void:
 	var names := CAMS.keys()
 	var cams := CAMS.duplicate()
 	var arena := "castle"
+	var cast := PackedStringArray()
+	var fly := -1.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--arena="):
 			arena = a.substr(8)
+		elif a.begins_with("--cast="):
+			cast = a.substr(7).split(":")
+		elif a.begins_with("--fly="):
+			fly = float(a.substr(6))
 		elif a.begins_with("--cams="):
 			names = Array(a.substr(7).split(","))
 		elif a.begins_with("--cam="):
@@ -102,6 +110,10 @@ func _init() -> void:
 		pv.sync(p, 0.1)
 	await process_frame
 	await process_frame
+	if not cast.is_empty():
+		_live(rink, cast[0], float(cast[1]) if cast.size() > 1 else 6.0)
+	if fly >= 0.0:
+		rink.life.cast.fly(1.0, fly)
 	rink.bake_crowd()       # (#483: the crowd at rest, as its shader draws it)
 	_own_skins(world)
 	var env := RinkView.shot_info(world)
@@ -135,6 +147,33 @@ func _init() -> void:
 		f.close()
 		print("CAM %s -> %s" % [nm, out.path_join(nm + ".json")])
 	quit(0 if err == OK else 1)
+
+
+## The crowd and the cast live through s seconds of a match.
+static func _live(rink: RinkView, what: String, s: float) -> void:
+	var m := Match.new([Match.USUAL, Match.USUAL], ["realm", "greenskins"])
+	m.phase = Match.Phase.PLAY
+	var life := rink.life
+	var step := func(secs: float) -> void:
+		for i in roundi(secs * 60.0):
+			life.watch(m, false)
+			life.advance(1.0 / 60.0)
+	match what:
+		"rush":
+			m.skaters[0].pos = Vector3(0, 0, Rink.BLUE_Z * 1.6)
+			m.skaters[0].vel = Vector3(0, 0, 8)
+			m.give_puck(m.skaters[0])
+			m.puck.pos = m.skaters[0].pos
+		"goal":
+			step.call(5.0)
+			life.event({"kind": "goal", "team": 0, "who": 0}, m, false)
+			m.phase = Match.Phase.GOAL
+			rink.moment(0, 1.0, 1.0)
+		"duck":
+			step.call(5.0)
+			for a in life.cast.actors:
+				life.event({"kind": "boards", "glass": true, "speed": 20.0, "pos": Vector3(a.at, 4.5, a.end * Rink.HALF_L)}, m, false)
+	step.call(s)
 
 
 ## The glTF exporter draws the first skinned character of a scene in a wrong pose (tools/match_shot.gd): a throwaway

@@ -3281,6 +3281,8 @@ func step_frame(dt: float) -> void:
 	if tracks != null:
 		tracks.sync(_draw, dt if live else 0.0)
 	rink_view.life.watch(m, practice, 1.0 if watch == null else watch.speed())   # #483
+	if rink_view.life.cast != null:
+		audio.drums(rink_view.life.cast.struck() if live else [])   # #487
 	if hats != null:   # #300: gone by the faceoff (a client's pause is the host's, as long as hold() says)
 		hats.sync(dt if live else 0.0, Match.GOAL_TIME + (HatShower.hold(_goal_n, replay.cheer) if net.is_client() else m.goal_hold)
 				- m.phase_t)

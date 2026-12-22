@@ -399,6 +399,11 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   them made lean (`build_patron.py --fan=`, 2400 triangles) with the clips roar, slump and bang. The poses are IK,
   `fan_pose.py`. Then `--import` and the rink check (its castle crowd, moods and glass lines). A picture tool shows the
   crowd's mood of the moment by `RinkView.bake_crowd()` before it exports.
+- **The arenas' own characters** (#487): `python tools/rink/cast_assets.py [--props] [--drummer] [--maid] [--bearer]` (background
+  Blender, nothing from outside the repo) into `assets/rink/cast/`: the drum, mallet, lantern staff and dragon are modelled
+  by `cast_props.py`, the bodies come from `assets/characters` through `build_patron.py --cast=`, their clips from
+  `cast_pose.py`. Then `--import` and the rink check. The drum's sound: `python tools/synth_drum.py`, then
+  `python tools/make_sfx.py --set=war_drum:1,2,3,4`.
 - **The tavern's assets** (#51): `python tools/rink/tavern_assets.py [--props] [--patrons[=maid,bard]] [--crowd]`
   (background Blender; finds Spoken Realms through `--sr=` or `SPOKEN_REALMS`, else beside the repo): Spoken Realms
   props and the five Meshy ones in `assets/rink/tavern/src/` copied with smaller textures and decimated

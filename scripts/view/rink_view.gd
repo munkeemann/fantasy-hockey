@@ -633,6 +633,14 @@ func build() -> void:
 	_wall()
 	_braziers()
 	_buildings()
+	_new_cast().castle(_fan_light)
+
+
+## The arena's own characters (#487), told what CrowdLife knows.
+func _new_cast() -> ArenaCast:
+	life.cast = ArenaCast.new()
+	add_child(life.cast)
+	return life.cast
 
 
 func _new_life() -> void:
@@ -1080,7 +1088,7 @@ func _row_of_fans(crowd: Pack, k: int, o: float, y: float, rng: RandomNumberGene
 		s += FAN_STEP * rng.randf_range(0.88, 1.12)
 		n += 1
 		if _in_aisle(p, ring[j][1], o) or _in_aisle(p + right * 0.4, ring[j][1], o) or _in_aisle(p - right * 0.4, ring[j][1], o) \
-				or rng.randf() < EMPTY_SEAT:
+				or rng.randf() < EMPTY_SEAT or ArenaCast.keep_off_castle(p, o):
 			continue
 		if k == 0:
 			var by_fire := false
