@@ -2406,13 +2406,7 @@ func _arrow_hit(s: Skater, o: Skater, at: Vector3) -> void:
 			if had:
 				_knock_loose(o, o.vel * 0.6 + n * 3.0)
 			o.vel = o.vel * 0.3 + n * ARROW_PUSH
-			o.down_dir = n
-			o.set_state(Skater.State.DOWN)
-			o.hold_t = ARROW_DOWN
-			o.charge_t = -1.0
-			o.pass_t = -1.0
-			o.wobble = 0.0
-			_conc_broken(o, s.id)
+			_floor(o, n, ARROW_DOWN, s.id)
 		else:
 			o.vel = o.vel * 0.6 + n * ARROW_PUSH * 0.5
 			o.stun = maxf(o.stun, STUMBLE_TIME)
@@ -3398,12 +3392,7 @@ func _smite_strike(s: Skater) -> void:
 		o.charge = -1.0
 		o.pass_t = -1.0
 		if tier == "down":
-			o.down_dir = n
-			o.set_state(Skater.State.DOWN)
-			o.hold_t = SMITE_DOWN
-			o.one_timer = false
-			o.wobble = 0.0
-			_conc_broken(o, s.id)
+			_floor(o, n, SMITE_DOWN, s.id)
 			stats["smite_downs"][s.team] += 1
 		elif tier == "back":
 			o.stun = maxf(o.stun, KNOCKBACK_TIME)
@@ -3507,6 +3496,21 @@ func _explode(h: Skater, t: Skater, n: Vector3) -> void:
 	t.vel = Vector3.ZERO
 	_take_out(t, Skater.State.EXPLODED, h.id)
 	events.append({"kind": "burst", "who": h.id, "target": t.id, "pos": t.pos, "dir": n, "puck": had})
+
+
+## Floors skater `o` (#445): DOWN for `secs`, sliding along `n` (unit, the way the hit drove him), then GETUP. The one place
+## a skater is knocked down, whatever did it (a body check, the arrow, the smite, the blast, the dragon's breath): a shot or a
+## pass he was winding up stops, and what he was holding up ends (#301). His push and the puck are the caller's. `by`: who.
+func _floor(o: Skater, n: Vector3, secs: float, by: int) -> void:
+	o.down_dir = n
+	o.set_state(Skater.State.DOWN)
+	o.hold_t = secs
+	o.charge_t = -1.0
+	o.charge = -1.0
+	o.one_timer = false
+	o.pass_t = -1.0
+	o.wobble = 0.0
+	_conc_broken(o, by)
 
 
 ## Out of play until _respawn (HEADLESS #63, EXPLODED #75): whatever it was doing stops, and what it was holding up
@@ -3670,15 +3674,7 @@ func _blast_through(o: Skater) -> void:
 		_explode(sh, o, n)
 	else:
 		o.vel = o.vel * 0.3 + n * BLAST_PUSH
-		o.down_dir = n
-		o.set_state(Skater.State.DOWN)
-		o.hold_t = BLAST_DOWN
-		o.charge_t = -1.0
-		o.charge = -1.0
-		o.one_timer = false
-		o.pass_t = -1.0
-		o.wobble = 0.0
-		_conc_broken(o, sh.id)
+		_floor(o, n, BLAST_DOWN, sh.id)
 	puck.vel *= BLAST_KEEP
 	puck.through = o.id
 	stats["blast_hits"][sh.team] += 1
@@ -4284,13 +4280,7 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 				ev["loose"] = true
 				stats["jarred"][h.team] += 1
 			t.vel = t.vel * 0.3 + n * minf(score * 0.55, 12.0)
-			t.down_dir = n
-			t.set_state(Skater.State.DOWN)
-			t.hold_t = DOWN_TIME + minf(score * 0.02, 0.5)
-			t.charge_t = -1.0
-			t.pass_t = -1.0
-			t.wobble = 0.0
-			_conc_broken(t, h.id)
+			_floor(t, n, DOWN_TIME + minf(score * 0.02, 0.5), h.id)
 		Hit.EXPLODE:
 			h.vel *= 0.5
 			if had:

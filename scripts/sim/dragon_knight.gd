@@ -105,16 +105,8 @@ static func _breath_lands(m: Match, s: Skater) -> void:
 			var had := o.has_puck
 			if had:
 				m._knock_loose(o, dir * 3.0 + o.vel * 0.3)
-			o.down_dir = dir
 			o.vel = o.vel * 0.3 + dir * 2.0
-			o.set_state(Skater.State.DOWN)
-			o.hold_t = BREATH_DOWN
-			o.charge_t = -1.0
-			o.charge = -1.0
-			o.one_timer = false
-			o.pass_t = -1.0
-			o.wobble = 0.0
-			m._conc_broken(o, s.id)
+			m._floor(o, dir, BREATH_DOWN, s.id)
 			m.stats["breath_downs"][s.team] += 1
 			m.events.append({"kind": "breath_hit", "who": s.id, "target": o.id, "tier": "down", "pos": o.pos, "puck": had})
 		else:
