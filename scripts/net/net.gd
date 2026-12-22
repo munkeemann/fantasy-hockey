@@ -200,10 +200,11 @@ extends Node
 ## one; a host of 59 would send none and its guests would hear their own.
 ## 61 (#433): the scorer's celebration rides the snapshots (Skater.cheer, cheer_t: the belly slide or the knee); a game
 ## of 60 would draw every scorer with the team's cheer while the host's slid him across the ice.
-## 63 (#448; 62 is another branch's, of the same day): SNAP says, before the snapshot, which intent the host last used for
-## each remote person's skater (u8 how many, then u8 skater, u32 number each; 0: none, or a bot plays it), so a client can
-## draw its own people's skaters where the host will have them. An older game would read those bytes as the snapshot.
-const PROTO := 63
+## 62, three changes of 21 Dec 2026 together. #448: SNAP says, before the snapshot, which intent the host last used for each
+## remote person's skater (u8 how many, then u8 skater, u32 number each; 0: none, or a bot plays it), so a client can draw its
+## own people's skaters where the host will have them; an older game would read those bytes as the snapshot. #445: how near a
+## hit was to killing him rides the snapshots (Skater.hit_force), and an older game's skaters would never leave the ice.
+const PROTO := 62
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and

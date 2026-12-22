@@ -300,6 +300,9 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   one script for every Meshy stick: a new one is one row, see `docs/skaters/README.md`, "Modelled sticks");
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
+- **Pictures of a hit** (#445): `$GODOT --headless --path . --script res://tools/skaters/hit_shot.gd -- <out_dir> --name=yeet
+  --by=heavy --on=light --cells=front:7.3@0.1,front:7.3@0.4` plays a real check a cell (from where, the run in m/s, seconds
+  after it lands); then `render_shot.py` on the .glb and .json.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
   --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|goalcam|cut|roam|goalie|penguin [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
   camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the

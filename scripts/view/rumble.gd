@@ -140,8 +140,20 @@ func event(e: Dictionary) -> void:
 	var target := int(e.get("target", -1))
 	match String(e.get("kind", "")):
 		"check":
-			buzz(target, "knocked_down" if bool(e.get("down", false)) or String(e.get("tier", "")) == "pin" else "hit_taken")
-			buzz(who, "hit_landed")
+			# #445: by how hard it was: a graze a light tap, one just short of a kill all of it, and again as he lands
+			var force := clampf(float(e.get("force", Match.KNOCKDOWN)) / Match.KNOCKDOWN, 0.0, 1.0)
+			var throw := float(e.get("throw", 0.0))
+			if bool(e.get("down", false)) or String(e.get("tier", "")) == "pin":
+				buzz(target, "knocked_down", lerpf(0.8, 1.0, throw))
+			else:
+				buzz(target, "hit_taken", lerpf(0.5, 1.0, force))
+			if float(e.get("air", 0.0)) > 0.0 and pad_of(target) >= 0:
+				_later.append([_clock + float(e.air), pad_of(target), "knocked_down", lerpf(0.5, 0.9, throw)])
+				_later.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))   # (taken from the front)
+			if throw >= 0.6:
+				buzz(who, "kill_landed", 0.9)
+			else:
+				buzz(who, "hit_landed", lerpf(0.6, 1.0, force))
 		"rebuff":
 			buzz(target, "hit_taken")
 		"head_off", "burst":

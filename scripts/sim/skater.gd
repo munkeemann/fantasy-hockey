@@ -236,7 +236,10 @@ var read_at := -1.0            # goalies (AI): the shot's flight_t at which it m
 var react_at := -1.0           # goalies (AI): the shot's flight_t at which it slides to it (#130: Goalie.REACT / REACT_SET)
 var set_t := 0.0               # goalies (AI): s it has been set: still across the puck's line, squared to it (#130)
 var tight := false             # goalies (#227): set with the puck in close, the pads closed on the five-hole
-var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction; EXPLODED: the way the bits fly)
+var down_dir := Vector3.ZERO   # VIEW: the way the last hit drove it (DOWN: it's sliding that way; EXPLODED: the way the bits
+                               # fly; a wobble: the way it staggers, zero for one with no hit behind it, a whiff)
+var hit_force := 0.0           # VIEW: DOWN: how near the hit that floored it was to killing it, 0..1 (#445: Match._floor);
+                               # from Match.FLY_FROM up it is thrown into the air (air_time, air_h)
 var wobble := 0.0              # VIEW: s left of the wobble after a body check rocked it (#75: a stumble or a knock-back)
 var wobble_amp := 0.0          # VIEW: how hard it wobbles, radians (Match.STUMBLE_WOBBLE, KNOCKBACK_WOBBLE)
 var stick_dir := Vector3.ZERO  # VIEW: STICK (#77): the way the stick check goes on the ice (unit)
@@ -1001,6 +1004,36 @@ func tied_up() -> bool:
 ## (#63) or exploded by a body check (#75). No pickups, nothing bumps into it, bots count it out.
 func out_of_play() -> bool:
 	return state == State.HEADLESS or state == State.EXPLODED
+
+
+## Rocked by a hit, on its feet (#75): it wobbles for `secs`, `amp` radians, staggering along `n` (#445: the way the hit
+## drove it, unit; zero for none). Its stun and its push are the caller's.
+func rock(n: Vector3, secs: float, amp: float) -> void:
+	wobble = secs
+	wobble_amp = amp
+	down_dir = Vector3(n.x, 0.0, n.z)
+
+
+## How long the hit that floored it throws it through the air, s from when it went DOWN (#445): 0, it drops where it is.
+func air_time() -> float:
+	if hit_force < Match.FLY_FROM or (state != State.DOWN and state != State.GETUP):
+		return 0.0
+	var k := (hit_force - Match.FLY_FROM) / (1.0 - Match.FLY_FROM)
+	return minf(lerpf(Match.FLY_TIME[0], Match.FLY_TIME[1], k), hold_t * Match.FLY_SHARE)
+
+
+## In the air now, thrown (#445).
+func flying() -> bool:
+	return state == State.DOWN and state_t < air_time()
+
+
+## How high the throw has its middle above where it would be lying on the ice, m (#445): an arc over air_time, 0 on the ice.
+func air_h() -> float:
+	if not flying():
+		return 0.0
+	var u := state_t / air_time()
+	var k := (hit_force - Match.FLY_FROM) / (1.0 - Match.FLY_FROM)
+	return lerpf(Match.FLY_HIGH[0], Match.FLY_HIGH[1], k) * 4.0 * u * (1.0 - u)
 
 
 func set_state(s: State) -> void:
