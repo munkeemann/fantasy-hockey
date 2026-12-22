@@ -82,6 +82,19 @@ def main() -> None:
                 " ".join(flags) or "ok", ("   (" + ", ".join(sc.get("why", [])) + ")") if sc.get("why") else ""))
     known = {"%s_%d.wav" % (n, i) for n in SOUNDS for i in range(1, N_SETS + 1)}
     extra = [f for f in os.listdir(DIR) if f.endswith(".wav") and f not in known]
+    # #484: the two more takes of a set (tools/synth_takes.py): there, as loud as the set's own, none clipped
+    from synth_takes import KNOCKS, MORE, WAYS
+    want = {"%s_%d%s.wav" % (n, i, w) for n in KNOCKS for i in range(1, N_SETS + 1) for w in WAYS}
+    have = {f for f in os.listdir(MORE) if f.endswith(".wav")} if os.path.isdir(MORE) else set()
+    odd = ["more/%s %s" % (f, "missing" if f in want else "unknown") for f in sorted(want ^ have)]
+    for f in sorted(want & have):
+        x, rate, ch, sw = read(os.path.join(MORE, f))
+        own = loud_rms(read(os.path.join(DIR, f[:-5] + ".wav"))[0], rate)
+        if sum(1 for v in x if abs(v) >= 0.999) > 3 or abs(loud_rms(x, rate) - own) > 4 or ch != 1 or sw != 2:
+            odd.append("more/%s: %.1f dB against the set's %.1f" % (f, loud_rms(x, rate), own))
+    for f in odd:
+        print("MORE TAKES: " + f)
+    bad += len(odd)
     for f in extra:
         print("EXTRA file not a set of a sound in make_sfx.SOUNDS: %s" % f)
     lost = []

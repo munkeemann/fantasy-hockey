@@ -699,7 +699,8 @@ the goal back. Controls: section 4, "In goal".
   half the time. Centred: on their own stick, as before. Bots mostly go back, sometimes to a wing, and forward now and
   then in the end they attack.
 - 3-minute matches; a tie goes to sudden-death overtime.
-- No penalties. The puck never leaves the rink: netting above the glass keeps it in.
+- No penalties. The puck never leaves the rink: over the glass stand magic walls, a faint row of runes that flares where
+  a puck hits it and rings like a bell (ticket 484).
 - Icing and offside (ticket 107: "add icing and offsides as toggles in developer settings"): off by default, the
   arcade game. Turned on from the Developer page, they are the real rules made simple for 3v3. Icing: a puck shot or
   passed from your own side of the red line that crosses the far goal line untouched; the faceoff is in your end.

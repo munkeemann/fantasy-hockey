@@ -54,8 +54,11 @@ const LIGHTS := 6
 const STONE := Color(0.95, 0.96, 1.0)   # tints of assets/rink/elven/stone.jpg
 const STONE_DIM := Color(0.78, 0.8, 0.86)
 const LANTERN_WARM := Color(1.0, 0.68, 0.34)
+const LANTERN_GLOW := 1.7               # their glass ...
+const HALO_GLOW := 1.5                  # ... and halos shine this much
+const LANTERN_MORE := 0.8               # by this share more at a goal
 
-const CROWD_CELLS := 10                 # crowd.png: 5 elves plain, then the 5 holding lanterns; frames top and bottom
+const CROWD_CELLS := 10                 # crowd.png: 5 elves plain, then the 5 holding lanterns; CrowdLife.POSES down
 const CROWD_LIT := 5                    # cells from here on hold a lantern ...
 const LIT_AT := Vector2(-0.56, 1.45)    # ... this far across the half width (from its left edge's side) and up
 const CROWD_W := 1.25
@@ -64,7 +67,7 @@ const ELVES := ["elf_m", "elf_f", "ranger", "wizard", "rogue"]
 const CHEERS := ["cheer", "wave", "talk", "idle_b", "cheer"]
 ## The models merged into the arena (assets/rink/elven/props), for tools/rink/rink_check.gd.
 const PROP_NODES := ["GalleryBays", "Rotundas", "Balustrades", "Archway", "Footbridge", "Lanterns", "LanternPosts", "Trees"]
-const MAX_REAL := 46                    # animated elves at most (the rink check wants 30 to 50, as the tavern's)
+const MAX_REAL := 36                    # animated elves at most, CrowdLife.GLASS more at the glass (30 to 50 in all)
 
 const WATER_SHADER := """
 shader_type spatial;
@@ -101,7 +104,6 @@ var _rng := RandomNumberGenerator.new()
 var _props := {}                        # node -> [model, Array[Transform3D]], merged at the end
 var _scenes := {}
 var _real := 0
-var _crowd: MeshInstance3D = null
 var _lit_mat: Material = null           # the elves' lanterns, glowing
 
 
@@ -110,10 +112,12 @@ func build() -> void:
 		remove_child(c)
 		c.queue_free()
 	_flames.clear()
+	_moment_reset()
 	patrons.clear()
 	_props.clear()
 	_real = 0
 	_rng.seed = 203
+	_new_life()
 	_environment()
 	# The light pool on the ice (RinkView._pool): deep blue at the boards, soft lantern light every so often along them.
 	_pool_edge = Color(0.32, 0.41, 0.6)
@@ -143,6 +147,8 @@ func build() -> void:
 	_woods()
 	_lanterns(glow)
 	_elves(crowd, glow)
+	life.at_glass([CrowdLife.ELVES, CrowdLife.ELVES], func(_at: Vector3) -> Vector3: return Vector3.ONE * 0.8, SHADE_LAYER,
+			func(at: Vector3) -> bool: return absf(at.z) < CH + 0.8)      # (the stream)
 	_emit(stone, "estone", "Stonework")
 	_emit(grass, "grass", "Lawns")
 	_emit(dark, "paint", "Culverts")
@@ -150,7 +156,7 @@ func build() -> void:
 	_emit(falls, "falls", "Falls")
 	_emit(glow, "glow", "Glows")
 	_emit(banners, "banner", "Banners")
-	_crowd = _emit(crowd, "ecrowd", "Crowd")
+	_emit(crowd, "ecrowd", "Crowd")
 	for node in _props:
 		var xf: Array[Transform3D] = []
 		xf.assign(_props[node][1])
@@ -158,7 +164,7 @@ func build() -> void:
 	for nm in ["Lanterns", "LanternPosts"]:
 		var lm := get_node_or_null(nm) as MeshInstance3D
 		if lm != null and lm.mesh.get_surface_count() > 0:
-			var g := _glowing(lm.mesh.surface_get_material(0), 1.7)
+			var g := _glowing(lm.mesh.surface_get_material(0), LANTERN_GLOW)
 			if g != null:
 				lm.mesh.surface_set_material(0, g)     # (on the mesh, so the picture tools' export has it)
 	_in_shade(lit)       # #472: the moon is on the ice; the galleries lie in blue shade, lit by their lanterns
@@ -217,9 +223,9 @@ func _mat(key: String) -> StandardMaterial3D:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			m.emission_enabled = true
 			m.emission = LANTERN_WARM
-			m.emission_energy_multiplier = 1.5
+			m.emission_energy_multiplier = HALO_GLOW
 		"ecrowd":
-			m.albedo_texture = _elv_tex("crowd.png")
+			m.albedo_texture = _tex_mipped("elven/crowd.png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			m.alpha_scissor_threshold = 0.5
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -246,6 +252,30 @@ func _glowing(src_mat: Material, energy: float) -> Material:
 	return m
 
 
+func ward_look() -> String:
+	return "elven"
+
+
+## A goal's moment (#485): every lantern, its halo and the light it throws turn the scoring team's colour.
+func moment(team: int, level: float, t: float) -> void:
+	var c := team_color(team)
+	_lamps_up(level, c)
+	var k := minf(level, 1.0)
+	var more := 1.0 + LANTERN_MORE * level * (0.92 + 0.08 * sin(t * 5.0))
+	var glow := _mat("glow")
+	glow.albedo_color = Color.WHITE.lerp(c, k) * Color(more, more, more, 1.0)
+	glow.emission = LANTERN_WARM.lerp(c, k)
+	glow.emission_energy_multiplier = HALO_GLOW * more
+	for nm in ["Lanterns", "LanternPosts"]:
+		var lm := get_node_or_null(nm) as MeshInstance3D
+		if lm == null or lm.mesh.get_surface_count() == 0:
+			continue
+		var glass := lm.mesh.surface_get_material(0) as StandardMaterial3D
+		if glass != null and glass.emission_enabled:
+			glass.emission = LANTERN_WARM.lerp(c, k)
+			glass.emission_energy_multiplier = LANTERN_GLOW * more
+
+
 func set_wall_fade(on: bool) -> void:
 	super.set_wall_fade(on)
 	var shaders := [["Water", "elv_water", WATER_SHADER, "water.jpg"], ["Falls", "elv_falls", FALL_SHADER, "fall.png"]]
@@ -261,19 +291,14 @@ func set_wall_fade(on: bool) -> void:
 			m.set_shader_parameter("tex", _elv_tex(String(s[3])))
 			_mats[s[1]] = m
 		mi.material_override = _mats[s[1]] if on else null
-	if _crowd == null:
-		return
-	if not on:
-		_crowd.material_override = null
-		return
-	if not _mats.has("ecrowd_live"):
-		var sh := Shader.new()
-		sh.code = TavernView.CROWD_SHADER      # (the tavern's: each sprite flips between its two frames)
-		var m := ShaderMaterial.new()
-		m.shader = sh
-		m.set_shader_parameter("tex", _elv_tex("crowd.png"))
-		_mats["ecrowd_live"] = m
-	_crowd.material_override = _mats["ecrowd_live"]
+
+
+func _crowd_rows() -> int:
+	return CrowdLife.POSES
+
+
+func _crowd_live() -> ShaderMaterial:
+	return life.painted(_tex_mipped("elven/crowd.png"))
 
 
 # --- light --------------------------------------------------------------------------------------------------------------
@@ -785,13 +810,14 @@ func _elf(n: int, at: Vector3, yaw: float, clip: String, glow: Pack) -> void:
 			player.seek(_rng.randf() * anim.length, true)
 	inst.transform = Transform3D(Basis(Vector3.UP, yaw), at)
 	patrons.append(inst)
+	life.add_patron(inst, clip)
 	if clip == "lantern":
 		# the lantern hangs out in front of the right shoulder (build_patron.py's "lantern"): the model's right is -x
 		_halo(glow, at + Basis(Vector3.UP, yaw) * Vector3(-0.22, 1.5, 0.34), 0.7, Color(1, 1, 1, 0.5))
 
 
 ## One painted elf: a quad CROWD_W x CROWD_H (scaled a little) standing at `at`, facing `face`, a random cell of the
-## sheet, sometimes mirrored; its phase and flip speed in UV2 (the live shader), a brightness in its colour. A lantern
+## sheet, sometimes mirrored; what CrowdLife's shader needs of it in UV2, a brightness in its colour. A lantern
 ## bearer's halo goes in `glow`.
 func _sprite(crowd: Pack, at: Vector3, face: Vector3, glow: Pack) -> void:
 	var f := Vector3(face.x, 0, face.z).normalized()
@@ -807,10 +833,11 @@ func _sprite(crowd: Pack, at: Vector3, face: Vector3, glow: Pack) -> void:
 		var t := u0
 		u0 = u1
 		u1 = t
-	var ph := Vector2(_rng.randf(), _rng.randf())
+	var ph := CrowdLife.mark(_rng.randf(), _rng.randf(), 0)
+	ph.y += CrowdLife.side_at(at.z, fmod(ph.y * 57.0, 1.0))
 	var c := Color.WHITE * _rng.randf_range(0.8, 1.0)
 	c.a = 1.0
-	crowd.quad([at - w, at + w, at + w + h, at - w + h], f, [Vector2(u0, 0.5), Vector2(u1, 0.5), Vector2(u1, 0), Vector2(u0, 0)],
+	crowd.quad([at - w, at + w, at + w + h, at - w + h], f, [Vector2(u0, 0.2), Vector2(u1, 0.2), Vector2(u1, 0), Vector2(u0, 0)],
 			c, [ph, ph, ph, ph])
 	if cell >= CROWD_LIT:
 		var across := LIT_AT.x * (-1.0 if mirror else 1.0)

@@ -19,6 +19,8 @@ go in best score first, so set 1 (the default) is the best take of every sound b
 assets/audio/sfx/<name>_<set>.wav: the take prepped the way the game wants it (the silence before it trimmed, cut to
 "max" with a short fade, levelled to "lk", the RMS dBFS of its loud part, with the peak under -1 dBFS; a loop
 cross-faded round). scripts/audio.gd plays set N's file (another set's when N's is missing).
+The sounds heard most also have two more takes a set in assets/audio/sfx/more/, made from the set's file for free
+(tools/synth_takes.py, run by itself here whenever a set is written): the game plays the three in turn.
 
 Scores (lower is better), from the prepped take: attack (ms to within 6 dB of its loudest 2 ms), ring (s from the
 loudest moment until it stays 30 dB down), hits (separate onsets), brightness (RMS frequency, in Hz), low end (share
@@ -105,6 +107,11 @@ SOUNDS = {
               "hits": 2, "ring": 0.35, "br": (600, 6500),
               "text": "A hard rubber hockey puck smacking a thick glass pane above the rink boards: one sharp bright smack "
                       "with a brief glassy rattle of the pane in its frame." + FX},
+    # #484: the magic walls over the glass. Free: tools/synth_ward.py writes its takes (a paid take from this prompt can replace one).
+    "ward_chime": {"when": "the puck off the magic wall above the glass (higher and louder the harder)", "s": 0.75, "max": 0.7,
+                   "lk": -16, "inf": 0.7, "kind": "hit", "hits": 3, "ring": 0.6, "br": (600, 6000),
+                   "text": "A puck striking a wall of pure magic: a soft knock that opens into a rising shimmer of glassy bell "
+                           "tones, quickly fading." + FX},
     "post": {"when": "the puck ringing off a post or the crossbar", "s": 1.0, "max": 0.9, "lk": -13, "inf": 0.7, "kind": "hit",
              "ring": 0.8, "br": (1200, 9000), "low": (0.0, 0.12), "core": True,
              "text": "A hockey puck hitting an iron goal post: one loud bright metallic ping-clang that rings briefly." + FX},
@@ -505,6 +512,8 @@ def write_sets(names: list, sets: dict) -> None:
                 continue
             write_wav(out, y, int(scores[n][str(k)]["rate"]))
     save_json(SCORES, scores)
+    from synth_takes import make   # #484: the sounds heard most have two more takes a set, made from these
+    make(names)
 
 
 def order_new(name: str, sets: dict, scores: dict) -> list:

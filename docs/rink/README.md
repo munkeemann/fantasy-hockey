@@ -44,7 +44,7 @@ picture, the Frostbreak crest (centre ice, the banners, the puck).
   shows where the puck can leave).
 - **Nets**: red posts and crossbar, centres exactly at `Rink.posts()` and NET_H, radius POST_R; the white frame and
   the netting fill `Rink.net_box()` (sides, back, top), so everything solid in the sim is drawn.
-- **Arena**: flagstone walkway, a bowl of 10 stone rows with a painted crowd on each (aisles up the bowl), braziers on
+- **Arena**: flagstone walkway, a bowl of 10 stone rows with a crowd on each (aisles up the bowl; "The crowd" below), braziers on
   the parapet (Spoken Realms `prop_brazier`, with fire cards), the fortress wall with merlons and 18 team banners
   (blue at -z, orange at +z), four corner towers (`bld_tower`), the keep behind -z (`bld_keep`, blue roofs) and the
   gatehouse behind +z (`bld_gatehouse`, orange roofs), a dusk sky with stylised peaks.
@@ -60,6 +60,29 @@ picture, the Frostbreak crest (centre ice, the banners, the puck).
 
 Cost: 19 mesh nodes (about 20 draws), ~122k triangles (the 13 braziers are 54k of them: the first thing to cut if the
 Deck needs it), 16 materials, 5 lights; build() takes ~0.35 s.
+
+## The magic walls over the glass (#484, `scripts/view/ward_wall.gd`)
+
+The puck comes back off the boards' line at any height; over the glass (3.4 m) nothing showed it. `WardWall` stands there: a
+faint row of runes along the top rail, a ring of them from the spot a puck hits, a faint glow near a puck up there. Game puts
+it up as a child of the arena and feeds it the match's events; `build()` leaves it out, so the picture exports don't have it.
+
+- **An arena's look**: `RinkView.ward_look()` names a row of `WardWall.LOOKS` (colours, how many gaps, how bright at rest) and its
+  picture `assets/rink/ward_<look>.png` (16 shapes; red the strokes, green their glow), drawn by
+  `python tools/rink/make_ward_runes.py`: chiselled frost-blue runes in the castle, amber chalk marks in the tavern (a tally, a
+  tankard, a horseshoe, a six-petal flower), silver leaf script on one running stem for the elves.
+- **The shader** (`assets/rink/ward_wall.gdshader`): only adds light; the side between the camera and the ice keeps 30% of it,
+  worked out from the camera drawing it (so in split screen each picture has its own); nothing within 1.2 m of the camera;
+  a hole round the puck when it is behind the wall.
+- **Cost**: one draw, 176 triangles. At rest it covers a strip 0.45 m high; its top edge goes up only beside a hit or
+  the puck. Not measured on a Steam Deck.
+- **Pictures**: glTF can't carry the shader, so `python tools/rink/ward_shot.py <gbuffer dir> <cam> <out.png> --look=
+  [--hit=x,y,z,speed,age] [--puck=x,y,z,glow]` works out the same sums and adds them to a `light_shot.py` picture. Change the
+  shader and it together.
+
+![The castle's wall a quarter of a second after a hard shot hit it](ward_castle.jpg)
+![The tavern's](ward_tavern.jpg)
+![The elves'](ward_elven.jpg)
 
 ## Lighting (#472)
 
@@ -103,6 +126,22 @@ the castle (65 -> 52) and 13 less in the tavern (58 -> 46); the frozen lake, the
 To try a change: `docs/manual/pipelines.md`, "Judging a change to the lights". What the pictures can't say: how it holds up
 in motion, the game's own shadow edges, and what it costs.
 
+## A goal's moment (#485)
+
+`ArenaMoments` (`scripts/view/arena_moments.gd`) says how much of it shows (`level`: 0 as ever, 1 a goal, 1.5 an overtime
+winner) and calls the arena's own `moment(team, level, t)`:
+
+- **Castle**: the braziers' fires leap to about 3 m (`Flares`) and the wall banners ripple, the scoring team's side most.
+- **Tavern**: the two hearths and the wall torches leap, the lanterns' glass and halos flare (`LANTERN_MORE`).
+- **Elven**: every lantern, its halo and the light it throws turn the scoring team's colour.
+
+All of it is out in the stands; the lamps over the ice go up by `LAMP_MORE` (0.45) at most, and the ice stays the brightest
+thing. The nets are cut into small squares and the banners into strips, so both can be laid again while they move
+(`ArenaMoments.relay`); `EDGE` keeps the netting on its frame.
+
+Cost: nothing but the finer meshes when nothing happens (rink check's triangles). While it shows: 2 more draws (the flares'
+flames and their glow; none in the elven galleries) and one netting and, in the castle, the banners uploaded each frame.
+
 ## Pictures (Blender renders of the exported scene, `tools/rink/render_all.py`)
 
 | | |
@@ -131,6 +170,28 @@ flicker, alpha-to-coverage on the netting.
 - `python tools/rink/render_all.py [--cams=...] [--small]`: the pictures above (Godot export + background Blender,
   below-normal priority).
 - `python tools/rink/render_all.py --arena=tavern [--small]`: the tavern's pictures, `docs/rink/tavern_<camera>.png`.
+
+## The crowd (#483, 22 Dec 2026)
+
+The owner, on what to polish next: "bringing life to the arena ... fleshing out the crowd and arenas". The numbers are
+Claude's.
+
+- **The castle's crowd**: 2294 painted fans, each its own card, on `assets/rink/fans/crowd.png`: 16 of the Realm in blue
+  and 16 of the Greenskins in orange, seven folk and a hand-banner bearer to a half mirrored and dimmed at random, in
+  five poses (sitting, standing, arms up twice, hands on the head). Blue behind the -z goal, orange behind the +z one,
+  mixed over the middle third (`CrowdLife.side_at`); when the factions change ends, so do they. The stands' shade and the
+  braziers' firelight are in their vertex colours as in the stone. 13 animated ones stand at the parapet (`FRONT_EACH`).
+- **Moods** (`scripts/view/crowd_life.gd`): each side of the crowd has six numbers (arms up, on their feet, hands on
+  heads, hop, lean, pace) easing toward a mood: `REST`, `RUSH` and `DREAD` (a rush comes in; ours, theirs), `TENSE` (the
+  last minute, a goal in it), `WILD` and `SAD` (a goal, the end), `ROAR` and `WINCE` (a big hit), `GROAN` and `RELIEF`
+  (a post, a big save), `QUIET` (practice). The painted fans' shader (`CrowdLife.SHADER`, one for the three arenas)
+  gives each its own threshold and pace (UV2: `CrowdLife.mark`), so they never move in step; the animated ones change
+  clip and speed by the same numbers, a little late each.
+- **At the glass**: 12 animated fans in team colours evenly round every arena's boards (`CrowdLife.GLASS`). A hit within
+  1.3 m of the boards has those within 8 m bang on the glass for about 2 s. They stand in the player camera's walkway, so
+  their shader (`FAN_SHADER`) thins them out in front of a camera that is outside the boards.
+- **Not the sim's**: driven by the match's events and state only, so it is the same online, in a watched match and in a
+  replay (which has them come in before the goal and jump after it).
 
 ## The tavern: the Rowdy Alehouse (#51, 13 Dec 2026)
 
@@ -164,12 +225,12 @@ smoky light, dark beams overhead; blue banners at the -z end (team 0), orange at
 - **Light**: a warm high key light (the only shadows, as in the castle: boards, nets, skaters), six warm omni lights
   (the two hearths, the four bars), warm ambient and fog, glow; hanging iron lanterns (their glass glows, a soft halo round each), torches on
   the gallery posts and walls, candles and the hearth fires as emission (the castle's flicker).
-- **Patrons**: 50 animated ones (Spoken Realms characters, see below): two on every third rink-side bench, the
+- **Patrons**: 50 animated ones, 12 of them the fans at the glass (Spoken Realms characters, see below): some on the rink-side benches, the
   maids, the bard, the four barkeeps, every eleventh place along the gallery rail and a few sitting on it, each
   looping its clip (cheer, wave, drink, talk ...) from a random point at a slightly different speed, no shadows.
-  Behind them 580 painted ones (`assets/rink/tavern/crowd.png`, 16 patrons drawn arms up and arms down): three on
-  each other bench, a standing crowd behind the tables all round, three rows on the galleries. In the game each flips
-  between its two frames at its own pace (a shader; the picture tools show the arms-up frame).
+  Behind them 638 painted ones (`assets/rink/tavern/crowd.png`, 16 patrons in five poses): three on
+  each other bench, a standing crowd behind the tables all round, three rows on the galleries. How they live:
+  "The crowd" above.
 - **The broadcast camera** stands outside the near (-x) wall, above the eaves (x -30, 17 m up). The walls and roof are
   one-sided, so from there they vanish and the hall reads as a cutaway; the near gallery is left out so the ground
   floor shows. The roof timbers over the near half would still cross its view, so they are drawn only for a camera
@@ -190,19 +251,19 @@ smoky light, dark beams overhead; blue banners at the -z end (team 0), orange at
   a halfling, a gnome, tieflings, a dragonborn, villagers, a bandit, a guard, a cleric, the innkeeper; two maids
   carrying the Meshy tray (a "tray" clip) and the bard (the merchant in his feathered hat) with the Meshy lute (a
   "lute" clip, strumming). They keep their Spoken Realms sizes (a dwarf comes up to a human's shoulder).
-- `crowd.png`: 16 of the patrons drawn flat in two frames by `tools/rink/render_crowd.py`.
+- `crowd.png`: 16 of the patrons drawn flat in five poses by `tools/rink/crowd_sheet.py`.
 
 ### Cost
 
 | | castle | tavern |
 |---|---|---|
-| mesh nodes | 19 | 80 (30 static, 50 patrons) |
-| draws (mesh surfaces) | 19 | 87 (30 static, 57 patrons: the maids and the bard have two) |
-| skinned meshes | 0 | 50 (24 bones each) |
-| triangles | 122k | 519k (patrons 150k) |
+| mesh nodes | 44 (19 static, 25 fans) | 81 (31 static, 50 patrons) |
+| draws (mesh surfaces) | 44 | 89 (the maids and the bard have two) |
+| skinned meshes | 25 | 50 (24 bones each) |
+| triangles | 196k (fans 63k) | 537k (patrons 150k) |
 | lights | 1 key + 4 omni | 1 key + 6 omni |
 | shadow casters | boards, nets | the same |
-| build() | ~0.4 s | ~0.9 s |
+| build() | ~0.9 s | ~0.9 s |
 
 The skaters and the puck come on top of both. In Forward+ the opaque draws are drawn twice (depth prepass), and the
 key light's two shadow splits draw the boards and nets again. The 50 patrons' animation is the tavern's main CPU cost:
@@ -220,7 +281,7 @@ the first thing to trim for the Steam Deck (fewer real patrons, more painted).
 | `tavern_skater.png` | third person at centre ice toward the +z end: the orange end gallery |
 | `tavern_castle_broadcast.png` | the castle from the same broadcast camera, unchanged |
 
-Not in the renders (Godot only): the crowd's flip, the flame flicker, glow, the animation (patrons are posed as their
+Not in the renders (Godot only): the crowd's movement (each stands as its mood has it then), the flame flicker, glow, the animation (patrons are posed as their
 clip has them at that moment).
 
 ## The elven galleries (#203, 14 Dec 2026)
@@ -255,11 +316,11 @@ orange at +z (team 1).
   nets, skaters; let through a little so the puck shows in them), 52 degrees up so the boards'
   shadows stay short; six warm omni lights among the galleries; amber glow cards round every lantern (`glow.png`),
   the lanterns themselves emissive; blue fog.
-- **Elves**: 46 animated (`MAX_REAL`; five lean elves, each holding the hanging lantern's model out at head height in
+- **Elves**: 36 animated (`MAX_REAL`; five lean elves, each holding the hanging lantern's model out at head height in
   their "lantern" clip, plus cheer, wave, talk, idle) on the gallery rails, both tiers, and the near terrace, each
   looping from a random point, no shadows. Behind them 618 painted ones (`crowd.png`: 10 elves, half holding
-  lanterns, in two frames) filling both tiers and the terrace; in the game each flips between its frames (the tavern's
-  shader).
+  lanterns, in five poses) filling both tiers and the terrace. 12 more in team colours at the glass; how they all
+  live: "The crowd" above.
 
 ### Assets (`assets/rink/elven/`, made by `python tools/rink/elven_assets.py`)
 
@@ -273,7 +334,7 @@ orange at +z (team 1).
 - `patrons/`: elf_m, elf_f (the D&D game's elves), ranger, wizard, rogue (its heroes), made lean by `build_patron.py`
   (3000 triangles, 512 px) with `--lantern=props/hanging_lantern.glb`: the lantern skinned to the right hand, held up
   in every clip.
-- `crowd.png` (`render_crowd.py`; `<glb>@lantern:1,lantern:16` draws the lantern bearers), `sky.jpg`, `stone.jpg`,
+- `crowd.png` (`crowd_sheet.py`), `sky.jpg`, `stone.jpg`,
   `grass.jpg`, `water.jpg`, `fall.png`, `glow.png` (`make_rink_textures.py --only=elven_...`).
 
 ### Cost (rink check's STATS line)
@@ -294,4 +355,4 @@ triangles). As in the tavern the animated elves are the main CPU cost, the first
 | `elven_falls.png` | on the near terrace by the stream: the fall, the elves, the far galleries |
 | `elven_avenue.png` | from the far boards up the avenue: the archway, the stream, the trees, the lantern posts |
 
-Not in the renders (Godot only): the water's and falls' movement, the crowd's flip, glow, the animation.
+Not in the renders (Godot only): the water's and falls' movement, the crowd's, glow, the animation.

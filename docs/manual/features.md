@@ -532,7 +532,25 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   more room before the boards), at 1.5 m, looking at the middle of the body, and follows their drawn copy (so a client
   sees the same). Not for an own goal (the views stay as they were) nor in practice. The replay's pan uses
   `GoalCam.frame` too. Checks: flow_check's `goal camera:` step; pictures with `match_shot.gd --moment=goalcam
-  --after=1.0` and its `goalcam.json`.
+  --after=1.0` and its `goalcam.json`. A button from 1.2 s after the goal cuts the celebration short and starts the replay
+  (#485: `Game._cut_cheer`; offline the pause is that much shorter, online the match keeps the host's time).
+- The arena answers a goal (#485): `scripts/view/arena_moments.gd` (`ArenaMoments`), fed the goal event and the clock (the
+  replay's in a replay): the netting bulges where the puck hit it, and `RinkView.moment(team, level, t)`, each arena its
+  own, does one clear thing. Level 1 for a goal, 1.5 and longer for an overtime winner, 0.8 at the end of a match; 0 before
+  the faceoff. Practice: the net only. `docs/rink/README.md`, "A goal's moment". An overtime goal's banner is OVERTIME
+  WINNER. Checks: flow_check's `moments:`, `celebration:` and `overtime:` steps; pictures `match_shot.gd --moment=goalcam
+  --big=goal|winner --after=0.6` and `big.json`, `big_net.json` (the net itself: `--after=0.08`), `big_wall.json`.
+- The last look on the ice (#485): `scripts/view/ending.gd` (`Ending`). A match that ends on the clock gets 3.2 s before the
+  score: the winners cheer, their MVP on one knee, the losers glide with their heads down, each person's own camera on
+  their own skater (bots only: one camera on the MVP). It skates a copy of the match, so the real one, its log and its box
+  score stand still. Any button (pause too) from 0.7 s goes on to the score. A match won by a goal (overtime, or as time
+  ran out) has had its celebration and replay, and goes straight to the score. A tournament round is settled at the horn
+  (`Game._tour_settle`). Online the host ends it for everyone (STATUS `done`); a client that hears nothing goes on 1.5 s
+  late. Checks: flow_check's `ending:` steps; pictures `match_shot.gd --moment=ending`.
+- Hit-stop (#485): `scripts/view/hit_stop.gd` (`HitStop`). A hit that bursts someone or sends them flying (`throw` from 0.6),
+  within 10 m of a person on this PC, hangs its two bodies for 65 ms, then they catch up in 110 ms. Only what those two
+  views are given lags: the match, the puck, the cameras and the aim never do. Settings, Controls, Freeze on big hits
+  (on by default). Checks: flow_check's `hit-stop:` steps.
 - The arenas' lighting (#472): the ice is the brightest thing, in a pool that falls off to the boards; stands, walls and
   sky lie in shade with the fires' glow baked in; a thin edge light and a soft foot shadow on every skater.
   `docs/rink/README.md`, "Lighting": every knob, what it costs, and how to try a change without opening the game.
@@ -601,11 +619,17 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   new build (Windows' zip, or the Steam Deck's `.tar.gz`, #237). Off in the editor and `play.bat`. Design: `docs/DESIGN.md`, "Releases and updates".
 - `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
   animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
+- The crowd's moods (#483): `scripts/view/crowd_life.gd` (`CrowdLife`, every arena's `RinkView.life`), a view only. Game
+  feeds it the match's events (`event`) and state (`watch`; `replay` in a goal's replay), so online, watched matches and
+  split screen all have it. Two sides, each with its mood: jumping at their goal or hands on their heads at the others',
+  on their feet as a rush comes in, a groan at a post or a big save, a roar or a wince at a big hit, restless in the
+  last minute of a close match, wild for the winners at the end; quiet in practice. `docs/rink/README.md`, "The crowd".
 - `scripts/view/rink_view.gd` builds the castle round the rink; `tavern_view.gd` (`TavernView`, a `RinkView`: the same
   ice, boards, glass and nets) builds the tavern; `elven_view.gd` (`ElvenView`, a `RinkView`, #203) the elven
   galleries; `Game.build_arena` puts up the one Settings asks for (online, the host's: LOBBY and START carry it). The
   arena is a view only: the sim never knows which.
-- `assets/rink/`: arena textures and props; `assets/rink/tavern/`: the tavern's props, patrons and crowd sheet
+- `assets/rink/`: arena textures and props; `assets/rink/fans/`: the castle's crowd sheet and the animated fans in team
+  colours (`tools/rink/fan_assets.py`); `assets/rink/tavern/`: the tavern's props, patrons and crowd sheet
   (`tools/rink/tavern_assets.py` makes them); `assets/rink/elven/`: the elven arena's (`tools/rink/elven_assets.py`;
   its sky, stone, grass, water and falls textures are `make_rink_textures.py`'s `elven_*`). `docs/`: design, contracts, reference pictures (`docs/match`,
   `docs/rink`, `docs/skaters`).

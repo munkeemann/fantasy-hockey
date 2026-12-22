@@ -13,7 +13,11 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   its `UNIFORM`: the fighter's tabard, the rogue's cloak, the orc's trousers, the warlord's plate...) and shades it
   toward the team colour, keeping the painted light and dark; cloth the same colour as the skin (the barbarian's fur
   cape) is picked by whole pieces of the model instead (`uv_islands.py`). `skater_view.gd` puts the side's texture on
-  the body, so swapping factions puts the Realm in orange. After changing a rule: `team_shade.py <look> --preview=<dir>`
+  the body, so swapping factions puts the Realm in orange. Dark cloth is brightened as
+  a whole (`LIT`, #486): teammates are seen from behind, metres away, where it read black in blue and brown in orange.
+  Look at a new look from there in both colours: `scene_shot.gd ... --view=mate --cells=glide --res=250,270 --ortho=2.6 --h=1.0`
+  (`docs/skaters/team_from_behind.jpg`: before and after #486).
+  After changing a rule: `team_shade.py <look> --preview=<dir>`
   writes the masks, then `--import` and render both sides (`scene_shot.gd ... --swap=1` for the other colour). Skating
   clips are authored as poses in
   `tools/skaters/skate_poses.py` and solved on each character's own skeleton. Pose sheets:
@@ -26,8 +30,10 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   the team-coloured mitts, wrist cuffs and shoulder caps: the owner, "players now have these weird colored blobs on
   them ... please get rid of them"). The hands are open and have no finger bones, so the build bends the mesh: the
   palm eases back off the shaft and the fingers wrap round it toward the palm, up to 290 degrees (`curl_hand`;
-  squeezing the hand into a ball, as inside the old mitt, read as a lump). A goalie's catching glove is a padded mitt
-  in the pad colour with the hand squeezed inside (`GLOVE`); its blocker hand grips like a skater's under the board.
+  squeezing the hand into a ball, as inside the old mitt, read as a lump). A goalie's pads, catching
+  glove, blocker and stick paddle are modelled by `tools/skaters/goalie_gear.py` (#486; shapes and painting from `body_kit.py`),
+  called by the build with their sizes and places; the glove's hand is squeezed flat inside its back (`GLOVE`), the blocker
+  hand grips like a skater's under the board.
   Goalies (#102): both are built `GOALIE_H` tall (2.05 m); `tools/skaters/goalie_cover.py` (background Blender, then
   `--report` with Pillow) measures how much of the net each leaves open, straight on, standing and in the butterfly,
   and the box that covers as much. Blender 5.3's glTF export adds a colour profile (an APP2 block) to the embedded
@@ -345,6 +351,12 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `match_shot.gd --moment=breath|fireshot|trail` and render `<moment>_fire.json` (the fire's quads face that camera).
   The flames on a scorched skater's legs (#456) are `DragonFire.burn`; its sizzle is free synth:
   `python tools/synth_sizzle.py`, then `python tools/make_sfx.py --set=sizzle:1,2,3,4`.
+- **More takes of a sound** (#484): `python tools/synth_takes.py [--only=shot,pass]` makes two more of every set's file for the
+  sounds in its `KNOCKS` (the same list as `Audio.MORE`) in `assets/audio/sfx/more/`, free, numpy; `make_sfx.py` runs it by
+  itself for each sound whose sets it writes. The magic wall's chime: `python tools/synth_ward.py`, then
+  `python tools/make_sfx.py --set=ward_chime:1,2,3,4`. `python tools/sfx_check.py` measures them all.
+- **The magic walls' runes** (#484): `python tools/rink/make_ward_runes.py [--sheet=<png>]`; pictures with `ward_shot.py`
+  (`docs/rink/README.md`, "The magic walls").
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
@@ -380,19 +392,26 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   <dir> <out_dir>/player.json ...` draws what the lights fall on, then `python tools/rink/light_shot.py <dir> player
   out.png --stats` lights it with Godot's own sums and measures the puck, the skaters and the ice; `--set=sun=1.8` tries
   a change in seconds. `docs/rink/README.md`, "Lighting".
+- **The castle's crowd and the fans in team colours** (#483): `python tools/rink/fan_assets.py [--crowd]
+  [--fans[=human_m,orc_m]] [--preview=<folder>]` (background Blender, nothing from outside the repo): characters from
+  `assets/characters` with their cloth dyed blue or orange (`tools/skaters/team_shade.py`'s way), a scarf or a hand
+  banner, drawn flat in five poses on `assets/rink/fans/crowd.png` (`crowd_sheet.py`, `render_crowd.py`), and ten of
+  them made lean (`build_patron.py --fan=`, 2400 triangles) with the clips roar, slump and bang. The poses are IK,
+  `fan_pose.py`. Then `--import` and the rink check (its castle crowd, moods and glass lines). A picture tool shows the
+  crowd's mood of the moment by `RinkView.bake_crowd()` before it exports.
 - **The tavern's assets** (#51): `python tools/rink/tavern_assets.py [--props] [--patrons[=maid,bard]] [--crowd]`
   (background Blender; finds Spoken Realms through `--sr=` or `SPOKEN_REALMS`, else beside the repo): Spoken Realms
   props and the five Meshy ones in `assets/rink/tavern/src/` copied with smaller textures and decimated
   (`slim_prop.py`); 22 Spoken Realms characters made lean as patrons (`build_patron.py`: 3000 triangles, 512 px, eight
   clips; the maids' tray and the bard's lute are Meshy props skinned to a hand or the chest, with clips baked by IK);
-  the crowd sheet (`render_crowd.py`). Then `--import` and the rink check, which checks every arena (the tavern keeps
+  the crowd sheet (`crowd_sheet.py`). Then `--import` and the rink check, which checks every arena (the tavern keeps
   the player camera's aisle round the boards clear, 30-50 animated patrons).
 - **The elven arena's assets** (#203): `python tools/rink/elven_assets.py [--props] [--patrons[=elf_m,ranger]]
   [--crowd]` (background Blender, nothing from Spoken Realms): the eight Meshy props in `assets/rink/elven/src/`
   (textures already 1024 px) copied with smaller textures and the many-placed ones decimated; five elves from
   `assets/characters` made lean (`build_patron.py --lantern=`: the hanging lantern's model held out in a "lantern" clip,
-  the owner: "no hand held lantern" model bought); the crowd sheet (`render_crowd.py`, `<glb>@lantern:1,lantern:16` for
-  the lantern bearers). The textures: `python tools/rink/make_rink_textures.py --only=elven_sky,elven_stone,elven_grass,
+  the owner: "no hand held lantern" model bought); the crowd sheet (`crowd_sheet.py`, half of
+  them lantern bearers). The textures: `python tools/rink/make_rink_textures.py --only=elven_sky,elven_stone,elven_grass,
   elven_water,elven_fall,elven_glow`. Then `--import` and the rink check (its `elven` lines: the aisle, 30-50 animated
   elves, the stream under the boards, the broadcast camera's room).
 - **Pictures of the menus and the HUD**: `$GODOT --headless --path . --script res://tools/ui_shot.gd -- <out_dir>

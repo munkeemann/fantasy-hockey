@@ -57,6 +57,104 @@ func _same(a: Color, b: Color) -> bool:
 
 
 ## How far p is outside the box [bmin, bmax] along its worst axis (0 inside).
+## The castle's crowd (#483): the painted fans, blue behind team 0's end and orange behind team 1's, and what the moods do
+## to them: at rest most sit and next to nobody has an arm up; a goal puts the scoring side's arms up and the other
+## side's hands on their heads, and it all dies down again; a check into the boards has the fans there bang on the glass;
+## practice stays quiet; and the factions change ends.
+func _castle_crowd(rink: RinkView) -> void:
+	var n := _fans(rink, "")
+	var life := rink.life
+	var crowd := rink.get_node_or_null("Crowd") as MeshInstance3D
+	var arr := crowd.mesh.surface_get_arrays(0)
+	var marks := PackedVector2Array()
+	var ends := [0, 0, 0, 0]       # team 0's and all of them behind -z's goal, team 1's and all behind +z's
+	for i in range(0, (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), 4):
+		var mark: Vector2 = arr[Mesh.ARRAY_TEX_UV2][i]
+		marks.append(mark)
+		var z: float = arr[Mesh.ARRAY_VERTEX][i].z
+		if absf(z) > Rink.GOAL_Z:
+			var end := 0 if z < 0.0 else 2
+			ends[end + 1] += 1
+			if (int(mark.y) & 1) == end / 2:
+				ends[end] += 1
+	_check(marks.size() > 1200 and marks.size() < 4000 and ends[0] > ends[1] * 0.85 and ends[2] > ends[3] * 0.85 and n >= 20 and n <= 32,
+			"castle crowd: %d painted fans, %d of %d behind the -z goal are team 0's, %d of %d behind the +z one team 1's; %d animated" % [
+			marks.size(), ends[0], ends[1], ends[2], ends[3], n])
+	var m := Match.new([Match.USUAL, Match.USUAL], ["realm", "greenskins"])
+	var run := func(secs: float, practice: bool) -> Array:
+		for i in int(secs * 60.0):
+			life.watch(m, practice)
+			life.advance(1.0 / 60.0)
+		var up := [0, 0]
+		var sad := [0, 0]
+		var of := [0, 0]
+		var sitting := 0
+		for mark in marks:
+			var side := int(mark.y) & 1
+			var pose := int(life.drawn(mark)[0])
+			of[side] += 1
+			up[side] += 1 if pose == 2 or pose == 3 else 0
+			sad[side] += 1 if pose == 4 else 0
+			sitting += 1 if pose == 0 else 0
+		return [100 * up[0] / of[0], 100 * up[1] / of[1], 100 * sad[0] / of[0], 100 * sad[1] / of[1], 100 * sitting / marks.size()]
+	var calm: Array = run.call(4.0, false)
+	m.phase = Match.Phase.PLAY      # (as a client hears of it: the goal, then the pause)
+	life.event({"kind": "goal", "team": 1, "who": 3}, m, false)
+	life.watch(m, false)
+	m.phase = Match.Phase.GOAL
+	var goal: Array = run.call(2.5, false)
+	m.phase = Match.Phase.FACEOFF
+	var after: Array = run.call(6.0, false)
+	m.phase = Match.Phase.GOAL
+	life.event({"kind": "goal", "team": 0, "who": 0}, m, true)
+	var practice: Array = run.call(4.0, true)
+	m.phase = Match.Phase.FACEOFF
+	_check(calm[0] < 12 and calm[1] < 12 and calm[4] > 60 and goal[1] > 80 and goal[2] > 50 and goal[0] < 12 and goal[3] < 5 and after[1] < 15
+			and after[4] > 50 and practice[0] < 5 and practice[1] < 5,
+			"crowd moods (%% arms up 0, 1; hands on heads 0, 1; seated): calm %s, team 1 scores %s, 6 s later %s, a practice goal %s" % [
+			calm, goal, after, practice])
+	var at := life.glass[2].position
+	life.event({"kind": "pin", "who": 0, "target": 3, "pos": at * 0.96}, m, false)
+	var banging := life.fans.filter(func(f: Dictionary) -> bool: return f["is"] == "bang")
+	var close := banging.all(func(f: Dictionary) -> bool: return f.node.position.distance_to(at) < CrowdLife.BANG_R + 1.5)
+	run.call(4.0, false)
+	var still := life.fans.filter(func(f: Dictionary) -> bool: return f["is"] == "bang").size()
+	_check(banging.size() >= 1 and close and still == 0,
+			"glass: a hit on the boards has %d of the %d fans there bang on it, %d still at it 4 s later" % [banging.size(), life.glass.size(), still])
+	life.turn(["greenskins", "realm"])
+	var same := life.fans.size() == n and life.turned
+	life.turn(["realm", "greenskins"])
+	_check(same and life.fans.size() == n, "crowd: the factions change ends and back, %d animated fans still" % life.fans.size())
+
+
+## Every arena's fans at the glass: on their feet between the boards and WALK, looping, no shadows, in the shader that takes
+## them out of a camera's way. Returns how many animated fans in team colours loop.
+func _fans(rink: RinkView, pre: String) -> int:
+	var life := rink.life
+	var good := 0
+	var bad_place := 0
+	rink.set_wall_fade(true)
+	for g in life.glass:
+		var d := Rink.board_sd(g.position)
+		if d < RinkView.BOARD_T + 0.25 or d > 1.0 or absf(g.position.y) > 0.01:
+			bad_place += 1
+	var looping := 0
+	for f in life.fans:
+		if not f.has("dressed"):
+			continue
+		var ap: AnimationPlayer = f.ap
+		if ap.is_playing() and ap.get_animation(ap.current_animation).loop_mode == Animation.LOOP_LINEAR:
+			looping += 1
+		for mi in f.node.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).material_override is ShaderMaterial and (mi as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				good += 1
+	rink.set_wall_fade(false)
+	_check(life.glass.size() == CrowdLife.GLASS and bad_place == 0 and good == looping and looping >= CrowdLife.GLASS,
+			"%sfans at the glass: %d (want %d), %d out of place, %d of %d in the shader that clears a camera's way" % [pre, life.glass.size(),
+			CrowdLife.GLASS, bad_place, good, looping])
+	return looping
+
+
 func _box_out(p: Vector3, bmin: Vector3, bmax: Vector3) -> float:
 	var d := maxf(maxf(bmin.x - p.x, p.x - bmax.x), maxf(maxf(bmin.y - p.y, p.y - bmax.y), maxf(bmin.z - p.z, p.z - bmax.z)))
 	return maxf(d, 0.0)
@@ -78,8 +176,10 @@ func _init() -> void:
 	var ms := Time.get_ticks_msec() - t0
 	await process_frame
 	_arena(rink, "", ["Braziers", "Towers", "Keep", "Gatehouse"])
+	_castle_crowd(rink)
 	_stats(rink, ms, "castle")
 	_ice_looks(rink, "")
+	_ward(rink, "", "castle")
 	root.remove_child(rink)
 	rink.free()
 
@@ -92,6 +192,7 @@ func _init() -> void:
 	_arena(tav, "tavern ", TavernView.PROP_NODES)
 	_tavern(tav)
 	_ice_looks(tav, "tavern ")
+	_ward(tav, "tavern ", "tavern")
 	_stats(tav, ms, "tavern")
 	root.remove_child(tav)
 	tav.free()
@@ -105,6 +206,7 @@ func _init() -> void:
 	_arena(elv, "elven ", ElvenView.PROP_NODES)
 	_elven(elv)
 	_ice_looks(elv, "elven ")
+	_ward(elv, "elven ", "elven")
 	_stats(elv, ms, "elven")
 	root.remove_child(elv)
 	elv.free()
@@ -277,6 +379,74 @@ func _ice_looks(rink: RinkView, pre: String) -> void:
 			"/".join(PackedStringArray(seen)), "/".join(PackedStringArray(Settings.ICE_KEYS))])
 
 
+## The magic walls over the glass (#484, WardWall): in the arena's own look, on the glass's line from its top up, one draw;
+## its shader compiles (a broken one has no parameters); a puck that meets the boards above the glass, and only there,
+## starts a ring where it hit, four show at once, gone after LIFE; a replay shows it again at its own tick; the glow is
+## for a loose puck up there near the wall. Taken down again (Game puts it up, the pictures' exports have none).
+func _ward(rink: RinkView, pre: String, look: String) -> void:
+	var ward := WardWall.new()
+	rink.add_child(ward)
+	ward.build(rink.ward_look())
+	var mi := ward.get_node("Runes") as MeshInstance3D
+	var v := _verts(mi)
+	var off := 0.0
+	var low := 1e9
+	for p: Vector3 in v[0]:
+		off = maxf(off, absf(Rink.board_sd(p) - RinkView.GLASS_O))
+		low = minf(low, p.y)
+	var names := []
+	for u in ward.mat.shader.get_shader_uniform_list():
+		names.append(String(u.name))
+	var all := ["runes", "tint", "hot", "gaps", "rest", "base", "cell", "around", "cells", "hit_at", "hit_how", "puck"]
+	var tex := ward.mat.get_shader_parameter("runes") as Texture2D
+	_check_in(pre, rink.ward_look() == look and off < 0.03 and absf(low - Rink.GLASS_H) < 1e-4 and mi.mesh.get_surface_count() == 1
+			and all.all(func(n: String) -> bool: return names.has(n)) and tex != null and tex.get_width() == 1024,
+			"magic walls: %s, on the glass's line (%.3f m off) from %.2f m up, %d triangles in one draw, the shader compiles (%d parameters)" % [
+			look, off, low, (v[0] as PackedVector3Array).size() / 3, names.size()])
+	# a puck that flies over the glass comes back off the wall, and its event is the walls'
+	var seen := []
+	for y: float in [0.5, 2.0, 5.0, 9.0]:
+		var pk := Puck.new()
+		pk.pos = Vector3(Rink.HALF_W - 0.6, y, 3.0)
+		pk.vel = Vector3(24.0, 2.0, 0.0)
+		var ev := []
+		for i in 6:
+			pk.advance(1.0 / 60.0, ev)
+		for e: Dictionary in ev:
+			ward.event(e, 100)
+		seen.append([ev.size() >= 1 and pk.vel.x < 0.0, ward.hits.size()])
+	var strong := func() -> int:   # rings on the wall now
+		var at: Projection = ward.mat.get_shader_parameter("hit_at")
+		var n := 0
+		for i in 4:
+			n += int(at[i].w > 0.0)
+		return n
+	var pk2 := Puck.new()
+	ward.sync(pk2, 0.1)
+	var two: int = strong.call()
+	for i in 5:
+		ward.event({"kind": "boards", "pos": Vector3(Rink.HALF_W, 5.0, i), "speed": 10.0 + i, "glass": true}, 200)
+	ward.sync(pk2, 0.0)
+	var four: int = strong.call()
+	ward.sync(pk2, WardWall.LIFE)
+	var none: int = strong.call()
+	ward.sync_replay(pk2, 99.0)
+	var before: int = strong.call()
+	ward.sync_replay(pk2, 112.0)
+	var again: int = strong.call()
+	ward.clear()
+	_check_in(pre, seen == [[true, 0], [true, 0], [true, 1], [true, 2]] and two == 2 and four == 4 and none == 0 and before == 0
+			and again == 2 and WardWall.LIFE < 1.0,
+			"magic walls: the puck comes back at every height, a ring only over the glass (%s); %d at once of 7, all gone in %.2f s, a replay shows its %d again" % [
+			str(seen), four, WardWall.LIFE, again])
+	var glow := [WardWall.glow_at(Vector3(Rink.HALF_W - 0.5, 5.0, 0.0), false), WardWall.glow_at(Vector3(Rink.HALF_W - 0.5, 5.0, 0.0), true),
+			WardWall.glow_at(Vector3(Rink.HALF_W - 0.5, 1.0, 0.0), false), WardWall.glow_at(Vector3(0.0, 5.0, 0.0), false)]
+	_check_in(pre, glow[0] > 0.8 and glow[1] == 0.0 and glow[2] == 0.0 and glow[3] == 0.0,
+			"magic walls: they glow by a loose puck up there and near only (%s)" % str(glow))
+	rink.remove_child(ward)
+	ward.free()
+
+
 func _check_in(pre: String, good: bool, what: String) -> void:
 	_check(good, pre + what)
 
@@ -299,6 +469,8 @@ func _tavern(tav: TavernView) -> void:
 			if (mi as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadows += 1
 		too_close = minf(too_close, Rink.board_sd(pt.position))
+	n += tav.life.glass.size()
+	looping += _fans(tav, "tavern ")
 	_check(n >= 30 and n <= 50 and looping == n and shadows == 0,
 			"tavern patrons: %d animated (want 30 to 50), %d looping, %d meshes casting shadows" % [n, looping, shadows])
 	var rink_parts := ["Ice", "Boards", "BoardTrim", "Glass", "GlassPosts", "NetFrameMinus", "NetFramePlus", "NettingMinus",
@@ -354,6 +526,8 @@ func _elven(elv: ElvenView) -> void:
 			if (mi as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadows += 1
 		too_close = minf(too_close, Rink.board_sd(pt.position))
+	n += elv.life.glass.size()
+	looping += _fans(elv, "elven ")
 	_check(n >= 30 and n <= 50 and looping == n and shadows == 0,
 			"elven elves: %d animated (want 30 to 50), %d looping, %d meshes casting shadows" % [n, looping, shadows])
 	var rink_parts := ["Ice", "Boards", "BoardTrim", "Glass", "GlassPosts", "NetFrameMinus", "NetFramePlus", "NettingMinus",

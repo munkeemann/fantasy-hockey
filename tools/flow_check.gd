@@ -35,6 +35,7 @@ const DT := 1.0 / 60.0
 var game
 var _steps := 0
 var _failed := 0
+var _tour_horn := false         # the round was settled as the match's last look began (_tour_end_match)
 
 
 func _initialize() -> void:
@@ -2864,6 +2865,188 @@ func _replay_checks() -> void:
 	game.enter_menu()
 
 
+## #485: a goal's answer from the net and the arena, an overtime winner called as one, the celebration cut short, the last
+## look on the ice before the score, the biggest hits hanging an instant.
+func _moment_checks() -> void:
+	var hud: Hud = game.hud
+	var mo: ArenaMoments = game.moments
+	var arena_was: int = int(Settings.val("arena"))
+	for a in 3:
+		Settings.put("arena", a + 1)
+		game.joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "btn": -1, "hand": 0.0}]
+		game._start_match()
+		var m: Match = game.m
+		var rp: Replay = game.replay
+		_run(3.0)
+		var net := game.rink_view.get_node("NettingPlus" if Rink.target_goal(0).z > 0.0 else "NettingMinus") as MeshInstance3D
+		var rest: PackedVector3Array = net.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var lamps: Array = game.rink_view.find_children("*", "OmniLight3D", false, false).map(func(l): return [l.light_energy, l.light_color])
+		_slide_in(m)
+		var top := 0.0
+		var out := 0.0
+		var flares := false
+		var hint := [false, false]
+		for i in 78:
+			game.step_tick(DT)
+			game.step_frame(DT)
+			top = maxf(top, mo.level)
+			out = maxf(out, mo.give)
+			flares = flares or (game.rink_view._flares != null and game.rink_view._flares.visible)
+			if m.phase_t > 0.3 and m.phase_t < 1.1:
+				hint[0] = hint[0] or hud.match_state().replay_hint != ""
+		_ok("moments: %s: the net gives where the puck went in, the arena answers in full (#485)" % _arena_kind(), top > 0.95 and top < 1.05
+				and out > 0.2 and out < 0.7 and flares == (a < 2) and mo.team == 0, "level %.2f, the net %.2f m, flares %s" % [top, out, flares])
+		if a == 0:   # the celebration cut short: a button too soon does nothing, a later one is the replay at once
+			hint[1] = hud.match_state().replay_hint != ""
+			_tap_key(KEY_Q)
+			var at := m.phase_t
+			game.step_frame(DT)
+			var cut: bool = rp.active
+			var t := 0.0
+			while rp.active and t < 15.0:
+				game.step_tick(DT)
+				game.step_frame(DT)
+				t += DT
+			var after := 0.0
+			while m.phase == Match.Phase.GOAL and after < 8.0:
+				game.step_tick(DT)
+				game.step_frame(DT)
+				after += DT
+			_ok("celebration: a button after %.1f s goes on to the replay, all of it, and the faceoff right after it (#485)" % game.CHEER_LEAST,
+					cut and hint == [false, true] and at < 1.5 and absf(t - Replay.length(rp.cheer)) < 0.15 and after <= Replay.TAIL + 0.1
+					and m.phase == Match.Phase.FACEOFF, "at %.2f s, %.2f s of replay, %.2f s after it, hint %s" % [at, t, after, str(hint)])
+		else:
+			while m.phase == Match.Phase.GOAL and m.phase_t < 20.0:
+				game.step_tick(DT)
+				game.step_frame(DT)
+		game.step_frame(DT)
+		var early := mo.level
+		_run(0.5)
+		var now: Array = game.rink_view.find_children("*", "OmniLight3D", false, false).map(func(l): return [l.light_energy, l.light_color])
+		_ok("moments: %s: all as it was by the faceoff" % _arena_kind(), m.phase == Match.Phase.FACEOFF and early < 0.05 and mo.level == 0.0
+				and now == lamps and net.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == rest
+				and (game.rink_view._flares == null or not game.rink_view._flares.visible), "%.2f as it began" % early)
+		game.enter_menu()
+	Settings.put("arena", arena_was)
+	# An overtime winner.
+	game.joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "btn": -1, "hand": 0.0}]
+	game._start_match()
+	var m: Match = game.m
+	_run(3.0)
+	m.clock = 0.0
+	m.overtime = true
+	game._last_ot = true
+	_slide_in(m)
+	var said := {}
+	var peak := 0.0
+	var replayed := false
+	var looked := false
+	var k := 0
+	while game.mode == game.Mode.MATCH and k < 60 * 30:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		said[hud.match_state().banner] = true
+		peak = maxf(peak, mo.level)
+		replayed = replayed or game.replay.active
+		looked = looked or game.ending != null
+		k += 1
+	_ok("overtime: OVERTIME WINNER, the arena louder, the celebration and the replay, then the score (#485)", said.has("OVERTIME WINNER")
+			and not said.has("GOAL!") and peak > 1.4 and replayed and not looked and game.mode == game.Mode.OVER and m.score == [1, 0],
+			"%s, level %.2f, replay %s" % [str(said.keys()), peak, replayed])
+	game.enter_menu()
+	# The last look: on time, by a button, by pause; two people, then bots only.
+	for way in ["time", "button", "pause", "bots"]:
+		game.joined = [] if way == "bots" else [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "btn": -1, "hand": 0.0},
+				{"device": "pad0", "team": 1, "role": "heavy", "tag": "P2", "btn": -1, "hand": 0.0}]
+		game._start_match()
+		m = game.m
+		_run(3.5)
+		m.score = [2, 1]
+		m.clock = 0.01
+		game.step_tick(DT)
+		game.step_tick(DT)
+		var end: Ending = game.ending
+		if end == null:
+			_ok("ending: %s: begins at the horn" % way, false, "%s %s" % [m.phase, game.mode])
+			continue
+		var still := str(NetSnap.grab(m))
+		var says: String = hud.match_state().banner
+		var t := 0.0
+		if way == "button":
+			_tap_key(KEY_Q)        # (too soon)
+		while game.mode == game.Mode.MATCH and t < 6.0:
+			if way == "button" and t > 1.0:
+				_tap_key(KEY_Q)
+			elif way == "pause" and t > 1.0:
+				_tap_key(KEY_ESCAPE)
+			else:
+				game.step_tick(DT)
+			game.step_frame(DT)
+			t += DT
+		var up := range(3).filter(func(i): return end.m.skaters[i].state == Skater.State.CELEBRATE).size()
+		var glum := range(3, 6).filter(func(i): return end.m.skaters[i].state != Skater.State.CELEBRATE).size()
+		var bowed := []
+		for i in end._set:
+			var most := 0.0
+			for b in end._set[i].bones:
+				most = maxf(most, (end._set[i].bones[b][0] as Quaternion).angle_to(end._set[i].bones[b][1]))
+			if most > 0.25:
+				bowed.append(i)
+		var seen := true
+		for id in end.cams:
+			var pc: Camera3D = game.split.cams[id]
+			var to: Vector3 = game._draw[id].pos + Vector3(0, 0.9, 0) - pc.global_position
+			seen = seen and (t < 1.5 or (to.length() < 6.5 and (-pc.global_basis.z).dot(to.normalized()) > 0.9))
+		if way == "bots":
+			seen = game.split.replaying and game.get_viewport().get_camera_3d() == end.wide
+		_ok("ending: %s: who won, over the ice; the winners cheer, the losers' heads hang; then the score, nothing of the match changed (#485)" % way,
+				game.mode == game.Mode.OVER and game.menus.screen == "over" and says != "" and says.contains("WIN") and up == 3 and glum == 3
+				and range(3, 6).all(func(i): return i in bowed) and seen and str(NetSnap.grab(m)) == still and mo.team == 0
+				and (absf(t - Ending.SECS) < 0.1 if way in ["time", "bots"] else (t > 0.9 and t < 1.2)),
+				"%s, %.2f s, %d up, %d glum, bowed %s, seen %s" % [says, t, up, glum, str(bowed), seen])
+		_run(1.0)
+		_ok("ending: %s: the ice stands still behind the score" % way, end.t < 3.4 and game.mode == game.Mode.OVER and game.ending == end)
+		game.enter_menu()
+		_ok("ending: %s: gone with the match" % way, game.ending == null and not game.split.replaying)
+	# The biggest hits: the two bodies hang, only as drawn; not far from the person, not with the setting off.
+	game.joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "btn": -1, "hand": 0.0}]
+	game._start_match()
+	m = game.m
+	_run(3.5)
+	var me: int = game.humans.keys()[0]
+	var hs: HitStop = game.hit_stop
+	var got := []
+	var alpha_was: float = game.fixed_alpha
+	game.fixed_alpha = 1.0   # (every drawn frame exactly at its tick)
+	for how in ["near", "small", "far", "off"]:
+		var a: Skater = m.skaters[4]
+		var b: Skater = m.skaters[5]
+		m.skaters[me].pos = Vector3(0, 0, 0)
+		a.pos = Vector3(0, 0, 3.0 if how != "far" else 22.0)
+		b.pos = a.pos + Vector3(0.9, 0, 0)
+		a.vel = Vector3(8, 0, 0)
+		b.vel = Vector3(8, 0, 0)
+		game._mark_prev()
+		game.step_frame(DT)
+		var x0: float = game.skater_views[5].position.x
+		Settings.put("hit_stop", how != "off")
+		game._on_event({"kind": "check", "who": 4, "target": 5, "down": true, "tier": "down", "throw": 0.3 if how == "small" else 0.9})
+		var lag := 0.0
+		var hung := 0
+		for i in 12:
+			game.step_tick(DT)
+			game.step_frame(DT)
+			lag = maxf(lag, absf(game._draw[5].pos.x - game.skater_views[5].position.x))
+			hung += 1 if absf(game.skater_views[5].position.x - x0) < 0.0001 else 0
+		got.append([how, hung, snappedf(lag, 0.01), hs.held.is_empty()])
+	Settings.put("hit_stop", true)
+	game.fixed_alpha = alpha_was
+	_ok("hit-stop: a throw near a person hangs its two bodies about 4 frames, as drawn only, then they have caught up (#485)", got[0][1] in [3, 4]
+			and got[0][2] > 0.1 and got[0][3], str(got[0]))
+	_ok("hit-stop: not for a smaller hit, one far off, or with Freeze on big hits off", got.slice(1).all(func(g): return g[1] == 0 and g[2] < 0.001), str(got.slice(1)))
+	game.enter_menu()
+
+
 ## The skaters' stick sides, team 0's three then team 1's (+1 right, -1 left).
 func _sides(m: Match) -> Array:
 	var out := []
@@ -3897,7 +4080,7 @@ func _tournament_checks(menus: Menus) -> void:
 	_tour_end_match([3, 1])
 	_ok("tournament: won: the final score with CONTINUE, no rematch, and the round is settled already", game.mode == game.Mode.OVER
 			and menus.screen == "over" and (menus._buttons["rematch"] as Button).text == "CONTINUE"
-			and not (menus._buttons["over_menu"] as Button).visible and t.round_now() == 1 and int(t.my_game(0).w) == 0,
+			and not (menus._buttons["over_menu"] as Button).visible and t.round_now() == 1 and int(t.my_game(0).w) == 0 and _tour_horn,
 			"%s, %s" % [menus.screen, (menus._buttons["rematch"] as Button).text])
 	await _tap_ui(JOY_BUTTON_A)
 	# #312: the camp: the cursor on a card that can be had, A buys it, one a page; saved at once; B goes on to the bracket,
@@ -4092,6 +4275,7 @@ func _tour_online_checks(menus: Menus) -> void:
 
 ## The match on goes to its end with this score.
 func _tour_end_match(score: Array) -> void:
+	_tour_horn = false
 	for k in 60 * 8:
 		if game.m.phase == Match.Phase.PLAY:
 			break
@@ -4102,6 +4286,8 @@ func _tour_end_match(score: Array) -> void:
 		if game.mode == game.Mode.OVER:
 			break
 		game.step_tick(DT)
+		if game.ending != null and not _tour_horn:   # (#485: at the horn, not with the score screen)
+			_tour_horn = not game._tour_end.is_empty()
 	game.step_frame(DT)
 
 
@@ -4251,8 +4437,11 @@ func _watch_checks(menus: Menus, hud: Hud) -> void:
 			and m.score[0] + m.score[1] == 0 and hud.match_state().banner == "", "replay %s, %s" % [mid, m.score])
 	# To the end: the final score, again, the menu
 	game._watch_jump(w.file.ticks - 90)
-	_run(2.0)
+	_run(2.6)
+	var last_look: bool = game.ending != null and game.mode == game.Mode.MATCH and not game.watch_bar.visible
+	await _tap_pad(JOY_BUTTON_A)
 	var over: Dictionary = menus.state()
+	_ok("watch: the last look on the ice first, a button goes on to the score (#485)", last_look and game.mode == game.Mode.OVER)
 	_ok("watch: the final score as recorded, WATCH AGAIN", game.mode == game.Mode.OVER and menus.screen == "over" and not game.watch_bar.visible
 			and menus._over_score.text == "%d  -  %d" % [seen[-1][1][0], seen[-1][1][1]] and (menus._buttons["rematch"] as Button).text == "WATCH AGAIN"
 			and not menus._over_title.text.begins_with("THE REC"), "%s, %s" % [menus._over_title.text, over.focus])
@@ -4602,6 +4791,7 @@ func _main() -> void:
 	_pass_checks(menus)
 	_ability_checks(menus, hud)
 	_replay_checks()
+	_moment_checks()
 	# Bots only.
 	game.joined.clear()
 	game._start_match()

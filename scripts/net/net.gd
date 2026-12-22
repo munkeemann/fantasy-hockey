@@ -205,7 +205,9 @@ extends Node
 ## own people's skaters where the host will have them; an older game would read those bytes as the snapshot. #445: how near a
 ## hit was to killing him rides the snapshots (Skater.hit_force), and an older game's skaters would never leave the ice.
 ## #442, #446: so do the push's own rhythm (Skater.beat; stride is only the drawn skates' now) and the shot he let go (shot_kind).
-const PROTO := 63
+## 64 (#485): the final horn is followed by a few seconds on the ice; STATUS says when the host goes on to the score
+## ("done"), and everyone goes with it.
+const PROTO := 64
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
@@ -232,7 +234,7 @@ const LAG_STEADY := 3.0          # ticks a let-go may lag more than that person'
 const LAG_SPARE := 8.0           # ... and more than 1.5 times the round trip this PC measures (the client's DELAY, the ticks' ends)
 const OWN_LOOP := 440            # --net-own: ticks of the stand-in's loop (_own_input)
 const BYE_GAP := 100             # ms between a goodbye leaving and the connection closing (so it lands first)
-const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
+const TEST_QUIT := 7.0           # --net-test: quit this long after the final horn (#485: the ending first), or after being turned away
 const PRESSES := 5               # INTENT's press counters: X (check), class ability, body check, a goalie's cover and
                                  # save move (#103)
 const PERSON_BYTES := 33         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
@@ -286,6 +288,7 @@ var _tick := 0                   # ticks stepped this match
 var _stepped := false            # stepped since the last begin_tick
 var _hold := true
 var _paused := false
+var _done := false
 var _last_lobby := ""
 var _goal_at := -1.0             # --net-goal-at
 
@@ -306,6 +309,7 @@ var _save_mv := {}               # skater id -> the last save move a person in g
 var _seq := 0
 var host_hold := false           # the host isn't stepping (paused, the final score)
 var host_paused := false
+var host_done := false           # #485: the host is at the final score
 var advanced := false            # the last client_advance drew a new tick
 var stalls := 0                  # (tools) ticks a client had nothing new to draw while the host was playing
 var skips := 0                   # (tools) ticks a client skipped to catch up
@@ -470,6 +474,7 @@ func join(addr: String, p: int) -> String:
 	_clear_mirror()
 	host_hold = false
 	host_paused = false
+	host_done = false
 	_set_status("Connecting to %s, port %d ..." % [a, p], false)
 	_log("joining %s:%d, build %s, online version %d" % [a, p, build_text(build), proto])
 	return ""
@@ -743,6 +748,7 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 			Msg.STATUS:
 				host_hold = bool(d.get("hold", false))
 				host_paused = bool(d.get("paused", false))
+				host_done = bool(d.get("done", false))
 				_on_status_key(d)
 			Msg.BYE:
 				_lost(String(d.get("why", "The host left the game.")))
@@ -1055,6 +1061,7 @@ func match_started() -> void:
 		return
 	_stepped = true
 	_hold = false
+	_done = false
 	_broadcast(Msg.START, _start_msg())
 	var roster := []
 	for id in _remote:
@@ -1263,10 +1270,12 @@ func _host_status() -> void:
 	var hold := not _stepped
 	_stepped = false
 	var paused: bool = game.in_pause()
-	if hold != _hold or paused != _paused:
+	var done: bool = game.at_score()
+	if hold != _hold or paused != _paused or done != _done:
 		_hold = hold
 		_paused = paused
-		var d := {"hold": hold, "paused": paused, "n": _match_n}
+		_done = done
+		var d := {"hold": hold, "paused": paused, "done": done, "n": _match_n}
 		if hold and game.m != null and _match_n > 0:
 			d["tick"] = _tick
 			d["key"] = _snap.encode(NetSnap.grab(game.m), _tick, true)
@@ -1375,6 +1384,7 @@ func _on_start(d: Dictionary) -> void:
 	_early = []
 	_clear_mirror()
 	_match_n = int(d.get("n", 0))
+	host_done = false
 	_over_logged = false
 	var b := StreamPeerBuffer.new()
 	b.data_array = d.get("key", PackedByteArray())

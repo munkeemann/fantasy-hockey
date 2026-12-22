@@ -50,7 +50,10 @@ const DB := -2.0               # on top of the file's level: a touch under the s
 const GAP := 0.06              # s between two pieces of one call
 const GOAL_AT := 0.25          # s after the goal: just after the horn's first blast
 const OVER_AT := 0.8           # s after the end horn
-const BIG_SAVE := 26.0         # m/s: a save of a shot this hard is "What a save!"
+## "What a save!" only for a real one (#484: at 26 m/s and up it was nearly every save): two of these three (great_save).
+const GREAT_SPEED := 36.0      # m/s: a hard shot (a perfect one-timer, a full slap; most shots leave at 28 to 33)
+const GREAT_CLOSE := 5.0       # m from the net, from a shot under GREAT_SINCE s ago
+const GREAT_SINCE := 1.0
 const SAVE_SPEED := 16.0       # m/s: slower saves say nothing
 const SHOT_SCORES := 3.0       # s: a goal this soon after its scorer's shot was called is just "... scores!"
 const SHOT_FRESH := 1.5        # s: a block is one of a shot when the other team shot this lately
@@ -102,6 +105,7 @@ var _shot_t := -99.0           # _clock of the last shot, whose, and whether it 
 var _shot_who := -1
 var _shot_team := -1
 var _shot_called := false
+var _shot_from := 99.0         # m from the net it was taken at
 
 
 func _ready() -> void:
@@ -256,13 +260,14 @@ func event(e: Dictionary) -> void:
 			_shot_t = _clock
 			_shot_who = who.id if who != null else -1
 			_shot_team = who.team if who != null else -1
+			_shot_from = who.pos.distance_to(Rink.target_goal(who.team)) if who != null else 99.0
 			_shot_called = who != null and _try("shot", [_name(who), "shoots"])
 		"goal":
 			_goal(m, int(e.get("team", 0)), who, int(e.get("n", 0)))
 		"save":
 			var sp := float(e.get("speed", 0.0))
 			if sp >= SAVE_SPEED:
-				_try("save", ["big_save" if sp >= BIG_SAVE else "saved"])
+				_try("save", ["big_save" if great_save(e, _shot_from, _clock - _shot_t) else "saved"])
 		"post":
 			if float(e.get("speed", 0.0)) >= 6.0 and m.phase == Match.Phase.PLAY:
 				_try("post", ["post"])
@@ -282,6 +287,15 @@ func event(e: Dictionary) -> void:
 				_try("deke", [_name(who), "dekes"])
 		"over":
 			_over(m, int(e.get("winner", -1)))
+
+
+## Whether a save is one to shout about: two of a hard shot, one from close in, and a glove, a blocker or a pad got there
+## by a move the goalie had started (not the shot hitting it where it stood).
+static func great_save(e: Dictionary, from: float, since: float) -> bool:
+	var hard := float(e.get("speed", 0.0)) >= GREAT_SPEED
+	var close := from <= GREAT_CLOSE and since < GREAT_SINCE
+	var moved := String(e.get("part", "torso")) != "torso" and String(e.get("move", "none")) != "none" and not bool(e.get("reflex", true))
+	return int(hard) + int(close) + int(moved) >= 2
 
 
 static func _skater(m: Match, id: int) -> Skater:

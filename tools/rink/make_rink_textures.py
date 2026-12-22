@@ -3,7 +3,7 @@ and seeded, so a rerun writes the same pictures; needs only Pillow. Every size o
 scripts/sim/rink.gd (read from the file, so the markings move when the rink does); layout.json records what was used
 and tools/rink/rink_check.gd compares it with Rink's constants.
 
-    python tools/rink/make_rink_textures.py [--only=ice,crowd,...]
+    python tools/rink/make_rink_textures.py [--only=ice,banner,...]
 
 ice.jpg        2048 x 4096, the whole ice (x across = u, z along = v, z = -HALF_L at the top): a faintly cloudy white
                with skate marks, the red centre line and goal lines, blue lines, the faceoff circles, dots and hash
@@ -17,8 +17,6 @@ crest.png      the Frostbreak crest with its white background keyed out (from do
 boards.jpg     1024 x 256 tiling board face, 4 m x 1.1 m: upright oak planks, an iron band with rivets near the top.
 stone.jpg      1024 x 1024 tiling ashlar (4 m): the stands, the walls, the towers' stand-ins.
 flags.jpg      1024 x 1024 tiling flagstones (6 m): the walkway round the boards and the courtyard floor.
-crowd.png      2048 x 256 strip of seated fans (alpha), 16 m x 2 m, tiling left to right: orcs, goblins, dwarves and
-               folk in the two team colours, some with arms or scarves up.
 banner.png     1024 x 1024: a blue banner (left half) and an orange one (right), the crest on each, swallowtail (alpha).
 flame.png      128 x 256 flame (alpha) for the braziers' fire cards (drawn unshaded and additive).
 sky.jpg        4096 x 2048 equirectangular dusk: indigo overhead, stars, a pink-orange glow on the horizon behind two
@@ -512,72 +510,6 @@ def tavern_floor():
     img.save(os.path.join(OUT, "tavern", "floor.jpg"), quality=86, optimize=True)
 
 
-# --- crowd ------------------------------------------------------------------------------------------------------------
-
-SKIN = [(236, 190, 160), (214, 160, 120), (170, 112, 80), (120, 80, 56), (110, 160, 80), (128, 176, 92),
-        (150, 176, 70), (176, 186, 120), (150, 150, 160)]
-CLOTH = [(120, 90, 60), (90, 70, 50), (70, 80, 60), (110, 60, 50), (60, 60, 70), (140, 120, 90), (100, 110, 120)]
-
-
-def crowd():
-    W, H = 2048, 256
-    S = 2
-    rng = random.Random(SEED + 6)
-    img = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    ppm = W * S / 16.0                      # pixels a metre
-    floor = H * S - 2
-    x = 0.0
-    people = []
-    while x < 16.0:
-        people.append(x)
-        x += rng.uniform(0.42, 0.62)
-    for i, x in enumerate(people):
-        team = rng.random()
-        shirt = TEAM[0] if team < 0.22 else TEAM[1] if team < 0.44 else rng.choice(CLOTH)
-        shirt = mul(shirt, rng.uniform(0.75, 1.0))
-        skin = rng.choice(SKIN)
-        big = rng.uniform(0.85, 1.25)       # orcs and trolls big, goblins small
-        cx = x * ppm
-        sh = 0.42 * big * ppm               # shoulders' width
-        top = floor - (0.95 + rng.uniform(-0.08, 0.12)) * big * ppm
-        for ox in (-W * S, 0, W * S):       # wrap: whoever crosses the edge shows on the other side too
-            c = cx + ox
-            if c < -sh * 2 or c > W * S + sh * 2:
-                continue
-            d.rounded_rectangle((c - sh / 2, top + 0.2 * big * ppm, c + sh / 2, floor + 20), radius=int(sh * 0.35),
-                                fill=shirt + (255,))
-            hr = 0.13 * big * ppm
-            hy = top + 0.08 * big * ppm
-            d.ellipse((c - hr, hy - hr, c + hr, hy + hr), fill=skin + (255,))
-            kind = rng.random()
-            if kind < 0.18:                 # hood or helmet
-                d.chord((c - hr * 1.1, hy - hr * 1.2, c + hr * 1.1, hy + hr * 0.9), 180, 360, fill=mul(rng.choice(CLOTH), 0.8) + (255,))
-            elif kind < 0.32:               # big beard (dwarves)
-                d.ellipse((c - hr * 0.8, hy, c + hr * 0.8, hy + hr * 1.6), fill=rng.choice([(150, 90, 50), (200, 200, 205), (90, 60, 40)]) + (255,))
-            elif kind < 0.45 and skin[1] > skin[0]:    # goblin and orc ears
-                d.polygon([(c - hr * 0.9, hy - hr * 0.1), (c - hr * 2.0, hy - hr * 0.7), (c - hr * 0.8, hy + hr * 0.3)], fill=skin + (255,))
-                d.polygon([(c + hr * 0.9, hy - hr * 0.1), (c + hr * 2.0, hy - hr * 0.7), (c + hr * 0.8, hy + hr * 0.3)], fill=skin + (255,))
-            # Eyes: two dark dots, so the faces read as faces.
-            d.ellipse((c - hr * 0.45, hy - hr * 0.1, c - hr * 0.15, hy + hr * 0.2), fill=(30, 24, 30, 255))
-            d.ellipse((c + hr * 0.15, hy - hr * 0.1, c + hr * 0.45, hy + hr * 0.2), fill=(30, 24, 30, 255))
-            r2 = rng.random()
-            if r2 < 0.3:                    # arms up
-                for side in (-1, 1):
-                    ax = c + side * sh * 0.45
-                    d.line(((ax, top + 0.3 * big * ppm), (ax + side * 0.12 * ppm, top - 0.25 * big * ppm)), fill=shirt + (255,), width=int(0.1 * ppm))
-                    d.ellipse((ax + side * 0.12 * ppm - 0.06 * ppm, top - 0.31 * big * ppm, ax + side * 0.12 * ppm + 0.06 * ppm,
-                               top - 0.19 * big * ppm), fill=skin + (255,))
-            elif r2 < 0.42:                 # a scarf held up in a team colour
-                col = TEAM[0] if rng.random() < 0.5 else TEAM[1]
-                y0 = top - 0.3 * ppm
-                d.rectangle((c - sh * 0.9, y0, c + sh * 0.9, y0 + 0.12 * ppm), fill=col + (255,))
-                for k in range(-3, 4, 2):
-                    d.rectangle((c + k * sh * 0.12, y0, c + (k + 1) * sh * 0.12, y0 + 0.12 * ppm), fill=(240, 240, 240, 255))
-    img = img.resize((W, H), Image.LANCZOS)
-    img.save(os.path.join(OUT, "crowd.png"), optimize=True)
-
-
 # --- banners, flame ---------------------------------------------------------------------------------------------------
 
 def banner():
@@ -895,7 +827,7 @@ def elven_sky():
 
 JOBS = {"crest": crest, "ice": ice, "ice_detail": ice_detail, "ice_marks": lambda: ice(marks_only=True),
         "ice_layers": ice_layers, "ice_snow": ice_snow, "boards": boards, "stone": stone, "flags": flags,
-        "crowd": crowd, "banner": banner, "flame": flame, "sky": sky, "net": net, "blob": blob, "streak": streak,
+        "banner": banner, "flame": flame, "sky": sky, "net": net, "blob": blob, "streak": streak,
         "puck_top": puck_top, "tavern_floor": tavern_floor, "elven_sky": elven_sky,
         "elven_stone": elven_stone, "elven_grass": elven_grass, "elven_water": elven_water, "elven_fall": elven_fall,
         "elven_glow": elven_glow}

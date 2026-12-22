@@ -2,7 +2,7 @@
 // saving (tools/design_server.py, started by design.bat) into sound_picks.json, which the game plays.
 (function () {
 'use strict';
-const GROUPS = [['Skating and the puck', ['stride', 'stop', 'deke', 'shot', 'pass', 'receive', 'steal']], ['Boards, net and goalie', ['boards', 'glass', 'post', 'net', 'save']], ['Hits', ['check', 'knockdown']],
+const GROUPS = [['Skating and the puck', ['stride', 'stop', 'deke', 'shot', 'pass', 'receive', 'steal']], ['Boards, net and goalie', ['boards', 'glass', 'ward_chime', 'post', 'net', 'save']], ['Hits', ['check', 'knockdown']],
   ['Abilities', ['smite', 'roots', 'ice_rise', 'ice_shatter', 'magic_pull', 'bowstring', 'arrow_thunk']], ['The match and the crowd', ['faceoff', 'whistle', 'goal_horn', 'end_horn', 'cheer', 'crowd', 'ooh']], ['Menus', ['ui_move', 'ui_select', 'ui_back']]];
 const NAMES = { stop: 'Hockey stop', receive: 'Catching a pass', steal: 'Puck knocked loose', net: 'Puck in the net', check: 'Body check', ooh: 'Crowd gasp', cheer: 'Crowd cheer', crowd: 'Crowd in the background', ice_rise: 'Ice rises', arrow_thunk: 'Arrow hits', magic_pull: 'Magic', ui_move: 'Menu: move', ui_select: 'Menu: select', ui_back: 'Menu: back' };
 const nice = n => NAMES[n] || n.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());

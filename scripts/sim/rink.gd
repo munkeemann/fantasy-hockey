@@ -16,7 +16,7 @@ const HALF_W := 13.0 * SCALE   # 29.25 m wide
 const HALF_L := 30.0 * SCALE   # 67.5 m long
 const CORNER_R := 8.5 * SCALE
 const BOARD_H := 1.1           # the boards' top; the glass goes on above them
-const GLASS_H := 3.4           # top of the glass above the ice (the puck bounces off anything up to here; above, it's out)
+const GLASS_H := 3.4           # top of the glass above the ice (the puck bounces off the wall over it too, at any height: Puck._walls)
 const GOAL_Z := 26.0 * SCALE   # the goal lines (4.5 m in from each end)
 ## The net was the NHL's scaled to our goalies (issue #11: 1.28 times 6 x 4 ft, 40 in deep); #102 (Sean: "the size of
 ## the goal and the size of the goalie are not right ... The net should extend to about 6 inches from the edge of the

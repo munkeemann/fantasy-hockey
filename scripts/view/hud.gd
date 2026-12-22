@@ -192,6 +192,12 @@ func show_replay(on: bool, skips: bool = true) -> void:
 		_count.visible = false
 
 
+## "Any button skips" alone (#485): over the scorer's celebration and the end of a match.
+func show_skip(on: bool) -> void:
+	if not _replay.visible:
+		_replay_hint.visible = on
+
+
 ## The faceoff's prompt (#299, the owner: "LS is direction and X is still to win"), high in the picture of each person who
 ## takes the draw, from the line-up to the tap: their stick, AIM THE PUCK, their button, ON NOW! (gold, as NOW! is).
 ## who: [[the person's picture on screen (canvas units), a gamepad], ...]; [] takes them away.
@@ -407,9 +413,10 @@ func banner(text: String, color: Color, sub: String = "", sub_color: Color = UiT
 
 
 ## A hat trick (#300): GOAL! as ever, then HAT TRICK! in gold as the hats come down, its scorer and their goals under it.
-func hat_trick(color: Color, who: String, goals: int) -> void:
-	banner("GOAL!", color, who, color, 1.2)
-	_trick = [0.9, color, who, goals]
+## won: it won the match in overtime, which is said first (#485).
+func hat_trick(color: Color, who: String, goals: int, won: bool = false) -> void:
+	banner("OVERTIME WINNER" if won else "GOAL!", color, who, color, 1.8 if won else 1.2)
+	_trick = [1.5 if won else 0.9, color, who, goals]
 
 
 ## A short word at the top of the picture of each of `who` (skater ids; [] everybody): in split screen only theirs, one
