@@ -26,9 +26,10 @@ const HANG_FULL := 0.38        # ... its palm, its elbow and its wrist go over t
                                # a hand coming back in a clip is as far off as this for a few frames only)
 const EASE := 7.0              # ... and no faster than this a second: a clip can change in one frame (a turn into the other one)
 const REACH := 0.985           # of the arm, straight
-const APART := 0.15            # of the stick's length: the hands stay at least this far apart
+const APART := 0.27            # of the stick's length: the hands stay at least this far apart (a third is the hold: skate_poses.HIP_GAP)
 const LOW := 0.5               # ... and the lower one goes no further down than this
-const APART_LEAST := 0.09      # m (a 1.8 m body): ... or this, side by side, when the stick would come to his face
+const NARROW := 0.05           # ... nearer by this much, the lower one is brought all the way down to there
+const APART_LEAST := 0.3       # m (a 1.8 m body): ... or this, when the stick would come to his face
 const CHEST_MAX := 24.0        # degrees the chest turns at most
 const CHEST_TIGHT := 36.0      # ... and when the stick would come to his face
 const HEAD_CLEAR := 0.3        # m (a 1.8 m body): the stick comes no nearer his face than this, or than the clip has it
@@ -115,12 +116,12 @@ func _elbows(w: float, dt: float) -> void:
 			var was: Vector3 = _bent[h]
 			was -= ax * was.dot(ax)
 			var ring := now.length()
-			if ring > step and was.length() > 0.2 * ring:
+			if ring > step and was.length() > 0.05 * ring:
 				var ang := was.signed_angle_to(now, ax)
 				if absf(ang) * ring > step:
 					_rig._limb_to(c, wr.origin, wr.basis, was.rotated(ax, signf(ang) * step / ring))
 					el = sk.get_bone_global_pose(c.lo).origin - sh
-		_bent[h] = el
+		_bent[h] = el          # all of it: a hand passing his shoulder turns the arm's line right round, and what was along it counts
 
 
 ## The chest and the stick, till both arms reach: [the chest's turn, the stick's, the way the shaft goes]; how far along it each hand
@@ -232,6 +233,7 @@ func _hold(w: float, dt: float) -> void:
 	var d := bp.basis.y.normalized()
 	var k := 1.0 / maxf(sk.global_transform.basis.y.length(), 1e-6)
 	var on := {}
+	var at := {}
 	var most := 0.0
 	for h in ["r", "l"]:
 		var p := sk.get_bone_global_pose(_rig._arm[h].hand).origin - t
@@ -241,6 +243,10 @@ func _hold(w: float, dt: float) -> void:
 		var to := smoothstep(HANG_FROM, HANG_FULL, (p - d * along).length() / (_rig._size * k)) * w
 		_hung[h] = minf(move_toward(float(_hung[h]), to, dt * EASE), w) if _hung.has(h) else to
 		most = maxf(most, maxf(on[h], _hung[h]))
+		at[h] = along / (_rig._len * k)
+	# both on it but slid together (the lower arm short of its place): that is no hold either
+	on.l = maxf(on.l, smoothstep(0.0, NARROW, APART - (float(at.l) - float(at.r))) * w)
+	most = maxf(most, on.l)
 	if most <= 0.001:
 		return
 	var L := _rig._len * k

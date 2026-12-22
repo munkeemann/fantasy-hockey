@@ -384,6 +384,10 @@ const HAND_OFF := 0.16          # m from the wrist to the shaft at most (a grip 
 const HANDS_ELBOW := 0.14       # m a frame at 60 an elbow moves against its shoulder at most, skating ...
 const HANDS_QUICK := 0.22       # ... and in a deke, a dangle or a check (over in a sixth of a second: the shoulder itself goes 0.19 a frame; the paladin's check clip itself 0.18)
 const HANDS_FACE := 0.02        # m nearer his face the stick may be than the clip has it (where that is nearer than TwoHands.HEAD_CLEAR)
+const HANDS_APART := 0.33       # of the stick: the owner's photos, "one hand is near the top of the shaft and the dominant hand is about 1/3 of the way down" ...
+const HANDS_NEAR := 0.10        # ... and this much nearer each other at most, skating, stopping and in a deke
+const HANDS_TOP := 0.16         # of the stick: the top hand no further down it than this (it rides down as the stick swings over the puck)
+const HANDS_SETTLE := 10        # frames into a move, by when the one before has faded out: the two above count from here
 const HANDS_FAST := ["deke", "deke_l", "toe", "across", "shield", "out"]
 ## (The real skating's look, the Monk, has no TwoHands: the owner approved him as he is. Not held to this: his elbows in a
 ## deke, 0.27, and his dangles: the lower hand 0.23 off in the toe drag and the shield, an elbow 0.27.)
@@ -483,6 +487,11 @@ func _hands_off(root: Node3D, look: String, side: float, puck: bool) -> Dictiona
 			var bp := sk.get_bone_global_pose(rig._stick)
 			var m := sk.global_transform.basis.y.length()
 			var d := bp.basis.y.normalized()
+			if what in ["", "stop", "deke", "deke_l"] and f >= HANDS_SETTLE:
+				var top := (sk.get_bone_global_pose(rig._arm.r.hand).origin - bp.origin).dot(d) * m / rig._len
+				var low := (sk.get_bone_global_pose(rig._arm.l.hand).origin - bp.origin).dot(d) * m / rig._len
+				_most(worst, step[0] + " (apart)", HANDS_APART - (low - top), HANDS_NEAR, "(of the stick) nearer each other the hands are than a third of it", f)
+				_most(worst, step[0] + " (top)", top, HANDS_TOP, "(of the stick) the top hand from its end", f)
 			for h in ["r", "l"]:
 				var p := sk.get_bone_global_pose(rig._arm[h].hand).origin - bp.origin
 				var along := clampf(p.dot(d) * m, 0.0, rig._len)

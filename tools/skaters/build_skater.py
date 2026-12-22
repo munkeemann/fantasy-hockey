@@ -1469,6 +1469,9 @@ if tail:
 
 # ---------------------------------------------------------------- bake the clips
 clips = dict(SP.CLIPS)
+if "--classic" in sys.argv:          # the skating before ticket 442 (skate_classic.py)
+    import skate_classic
+    clips = dict(skate_classic.CLIPS)
 if GOALIE:
     clips = {k: v for k, v in clips.items() if k in ("idle", "skate_stride", "skate_glide", "fall", "getup", "celebrate",
                                                       "hockey_stop", "crossover", "crossover_r", "shoot_release", "check",

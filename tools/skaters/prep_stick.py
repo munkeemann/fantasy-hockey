@@ -66,14 +66,16 @@ PREVIEW, RAW, OUT, LOOSE = _opt("--preview"), _opt("--raw"), _opt("--out"), _opt
 #            stays. For a stray fragment Meshy left in the air (--profile lists the pieces and marks the floating
 #            ones)                                                                 (default None)
 #   string   a bow: dict(top=(x, z) the upper limb's tie, low=(x, z) the lower tie, colour=(linear RGB) the string's,
-#            grip=z the bow grip's middle); the baked string between the ties is replaced
+#            grip=z the bow grip's middle); the baked string between the ties is replaced. tip=s: the upper limb above
+#            the top hand is made this much shorter (#463, the owner: "rangers top hand is too low, it should be near the
+#            top of the shaft"; higher up, the limb is too far off the shaft's line for the lower hand to hold the wood)
 STICKS = {
     # #122, the Rangers' hunter's-yew bow-sticks (docs/concept/ranger_bow_<faction>.jpg): the stick is the bow, its
     # upper limb above the bow grip, its lower limb the shaft down to the blade; Meshy baked a straight string into it
     "orc_bow": dict(hand=(0.000, 0.30), heel=(-0.040, -0.37), bend=-0.345, mid_x=None, join=False,
-                    string=dict(top=(-0.082, 0.352), low=(-0.104, -0.318), colour=(0.30, 0.22, 0.13), grip=0.010)),
+                    string=dict(top=(-0.082, 0.352), low=(-0.104, -0.318), colour=(0.30, 0.22, 0.13), grip=0.010, tip=0.4)),
     "elf_bow": dict(hand=(-0.020, 0.25), heel=(-0.036, -0.36), bend=-0.345, mid_x=None, join=False,
-                    string=dict(top=(-0.110, 0.338), low=(-0.058, -0.324), colour=(0.07, 0.17, 0.32), grip=-0.035)),
+                    string=dict(top=(-0.110, 0.338), low=(-0.058, -0.324), colour=(0.07, 0.17, 0.32), grip=-0.035, tip=0.4)),
     # #123, the Paladins' hammer-sticks (docs/concept/paladin_stick_<faction>.jpg)
     # white steel and gold, a blue-wrapped grip at the top, a sun-marked warhammer head just above the blade
     "realm_paladin": dict(hand=(-0.009, 0.38), heel=(-0.030, -0.35), bend=-0.35, flip=True),
@@ -288,7 +290,21 @@ def drop_loose(me, limit):
     return len(gone), len(verts)
 
 
-def restring(ob, s):
+TIP_EASE = 0.04          # raw units above the hand over which a bow's upper limb goes over to its shorter size
+
+
+def shorter(p, hand, tip):
+    """Where a point of a bow's upper limb goes: drawn in toward the top hand `hand` (x, z), to `tip` of the way."""
+    up = p.z - hand[1]
+    if up <= 0.0:
+        return p.copy()
+    e = min(1.0, up / TIP_EASE)
+    k = 1.0 + (tip - 1.0) * e * e * (3 - 2 * e)
+    z = up * tip if up > TIP_EASE else up * (1.0 + (tip - 1.0) * up / TIP_EASE)
+    return Vector((hand[0] + (p.x - hand[0]) * k, p.y * (1.0 + k) * 0.5, hand[1] + z))
+
+
+def restring(ob, s, hand):
     """A bow: the baked string and its knots out (whole pieces close to the line between the ties), a plain string in
     (material fb_bow_string, 25 rings of 6). Returns (verts gone, the string's length)."""
     me = ob.data
@@ -309,6 +325,11 @@ def restring(ob, s):
         if all(near(x.co) for x in isl):
             gone.extend(isl)
     bmesh.ops.delete(bm, geom=gone, context="VERTS")
+    if "tip" in s:
+        for v in bm.verts:
+            v.co = shorter(v.co, hand, s["tip"])
+        b = shorter(b, hand, s["tip"])
+        ab = b - a
 
     smat = bpy.data.materials.new("fb_bow_string")
     smat.use_nodes = True
@@ -350,7 +371,7 @@ def prep(key):
         n, nv = drop_loose(me, limit)
         notes.append("%d loose pieces (%d verts) under %.3f dropped" % (n, nv, limit))
     if cfg["string"]:
-        nv, ln = restring(ob, cfg["string"])
+        nv, ln = restring(ob, cfg["string"], cfg["hand"])
         notes.append("the baked string and its knots: %d verts gone; string %.3f" % (nv, ln))
 
     if cfg["stand"]:

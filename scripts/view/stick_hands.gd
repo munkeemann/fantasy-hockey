@@ -38,6 +38,7 @@ const LIFT := 0.115            # m: how high the blade's heel goes: its bottom e
 const CUP := 14.0              # degrees the blade rolls over the puck on each side
 const TOP_SWING := 0.05        # m: the top hand swings the other way (the lever about the bottom hand)
 const GAP := 0.33              # the bottom hand this share of the stick below the top (skate_poses.HIP_GAP)
+const GAP_LEAST := 0.28        # ... and never nearer it than this, however far down the top one rides (#463)
 const GAP_SLIDE := 0.025       # ... sliding this much up and down the shaft as the stick swings
 const CHEST_YAW := 5.0         # degrees the chest turns with the puck
 const CHEST_ROLL := 2.5        # ... and tips
@@ -261,7 +262,7 @@ func apply(s: Skater, dt: float, free: float) -> Vector3:
 	DekeHands.place(_skel, _stick, Transform3D(sb, t_f))
 	# the hands onto the shaft
 	var off := HAND_OFF * _size * k
-	var want_gap := (GAP + GAP_SLIDE * out) * L
+	var want_gap := maxf((GAP + GAP_SLIDE * out) * L, slip + GAP_LEAST * L)
 	_hand("r", t_f, d_f, slip, 0.0, 0.2 * L, _ms * (UNDER_TOP if _under else OUT_TOP), _ms * ELBOW_TOP, off, dt)
 	_hand("l", t_f, d_f, want_gap, 0.14 * L, 0.5 * L, _ms * (UNDER_BOTTOM if _under else OUT_BOTTOM), _ms * ELBOW_BOTTOM, off, dt)
 	_fresh = false

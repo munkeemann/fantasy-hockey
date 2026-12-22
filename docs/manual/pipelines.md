@@ -50,7 +50,12 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   the chest turns toward it, the bottom hand's shoulder drops and the knees bend more (`skate_poses.carry_body`).
   His arms were too short to reach a stick held that low (a quarter of his height; a person's are a third), so
   `ARM_SCALE` stretches them 30% before anything is measured (its `ARMS` line); the `CARRY low` line says how far
-  above the hips the top hand ended up. The other seven looks keep the lifted carry.
+  above the hips the top hand ended up. Since 22 Dec every skater but the goalies has the hip carry instead (#463, the owner: "Their hands are
+  way too close together. ... See how one hand is near the top of the shaft and the dominant hand is about 1/3 of the way down?"): `CARRY` "hip"
+  for all of `LOOKS`, `ARM_SCALE` a person's arms on each body (at most 1.4 times its own; a new look needs its row), and
+  `motion_check --hands` holds it: the hands no nearer than 0.23 of the stick, the top one within 0.16 of its end. A bow's upper
+  limb is made shorter above the hand (`prep_stick.py`, `tip`). Only the looks in `REAL` (the Monk) get the real skating's clips;
+  the others are built `--classic` (`skate_classic.py`, the stride, crossovers and stop from before it) until the owner approves him.
   `docs/skaters/carry_before_after.jpg` shows the change. The D&D game's model has the same short arms (same file,
   same bones); they only show once he holds a stick low with both hands.
   The `LETGO` line lists, per clip, the frames where the bottom hand lets go. A clip that lets go for a frame or two
