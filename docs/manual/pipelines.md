@@ -226,8 +226,8 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   Sorcerer's freeze and magic attraction", and `docs/classes/sorcerer.md`.
 - **The Druid** (#141, the owner: "Medium elf for the realm. Hockey stick isn't just a leafy staff with a hockey
   blade. Active is roots that instantly trip player in crosshairs"): `realm_druid` is the D&D game's male elf
-  (`body_elf_m`, `LOOKS` 1.95 m; his white trim recoloured `white>bark`), `greenskins_druid` the male orc (`body_orc_m`,
-  2.0 m, `gold>moss`). Both wear the Ranger's build-made hooded cloak (`CLOAK`) in earth-brown cloth
+  (`body_elf_m`, `LOOKS` 1.95 m; his white trim recoloured `white>bark`), `greenskins_druid` a frog man modelled in code
+  (#468, 2.09 m, "Bodies modelled in code" below). The elf wears the Ranger's build-made hooded cloak (`CLOAK`) in earth-brown cloth
   (`CLOAK_CLOTH`, `build_skater.py --cloak-cloth earth`) and without its quiver (`NO_QUIVER`, `--no-quiver`). Each
   carries a Meshy staff-stick (`assets/sticks/realm_druid_stick_meshy.glb`: birch and vine, the antler's main tine
   flat on the ice as the blade; `greenskins_druid_stick_meshy.glb`: swamp wood, moss and mushrooms; the owner's picks
@@ -305,7 +305,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   side, `flurry_top.json` from above). Rules, numbers and bots: `docs/DESIGN.md`, "The Monk's flurry, burst and tips",
   and `docs/classes/monk.md`.
 - **The December classes' models** (#386 the Dragon-Knight, #387 the Bulwark, #389 the Riftweaver, #388 the Bard):
-  Meshy's rigged models of the owner's picks (`assets/characters/<faction>_<class>_anims.glb`, textures cut to 1024 px
+  Meshy's rigged models of the owner's picks (the Bulwarks' since replaced, #469; `assets/characters/<faction>_<class>_anims.glb`, textures cut to 1024 px
   by `shrink_glb_texture.py`), built like the Monks (`LOOKS` `realm_dragon` ... `greenskins_bard`; heights in
   `docs/classes/<class>.md`), with a `team_shade.py` rule each. The Dragon-Knights carry the plain built stick; the
   other six sticks are `prep_stick.py` rows. A row's `loose` drops whole clusters of pieces floating apart from the
@@ -314,6 +314,24 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   Until a class's look is built, `scripts/view/class_art.gd` (`ClassArt.STAND_INS`) can draw a stand-in for it.
   Sheets: `scene_shot.gd -- <out> --looks=realm_bard,greenskins_bard --cells=glide,stride,carry,windup,release
   --view=side --cols=5` (`carry`: skating with the puck), and `--swap=1` for each in the other side's colour.
+- **Bodies modelled in code** (#468, #469; the owner: "Use Claude 3d modeling for these instead of meshy", "And make that
+  the default for new models"): `tools/skaters/make_<look>.py`, one a body (`realm_bulwark`, `greenskins_bulwark`,
+  `greenskins_druid`), on the shared `tools/skaters/body_kit.py`: `$BLENDER -b --factory-startup --python
+  tools/skaters/make_<look>.py -- [--preview <dir>] [--draft] [--only robe,hat] [--dry]` writes
+  `assets/characters/<look>_anims.glb` in 2 to 4 minutes, free, then `build_all.py <look>` as any body. From a concept picture
+  the owner picked: measure the joints and heights off it (`Joints`), write each part (robe, belly, hat, face, beard, hands)
+  as a distance function of soft shapes melted together (`smin`), folds and wrinkles as displacement, a `paint` function
+  that colours its points in 3D (weave, stars, patches, stitches), and which bones carry it (`J.torso`, `J.arm`, `J.skirt`).
+  The kit meshes it, thins it to its triangle budget (about 20,000 a body), unwraps it, adds the shade in creases, light
+  from above and worn edges to a 1024 px texture, and builds the skeleton with Meshy's bone names. `--preview` renders
+  front, three-quarter, side, back and face: put them beside the concept and go round at least three times. Learnt: a
+  skirt goes with the thighs (`most` 0.9 or more) or the knees come through it; no legs modelled above what the hem hides;
+  a ball belly swallows the shaft and the hands: `HOLD_OUT` (`--hold-out`) puts the top hand further out and ahead, with
+  `ARM_SCALE` a little up, till `motion_check --hands` passes and the pictures show the shaft between the hands (both arms
+  straight, or arms much longer than a person's, fail it: the elbow jumps);
+  `headfront` starts out at the face, not in the neck, or the ragdoll can't tell which way he looks and his neck twists
+  round (put a new body in `FALL_LOOKS` of `skater_check.gd`); a modelled stick on a short body may lie as flat bent
+  backwards, its toe then short of the puck: `BEND_LEAST`, then `BLADE_WIDE`.
 - **The Dragon-Knights' tails** (#457): `TAIL` in `build_all.py`, `tools/skaters/dragon_tail.py`. The build gives the tail
   three bones (`fb_tail1` to `fb_tail3`, under the hips), models the Realm's new one and bakes the swing into every clip;
   read its `TAILFIT` line (how deep, cm, the tail still is in the ice, the legs or the cape, clip by clip); the
@@ -357,6 +375,11 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the
   tavern (its pictures: `docs/rink/tavern_*.png`) and `--arena=elven` for the elven galleries (`docs/rink/elven_*.png`).
+- **Judging a change to the lights** (#472): Blender's lamps and tone curve are not Godot's, so `render_shot.py` can't say
+  how a light will look. `$BLENDER -b --factory-startup --python tools/rink/light_gbuffer.py -- <out_dir>/match.glb
+  <dir> <out_dir>/player.json ...` draws what the lights fall on, then `python tools/rink/light_shot.py <dir> player
+  out.png --stats` lights it with Godot's own sums and measures the puck, the skaters and the ice; `--set=sun=1.8` tries
+  a change in seconds. `docs/rink/README.md`, "Lighting".
 - **The tavern's assets** (#51): `python tools/rink/tavern_assets.py [--props] [--patrons[=maid,bard]] [--crowd]`
   (background Blender; finds Spoken Realms through `--sr=` or `SPOKEN_REALMS`, else beside the repo): Spoken Realms
   props and the five Meshy ones in `assets/rink/tavern/src/` copied with smaller textures and decimated

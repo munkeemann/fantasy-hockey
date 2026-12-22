@@ -252,6 +252,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 		_len[String(clip)] = _player.get_animation(clip).length
 	_tint(_model)
 	ClassArt.mark(_model, look)
+	SkaterLight.edge(_model, color)
 	_build_tree()
 	_build_head()
 	_hands = StickHands.make(look, _model)
@@ -1468,6 +1469,7 @@ func _build_ring() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ring.material_override = m
 	add_child(_ring)
+	SkaterLight.foot_shade(_ring, r)
 
 
 func _update_ring(s: Skater) -> void:

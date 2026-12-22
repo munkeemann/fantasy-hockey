@@ -115,11 +115,17 @@ func build() -> void:
 	_real = 0
 	_rng.seed = 203
 	_environment()
+	# The light pool on the ice (RinkView._pool): deep blue at the boards, soft lantern light every so often along them.
+	_pool_edge = Color(0.32, 0.41, 0.6)
+	_pool_warm = Color(0.6, 0.36, 0.12)
+	_pool_r = 2.4
+	_pool_fires = _fire_spots()
 	_ice()
 	_boards()
 	_glass()
 	for team in 2:
 		_net(Rink.own_goal(team))
+	var lit := get_children()
 	var stone := Pack.new()
 	var grass := Pack.new()
 	var dark := Pack.new()
@@ -155,6 +161,7 @@ func build() -> void:
 			var g := _glowing(lm.mesh.surface_get_material(0), 1.7)
 			if g != null:
 				lm.mesh.surface_set_material(0, g)     # (on the mesh, so the picture tools' export has it)
+	_in_shade(lit)       # #472: the moon is on the ice; the galleries lie in blue shade, lit by their lanterns
 
 
 # --- materials --------------------------------------------------------------------------------------------------------
@@ -284,12 +291,13 @@ func _environment() -> void:
 		sky.radiance_size = Sky.RADIANCE_SIZE_64
 		env.sky = sky
 		env.background_mode = Environment.BG_SKY
+		env.background_energy_multiplier = 0.7
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.5, 0.58, 0.8)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.42, 0.52, 0.85)
+	env.ambient_light_energy = 0.6
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 6.0
+	env.tonemap_white = FILMIC_WHITE
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = FOG
@@ -298,32 +306,36 @@ func _environment() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
 	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.0
+	env.glow_hdr_threshold = 1.4      # over the lit ice (RinkView): the lanterns glow, not it
 	env_node = WorldEnvironment.new()
 	env_node.name = "Environment"
 	env_node.environment = env
 	add_child(env_node)
-	# The moon: cool silver-blue, from the painted moon's side (higher, see KEY_UP); the only shadows.
+	# The moon: cool silver, near white so the ice is (#472), from the painted moon's side (higher, see KEY_UP); the only
+	# shadows. It stops at the ice (_in_shade).
 	var key := DirectionalLight3D.new()
 	key.name = "Sun"
 	var flat := MOON_DIR.normalized()
 	var toward := (flat * cos(deg_to_rad(KEY_UP)) + Vector3.UP * sin(deg_to_rad(KEY_UP))).normalized()
 	key.basis = Basis.looking_at(-toward, Vector3.UP)
-	key.light_energy = 1.05
-	key.light_color = Color(0.74, 0.82, 1.0)
+	key.light_energy = 1.6
+	key.light_color = Color(0.84, 0.9, 1.0)
+	key.light_cull_mask = 0xFFFFFFFF & ~SHADE_LAYER
 	key.shadow_enabled = true
+	key.shadow_opacity = 0.7      # the puck must still show in the boards' shadow
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	key.directional_shadow_max_distance = 70.0 * Rink.SCALE
 	add_child(key)
-	skater_fill(self, Color(0.9, 0.94, 1.0))      # #327: pale moonlight on the skaters, only them
+	skater_fill(self, Color(1.0, 0.86, 0.68), Color(0.78, 0.88, 1.0))      # #327: lantern light one side, pale moonlight the other
+	SkaterLight.sky(Color(0.7, 0.85, 1.0))
 	# Warm pools: the four corner rotundas and the ends' lantern clusters (no shadows).
 	var spots := []
 	for c in _corners():
 		if absf((c[0] as Vector3).z) < AVENUE + 1.0:
 			continue        # (the avenue's rotundas: their lanterns glow without a light)
-		spots.append([(c[0] as Vector3) - (c[1] as Vector3) * 3.0 + Vector3(0, 4.0, 0), 2.2, 17.0])
+		spots.append([(c[0] as Vector3) - (c[1] as Vector3) * 3.0 + Vector3(0, 4.0, 0), 5.0, 17.0])
 	for sz: float in [-1.0, 1.0]:
-		spots.append([Vector3(0, 4.0, sz * (Rink.HALF_L + GAL_O - 1.0)), 2.0, 16.0])
+		spots.append([Vector3(0, 4.0, sz * (Rink.HALF_L + GAL_O - 1.0)), 4.6, 16.0])
 	for s in spots:
 		var l := OmniLight3D.new()
 		l.name = "LanternLight"

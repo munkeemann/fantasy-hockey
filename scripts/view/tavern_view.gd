@@ -112,6 +112,15 @@ func build() -> void:
 	_props.clear()
 	_rng.seed = 51
 	_environment()
+	# The light pool on the ice (RinkView._pool): neutral shade at the boards, so the ice stays ice in the brown hall, with
+	# lantern light by every other gallery lantern (and across from it), the hearths' bays among them.
+	_pool_edge = Color(0.4, 0.38, 0.43)
+	_pool_warm = Color(0.6, 0.33, 0.1)
+	_pool_r = 2.8
+	_pool_fires.clear()
+	for sx: float in [-1.0, 1.0]:
+		for z: float in [-24.0, -12.0, 0.0, 12.0, 24.0]:
+			_pool_fires.append(Vector3(sx * (Rink.HALF_W + 2.4), 0, z))
 	_ice()
 	_boards()
 	_glass()
@@ -135,6 +144,7 @@ func build() -> void:
 	_walls_stock()
 	_lanterns(iron, near)
 	_torches(fires)
+	_halos()
 	_gallery_crowd(crowd)
 	_hearths(stone, fires)
 	_emit(wood, "wood", "Timber")
@@ -176,6 +186,16 @@ func _mat(key: String) -> StandardMaterial3D:
 	if _mats.has(key):
 		return _mats[key]
 	match key:
+		"tglow":        # the lanterns' and torches' halos (#472): additive, unshaded, the elven lanterns' picture
+			var g := StandardMaterial3D.new()
+			g.albedo_texture = load("res://assets/rink/elven/glow.png") as Texture2D
+			g.vertex_color_use_as_albedo = true
+			g.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			g.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			g.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_mats[key] = g
+			return g
 		"wood", "floor", "tcrowd":
 			var m := StandardMaterial3D.new()
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -248,11 +268,11 @@ func _environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.05, 0.035, 0.03)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.46, 0.34)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.62, 0.45, 0.38)
+	env.ambient_light_energy = 0.6
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 6.0
+	env.tonemap_white = FILMIC_WHITE
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = FOG
@@ -261,7 +281,7 @@ func _environment() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
 	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.0
+	env.glow_hdr_threshold = 1.4      # over the lit ice (RinkView)
 	env_node = WorldEnvironment.new()
 	env_node.name = "Environment"
 	env_node.environment = env
@@ -270,17 +290,18 @@ func _environment() -> void:
 	var key := DirectionalLight3D.new()
 	key.name = "Sun"
 	key.rotation_degrees = Vector3(-70, -150, 0)
-	key.light_energy = 1.1
-	key.light_color = Color(1.0, 0.86, 0.68)
+	key.light_energy = 1.5
+	key.light_color = Color(1.0, 0.91, 0.77)      # (0.86, 0.68 until #472 turned the ice yellow)
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	key.directional_shadow_max_distance = 70.0
 	add_child(key)
-	skater_fill(self, Color(1.0, 0.9, 0.78))      # #327: the lanterns' warmth on the skaters, only them
+	skater_fill(self, Color(1.0, 0.86, 0.66), Color(1.0, 0.95, 0.9))      # #327: the lanterns' warmth on the skaters, only them
+	SkaterLight.sky(Color(1.0, 0.8, 0.55))
 	# Warm pools: the two hearths and the four corner bars (no shadows).
-	var spots := [[Vector3(HALL_X - 2.0, 1.6, 0.0), 2.4, 14.0], [Vector3(-HALL_X + 2.0, 1.6, 0.0), 2.4, 14.0]]
+	var spots := [[Vector3(HALL_X - 2.0, 1.6, 0.0), 5.8, 14.0], [Vector3(-HALL_X + 2.0, 1.6, 0.0), 5.8, 14.0]]
 	for b in _bar_spots():
-		spots.append([(b[0] as Vector3) + Vector3(0, 3.2, 0), 2.0, 15.0])
+		spots.append([(b[0] as Vector3) + Vector3(0, 3.2, 0), 4.8, 15.0])
 	for s in spots:
 		var l := OmniLight3D.new()
 		l.name = "HallLight"
@@ -696,6 +717,23 @@ func _lanterns(iron: Pack, near: Pack) -> void:
 			_prop("lantern", "Lanterns", at, _rng.randf() * TAU, 0.95)
 			# the chain up to the tie beam (on the near half it goes with the beam: CUTAWAY)
 			(near if at.x < 0.0 else iron).tube(at + Vector3(0, 0.9, 0), Vector3(at.x, EAVE, at.z), 0.018, 5, IRON, false)
+
+
+## A soft amber halo round every lantern and torch: two crossed cards each, one draw for them all.
+func _halos() -> void:
+	var glow := Pack.new()
+	for lamp in [["Lanterns", 0.45, 1.0, 0.6], ["Sconces", 1.0, 1.1, 0.45]]:      # node, how far up it, metres across, how strong
+		if not _props.has(lamp[0]):
+			continue
+		for t: Transform3D in _props[lamp[0]][1]:
+			var at := t.origin + Vector3(0, t.basis.y.length() * float(lamp[1]), 0)
+			for k in 2:
+				var a := PI * 0.5 * k + 0.4
+				var r := Vector3(cos(a), 0, sin(a)) * float(lamp[2]) * 0.5
+				var h := Vector3(0, float(lamp[2]) * 0.5, 0)
+				glow.quad([at - r - h, at + r - h, at + r + h, at - r + h], Vector3(-sin(a), 0, cos(a)),
+						[Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)], Color(1.0, 0.62, 0.3, float(lamp[3])))
+	_emit(glow, "tglow", "Halos")
 
 
 ## Wall torches on the gallery posts (facing the rink) and along the near wall, each with a flame.
