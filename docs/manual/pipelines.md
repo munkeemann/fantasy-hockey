@@ -111,7 +111,15 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   hand holds the shaft `TOP_GRIP` below the butt and lets it run through as the blade hops (`HOP_EASE`), so the elbow
   stays out behind him (`ELBOW_TOP`) and moves about 2 cm a frame at most; and the forearm takes `WRIST_SHARE` of the
   lower hand's turn. motion_check holds the elbow to it.
-- **Moving a bone from the view** (`deke_hands.gd`, `skate_legs.gd`, `stick_hands.gd`, `hit_react.gd`): only through
+- **Both hands on the stick** (#463, the owner: "He shouldn't take his hand off his stick unless poking"): the clips still
+  let the lower hand go where a look's arms were too short (`build_skater.solve_in_reach`), so `scripts/view/two_hands.gd`
+  (`TwoHands`) lays it back on the shaft in the view, last of all the layers, for every look but the Monk (his own clips
+  hold on) and the goalies (the other hand is the catching glove). The grip is the look's own from its glide clip, slid up
+  to where the arm reaches; still short, the chest turns (`CHEST_MAX`), then the stick tilts in about its blade, which
+  stays on the puck. An elbow swings round no faster than `SWING`. `FREE` lists the clips he may let go in (the poke, the
+  celebrations, the abilities, the block on one knee, the wrap-around, falls): a new ability's clip goes in there.
+  Check: `motion_check.gd -- --hands` (`--clips=1`: the clips alone, to compare); pictures: `scene_shot.gd ... --clips=1`.
+- **Moving a bone from the view** (`deke_hands.gd`, `skate_legs.gd`, `stick_hands.gd`, `two_hands.gd`, `hit_react.gd`): only through
   `DekeHands.face_to` (its turn) or, for the hips and the stick, `DekeHands.place` (its place and turn), never
   `set_bone_global_pose`: that writes a size too, the clips never set it back, and the rounding builds up frame by frame
   until an arm is squashed flat (#453, #454). `motion_check.gd -- --sizes [--part=1/3]` checks every look at 165 frames a
