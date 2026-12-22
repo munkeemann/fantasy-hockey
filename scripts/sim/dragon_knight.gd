@@ -13,7 +13,9 @@ extends RefCounted
 ##   holy light shrugs it off. Never a goalie or a teammate.
 ## - Passive, scorched ice (the owner: "I like the scorched ice passive a lot!"): skating faster than TRAIL_SPEED he leaves
 ##   a trail of fire on the ice that burns TRAIL_LIFE s; an opponent who crosses it (within TRAIL_R of it) is slowed to
-##   1 - SCORCH_SLOW of his top speed for SCORCH_TIME (Skater.scorch_t, Skater.top_speed via Kits.speed_k).
+##   1 - SCORCH_SLOW of his top speed for SCORCH_TIME (Skater.scorch_t, Skater.top_speed via Kits.speed_k), and braked
+##   SCORCH_BRAKE down to it, gliding too (bite, #456: "it seems like the dragon's trail doesn't slow people"). Holy
+##   light and a Cleric's shield shrug it off (Match.untouchable), and put it out.
 ## Claude's numbers, first guesses: tuned lightly with selfplay.
 
 const BREATH_COOLDOWN := 15.0   # (9 first, then 12: his side won 5 and 6 of 6 games, selfplay seed 3)
@@ -36,7 +38,8 @@ const TRAIL_LIFE := 1.0         # s each point burns
 const TRAIL_R := 0.55           # m: an opponent's middle this close to a point is in the fire
 const TRAIL_SKIP := 0.25        # s: the points he laid this recently don't count (they are under his own skates)
 const SCORCH_SLOW := 0.25       # of his top speed a scorched skater loses ...
-const SCORCH_TIME := 0.5        # ... for this long (s)
+const SCORCH_TIME := 0.8        # ... for this long (s; 0.5 first: too short to feel, #456)
+const SCORCH_BRAKE := 9.0       # m/s/s more he loses while above that lowered top speed (none first: he coasted on, #456)
 
 
 static func is_dragon(s: Skater) -> bool:
@@ -129,7 +132,7 @@ static func tick(m: Match, dt: float) -> void:
 		pk.fire = -1
 	for s in m.skaters:
 		s.stagger_t = maxf(s.stagger_t - dt, 0.0)
-		s.scorch_t = maxf(s.scorch_t - dt, 0.0)
+		cool(s, dt)
 		if not is_dragon(s):
 			continue
 		s.fire_out = pk.fire == s.id
@@ -150,6 +153,20 @@ static func tick(m: Match, dt: float) -> void:
 				if s.breath_t >= BREATH_FX:
 					s.breath_t = -1.0
 		_trail(m, s)
+
+
+## The scorch's clock, a tick (also a client's own skater worked out ahead, OwnSkater): holy light puts it out.
+static func cool(s: Skater, dt: float) -> void:
+	s.scorch_t = 0.0 if Match.untouchable(s) else maxf(s.scorch_t - dt, 0.0)
+
+
+## The scorched ice biting (#456; Skater._skate): the speed `v` of `s` after this tick's brake down to `top`, its lowered
+## top speed. Not one who isn't skating: down, thrown, pinned, on the wrap-around's path or celebrating.
+static func bite(s: Skater, v: float, top: float, dt: float) -> float:
+	if s.scorch_t <= 0.0 or v <= top or s.tied_up() or s.out_of_play() or s.state == Skater.State.WRAP \
+			or s.state == Skater.State.CELEBRATE:
+		return v
+	return maxf(v - SCORCH_BRAKE * dt, top)
 
 
 static func _trail(m: Match, s: Skater) -> void:
@@ -175,6 +192,9 @@ static func _trail(m: Match, s: Skater) -> void:
 			if now - s.trail_t[k] < TRAIL_SKIP:
 				continue
 			if Vector2(o.pos.x - s.trail[k].x, o.pos.z - s.trail[k].z).length() <= TRAIL_R:
+				if Match.untouchable(o):
+					m._shrug(o, s, "scorch", o.pos)
+					break
 				o.scorch_t = SCORCH_TIME
 				m.stats["scorches"][s.team] += 1
 				m.events.append({"kind": "scorched", "who": o.id, "by": s.id, "pos": o.pos})

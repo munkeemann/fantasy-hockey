@@ -155,6 +155,11 @@ SOUNDS = {
               "inf": 0.7, "kind": "boom", "ring": 0.6, "br": (100, 5000),
               "text": "Thick tree roots bursting up through cracking ice: a sharp crackle of breaking ice, a low creaking "
                       "groan of heaving wood and a dry rustle of leaves." + FX},
+    # #456: a skater crossing the Dragon-Knight's scorched ice. Free: tools/synth_sizzle.py writes its takes.
+    "sizzle": {"when": "a skater crosses the Dragon-Knight's burning trail: his skates catch fire", "s": 0.9, "max": 0.85,
+               "lk": -15, "inf": 0.7, "kind": "long", "atk": 60, "ring": 0.8, "br": (1500, 9000),
+               "text": "Hot iron plunged into snow: a sudden soft whoof of flame, then a sharp crackling sizzle and hiss "
+                       "of steam dying away." + FX},
     # ------------------------------------------------------------ bodies
     "check": {"when": "a body check landing (louder the harder)", "s": 0.7, "max": 0.6, "lk": -11, "inf": 0.65, "kind": "boom",
               "br": (200, 4000), "low": (0.05, 1.0), "core": True,

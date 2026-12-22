@@ -296,6 +296,8 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `smoke_puff.png` (512 px, its smoke) and `scorch.png` (the burnt-ice mark); `--import` after. They are drawn by
   `scripts/view/dragon_fire.gd` (puffs played through the flipbook; numbers at its top). Pictures:
   `match_shot.gd --moment=breath|fireshot|trail` and render `<moment>_fire.json` (the fire's quads face that camera).
+  The flames on a scorched skater's legs (#456) are `DragonFire.burn`; its sizzle is free synth:
+  `python tools/synth_sizzle.py`, then `python tools/make_sfx.py --set=sizzle:1,2,3,4`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in

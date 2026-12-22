@@ -853,6 +853,40 @@
    "text": "A hard ice hockey slapshot: a wooden hockey stick slapping a rubber puck with one loud sharp crack, a whip of the stick blade on the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
   }
  },
+ "sizzle": {
+  "1": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.85,
+   "text": "synthesised by tools/synth_sizzle.py: (0.03, 0.4, 0.45, 95.0, 0.85)"
+  },
+  "2": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.9,
+   "text": "synthesised by tools/synth_sizzle.py: (0.024, 0.48, 0.38, 80.0, 0.9)"
+  },
+  "3": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.8,
+   "text": "synthesised by tools/synth_sizzle.py: (0.036, 0.34, 0.52, 110.0, 0.8)"
+  },
+  "4": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.9,
+   "text": "synthesised by tools/synth_sizzle.py: (0.027, 0.44, 0.42, 125.0, 0.9)"
+  }
+ },
  "smite": {
   "1": {
    "cost": "0",

@@ -19,6 +19,10 @@ extends Node3D
 ## - Scorched ice: low flames dancing up from each point of his trail, smaller as the point burns out over
 ##   DragonKnight.TRAIL_LIFE; a scorch mark burnt into the ice under each one (it fades over SCORCH_LIFE, longer than the
 ##   fire: only the fire scorches, as in the sim); a light over the burning trail.
+## - A scorched skater (#456; an instance of its own, build(id, true), fed by burn): where he crossed the trail a flare
+##   goes up, so the Dragon-Knight sees it caught him; flames lick up his legs from the skates to the knee for as long as
+##   he is slowed (Skater.scorch_t), streaming back off him, and a dark wisp of smoke trails behind. Low and behind him:
+##   never over the puck on his blade.
 
 const FIRE_SHEET := "res://assets/fx/fire_puff.png"
 const SMOKE_SHEET := "res://assets/fx/smoke_puff.png"
@@ -41,17 +45,23 @@ const PUCK_RATE := 80.0         # flames a second off the burning puck (twice th
 const TRAIL_RATE := 14.0        # puffs a second from each burning point of the trail
 const FIRE_LIGHT := Color(1.0, 0.52, 0.18)
 const ADD_GLOW := 1.0           # the embers' added strength (vertex alpha x this; the pictures' FireAdd materials too)
+const BURN_RATE := 95.0        # flames a second off a scorched skater's legs
+const BURN_SMOKE := 26.0        # ... and puffs of smoke behind him
+const BURN_FADE := 0.22         # s: they die down over the last of the slow
+const BURN_SOFT := 0.06         # m: SOFT for the flames on the legs (they are against the legs: SOFT would hide them)
+const FLARE := 14               # flames thrown up where he crossed the trail
 const SOFT := 0.35              # m: the puffs fade out this close to what is behind them (no hard line where they cut the ice)
 
 static var _fire_mat: StandardMaterial3D
 static var _smoke_mat: StandardMaterial3D
 static var _ember_mat: StandardMaterial3D
 static var _scorch_mat: StandardMaterial3D
+static var _burn_mat: StandardMaterial3D
 
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 # puffs: [pos, vel, age, life, r0, r1, rot, spin, drag, lift, heat (colour/alpha k), kind]; kind 0 breath, 1 puck, 2 trail,
-# 3 the breath's jet at his mouth
+# 3 the breath's jet at his mouth, 4 a scorched skater's legs and the flare where he crossed, 5 the smoke behind him
 var _puffs: Array = []
 var _embers: Array = []         # [pos, vel, age, life, size]
 var _scorch: Array = []         # [pos, age, rot, size]
@@ -65,13 +75,15 @@ var _puck_light: OmniLight3D
 var _trail_light: OmniLight3D
 var _was_breath := -1.0
 var _puck_was := Vector3.INF
+var _fade := 1.0                # everything's strength (a scorched skater's flames dying down)
 
 
-func build(id: int) -> void:
-	name = "DragonFire%d" % id
+## `legs`: for a scorched skater's flames (burn), not the Dragon-Knight's own fire (update).
+func build(id: int, legs := false) -> void:
+	name = "%s%d" % ["LegFire" if legs else "DragonFire", id]
 	_rng.seed = 4390 + id
 	_smoke_mm = _multi(smoke_mat(), MAX_FIRE, true)
-	_fire_mm = _multi(fire_mat(), MAX_FIRE, true)
+	_fire_mm = _multi(burn_mat() if legs else fire_mat(), MAX_FIRE, true)
 	_ember_mm = _multi(ember_mat(), MAX_EMBERS, true)
 	_scorch_mm = _multi(scorch_mat(), MAX_SCORCH, false)
 	_breath_light = _light(5.5)
@@ -105,6 +117,13 @@ static func fire_mat() -> StandardMaterial3D:
 	if _fire_mat == null:
 		_fire_mat = _puff_mat(FIRE_SHEET, false)   # (blended: added on the white ice it washes out)
 	return _fire_mat
+
+
+static func burn_mat() -> StandardMaterial3D:
+	if _burn_mat == null:
+		_burn_mat = _puff_mat(FIRE_SHEET, false)
+		_burn_mat.proximity_fade_distance = BURN_SOFT
+	return _burn_mat
 
 
 static func smoke_mat() -> StandardMaterial3D:
@@ -302,6 +321,57 @@ func _trail(dt: float, hist: Array, new_point: bool) -> void:
 		_scorch.pop_front()
 
 
+# --- a scorched skater (#456) ---
+
+## Each frame while `s` is scorched: `legs` is [left skate, left knee, right skate, right knee] as drawn.
+func burn(s: Skater, dt: float, legs: Array) -> void:
+	_t += dt
+	global_transform = Transform3D.IDENTITY
+	var vel := Vector3(s.vel.x, 0.0, s.vel.z)
+	var back := -vel.normalized() if vel.length() > 0.5 else -s.forward()
+	if s.scorch_t > _was_breath and s.scorch_t > DragonKnight.SCORCH_TIME - 0.15:   # (just caught; not a replay cut to later)
+		_flare(Vector3(s.pos.x, 0.0, s.pos.z))
+	_was_breath = s.scorch_t
+	var k := clampf(s.scorch_t / BURN_FADE, 0.0, 1.0)
+	_fade = k
+	_spawn.x += BURN_RATE * dt * (0.3 + 0.7 * k)
+	while _spawn.x >= 1.0:
+		_spawn.x -= 1.0
+		var leg := 2 * _rng.randi_range(0, 1)
+		var up := pow(_rng.randf(), 1.5)       # (more of them low, at the skate)
+		var at: Vector3 = (legs[leg] as Vector3).lerp(legs[leg + 1], up) + back * _rng.randf_range(0.0, 0.08)
+		at += s.right() * _rng.randf_range(-0.06, 0.06)
+		_add_puff([at, vel * _rng.randf_range(0.72, 0.95) + Vector3(0.0, _rng.randf_range(0.5, 1.1), 0.0), 0.0,
+				_rng.randf_range(0.2, 0.32), 0.07, _rng.randf_range(0.13, 0.2) * (1.0 - 0.3 * up), _rng.randf_range(-0.4, 0.4),
+				_rng.randf_range(-2.0, 2.0), 1.2, 1.5, _rng.randf_range(0.8, 1.0), 4])
+	_spawn.y += BURN_SMOKE * dt * k
+	while _spawn.y >= 1.0:
+		_spawn.y -= 1.0
+		var from: Vector3 = ((legs[1] as Vector3) + (legs[3] as Vector3)) * 0.5
+		_add_puff([from + back * _rng.randf_range(0.15, 0.35), vel * _rng.randf_range(0.2, 0.4) + Vector3(0.0, _rng.randf_range(0.5, 0.9), 0.0),
+				0.0, _rng.randf_range(0.45, 0.65), 0.1, _rng.randf_range(0.2, 0.32), _rng.randf_range(-0.6, 0.6),
+				_rng.randf_range(-1.0, 1.0), 2.0, 0.6, _rng.randf_range(0.7, 0.95), 5])
+	if _rng.randf() < 16.0 * dt * k:
+		_ember(legs[1], vel * 0.5 + Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf_range(0.8, 1.8), _rng.randf_range(-0.6, 0.6)),
+				_rng.randf_range(0.3, 0.5))
+	_trail_light.visible = true
+	_trail_light.global_position = s.pos + back * 0.3 + Vector3(0.0, 0.45, 0.0)
+	_trail_light.light_energy = 1.3 * k * (0.85 + 0.15 * sin(_t * 29.0))
+	_step(dt)
+	_draw()
+
+
+## The trail flares up where he crossed it.
+func _flare(at: Vector3) -> void:
+	for i in FLARE:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / FLARE + _rng.randf_range(-0.2, 0.2))
+		_add_puff([at + way * _rng.randf_range(0.1, 0.4) + Vector3(0.0, 0.1, 0.0), way * 0.5 + Vector3(0.0, _rng.randf_range(1.2, 2.6), 0.0),
+				0.0, _rng.randf_range(0.4, 0.6), 0.1, _rng.randf_range(0.24, 0.38), _rng.randf_range(-0.4, 0.4),
+				_rng.randf_range(-1.5, 1.5), 2.0, 1.5, 1.0, 4])
+		_ember(at + Vector3(0.0, 0.15, 0.0), way * _rng.randf_range(0.8, 2.0) + Vector3(0.0, _rng.randf_range(1.5, 3.2), 0.0),
+				_rng.randf_range(0.4, 0.7))
+
+
 # --- the puffs ---
 
 func _add_puff(p: Array) -> void:
@@ -366,10 +436,12 @@ static func look(p: Array) -> Array:
 	var kind := int(p[11])
 	var fire := k * clampf(u / 0.04, 0.0, 1.0) * (1.0 - smoothstep(0.65, 1.0, u))
 	var smoke := k * clampf((u - 0.15) / 0.3, 0.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, u)) \
-			* float([0.55, 0.3, 0.12, 0.0][kind])
+			* float([0.55, 0.3, 0.12, 0.0, 0.1, 0.8][kind])
+	if kind == 5:
+		return [0.4 + 0.35 * u, r, 0.0, smoke]     # (the sheet's smoke after the flame: dark, then thinning to grey)
 	# the simulated puff burns through the sheet's first FIRE_PHASE, then it is smoke: the breath's puffs burn out and
 	# go on into the smoke; the trail's and the puck's are flame all their short lives
-	var phase := u * FIRE_PHASE * float([1.45, 0.95, 0.95, 0.6][kind])
+	var phase := u * FIRE_PHASE * float([1.45, 0.95, 0.95, 0.6, 0.95][kind])
 	return [phase, r, fire, smoke]
 
 
@@ -385,10 +457,10 @@ func _draw() -> void:
 		var cd := Color(float(p[6]), 0.0, float(lk[0]), 0.0)
 		fm.set_instance_transform(i, xf)
 		fm.set_instance_custom_data(i, cd)
-		fm.set_instance_color(i, Color(1.0, 1.0, 1.0, float(lk[2])))
+		fm.set_instance_color(i, Color(1.0, 1.0, 1.0, float(lk[2]) * _fade))
 		sm.set_instance_transform(i, xf)
 		sm.set_instance_custom_data(i, cd)
-		sm.set_instance_color(i, Color(1.0, 1.0, 1.0, float(lk[3])))
+		sm.set_instance_color(i, Color(1.0, 1.0, 1.0, float(lk[3]) * _fade))
 	fm.visible_instance_count = n
 	sm.visible_instance_count = n
 	var em := _ember_mm.multimesh
@@ -443,8 +515,8 @@ func bake(cam: Vector3) -> MeshInstance3D:
 	for p in _puffs:
 		var lk := look(p)
 		var w := float(lk[1]) / FILL * 2.0
-		fire.append([p[0], w, float(p[6]), float(lk[0]), float(lk[2])])
-		smoke.append([p[0], w, float(p[6]), float(lk[0]), float(lk[3])])
+		fire.append([p[0], w, float(p[6]), float(lk[0]), float(lk[2]) * _fade])
+		smoke.append([p[0], w, float(p[6]), float(lk[0]), float(lk[3]) * _fade])
 	var embers := []
 	for e in _embers:
 		var u := float(e[2]) / float(e[3])
@@ -460,7 +532,7 @@ func bake(cam: Vector3) -> MeshInstance3D:
 	if am.get_surface_count() == 0:
 		return null
 	var mi := MeshInstance3D.new()
-	mi.name = "DragonFire"
+	mi.name = "FireQuads"
 	mi.mesh = am
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi

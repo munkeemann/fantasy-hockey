@@ -2114,6 +2114,88 @@
    ]
   }
  },
+ "sizzle": {
+  "1": {
+   "atk_ms": 32.0,
+   "bright": 5400,
+   "clip": 0,
+   "cut_db": -28.3,
+   "gain_db": 1.5,
+   "hits": 4,
+   "lead_ms": 1,
+   "len": 0.85,
+   "loud": -18.0,
+   "low": 0.297,
+   "peak": -1.0,
+   "rate": 44100,
+   "ring_s": 0.76,
+   "score": 0.75,
+   "steady_db": 0.0,
+   "why": [
+    "spiky (can't reach its loudness) 0.8"
+   ]
+  },
+  "2": {
+   "atk_ms": 32.0,
+   "bright": 5381,
+   "clip": 0,
+   "cut_db": -21.5,
+   "gain_db": 1.5,
+   "hits": 3,
+   "lead_ms": 1,
+   "len": 0.85,
+   "loud": -18.3,
+   "low": 0.316,
+   "peak": -1.0,
+   "rate": 44100,
+   "ring_s": 0.79,
+   "score": 0.9,
+   "steady_db": 0.0,
+   "why": [
+    "spiky (can't reach its loudness) 0.9"
+   ]
+  },
+  "3": {
+   "atk_ms": 24.0,
+   "bright": 5366,
+   "clip": 0,
+   "cut_db": -33.7,
+   "gain_db": 1.5,
+   "hits": 3,
+   "lead_ms": 1,
+   "len": 0.8,
+   "loud": -17.5,
+   "low": 0.28,
+   "peak": -1.0,
+   "rate": 44100,
+   "ring_s": 0.73,
+   "score": 0.5,
+   "steady_db": 0.0,
+   "why": [
+    "spiky (can't reach its loudness) 0.5"
+   ]
+  },
+  "4": {
+   "atk_ms": 32.0,
+   "bright": 5741,
+   "clip": 0,
+   "cut_db": -22.9,
+   "gain_db": 1.5,
+   "hits": 5,
+   "lead_ms": 1,
+   "len": 0.85,
+   "loud": -18.2,
+   "low": 0.282,
+   "peak": -1.0,
+   "rate": 44100,
+   "ring_s": 0.79,
+   "score": 0.85,
+   "steady_db": 0.0,
+   "why": [
+    "spiky (can't reach its loudness) 0.8"
+   ]
+  }
+ },
  "smite": {
   "1": {
    "atk_ms": 2.0,

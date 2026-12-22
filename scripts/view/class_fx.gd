@@ -7,7 +7,8 @@ extends Node3D
 ## swing them; not top_level, so a GLB export of the scene places them right too).
 ## - The Dragon-Knight: his breath, his fire shot and his scorched ice are a DragonFire child (#439: puffs of a baked
 ##   fire simulation, scripts/view/dragon_fire.gd), fed from his fields and this view's own history of where he skated
-##   fast in the last TRAIL_LIFE (as the sim's trail); on anyone scorched, embers at the skates; on a staggered goalie,
+##   fast in the last TRAIL_LIFE (as the sim's trail); on anyone scorched, flames up the legs
+##   and smoke behind (#456: a DragonFire of their own, `burn`); on a staggered goalie,
 ##   three sparks circling its head.
 
 const FIRE := Color(1.0, 0.45, 0.08)
@@ -37,7 +38,7 @@ const WALL_H := 1.7             # m: how tall the ward stands (the sim's WARD_HI
 var _t := 0.0
 var _fire: DragonFire          # the Dragon-Knight's breath, fire shot and scorched ice (#439: scripts/view/dragon_fire.gd)
 var _hist: Array = []           # [pos, age]
-var _embers: MeshInstance3D
+var _burn: DragonFire          # flames up a scorched skater's legs (#456)
 var _sparks: Array[MeshInstance3D] = []
 var _wall: MeshInstance3D
 var _rim: MeshInstance3D
@@ -90,7 +91,7 @@ func update(s: Skater, dt: float) -> void:
 	_t += dt
 	global_transform = Transform3D.IDENTITY
 	_dragon(s, dt)
-	_scorched(s)
+	_scorched(s, dt)
 	_stagger(s)
 	_bulwark(s)
 	_rift(s)
@@ -237,24 +238,38 @@ func _dragon(s: Skater, dt: float) -> void:
 
 ## The fire as plain quads for a GLB picture (DragonFire.bake), turned to face `cam`; null when there is none.
 func bake_fire(cam: Vector3) -> MeshInstance3D:
-	return _fire.bake(cam) if _fire != null else null
+	var legs := _burn.bake(cam) if _burn != null and _burn.visible else null
+	var own := _fire.bake(cam) if _fire != null else null
+	if own != null and legs != null:
+		own.add_child(legs)
+	return own if own != null else legs
 
 
-func _scorched(s: Skater) -> void:
-	var on := s.scorch_t > 0.0
-	if on and _embers == null:
-		var t := TorusMesh.new()
-		t.inner_radius = 0.35
-		t.outer_radius = 0.5
-		t.rings = 20
-		t.ring_segments = 4
-		_embers = _mesh(t, mat(FIRE, 0.7))
-	if _embers != null:
-		_embers.visible = on
-		if on:
-			var k := clampf(s.scorch_t / DragonKnight.SCORCH_TIME, 0.0, 1.0)
-			_embers.global_transform = Transform3D(Basis().scaled(Vector3(1.0, 0.15, 1.0) * (0.8 + 0.2 * k)),
-					s.pos + Vector3(0.0, 0.05, 0.0))
+func _scorched(s: Skater, dt: float) -> void:
+	var on := s.scorch_t > 0.0 and not s.out_of_play()
+	if on and _burn == null:
+		_burn = DragonFire.new()
+		_burn.build(s.id, true)
+		add_child(_burn)
+	if _burn == null:
+		return
+	_burn.visible = on
+	if on:
+		_burn.burn(s, dt, _legs(s))
+
+
+## [left skate, left knee, right skate, right knee] of `s` as drawn (its pose's bones; about there without a skeleton).
+func _legs(s: Skater) -> Array:
+	var view := get_parent() as SkaterView
+	var sk: Skeleton3D = view._skel if view != null else null
+	var out := []
+	for n in ["LeftFoot", "LeftLeg", "RightFoot", "RightLeg"]:
+		var b := sk.find_bone(n) if sk != null else -1
+		if b >= 0:
+			out.append(sk.global_transform * sk.get_bone_global_pose(b).origin)
+		else:
+			out.append(s.pos + s.right() * (-0.14 if n.begins_with("Left") else 0.14) + Vector3(0.0, 0.08 if n.ends_with("Foot") else 0.5, 0.0))
+	return out
 
 
 func _stagger(s: Skater) -> void:

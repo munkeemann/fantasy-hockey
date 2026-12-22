@@ -240,8 +240,8 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Reach " + feet(DragonKnight.BREATH_LEN), "%d degrees wide" % roundi(rad_to_deg(DragonKnight.BREATH_HALF * 2.0))]),
 					move("FIRE SHOT", "fire_puck", "Sets his next shot on fire. A goalie who stops it can't hold it: it comes off him hot and wild, and he is slow to read the next shot. Lost if he passes or loses the puck.",
 						["Stagger " + secs(DragonKnight.STAGGER_TIME)]),
-					move("SCORCHED ICE", "", "Skating fast, he leaves a short trail of fire on the ice. Opponents who cross it are slowed.",
-						["%s slower" % pct(DragonKnight.SCORCH_SLOW)])],
+					move("SCORCHED ICE", "", "Skating fast, he leaves a short trail of fire on the ice. Opponents who cross it catch fire at the skates and slow down hard, even if they stop pushing.",
+						["%s slower" % pct(DragonKnight.SCORCH_SLOW), "For " + secs(DragonKnight.SCORCH_TIME)])],
 				"good": ["Crowds in front of the net", "Rebounds: the fire shot sends them back into the slot", "Defenders chasing him from behind"],
 				"watch": ["His short reach: stay out of the cone", "Holy light, which shrugs the fire off", "Wide turns: he is a heavy"]}
 		"bulwark":

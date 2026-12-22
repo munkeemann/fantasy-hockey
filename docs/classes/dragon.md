@@ -61,8 +61,14 @@ Numbers in `scripts/sim/dragon_knight.gd`.
 
 - Skating faster than `TRAIL_SPEED` 2.5 m/s he leaves little fires on the ice every `TRAIL_GAP` 0.35 m, each burning
   `TRAIL_LIFE` 1 s.
-- An opponent skater within `TRAIL_R` 0.55 m of one is **scorched**: 25% slower (`SCORCH_SLOW`) for `SCORCH_TIME` 0.5 s,
-  renewed while it stays on the fire. Not him, not his teammates, not goalies. A fire only catches once it is
+- An opponent skater within `TRAIL_R` 0.55 m of one is **scorched** for `SCORCH_TIME` 0.8 s, renewed while it stays on the
+  fire: its top speed is 25% lower (`SCORCH_SLOW`) and, while it goes faster than that, it is braked `SCORCH_BRAKE`
+  9 m/s/s, skating or gliding (`DragonKnight.bite`; a glider down to the middle of its lowered skating and sprinting tops).
+  Not him, not his teammates, not goalies; nor one down, pinned or thrown. Holy light and a Cleric's holy shield shrug it
+  off, and put it out. Ticket 456 (the owner: "it seems like the dragon's trail doesn't slow people"): at first it was
+  0.5 s of the lower top speed alone, which a skater already at speed hardly lost anything to, and a glider nothing.
+  Skaters at sprint speed, metres behind after 1.5 s, before and now: a Rogue 1.7 and 3.5 (gliding 0 and 4.2), a Barbarian
+  1.4 and 3.2 (gliding 0 and 3.3). A fire only catches once it is
   `TRAIL_SKIP` 0.25 s old, so the skater right behind or beside him as he passes isn't hit by it.
 
 ## Tuning so far
@@ -95,7 +101,9 @@ draw calls per Dragon-Knight); `DragonFire.bake` makes plain quads of it for the
 (`skate_poses.breath`): rears back, then throws the head and chest forward and down at `BREATH_HIT`, held till 0.48 s,
 back by `BREATH_FX`; the legs glide and the stick stays in his carry. Pictures: `match_shot.gd --moment=breath
 [--alone] --after=0.08|0.18|0.35|0.6`, `--moment=fireshot --after=0.6`, `--moment=trail --after=1.0` (each with a
-`<moment>_fire.json` close camera). `ClassFx` itself: embers at a scorched skater's skates, sparks round a staggered
-goalie's head. Sounds
+`<moment>_fire.json` close camera). A scorched skater (ticket 456) burns for as long as it is slowed (`DragonFire.burn`, from `Skater.scorch_t`): a flare where
+it crossed the trail, flames from its skates to its knees streaming back off it, a dark wisp of smoke behind; its person
+gets the word SCORCHED, a short rumble and a sizzle (`sizzle`, free synth: `tools/synth_sizzle.py`). `ClassFx` itself:
+sparks round a staggered goalie's head. Other sounds
 are the game's own (`scripts/audio.gd`: the smite's boom and the stop's hiss for the breath, the boards for the fire
 puck off a goalie). Icons: a cone of fire, and a puck with flames (`CooldownIcons`).
