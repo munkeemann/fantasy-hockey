@@ -264,6 +264,8 @@ func press(id: String) -> void:
 			game.apply_settings()
 			Settings.apply_display()
 			game.setting_changed("arena")   # #51: the castle back up behind the menus (a match on keeps its arena)
+			game.setting_changed("ice")            # ... and what does change in a match
+			game.setting_changed("dev_overlays")
 			_refresh_settings()
 		"resume":
 			game.resume()
@@ -376,8 +378,10 @@ func _input(e: InputEvent) -> void:
 		_refresh_settings()
 		if screen == "compendium":
 			_compendium.set_device(dev)
+		elif not e is InputEventMouseButton:   # (a click lands on the card as it is)
+			tour_view.device_changed()
 	# #465: LB / RB or Q / E turn the settings' pages, any device's.
-	if screen == "settings" and e.is_pressed() and not e.is_echo():
+	if screen == "settings" and not Controls.muted and e.is_pressed() and not e.is_echo():   # (muted: typing an F1 note)
 		var way := 0
 		if e is InputEventJoypadButton:
 			way = int(e.button_index == JOY_BUTTON_RIGHT_SHOULDER) - int(e.button_index == JOY_BUTTON_LEFT_SHOULDER)

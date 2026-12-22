@@ -1974,6 +1974,12 @@ func _target_checks(m: Match, ids: Array) -> void:
 			var why := m.y_none(p1, Intent.new())
 			if why != "":
 				none["%s%s" % [String(lk).trim_prefix("realm_"), " + puck" if holds else ""]] = why
+	p1.look = "realm_ranger"
+	m.give_puck(p1)
+	p1.rocket_armed = true
+	var armed := m.y_none(p1, Intent.new())
+	p1.rocket_armed = false
+	_ok("#464 the icon goes dim with the shot charged already", armed == "armed" and m.y_none(p1, Intent.new()) == "", armed)
 	p1.look = look0
 	free.call(Vector3.ZERO)
 	_ok("#464 the icon: lit with the puck in the freeze's reach (and for the mirrors), a teammate for the shield; else dim, unlike a wait; nothing rolled",

@@ -2158,6 +2158,8 @@ func y_none(s: Skater, it: Intent) -> String:
 		what = s.puck_ability()
 		if what == "":
 			return "" if s.ability() in ["", "smite"] else "puck"
+		if s.blast or s.rocket_armed or s.guide_armed or s.fire_armed or s.ward_armed:
+			return "armed"     # his next one is charged already
 	match what:
 		"freeze":
 			return freeze_why(s)

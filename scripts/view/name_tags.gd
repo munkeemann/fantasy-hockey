@@ -135,7 +135,7 @@ func _give_way(up: Array, dt: float) -> void:
 			_gone[id] = true
 		else:
 			_gone.erase(id)
-			if words.intersects(here):
+			if words.intersects(here) and float(t[3]) >= 0.5:   # (one too far off to read hides nobody)
 				kept.append(words)
 		# (one just come into view takes its place at once, without a fade)
 		var a: float = _shown.get(id, 0.0 if gone else 1.0)
