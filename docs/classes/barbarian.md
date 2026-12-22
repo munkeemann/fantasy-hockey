@@ -65,7 +65,8 @@ he keeps his own lifted carry, the Realm's barbarian his low one.
 > "Like if it barely doesnt kill you it sends you flying. It would be fun to see barbarian yeet someone" (ticket 445)
 
 A check that floors someone throws him through the air by how near it was to exploding him. The Barbarian's counts 1.5 times
-(`Match.YEET`), so a check two thirds of the way there already throws as far as it goes: 1.7 m up, a tumble, a slide, and YEET!
+(`Match.YEET`), so a check two thirds of the way there already throws as far as it goes: 1.7 m up, tumbling like
+a rag doll (ticket 455), a slide, and YEET!
 on the HUD. It is only how it looks: who goes down, and for how long, is as for anyone's check of that force.
 
 ## Active (Y): the bat swing
