@@ -445,6 +445,9 @@ const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a p
 # ROCKET_SHARE of that (rocket_shot_speed). Before, every armed shot left at rocket_speed whatever the meter said.
 const ROCKET_SPEED := 54.47    # m/s: what the whole bonus goes up to, from RANGE_FAR out (50 + SHOT_EXTRA, #365)
 const ROCKET_SHARE := {SNAP: 0.25, WRIST: 0.5, SLAP: 0.75}   # of the bonus each shot type gets
+# #467 (the owner's F1 note: "wrist shot speed is 123 with or without Y active"): a perfect shot already beats the rocket's
+# speed inside about 22 m, so an armed one let go in a gold band leaves this much faster than the perfect boost makes it.
+const ROCKET_PERFECT := 1.8    # m/s (4 mph; Claude's number)
 const RANGE_NEAR := 10.0       # m from the goal: closer, no edge (her full-power shot's speed, no late read)
 const RANGE_FAR := 26.0        # m: from here out, all of it (centre ice is 29 m out, the blue line 20)
 const RANGE_CHANCE := 0.9      # the chance at RANGE_FAR that the goalie reads it late (less closer: #270, by the square
@@ -2142,6 +2145,34 @@ func freeze_why(s: Skater) -> String:
 	return ""
 
 
+## Why Y would do nothing for `s` now although it's ready, "" when it would do something (#464: the icon by the crosshair,
+## CooldownIcons.has_target; it asks what _actions asks, reads only, and changes nothing). Without the puck: the freeze
+## (freeze_why's words) and the holy shield with nobody to shield ("mate"). With it: the sneak attack away from the back of the net
+## (Wraparound.why_not's words), a class with no move for the puck ("puck"). The blink with no room ("room"). Every other
+## ability always goes. "" outside play, where no Y counts, and in a Cleric's silence (that is not a matter of a target).
+func y_none(s: Skater, it: Intent) -> String:
+	if phase != Phase.PLAY or s.is_goalie():
+		return ""
+	var what := s.ability()
+	if s.has_puck:
+		what = s.puck_ability()
+		if what == "":
+			return "" if s.ability() in ["", "smite"] else "puck"
+		if s.blast or s.rocket_armed or s.guide_armed or s.fire_armed or s.ward_armed:
+			return "armed"     # his next one is charged already
+	match what:
+		"freeze":
+			return freeze_why(s)
+		"shield":
+			return "" if shield_target(s, it) != null else "mate"
+		"sneak":
+			return Wraparound.why_not(s)
+		"blink":
+			var way := Vector3(it.move.x, 0.0, it.move.z)
+			return "room" if Riftweaver.blink_to(s, way.normalized() if way.length() > 0.2 else s.forward()) == s.pos else ""
+	return ""
+
+
 ## The freeze (#159): the cast starts (CAST: she turns to the puck, the staff up and swept down) and the puck freezes
 ## now: a carrier loses it where it is (at his blade; a shot or pass he was winding up goes nowhere), a shot in flight
 ## ends, it stops dead on the ice, and stays FREEZE_TIME (puck.frozen; _puck counts it down). "freeze" event: who, pos,
@@ -2510,7 +2541,7 @@ static func rocket_shot_speed(st: Dictionary, type: String, power: float, dist: 
 
 ## The speed `s`'s shot leaves at for the meter's `power`: shot_speed_for, or armed with the rocket (#198, #278)
 ## rocket_shot_speed from where the puck is; let go in a gold band, the perfect shot's (#329), armed with the rocket the
-## rocket's own at the meter's top boosted as much (#364: boosted).
+## rocket's own at the meter's top boosted as much (#364: boosted) and ROCKET_PERFECT on top (#467).
 func shot_speed_of(s: Skater, power: float) -> float:
 	var type := _next_type if _next_perfect else ""
 	if _next_type == "" and s.has_puck:
@@ -2518,7 +2549,7 @@ func shot_speed_of(s: Skater, power: float) -> float:
 	if type == "":
 		return _plain_speed_of(s, power)
 	if s.rocket_armed:
-		return maxf(_plain_speed_of(s, power), boosted(rocket_shot_speed(s.stats(), type, 1.0, _goal_dist(s.team, blade_spot(s))), type))
+		return maxf(_plain_speed_of(s, power), boosted(rocket_shot_speed(s.stats(), type, 1.0, _goal_dist(s.team, blade_spot(s))), type) + ROCKET_PERFECT)
 	return maxf(_plain_speed_of(s, power), perfect_speed(s.stats(), type))
 
 

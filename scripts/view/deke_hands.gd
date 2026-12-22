@@ -41,6 +41,7 @@ const HEAD_ON := 1.0           # the head turned to look at the puck (its yaw ov
 const HEAD_SQUARE := 0.0       # ... or square up the ice, reading the play
 const HEAD_MAX := 50.0         # degrees the head turns off up-ice at most
 const BLADE_HALF := 0.14       # m: the puck sits this far along the blade from its heel (StickHands.BLADE_HALF)
+const FOLD := 0.12             # of the arm: the top hand comes no nearer its own shoulder than this; it goes out in front of him instead (#463)
 const FADE := 0.1              # s in and out
 const TOE_FADE := 0.05         # s in for the toe drag: its snap is only Match.TOE_TIME long, the lean has to be there
 const DANGLE_OFF := 0.02       # m: the puck this far off its carry spot is a dangle's (SkaterView: the same test)
@@ -281,6 +282,15 @@ func apply(s: Skater, dt: float, free := false) -> void:
 	var heel_f := (t_b + d_b * L).lerp(heel, weight)
 	var d_f := (heel_f - t_f).normalized()
 	t_f = heel_f - d_f * L
+	# bent low over it, his shoulder can come right down to the hand: the stick's top goes out in front of him
+	var top: Dictionary = _arm.r
+	var from := t_f + _turn_from(d_b, d_f) * (held.r[0] as Vector3) - _skel.get_bone_global_pose(top.up).origin
+	var least := (float(top.a) + float(top.b)) * FOLD
+	if from.length() < least:
+		var ahead := from.dot(fwd)
+		t_f += fwd * (sqrt(ahead * ahead + least * least - from.length_squared()) - ahead)
+		d_f = (heel_f - t_f).normalized()
+		t_f = heel_f - d_f * L
 	# the blade rolled over, toe down (about the shaft: the toe of the blade is the way the puck's side is)
 	var rot := Basis(d_f, -dip * deg_to_rad(float(body.blade)) * weight) * _turn_from(d_b, d_f)
 	place(_skel, _stick, Transform3D(rot * bp.basis, t_f))
@@ -320,8 +330,8 @@ static func _turn_from(a: Vector3, b: Vector3) -> Basis:
 
 
 ## One limb (two bones: an arm or a leg) onto its end at `wrist` with the end bone's basis `hb`; the elbow (the knee)
-## keeps the side the clip bent it to.
-func _limb_to(c: Dictionary, wrist: Vector3, hb: Basis) -> void:
+## keeps the side the clip bent it to, or goes toward `bend`.
+func _limb_to(c: Dictionary, wrist: Vector3, hb: Basis, bend := Vector3.ZERO) -> void:
 	var sh := _skel.get_bone_global_pose(c.up).origin
 	var el0 := _skel.get_bone_global_pose(c.lo).origin
 	var wr0 := _skel.get_bone_global_pose(c.hand).origin
@@ -330,7 +340,7 @@ func _limb_to(c: Dictionary, wrist: Vector3, hb: Basis) -> void:
 	var to := wrist - sh
 	var dist := clampf(to.length(), absf(a - b) + 1e-4, (a + b) * 0.9995)
 	var dhat := to.normalized() if to.length() > 1e-6 else (wr0 - sh).normalized()
-	var pole := el0 - (sh + wr0) * 0.5
+	var pole := el0 - (sh + wr0) * 0.5 if bend == Vector3.ZERO else bend
 	var pp := pole - dhat * pole.dot(dhat)
 	pp = pp.normalized() if pp.length() > 1e-5 else dhat.cross(Vector3(0, 0, 1)).normalized()
 	var cos_a := clampf((a * a + dist * dist - b * b) / (2.0 * a * dist), -1.0, 1.0)

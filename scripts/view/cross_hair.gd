@@ -130,6 +130,11 @@ func set_top_inset(px: float) -> void:
 		_resize()
 
 
+## The corner tag, in the parent canvas's coordinates (Rect2() with none: the Hud's toasts keep off it, #464).
+func tag_rect() -> Rect2:
+	return Rect2(position + _tag.position, _tag.get_minimum_size()) if _tag.visible else Rect2()
+
+
 func _scale() -> float:
 	return clampf(minf(size.x / 1600.0, size.y / 900.0) * 1.6, 0.7, 1.2)
 
@@ -210,6 +215,11 @@ func set_stamina(p_stamina: float, p_tank: float) -> void:
 		stamina = p_stamina
 		tank = p_tank
 		queue_redraw()
+
+
+## Every rendered frame, before set_cooldowns: whether Y would do anything now (#464, Match.y_none).
+func set_target(on: bool) -> void:
+	icons.has_target = on
 
 
 ## Every rendered frame: the skater's waits for the icons (#165): its class ability's and its body check's, and its

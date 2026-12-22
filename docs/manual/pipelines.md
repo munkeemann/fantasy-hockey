@@ -50,7 +50,13 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   the chest turns toward it, the bottom hand's shoulder drops and the knees bend more (`skate_poses.carry_body`).
   His arms were too short to reach a stick held that low (a quarter of his height; a person's are a third), so
   `ARM_SCALE` stretches them 30% before anything is measured (its `ARMS` line); the `CARRY low` line says how far
-  above the hips the top hand ended up. The other seven looks keep the lifted carry.
+  above the hips the top hand ended up. Since 22 Dec every skater but the goalies has the hip carry instead (#463, the owner: "Their hands are
+  way too close together. ... See how one hand is near the top of the shaft and the dominant hand is about 1/3 of the way down?"): `CARRY` "hip"
+  for all of `LOOKS`, `ARM_SCALE` a person's arms on each body (at most 1.4 times its own, a penguin's wing 1.5; a new look needs its row), and
+  `motion_check --hands` holds it: the hands no nearer than 0.23 of the stick, the top one within 0.16 of its end. A bow's wood is
+  drawn onto the straight line the hands slide along, its string kept off it, and its limb made shorter above the hand
+  (`prep_stick.py`, `wood` and `tip`). A fat blade stands further from the puck (`BLADE_WIDE`, which the skater check asks for). Only the looks in `REAL` (the Monk) get the real skating's clips;
+  the others are built `--classic` (`skate_classic.py`, the stride, crossovers and stop from before it) until the owner approves him.
   `docs/skaters/carry_before_after.jpg` shows the change. The D&D game's model has the same short arms (same file,
   same bones); they only show once he holds a stick low with both hands.
   The `LETGO` line lists, per clip, the frames where the bottom hand lets go. A clip that lets go for a frame or two
@@ -111,7 +117,16 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   hand holds the shaft `TOP_GRIP` below the butt and lets it run through as the blade hops (`HOP_EASE`), so the elbow
   stays out behind him (`ELBOW_TOP`) and moves about 2 cm a frame at most; and the forearm takes `WRIST_SHARE` of the
   lower hand's turn. motion_check holds the elbow to it.
-- **Moving a bone from the view** (`deke_hands.gd`, `skate_legs.gd`, `stick_hands.gd`, `hit_react.gd`): only through
+- **Both hands on the stick** (#463, the owner: "He shouldn't take his hand off his stick unless poking"): the clips still
+  let the lower hand go where a look's arms were too short (`build_skater.solve_in_reach`), so `scripts/view/two_hands.gd`
+  (`TwoHands`) lays it back on the shaft in the view, last of all the layers, for every look but the Monk (his own clips
+  hold on) and the goalies (the other hand is the catching glove). The grip is the look's own from its glide clip, slid up
+  to where the arm reaches; still short, the chest turns (`CHEST_MAX`), then the stick tilts in about its blade, which
+  stays on the puck. The stick's top (measured off its mesh: a staff's crystal too) comes no nearer his face than the clip
+  has it or `HEAD_CLEAR`: the hands go closer together, the chest turns up to `CHEST_TIGHT`, the top tilts away. An elbow swings round no faster than `SWING`. `FREE` lists the clips he may let go in (the poke, the
+  celebrations, the abilities, the block on one knee, the wrap-around, falls): a new ability's clip goes in there.
+  Check: `motion_check.gd -- --hands` (`--clips=1`: the clips alone, to compare); pictures: `scene_shot.gd ... --clips=1`.
+- **Moving a bone from the view** (`deke_hands.gd`, `skate_legs.gd`, `stick_hands.gd`, `two_hands.gd`, `hit_react.gd`): only through
   `DekeHands.face_to` (its turn) or, for the hips and the stick, `DekeHands.place` (its place and turn), never
   `set_bone_global_pose`: that writes a size too, the clips never set it back, and the rounding builds up frame by frame
   until an arm is squashed flat (#453, #454). `motion_check.gd -- --sizes [--part=1/3]` checks every look at 165 frames a
@@ -303,8 +318,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   three bones (`fb_tail1` to `fb_tail3`, under the hips), models the Realm's new one and bakes the swing into every clip;
   read its `TAILFIT` line (how deep, cm, the tail still is in the ice, the legs or the cape, clip by clip); the
   skater check's `TAIL` lines measure the same on the built model, the cape's cloth included. Both looks
-  were built with `skate_poses.py` as it was before the Monk's real skating (commit f8884aa), so their clips are the same
-  as before to the last digit; a plain rebuild today gives them the Monk's skating clips too.
+  are built `--classic`, like every look but the Monk: their skating clips are the ones from before his real skating.
 - **The Dragon-Knight's fire** (#439): `python tools/make_fire_flipbook.py` (free, background Blender, about 15 min:
   Mantaflow burns one ball of fuel, Cycles renders its flame, smoke and heat each frame into `build/fire_frames/`;
   `--pack-only` re-packs those for free) writes `assets/fx/fire_puff.png` (1024 px, 8 x 8 frames of the flame),

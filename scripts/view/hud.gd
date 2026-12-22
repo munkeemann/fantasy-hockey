@@ -2,8 +2,9 @@ class_name Hud
 extends CanvasLayer
 ## What's drawn flat over the match, once over the whole window (above the split-screen views and their crosshairs):
 ## the score with each team's faction name in its colour, the clock (OT in overtime, PRACTICE in practice), the
-## faceoff countdown, the GOAL banner with the scorer, short toasts (SAVE, POST, BIG HIT ...), and in practice the
-## controls in two columns down the left and right edges (#57), and during a goal's replay (#89) a REPLAY mark in the top
+## faceoff countdown, the GOAL banner with the scorer, short toasts (SAVE, POST, BIG HIT ...: at the top of each person's
+## picture, under the score panel, clear of the net they aim at, #464), and in practice the
+## controls in two columns down the left and right edges (#57; they fade once play is on, #464), and during a goal's replay (#89) a REPLAY mark in the top
 ## left corner with what skips it along the bottom. Each person's own bits (crosshair, power, stamina, name tags) are CrossHair's, on
 ## their own view. While a person holds Back / Tab in a match the box score is up over it all (#295, show_board), the
 ## big words under it put away. The menus are Menus'. The look is UiTheme's.
@@ -11,8 +12,16 @@ extends CanvasLayer
 const BANNER_DY := -236.0      # the banner's top, from the middle of the screen
 const BANNER_H := 96.0
 const SUB_H := 40.0
-const TOAST_DY := -92.0
 const TOAST_H := 48.0
+const TOAST_TOP := 8.0         # #464: a toast's gap from the top of its picture ...
+const TOAST_GAP := 6.0         # ... and under whatever is up there already (the score panel, the draw's prompt)
+const TOAST_SPLIT := 0.85      # its size in a split-screen picture
+const ANSWER_SECS := 1.0       # s a toast answering a person's own press (TOO FAR) stays at least ...
+const POP_T := 0.2             # ... and the s it takes to settle from POP times its size
+const POP := 1.45
+const KEYS_SECS := 10.0        # #464: s of play practice's columns stay up after a drill starts ...
+const KEYS_BACK := 5.0         # ... and after the pause menu
+const KEYS_FADE := 0.8         # the last s of it, fading
 const DRAW_DY := 98.0          # #299: the faceoff's prompt, from the top of its person's picture: under the score panel
 
 var _root: Control
@@ -28,12 +37,15 @@ var _banner_sub: Label
 var _banner_t := 0.0
 var _trick: Array = []         # #300: the HAT TRICK! banner waiting behind GOAL!: [s left, colour, who, goals]
 var _count: Label
-var _toast: Label
-var _toast_t := 0.0
+var pictures := Callable()     # #464: Game's: each person's picture now, [[skater id, its Rect2, its corner tag's Rect2], ...]
+var _toasts := {}              # skater id (-1: the whole window) -> {label, t: s left, age, answer}
+var _toast_last := ""          # the last one said (tools)
 const SIDE_MARGIN := 16.0      # practice's control columns: their gap from the screen's edge
 
 var _sides: Array[PanelContainer] = []   # practice's control columns: left (moving, the stick), right (moves, camera)
 var _side_grids: Array[GridContainer] = []
+var _keys_left := 0.0          # #464: s of play the columns are still up
+var _mode := "menu"            # show_mode's
 var _strip_pad := false
 var _strip_l3 := false        # #109: whether the strip was filled with L3 as the puck cam (Settings "l3_puck_cam")
 var _strip_ability := ""       # the practice skater's class ability (Skater.ability(); "": none, its row left out; #62)
@@ -74,7 +86,6 @@ func _ready() -> void:
 	_banner_sub = _centre_label(UiTheme.F_H2, BANNER_DY + BANNER_H - 6.0, SUB_H, 1200, true)
 	_count = _centre_label(UiTheme.F_BANNER + 20, BANNER_DY - 10.0, BANNER_H + 20.0, 600, true)
 	_count.add_theme_color_override("font_color", UiTheme.GOLD)
-	_toast = _centre_label(UiTheme.F_TOAST, TOAST_DY, TOAST_H, 900, true)
 	_build_replay()
 	_build_strip()
 	_build_board()
@@ -270,7 +281,7 @@ func _fill_strip(pad: bool, ability: String, goalie: bool = false, extra: Array 
 			var row := UiText.control(what)
 			if row.is_empty():
 				continue
-			var shown := String(row[0])
+			var shown := UiText.practice_words(String(row[0]))
 			if shown == UiText.ABILITY_ROW:
 				shown = UiText.ability_name(ability)
 				if shown == "":
@@ -281,6 +292,7 @@ func _fill_strip(pad: bool, ability: String, goalie: bool = false, extra: Array 
 			if keys == "":   # #109: L3 switched off in Settings
 				caps.add_child(UiTheme.label(UiText.PAD_OFF, "Dim"))
 			caps.alignment = BoxContainer.ALIGNMENT_END   # the buttons line up against the names
+			caps.size_flags_vertical = Control.SIZE_SHRINK_CENTER   # (beside a name on two lines too)
 			g.add_child(caps)
 			var name_l := UiTheme.label(shown, "", UiTheme.TEXT)
 			name_l.add_theme_font_size_override("font_size", UiTheme.F_SMALL + 1)
@@ -297,12 +309,30 @@ func _fill_strip(pad: bool, ability: String, goalie: bool = false, extra: Array 
 
 func _show_sides(on: bool) -> void:
 	on = on and (_tut == null or not _tut.visible)   # (#398: a lesson's card instead)
+	var a := keys_alpha()
 	for p in _sides:
-		p.visible = on
+		p.visible = on and a > 0.0
+		p.modulate.a = a
+
+
+## Settings' "practice_keys": "fade" (also when there is no such setting), "stay" or "off".
+static func keys_mode() -> String:
+	return String(Settings.values.get("practice_keys", "fade"))
+
+
+## How much of practice's columns shows now (#464): all of it for KEYS_SECS of play, then they fade.
+func keys_alpha() -> float:
+	match keys_mode():
+		"off":
+			return 0.0
+		"stay":
+			return 1.0
+	return clampf(_keys_left / KEYS_FADE, 0.0, 1.0)
 
 
 ## Settings changed (#109): refill practice's columns when "Puck cam on L3" was switched.
 func settings_changed() -> void:
+	_show_sides(practice and _mode == "match")
 	if bool(Settings.val("l3_puck_cam")) != _strip_l3:
 		_fill_strip(_strip_pad, _strip_ability, _strip_goalie, _strip_extra)
 
@@ -310,6 +340,9 @@ func settings_changed() -> void:
 ## mode: "menu", "lobby", "match", "pause", "over"
 func show_mode(mode: String) -> void:
 	_match_ui.visible = mode in ["match", "pause", "over"]
+	if mode == "match":
+		_keys_left = maxf(_keys_left, KEYS_BACK)   # (the pause menu has a card of its own with every control)
+	_mode = mode
 	_show_sides(practice and mode == "match")
 	if mode != "match":
 		show_board(false)
@@ -325,11 +358,13 @@ func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: S
 		_names[t].text = UiText.faction_name(String(factions[t]))
 	_banner_t = 0.0
 	_trick = []
-	_toast_t = 0.0
+	_keys_left = KEYS_SECS
 	show_replay(false)
 	_banner.visible = false
 	_banner_sub.visible = false
-	_toast.visible = false
+	for id in _toasts:
+		(_toasts[id].label as Label).queue_free()
+	_toasts.clear()
 	show_board(false)
 	if device.begins_with("pad") != _strip_pad or ability != _strip_ability or goalie != _strip_goalie \
 			or bool(Settings.val("l3_puck_cam")) != _strip_l3 or extra != _strip_extra:
@@ -377,11 +412,91 @@ func hat_trick(color: Color, who: String, goals: int) -> void:
 	_trick = [0.9, color, who, goals]
 
 
-func toast(text: String, color: Color = Color.WHITE, secs: float = 0.9) -> void:
-	_toast.text = text
-	_toast.add_theme_color_override("font_color", color)
-	_toast_t = secs
-	_toast.visible = true
+## A short word at the top of the picture of each of `who` (skater ids; [] everybody): in split screen only theirs, one
+## picture always (the caller has asked already whether it's for this screen). `answer`: it answers that person's own
+## press (TOO FAR, SILENCED), so it pops in and stays ANSWER_SECS at least.
+func toast(text: String, color: Color = Color.WHITE, secs: float = 0.9, who: Array = [], answer: bool = false) -> void:
+	var pics := _pictures()
+	for p in pics:
+		if not who.is_empty() and pics.size() > 1 and not who.has(p[0]):
+			continue
+		var t: Dictionary = _toasts.get(p[0], {})
+		if t.is_empty():
+			var l := UiTheme.over("", UiTheme.F_TOAST, UiTheme.TEXT, true)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_mid.add_child(l)
+			t = {"label": l}
+			_toasts[p[0]] = t
+		t.t = maxf(secs, ANSWER_SECS) if answer else secs
+		t.age = 0.0
+		t.answer = answer
+		var lb := t.label as Label
+		lb.text = text
+		lb.add_theme_color_override("font_color", color)
+		lb.modulate.a = 1.0
+		lb.visible = true
+		_toast_last = text
+		_place_toast(t, p, pics.size() > 1)
+
+
+## The pictures toasts go on: each person's (Game's `pictures`); the whole window with nobody playing, in a goal's replay.
+func _pictures() -> Array:
+	var out: Array = pictures.call() if pictures.is_valid() and not _replay.visible else []
+	return out if not out.is_empty() else [[-1, Rect2(Vector2.ZERO, _root.size), Rect2()]]
+
+
+## At the top of its picture, in the middle: under the score panel, the person's tag and the draw's prompt where they're
+## in the way, beside the tutorial's card, no wider than the picture.
+func _place_toast(t: Dictionary, pic: Array, split: bool) -> void:
+	var l := t.label as Label
+	var r: Rect2 = pic[1]
+	var font := l.get_theme_font("font")
+	var fs := roundi(UiTheme.F_TOAST * (TOAST_SPLIT if split else 1.0))
+	var w := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var room := r.size.x - 40.0
+	if w > room:
+		fs = int(fs * room / w)
+		w = room
+	if l.get_theme_font_size("font_size") != fs:
+		l.add_theme_font_size_override("font_size", fs)
+	w += 16.0                          # (the outline)
+	var box := Rect2(r.get_center().x - w * 0.5, r.position.y + TOAST_TOP, w, TOAST_H)
+	if _tut != null and _tut.visible:
+		box.position.x = maxf(box.position.x, _tut.get_global_rect().end.x + 12.0)
+	var score := (_names[0].get_parent().get_parent() as Control).get_global_rect()
+	if score.intersects(r):            # (all of a top picture's at one height, whether or not the word would clear it)
+		box.position.y = maxf(box.position.y, score.end.y + TOAST_GAP)
+	var over: Array[Rect2] = [pic[2]]
+	for h in _draws:
+		if not h.is_queued_for_deletion():
+			over.append(h.get_global_rect())
+	for o in over:                     # (the tag is above the prompt: once down the list is enough)
+		if o.has_area() and o.intersects(box):
+			box.position.y = o.end.y + TOAST_GAP
+	l.position = box.position.round()
+	l.size = box.size
+	l.pivot_offset = box.size * 0.5
+	l.scale = Vector2.ONE * (lerpf(POP, 1.0, ease(clampf(t.age / POP_T, 0.0, 1.0), 0.4)) if t.answer else 1.0)
+
+
+func _tick_toasts(dt: float) -> void:
+	if _toasts.is_empty():
+		return
+	var pics := _pictures()
+	for id in _toasts:
+		var t: Dictionary = _toasts[id]
+		var l := t.label as Label
+		if not l.visible:
+			continue
+		t.t -= dt
+		t.age += dt
+		l.modulate.a = clampf(t.t * 3.0, 0.0, 1.0)
+		var mine: Array = pics.filter(func(p: Array) -> bool: return p[0] == id)
+		if t.t <= 0.0 or mine.is_empty():   # (its picture gone: a replay has the whole window)
+			l.visible = false
+			continue
+		_place_toast(t, mine[0], pics.size() > 1)
 
 
 func _process(dt: float) -> void:
@@ -406,11 +521,10 @@ func tick(dt: float) -> void:
 		if _banner_t <= 0.0:
 			_banner.visible = false
 			_banner_sub.visible = false
-	if _toast_t > 0.0:
-		_toast_t -= dt
-		_toast.modulate.a = clampf(_toast_t * 3.0, 0.0, 1.0)
-		if _toast_t <= 0.0:
-			_toast.visible = false
+	_tick_toasts(dt)
+	if practice and _mode == "match" and _keys_left > 0.0:
+		_keys_left -= dt
+		_show_sides(true)
 
 
 ## For tools: what the match HUD says now.
@@ -418,9 +532,19 @@ func match_state() -> Dictionary:
 	return {"visible": _match_ui.visible, "names": [_names[0].text, _names[1].text],
 			"score": [_scores[0].text, _scores[1].text], "clock": _clock.text, "banner": _banner.text if _banner.visible else "",
 			"sub": _banner_sub.text if _banner_sub.visible else "", "count": _count.text if _count.visible else "",
-			"toast": _toast.text if _toast.visible else "", "strip": _sides[0].visible and _sides[1].visible,
+			"toast": _toast_last if not toasts_up().is_empty() else "", "toasts": toasts_up(), "strip": _sides[0].visible and _sides[1].visible,
 			"strip_words": _strip_words.duplicate(), "sides": side_rects(), "side_lines": side_lines(), "pad": _strip_pad,
 			"draws": draw_lines(), "replay": _replay.visible, "replay_hint": _replay_hint.text if _replay_hint.visible else ""}
+
+
+## For tools: the toasts up now, whose picture (skater id; -1 the whole window) -> [its words, where they are].
+func toasts_up() -> Dictionary:
+	var out := {}
+	for id in _toasts:
+		var l := _toasts[id].label as Label
+		if l.visible:
+			out[id] = [l.text, Rect2(l.position, l.size)]
+	return out
 
 
 ## The tutorial's card (#398), top left: the lesson's name, its two lines, and its goals, each with its buttons (this
@@ -545,7 +669,7 @@ func side_lines() -> Array:
 ## For tools: the other HUD pieces on screen now (the score panel, and the banner, count and toast while up).
 func piece_rects() -> Dictionary:
 	var out := {"score": (_names[0].get_parent().get_parent() as Control).get_global_rect()}
-	for it in [["banner", _banner], ["sub", _banner_sub], ["count", _count], ["toast", _toast], ["replay", _replay],
+	for it in [["banner", _banner], ["sub", _banner_sub], ["count", _count], ["replay", _replay],
 			["replay_hint", _replay_hint]]:
 		if (it[1] as Control).visible:
 			# (the words, not their box: the banner's is 1400 px wide, over practice's longer column, the word isn't)
@@ -553,4 +677,7 @@ func piece_rects() -> Dictionary:
 			var r := l.get_global_rect()
 			var w := minf(l.get_minimum_size().x, r.size.x)
 			out[it[0]] = Rect2(r.get_center().x - w * 0.5, r.position.y, w, r.size.y)
+	var up := toasts_up()
+	if not up.is_empty():
+		out["toast"] = up.values()[0][1]
 	return out

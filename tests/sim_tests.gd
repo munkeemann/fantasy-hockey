@@ -12703,7 +12703,7 @@ func _shots_364() -> void:
 	for c in [[47, Match.SLAP], [32, Match.WRIST]]:
 		var r := _typed_shot(int(c[0]), from, at, false, 1, "ranger", "rocket")
 		var ev: Dictionary = r["ev"]
-		var want := Match.boosted(Match.rocket_shot_speed(rs, String(c[1]), 1.0, 24.0), String(c[1]))
+		var want := Match.boosted(Match.rocket_shot_speed(rs, String(c[1]), 1.0, 24.0), String(c[1])) + Match.ROCKET_PERFECT
 		var v := float(r["speed"])
 		good = good and bool(ev.get("perfect", false)) and ev.get("type", "") == c[1] and (r["m"] as Match).puck.rocket \
 				and absf(v - want) < want * 0.01 and v > Match.perfect_speed(rs, String(c[1]))
@@ -12753,6 +12753,12 @@ func _shots_365() -> void:
 			and is_equal_approx(Match.TIP_SLOW, 22.47) and is_equal_approx(Wraparound.SHOT_SPEED, 20.47),
 			"#365: the rocket (up to %.2f m/s), the Monk's tips (at least %.2f) and the Rogue's tuck (%.2f) 4.47 faster" % [
 			Match.ROCKET_SPEED, Match.TIP_SLOW, Wraparound.SHOT_SPEED])
+	var gain := []   # #467: Y is felt on a perfect shot from anywhere: at least 4 mph over the same one without it
+	for d in [5.0, 10.0, 16.8, 26.0]:
+		for t: String in [Match.WRIST, Match.SLAP]:
+			gain.append(Match.boosted(Match.rocket_shot_speed(rs, t, 1.0, d), t) + Match.ROCKET_PERFECT - Match.perfect_speed(rs, t))
+	ok(float(gain.min()) * 2.23694 >= 4.0 and float(gain.max()) * 2.23694 < 9.0,
+			"#467: the rocket adds %.1f to %.1f mph to a perfect shot" % [float(gain.min()) * 2.23694, float(gain.max()) * 2.23694])
 	ok(Match.PASS_MIN == 9.0 and Match.PASS_MAX == 24.0 and Match.DROP_SPEED == 1.0 and Goalie.CLEAR_SPEED == 26.0,
 			"#365: passes (%.0f-%.0f m/s), the drop pass and the goalie's clear (%.0f) as they were" % [Match.PASS_MIN, Match.PASS_MAX, Goalie.CLEAR_SPEED])
 	var snap := _typed_shot(9)

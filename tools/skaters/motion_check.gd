@@ -5,6 +5,10 @@ extends SceneTree
 ## out of the ice, the blade at the puck while a shot is drawn, the legs moving under it.
 ##   Godot_console --headless --path . --script res://tools/skaters/motion_check.gd -- --look=realm_monk [--verbose=1]
 ## Ends with "MOTION ok" or the failures.
+##   ... -- --hands [--part=1/3] [--look=realm_monk] [--clips=1] [--verbose=1]
+## Every look but the goalies, both stick sides, with the puck and without (#463): both hands within HAND_OFF of the shaft
+## standing, curving both ways, stopping, in dekes and dangles, a check, shots and a one-timer, no elbow pops, and the stick's top no nearer his face than the clips have it. --clips=1: as the clips have
+## the hands, without TwoHands. Ends with "HANDS ok" or the failures.
 ##   ... -- --sizes [--part=1/4] [--look=realm_monk]
 ## Every look instead (or one, or a part of them), both hands, at SIZE_RATE steps a second: dekes both ways, dangles,
 ## wind-ups and shots, one after another, and no bone may leave its rest size (#453, #454: the squashed arm, the thin
@@ -31,6 +35,7 @@ func _process(_d: float) -> bool:
 	var look := "realm_monk"
 	var verbose := false
 	var sizes := false
+	var hands := false
 	var part := "1/1"
 	var one := ""
 	for a in OS.get_cmdline_user_args():
@@ -38,10 +43,14 @@ func _process(_d: float) -> bool:
 			look = a.get_slice("=", 1)
 			one = look
 		sizes = sizes or a == "--sizes"
+		hands = hands or a == "--hands"
+		SkaterView.no_two = SkaterView.no_two or a == "--clips=1"
 		if a.begins_with("--part="):
 			part = a.get_slice("=", 1)
 		verbose = verbose or a == "--verbose=1"
-	if sizes:
+	if hands:
+		_both_hands(one, part, verbose)
+	elif sizes:
 		_sizes(one, part)
 	else:
 		_run(look, verbose)
@@ -181,7 +190,7 @@ func _most(worst: Dictionary, n: String, x: float, limit: float, part: String, f
 # ---------------------------------------------------------------- the top arm while he strides with the puck (#453)
 const ELBOW_JUMP := 0.025       # m a frame at 60, against the body, striding and gliding with the puck
 const ELBOW_OVER := 0.06        # m over the shoulder, on the steepest part of the stride (it was up to 17 cm)
-const ELBOW_TURN := 0.05        # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm)
+const ELBOW_TURN := 0.05        # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm), on a 1.8 m body (more on a bigger one)
 
 
 ## A look that stickhandles (StickHands) skating with the puck: the elbow of the arm on top of the stick neither flaps nor
@@ -198,6 +207,8 @@ func _elbow(root: Node3D, look: String, side: float, verbose: bool) -> Array[Str
 	var sk := v._skel
 	var s := Skater.new()
 	s.role = look.get_slice("_", 1)
+	if not Skater.ROLES.has(s.role):       # (the Druid's penguin)
+		s.role = "medium"
 	s.look = look
 	s.stick_side = side
 	s.has_puck = true
@@ -222,7 +233,7 @@ func _elbow(root: Node3D, look: String, side: float, verbose: bool) -> Array[Str
 			var sh := Xi * sk.get_bone_global_pose(arm.up).origin
 			if prev != Vector3.INF and v._hands.weight > 0.999 and not v._flipped:
 				_most(worst, "the top elbow jumps" if steady else "the top elbow jumps, turning", el.distance_to(prev),
-						ELBOW_JUMP if steady else ELBOW_TURN, part[0], f)
+						ELBOW_JUMP if steady else ELBOW_TURN * maxf(v._deke_hands._size, 1.0), part[0], f)
 				if steady:
 					_most(worst, "the top elbow over his shoulder", el.y - sh.y, ELBOW_OVER, part[0], f)
 			prev = el
@@ -251,17 +262,12 @@ const SIZE_ROUNDS := 2
 
 
 func _sizes(one: String, part: String) -> void:
-	var looks: Array[String] = []
-	for f in DirAccess.get_files_at("res://assets/skaters"):
-		if f.ends_with(".json") and f.get_basename().get_slice("_", 0) in ["realm", "greenskins"] and (one == "" or f.get_basename() == one):
-			looks.append(f.get_basename())
+	var looks := _looks(one, part)
 	var bad := 0
 	var n := 0
 	var root := Node3D.new()
 	get_root().add_child(root)
 	for i in looks.size():
-		if i % maxi(int(part.get_slice("/", 1)), 1) != int(part.get_slice("/", 0)) - 1:
-			continue
 		n += 1
 		for side in [1.0, -1.0]:
 			var off := _size_off(root, looks[i], side)
@@ -361,3 +367,155 @@ func _size_off(root: Node3D, look: String, side: float) -> Array:
 	out[5] = over.size()
 	v.queue_free()
 	return out
+
+
+func _looks(one: String, part: String) -> Array[String]:
+	var all: Array[String] = []
+	for f in DirAccess.get_files_at("res://assets/skaters"):
+		if f.ends_with(".json") and f.get_basename().get_slice("_", 0) in ["realm", "greenskins"] and (one == "" or f.get_basename() == one):
+			all.append(f.get_basename())
+	var out: Array[String] = []
+	for i in all.size():
+		if i % maxi(int(part.get_slice("/", 1)), 1) == int(part.get_slice("/", 0)) - 1:
+			out.append(all[i])
+	return out
+
+
+# ---------------------------------------------------------------- both hands on the stick, every look (#463)
+const HAND_OFF := 0.16          # m from the wrist to the shaft at most (a grip is 0.04 to 0.08)
+const HANDS_ELBOW := 0.14       # m a frame at 60 an elbow moves against its shoulder at most, skating ...
+const HANDS_QUICK := 0.22       # ... and in a deke, a dangle or a check (over in a sixth of a second: the shoulder itself goes 0.19 a frame; the paladin's check clip itself 0.18)
+const HANDS_FACE := 0.02        # m nearer his face the stick may be than the clip has it (where that is nearer than TwoHands.HEAD_CLEAR)
+const HANDS_APART := 0.33       # of the stick: the owner's photos, "one hand is near the top of the shaft and the dominant hand is about 1/3 of the way down" ...
+const HANDS_NEAR := 0.10        # ... and this much nearer each other at most, skating, stopping and in a deke
+const HANDS_TOP := 0.16         # of the stick: the top hand no further down it than this (it rides down as the stick swings over the puck)
+const HANDS_SETTLE := 10        # frames into a move, by when the one before has faded out: the two above count from here
+const HANDS_FAST := ["deke", "deke_l", "toe", "across", "shield", "out"]
+## (The real skating's look, the Monk, has no TwoHands: the owner approved him as he is. Not held to this: his elbows in a
+## deke, 0.27, and his dangles: the lower hand 0.23 off in the toe drag and the shield, an elbow 0.27.)
+## [name, frames, the way he wants to go, what he does]; each with the puck and without
+const HANDS_PLAN := [["standing", 40, Vector3.ZERO, ""], ["setting off", 50, Vector3(0, 0, 1), ""], ["curving left", 70, Vector3(1, 0, 0.2), ""],
+		["curving right", 100, Vector3(-1, 0, 0.0), ""], ["straight on", 50, Vector3(0, 0, 1), ""], ["hockey stop", 30, Vector3.ZERO, "stop"],
+		["standing after it", 40, Vector3.ZERO, ""], ["straight on 2", 60, Vector3(0, 0, 1), ""], ["deke +1", 27, Vector3(0, 0, 1), "deke"],
+		["after deke +1", 30, Vector3(0, 0, 1), ""], ["deke -1", 27, Vector3(0, 0, 1), "deke_l"], ["after deke -1", 30, Vector3(0, 0, 1), ""],
+		["gliding", 60, Vector3.ZERO, ""], ["check", 20, Vector3(0, 0, 1), "check"], ["after the check", 20, Vector3(0, 0, 1), ""],
+		["wrist wind-up", 35, Vector3(0, 0, 1), "wrist"], ["wrist shot", 20, Vector3(0, 0, 1), "shoot"], ["after the shot", 30, Vector3(0, 0, 1), ""],
+		["slap wind-up", 50, Vector3(0, 0, 1), "slap"], ["slap shot", 20, Vector3(0, 0, 1), "shoot"], ["after the slap", 30, Vector3(0, 0, 1), ""],
+		["one-timer ready", 40, Vector3(0, 0, 1), "one"], ["straight on 3", 30, Vector3(0, 0, 1), ""], ["toe drag", 25, Vector3(0, 0, 1), "toe"],
+		["out of the toe drag", 20, Vector3(0, 0, 1), "out"], ["puck across", 30, Vector3(0, 0, 1), "across"], ["back from across", 20, Vector3(0, 0, 1), "out"],
+		["shield", 25, Vector3(0, 0, 1), "shield"], ["out of the shield", 20, Vector3(0, 0, 1), "out"]]
+
+
+func _both_hands(one: String, part: String, verbose: bool) -> void:
+	var root := Node3D.new()
+	get_root().add_child(root)
+	var bad := 0
+	var n := 0
+	var looks := _looks(one, part)
+	for look in looks:
+		if look.ends_with("goalie"):        # (his other hand is the catching glove: never on the stick)
+			continue
+		n += 1
+		for side in [1.0, -1.0]:
+			for puck in [true, false]:
+				var worst := _hands_off(root, look, side, puck)
+				var who := "%s, %s, %s" % [look, "left stick" if side > 0.0 else "right stick", "with the puck" if puck else "without"]
+				var line := ""
+				for m in worst:
+					var w: Array = worst[m]
+					line += "  %s %.2f" % [m, w[0]]
+					if float(w[0]) > float(w[1]):
+						bad += 1
+						print("  FAIL %s: %s %.3f m (at most %.2f) %s, frame %d" % [who, m, w[0], w[1], w[2], w[3]])
+				if verbose:
+					print(who, ":", line)
+	if looks.is_empty():
+		bad += 1
+	print("HANDS %d looks %s" % [n, "ok" if bad == 0 else "%d failures" % bad])
+	quit(0 if bad == 0 else 1)
+
+
+## What of him was furthest from where it should be, move by move: {move: [m, the limit, what, frame]}.
+func _hands_off(root: Node3D, look: String, side: float, puck: bool) -> Dictionary:
+	var v := SkaterView.new()
+	root.add_child(v)
+	v.setup(look, 0, Color.WHITE)
+	var alone := SkaterView.new()      # as the clips have him: how near his face the stick comes by itself
+	root.add_child(alone)
+	alone.setup(look, 0, Color.WHITE)
+	var as_told := SkaterView.no_two
+	var rig := v._deke_hands
+	var sk := v._skel
+	var s := Skater.new()
+	s.role = look.get_slice("_", 1)
+	if not Skater.ROLES.has(s.role):
+		s.role = "medium"
+	s.look = look
+	s.stick_side = side
+	s.has_puck = puck
+	var ev: Array[Dictionary] = []
+	var worst := {}
+	var prev := {}
+	for step in HANDS_PLAN:
+		var what: String = step[3]
+		s.deke_dir = -1.0 if what == "deke_l" else 1.0
+		s.set_state({"stop": Skater.State.STOP, "deke": Skater.State.DEKE, "deke_l": Skater.State.DEKE, "check": Skater.State.CHECK, "shoot": Skater.State.SHOOT}.get(what, Skater.State.SKATE))
+		s.shot_kind = (Match.SLAP if String(step[0]).begins_with("slap") else Match.WRIST) if what == "shoot" else ""
+		s.has_puck = puck and not what in ["shoot", "one"]
+		s.one_timer = what == "one"
+		s.dangle = {"toe": Skater.DANGLE_TOE, "across": Skater.DANGLE_ACROSS, "shield": Skater.DANGLE_SHIELD}.get(what, 0) if puck else 0
+		var to := {"toe": Vector2(Skater.HAND_F, Skater.HAND_Z - Match.TOE_BACK), "across": Vector2(-Match.BACKHAND - Match.BACKHAND_REACH, Skater.HAND_Z),
+				"shield": Vector2(Skater.HAND_F, Match.PUCK_SHIELD_Z)}.get(what if puck else "", Vector2(Skater.HAND_F, Skater.HAND_Z)) as Vector2
+		var it := Intent.new()
+		it.move = step[2]
+		for f in int(step[1]):
+			s.charge = clampf(f / 30.0, 0.0, 1.0) if what in ["wrist", "slap"] and puck else -1.0
+			s.charge_t = f / 30.0 if s.charge >= 0.0 else -1.0
+			s.slap_t = (f - 30) * DT if what == "slap" and f >= 30 and puck else -1.0
+			s.dangle_t = f * DT if s.dangle != 0 else -1.0
+			s.hand_f = move_toward(s.hand_f, to.x, DT * 5.0)
+			s.hand_z = move_toward(s.hand_z, to.y, DT * 5.0)
+			ev.clear()
+			s.state_t += DT
+			s.skate(it, DT, ev, Vector3(0, 0, 40))
+			s.pos = Vector3.ZERO
+			v.sync(s, DT)
+			if v._two != null:
+				SkaterView.no_two = true
+				alone.sync(s, DT)
+				SkaterView.no_two = as_told
+				var least := minf(_face_clear(alone, v._two), TwoHands.HEAD_CLEAR * rig._size)
+				_most(worst, step[0] + " (face)", least - _face_clear(v, v._two), HANDS_FACE, "nearer his face the stick is than in the clip", f)
+			var bp := sk.get_bone_global_pose(rig._stick)
+			var m := sk.global_transform.basis.y.length()
+			var d := bp.basis.y.normalized()
+			if what in ["", "stop", "deke", "deke_l"] and f >= HANDS_SETTLE:
+				var top := (sk.get_bone_global_pose(rig._arm.r.hand).origin - bp.origin).dot(d) * m / rig._len
+				var low := (sk.get_bone_global_pose(rig._arm.l.hand).origin - bp.origin).dot(d) * m / rig._len
+				_most(worst, step[0] + " (apart)", HANDS_APART - (low - top), HANDS_NEAR, "(of the stick) nearer each other the hands are than a third of it", f)
+				_most(worst, step[0] + " (top)", top, HANDS_TOP, "(of the stick) the top hand from its end", f)
+			for h in ["r", "l"]:
+				var p := sk.get_bone_global_pose(rig._arm[h].hand).origin - bp.origin
+				var along := clampf(p.dot(d) * m, 0.0, rig._len)
+				if v._real and what in HANDS_FAST and not what.begins_with("deke"):
+					continue
+				_most(worst, step[0], (p * m - d * along).length(), HAND_OFF, "the %s hand from the stick" % ("top" if h == "r" else "lower"), f)
+				var el := (v._mirror_node.global_transform.affine_inverse() * sk.global_transform).basis \
+						* (sk.get_bone_global_pose(rig._arm[h].lo).origin - sk.get_bone_global_pose(rig._arm[h].up).origin)
+				if prev.has(h) and not v._flipped and what != "shoot" and not (v._real and what in HANDS_FAST):
+					_most(worst, step[0] + " (elbow)", el.distance_to(prev[h]), HANDS_QUICK if what in HANDS_FAST + ["check"] else HANDS_ELBOW, "the %s elbow in a frame" % ("top" if h == "r" else "lower"), f)
+				prev[h] = el
+	v.queue_free()
+	alone.queue_free()
+	return worst
+
+
+## How far the stick, its modelled top end too, is from his face (m).
+func _face_clear(v: SkaterView, two: TwoHands) -> float:
+	var rig := v._deke_hands
+	var sk := v._skel
+	var m := sk.global_transform.basis.y.length()
+	var bp := sk.get_bone_global_pose(rig._stick)
+	var d := bp.basis.y.normalized()
+	var face := (sk.get_bone_global_pose(rig._head).origin + sk.get_bone_global_pose(rig._face).origin) * 0.5
+	return two._clear(face, bp.origin + d * rig._len / m, d, 1.0 / m).length() * m

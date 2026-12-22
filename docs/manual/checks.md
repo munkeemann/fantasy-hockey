@@ -21,7 +21,7 @@ print a report to compare with the document named; run one after the change it n
 ## The sim test in parts (#447)
 
 `python tools/run_sim_tests.py` plays `tests/sim_tests.gd` as four Godots side by side (`--jobs=N` for more or fewer; below-normal
-priority) and adds them up: the last line is the test's own, `sim_tests: 1324 passed, 0 failed`.
+priority) and adds them up: the last line is the test's own, `sim_tests: 1325 passed, 0 failed`.
 
 - **One part by itself:** `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --part=2/4`. Without `--part` the
   test runs whole in one process, as it always did (the release workflow does that: its build takes longer than the test anyway).

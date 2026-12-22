@@ -108,7 +108,7 @@ var _model: Node3D
 var _tree: AnimationTree
 var _player: AnimationPlayer
 var _ring: MeshInstance3D
-var _spray: CPUParticles3D
+var _spray: SnowSpray
 var _len := {}                         # clip -> seconds
 var _w := {"move": 0.0, "stride": 0.0, "cross": 0.0, "act": 0.0, "slot": 0.0, "start": 1.0, "back": 0.0}
 var _t := {"idle": 0.0, "glide": 0.0, "cross": 0.0, "loop": 0.0}
@@ -127,12 +127,14 @@ var _deke_hands: DekeHands             # the deke drawn on the real puck (#390: 
 var _shot := "pass"                    # what he winds up for, or just let go: a key of RELEASES
 var shot_back := Vector2.ZERO         # how far his wind-up has drawn the puck
 var _legs: SkateLegs                   # the legs skating on under a shot (ticket 443: scripts/view/skate_legs.gd), null for a look without
+var _two: TwoHands                      # both hands on the stick (ticket 463: scripts/view/two_hands.gd), null for a look with _legs and for goalies (the other hand is the catching glove)
 var _real := false                     # the look has the real skating's clips (ticket 442: "skate_start", "skate_back")
 var puck_shift := Vector3.ZERO         # where this skater's puck is drawn from the sim's this frame (ticket 245; zero without the layer)
 var _last_state := -1
 var _last_action := ""
 var _back_legs := false       # #344: the stride clip is running in reverse now
 
+static var no_two := false             # the checks' and the picture tools' knob (motion_check, scene_shot --clips=1): the clips' own hands
 static var _team_mats := {}
 static var _uniform_mats := {}
 static var _uniform_pics := {}         # "<look>_team<side>" -> its uniform's texture, or null (keep_uniform)
@@ -223,6 +225,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_deke_hands = null
 	_hit = null
 	_legs = null
+	_two = null
 	puck_shift = Vector3.ZERO
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
@@ -257,6 +260,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 			_player.get_animation(&"getup") if _len.has("getup") else null)
 	_real = _len.has("skate_start") and _len.has("skate_back")
 	_legs = SkateLegs.make(_deke_hands) if _real else null
+	_two = TwoHands.make(look, _deke_hands, _player.get_animation(&"skate_glide"), _model) if not _real and not _goalie and _len.has("skate_glide") else null
 	lit_by_fill(self)
 
 
@@ -319,11 +323,8 @@ func sync(s: Skater, dt: float) -> void:
 	_charge_view(s)
 	_monk(s)
 	_kit_fx(s, dt)   # #386 on: the December classes' effects (ClassFx)
-	if s.state != _last_state:
-		if s.state == Skater.State.STOP and _spray != null:
-			_spray.amount = 28
-			_spray.restart()
-		_last_state = s.state
+	_snow(s, dt)
+	_last_state = s.state
 	_burst(s)
 	if _tree == null:
 		_fallback_pose(s)
@@ -342,6 +343,8 @@ func sync(s: Skater, dt: float) -> void:
 		puck_shift = _hands.apply(s, dt, (1.0 - _w.act) * (1.0 - dh))
 	if _legs != null and _w.act > 0.001:
 		_legs.onto_stick(_slot_clip[_slot])
+	if _two != null and not no_two:
+		_two.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt)
 	if s.has_puck:
 		if shot_back != Vector2.ZERO:      # the wind-up's draw (ticket 446)
 			puck_shift += s.right() * (s.stick_side * shot_back.x) + s.forward() * shot_back.y
@@ -820,8 +823,7 @@ func _head(s: Skater) -> void:
 		_tree.set("parameters/out/blend_amount", 0.0)
 		_tree.advance(0.0)
 		if _spray != null:
-			_spray.amount = 40
-			_spray.restart()
+			_spray.throw(s.pos, s.forward(), 0.6, PI)
 	if not _head_off:
 		return
 	_skel.set_bone_pose_scale(_head_bone, Vector3.ONE * 0.001)
@@ -885,8 +887,7 @@ func _burst(s: Skater) -> void:
 	if on and _burst_node == null:
 		_make_burst(s)
 		if _spray != null:
-			_spray.amount = 60
-			_spray.restart()
+			_spray.throw(s.pos, s.down_dir, 1.0, PI)
 	elif not on and _burst_node != null:
 		remove_child(_burst_node)
 		_burst_node.queue_free()
@@ -899,8 +900,7 @@ func _burst(s: Skater) -> void:
 			_tree.set("parameters/out/blend_amount", 0.0)
 			_tree.advance(0.0)
 		if _spray != null:
-			_spray.amount = 40
-			_spray.restart()
+			_spray.throw(s.pos, s.forward(), 0.6, PI)
 	if not on:
 		return
 	var u := s.state_t
@@ -1477,34 +1477,29 @@ func _update_ring(s: Skater) -> void:
 	_ring.scale = Vector3(sc, 0.04, sc)
 
 
+## Its snow (#466: SnowSpray), off the skates in a stop (_snow), as a thrown body lands (HitReact), as it bursts and comes back.
 func _build_spray() -> void:
-	var p := CPUParticles3D.new()
-	p.name = "Spray"
-	p.emitting = false
-	p.one_shot = true
-	p.amount = 28
-	p.lifetime = 0.55
-	p.explosiveness = 0.75
-	p.local_coords = false
-	p.position = Vector3(0.0, 0.05, 0.45)
-	p.direction = Vector3(0.0, 0.5, 1.0)
-	p.spread = 35.0
-	p.initial_velocity_min = 2.5
-	p.initial_velocity_max = 5.0
-	p.gravity = Vector3(0.0, -9.8, 0.0)
-	p.scale_amount_min = 0.5
-	p.scale_amount_max = 1.2
-	var q := QuadMesh.new()
-	q.size = Vector2(0.06, 0.06)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.albedo_color = Color(0.93, 0.97, 1.0, 0.9)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	q.material = m
-	p.mesh = q
-	_spray = p
-	add_child(p)
+	_spray = SnowSpray.new(get_index() if is_inside_tree() else 0)
+	add_child(_spray)
+
+
+## A hockey stop throws snow the way he slides, more the faster and the heavier he is, for as long as he brakes hard; let
+## go, no more of it leaves the ice.
+func _snow(s: Skater, dt: float) -> void:
+	if _spray == null:
+		return
+	_spray.thin = move_toward(_spray.thin, SnowSpray.WITH_PUCK if s.has_puck else 1.0, 4.0 * dt)
+	var stop := s.state == Skater.State.STOP
+	var speed := Vector2(s.vel.x, s.vel.z).length()
+	if stop and _last_state != Skater.State.STOP:
+		_spray.throw(s.pos, s.vel if speed > 0.5 else s.forward(), SnowSpray.stop_force(speed, s.weight()), 0.9, s.vel,
+				clampf(speed / float(Skater.STOP_DECEL[s.role]), 0.1, 0.5) * 0.6)
+	elif stop:
+		_spray.source = Vector3(s.pos.x, 0.0, s.pos.z)
+		_spray.slide = Vector3(s.vel.x, 0.0, s.vel.z)
+	elif _last_state == Skater.State.STOP:
+		_spray.cut()
+	_spray.step(dt)
 
 
 func _build_fallback() -> void:

@@ -375,7 +375,7 @@ func _card(p: int, i: int) -> Button:
 	_painted(all, CARDS + id + ".webp", Rect2(30, 51, 100, 100))
 	var called := _put(all, String(info.name), Rect2(18, 149, 124, 57), 21, CompendiumArt.RUBRIC, true, HORIZONTAL_ALIGNMENT_CENTER, true)
 	called.add_theme_constant_override("line_spacing", -5)
-	var brief := _put(all, String(info.brief), Rect2(20, 207, 120, 55), 19, CompendiumArt.SEPIA, false, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var brief := _put(all, UiText.by_device(String(info.brief), String(menus.last_dev).begins_with("pad")), Rect2(20, 207, 120, 55), 19, CompendiumArt.SEPIA, false, HORIZONTAL_ALIGNMENT_CENTER, true)
 	brief.add_theme_constant_override("line_spacing", -4)
 	var silk := PanelContainer.new()
 	silk.add_theme_stylebox_override("panel", Compendium._slice(SILK[int(info.rank)], [14, 4, 14, 20], [8, 2, 8, 14]))
@@ -403,7 +403,7 @@ func _look_at(p: int, i: int) -> void:
 	var why: String = game.tour_cannot_buy(p, i)
 	if int(t.night.bought[p]) == i:
 		why = "Bought. It lasts until the tournament ends."
-	_say("%s, for %s" % [info.name, whose], String(info.line), why if why != "" else "Carries now: " + (", ".join(has) if not has.is_empty() else "nothing yet"))
+	_say("%s, for %s" % [info.name, whose], UiText.by_device(String(info.line), String(menus.last_dev).begins_with("pad")), why if why != "" else "Carries now: " + (", ".join(has) if not has.is_empty() else "nothing yet"))
 
 
 func _say(what: String, does: String, has: String) -> void:

@@ -30,6 +30,7 @@ var _rows: Array[UiOption] = []
 var _lords: Array[Button] = []
 var _lord_name: Label
 var _class_name: Label
+var _told := 0                 # the row _class_line is about
 var _class_line: Label
 var _team_stars: HBoxContainer
 var _team_line: Label
@@ -95,6 +96,14 @@ func refresh() -> void:
 		if String(c.get_meta("id", "")) == was:
 			to = c
 	to.grab_focus()
+
+
+## Another device was picked up (#465): the words on these screens name its buttons.
+func device_changed() -> void:
+	if menus.screen == "tour_camp":
+		refresh()
+	elif menus.screen == "tour_start":
+		_show_class(_told)
 
 
 func press(id: String) -> void:
@@ -308,6 +317,7 @@ static func level_name(d: int) -> String:
 
 
 func _show_class(row: int) -> void:
+	_told = row
 	if row == 4:
 		_class_name.text = "Bots: %s" % level_name(difficulty)
 		_class_line.text = "How well every bot aims in every match of the run, your teammates' and the rivals'. A rival's stars still say how good it is."
@@ -318,7 +328,7 @@ func _show_class(row: int) -> void:
 		return
 	var info := UiText.class_info(roles[row])
 	_class_name.text = "%s: %s" % ["You" if row == 0 else "Teammate", UiText.class_name_of(roles[row]).capitalize()]
-	_class_line.text = "%s. %s" % [info.weight, info.line]
+	_class_line.text = "%s. %s" % [info.weight, UiText.class_line(roles[row], menus.last_dev.begins_with("pad"))]
 
 
 # --- the bracket ---

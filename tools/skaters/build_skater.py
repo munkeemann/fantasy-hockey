@@ -1469,6 +1469,9 @@ if tail:
 
 # ---------------------------------------------------------------- bake the clips
 clips = dict(SP.CLIPS)
+if "--classic" in sys.argv:          # the skating before ticket 442 (skate_classic.py)
+    import skate_classic
+    clips = dict(skate_classic.CLIPS)
 if GOALIE:
     clips = {k: v for k, v in clips.items() if k in ("idle", "skate_stride", "skate_glide", "fall", "getup", "celebrate",
                                                       "hockey_stop", "crossover", "crossover_r", "shoot_release", "check",
@@ -1587,6 +1590,8 @@ bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format="GLB", ex
 info = {"height": HEIGHT, "stick_len": STICK_LEN, "lie_deg": math.degrees(LIE), "L": P.L, "W": P.W, "hip_z": P.hip_z,
         "clips": made}
 if CARRY:
+    if opt("--blade-wide"):
+        info["blade_wide"] = float(opt("--blade-wide"))     # stick_hands.gd: a fat blade stands further from the puck
     info["carry"] = CARRY       # skater_view.gd: a look with the hip carry gets the stickhandling layer (ticket 245)
     if UNDER:
         info["top_grip"] = "under"      # stick_hands.gd: the top hand beneath the stick

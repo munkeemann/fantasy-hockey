@@ -279,7 +279,8 @@ of his blade goes exactly to his crosshair on the net, or with none on it, or wi
 Y would do now (the ability, or with the puck the with-the-puck one) and the body check's (#165, Sean: "a small icon
 for using a power with a more visible cooldown timer. I also want a cooldown timer for hitting.": `CooldownIcons`,
 gold symbols on dark plates that dim under a clockwise sweep with the seconds left while recharging and flash when
-ready, Y / V and LB / E under them; they replaced the gold bar; see `docs/DESIGN.md`, "The cooldown icons"); a skater beheaded or burst comes back three
+ready, Y / V and LB / E under them; they replaced the gold bar; slate in a broken ring when ready with nothing to use it on, #464, `Match.y_none`; see
+`docs/DESIGN.md`, "The cooldown icons" and "Nothing to use it on"); a skater beheaded or burst comes back three
 seconds later (#157, Sean: "When a player is killed, make a 3 second respawn time.") on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
 see `docs/DESIGN.md`, "Class abilities" and its "Where they come back").
@@ -407,6 +408,14 @@ is skipped. Online version 56: PRESS "skins", LOBBY's people's picks, START's pe
 `--net-skin=<look>:<skin>`, and `--factions=A,B` for a run's sides (net_check's B). A new skin: a `LOOKS` entry, then
 a row in `Skins.TABLE`. Picture: ui_shot's `lobby_skin`. `docs/DESIGN.md`, "Skins".
 Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE / TUTORIAL (#398, side by side), HOST / JOIN, WATCH A MATCH, COMPENDIUM, SETTINGS / QUIT.
+Settings (#465) are short pages, GAME / CONTROLS / SOUND / ONLINE (`Settings.PAGES`), turned with LB / RB, Q / E or a click on a
+name (`Menus._show_page`); DEVELOPER is still its own screen. A new row: `SPEC`, `ORDER` and one of `PAGES` (at most
+`PAGE_ROWS` a page). "Practice controls" (`practice_keys`: fade, stay, off) is for practice's columns on the HUD.
+Words that name a button are written for both devices and filled in where shown (`UiText.by_device`): `{ability}`, `{shoot}`,
+or `{gamepad words|keyboard words}`, by the person's own device where the words are theirs, else the first person's. Never
+write a bare "Y" or "left stick" in a player's text. flow_check walks every page with a gamepad and with the keyboard
+(front menu and pause) and reads all these texts for both; ui_shot's `settings`, `settings_controls`, `settings_controls_pad`,
+`settings_sound`, `settings_online`.
 The compendium (#284, the owner: "let's also make a compendium on the main menu ... give me 3d models, a spider chart of
 strengths and weaknesses, ability names and descriptions, etc."): `scripts/view/compendium.gd` (`Compendium`, Menus screen
 "compendium"), two sections: Classes (`UiText.classes()`: the model in both factions' bodies, chart, abilities, good against /
@@ -537,6 +546,11 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 - Skate tracks (#184): `scripts/view/skate_tracks.gd` (`SkateTracks`), thin marks the skates leave on the ice, wider
   in hard turns and hockey stops, fading over 25 s, at most 4096 (one MultiMesh ring); a view only, made by Game per
   match and fed the drawn skaters each frame (a replay lays none). `docs/DESIGN.md`, "Skate tracks".
+- Snow off the skates (#466, "soft snow instead of white squares"): `scripts/view/snow_spray.gd` (`SnowSpray`), a low cloud
+  of soft mist with small flakes in it, thrown the way he slides by a hockey stop (more the faster and the heavier he is), all
+  round by a landing, a burst and a respawn, a wisp by a hard turn; gone within about a second. At most 36 pieces and one
+  draw call a skater, stepped by the views' own time, so a replay shows it at its speed. Its texture is
+  `python tools/make_snow_puff.py` (free), then `--import`.
 - `scripts/play_log.gd` (#68, as complete as Slampipe's): while a person plays, each launch of the game is logged to
   `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`, every match in it: the settings at the start
   and every change, each person's input edges (presses and let-gos with the meter, the left stick as it moves),

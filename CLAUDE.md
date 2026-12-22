@@ -138,7 +138,9 @@ a platformer). Follow it here unless the person you are working with says otherw
 - Medieval fantasy only: nothing that reads as modern (no fuel drums, no plastic). Wood, iron, stone, banners, torches.
 - One clear idea per object; no random scatter of props. What an action does must be visible: a check visibly lands,
   a shot looks like a shot.
-- Characters come from the D&D game (`assets/characters`) or Meshy; keep their soft, hand-painted look. Team colour
+- New models are made by Claude in background Blender, scripts in the repo, not with Meshy (the owner, 22 Dec: "Use Claude 3d
+  modeling for these instead of meshy", "And make that the default for new models"). Meshy only when the owner asks.
+- The characters so far come from the D&D game (`assets/characters`) or Meshy; keep their soft, hand-painted look. Team colour
   is shading on each skater's own uniform (#50), plus the rings on the ice, the stick's tape and the stripes on a
   goalie's pads (the `fb_team` material); never blobs stuck on the body (#49), and green belongs to the Greenskins.
 - Concept art (image generation) at the start of a big visual change helps both sides agree on a direction.
@@ -160,11 +162,12 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `python tools/run_sim_tests.py` (four Godots side by side, about 3 min; the same in one process, 6 to 8 min: `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check`) | `1324 passed, 0 failed` |
+| sim | `python tools/run_sim_tests.py` (four Godots side by side, about 3 min; the same in one process, 6 to 8 min: `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check`) | `1325 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | a look in motion (real skating: the Monk) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --look=realm_monk` | `MOTION realm_monk ok` |
 | every look keeps its shape (after changes to the layers over the clips) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --sizes` (under a minute; `--part=1/3` for a third) | `SIZES 33 looks ok` |
+| both hands on the stick, every look (after changes to the clips or the layers over them) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --hands` (`--part=1/3` for a third) | `HANDS 31 looks ok` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
@@ -269,7 +272,7 @@ In brief; every step, flag and picture is in `docs/manual/pipelines.md`.
   `python tools/skaters/footage.py compare <folder>` puts our clip beside the skater's and suggests values for
   `skate_poses.py`, which a person decides on. After changing it: `footage.py --selftest`. How to film, what the numbers
   mean: `docs/skaters/footage.md`. No frame, clip, face or name of a skater ever goes in the repo.
-- **A class's look**: Meshy or D&D-game bodies, concept art first (`docs/concept/`), each class's stick from Meshy
+- **A class's look**: a body modelled in Blender (the older ones: Meshy or the D&D game), concept art first (`docs/concept/`), each class's stick from Meshy
   stood up by its row in `tools/skaters/prep_stick.py`, its ability clip in `skate_poses.CLIPS`, its effects as view
   pieces (`scripts/view/*_fx.gd`), sounds free synth (`tools/synth_*.py`) through `make_sfx.py --set=`.
 - **A modelled stick**: concept art (`tools/make_image.py`, Gemini, paid), Meshy image-to-3D (paid), stood up by one

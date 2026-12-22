@@ -42,6 +42,7 @@ const SLIDE_FROM := 0.3        # s after he's floored (not thrown) his body is o
 const PUFF_AT := 0.8           # |lean| (and PUFF_SPEED m/s) for a little puff of snow off the outside skate ...
 const PUFF_SPEED := 5.0
 const PUFF_EVERY := 0.9        # ... at most this often a skater
+const PUFF_FORCE := 0.12       # of a full stop's (SnowSpray.throw)
 const PUFFS := 6               # puff emitters, used in turn
 const COLOR := Color(0.6, 0.66, 0.74)   # pale blue-grey: on the near-white ice a white mark would not show
 
@@ -95,7 +96,7 @@ var _last: Array = []
 var _has: Array = []
 var _puff_t: Array = []
 var _flew: Array = []          # in the air, thrown, the frame before (#445)
-var _puffs: Array[CPUParticles3D] = []
+var _puffs: Array[SnowSpray] = []
 var _puff_next := 0
 var puffs_made := 0            # (the checks)
 
@@ -133,7 +134,8 @@ func _init() -> void:
 	_born.resize(CAP)
 	_kind.resize(CAP)
 	for i in PUFFS:
-		var p := _make_puff()
+		var p := SnowSpray.new(100 + i)   # (#466)
+		p.name = "Puff%d" % i
 		_puffs.append(p)
 		add_child(p)
 
@@ -143,6 +145,8 @@ func _init() -> void:
 func sync(skaters: Array, dt: float, lay := true) -> void:
 	_now += dt
 	_mat.set_shader_parameter("now", _now)
+	for p in _puffs:
+		p.step(dt)
 	while _last.size() < skaters.size():
 		_last.append([Vector3.ZERO, Vector3.ZERO])
 		_has.append(false)
@@ -366,38 +370,8 @@ func _corners(k: int) -> Array:
 
 # --- snow puffs (sharp turns) ---
 
-func _make_puff() -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.name = "Puff"
-	p.emitting = false
-	p.one_shot = true
-	p.amount = 12
-	p.lifetime = 0.45
-	p.explosiveness = 0.8
-	p.local_coords = false
-	p.spread = 30.0
-	p.initial_velocity_min = 1.5
-	p.initial_velocity_max = 3.2
-	p.gravity = Vector3(0.0, -9.8, 0.0)
-	p.scale_amount_min = 0.4
-	p.scale_amount_max = 1.0
-	var q := QuadMesh.new()
-	q.size = Vector2(0.05, 0.05)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.albedo_color = Color(0.93, 0.97, 1.0, 0.85)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	q.material = m
-	p.mesh = q
-	return p
-
-
 func _puff(at: Vector3, way: Vector3) -> void:
 	var p := _puffs[_puff_next]
 	_puff_next = (_puff_next + 1) % PUFFS
 	puffs_made += 1
-	p.position = Vector3(at.x, 0.05, at.z)
-	p.direction = (way.normalized() + Vector3(0.0, 0.6, 0.0)).normalized()
-	if p.is_inside_tree():
-		p.restart()
+	p.throw(at, way, PUFF_FORCE, 0.5)

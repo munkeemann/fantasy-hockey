@@ -13,6 +13,7 @@ extends SceneTree
 ## The cooldown icons (#165): cd1 (one person, the barbarian, both waits running, a wrist shot held), cd1_ready (both just ready: the
 ## flash), cd2 / cd4 (split screen, a mix of classes, one left-handed, one without an ability), cd_practice (practice
 ## on a gamepad, mid-cooldown), cd_puck (two people, one carrying the puck: the icon shows the with-the-puck ability).
+## cd_none / cd_far (#464): the Sorcerer and the Cleric with nothing to use Y on, the icons slate; the Sorcerer just told TOO FAR.
 ## The box score (#295): board1 / board2 / board4 (the scoreboard held by one, two and four people), over / over2 / over_host
 ## (the final score, one person, two, and hosting online), pops1 / pops1_left / pops2 / pops4 (the pop-up points, with a
 ## goal's banner, a toast and the icons up; _left: a left-handed shooter).
@@ -33,9 +34,9 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
+const SCENES := ["front", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_sound", "settings_online", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
-		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck",
+		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck", "cd_none", "cd_far",   # (#464)
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
 		"perfect_wrist", "perfect_slap", "perfect_hit",   # (#329)
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown",   # (#306)
@@ -257,6 +258,11 @@ func _shoot(scene: String, size: Vector2i) -> void:
 					["kb1", "up"], ["kb1", "team_next"], ["kb1", "join"], ["kb1", "join"]])
 		"settings":
 			menus.press("settings")
+		"settings_controls", "settings_controls_pad", "settings_sound", "settings_online":   # #465: the other pages
+			if scene.ends_with("_pad"):
+				menus.last_dev = "pad0"
+			menus.press("settings")
+			menus.press("settings_page%d" % (["controls", "sound", "online"].find(scene.get_slice("_", 1)) + 1))
 		"settings_ice":
 			# #185: the Ice row on Frozen lake (the lake laid behind the menus too)
 			Settings.put("ice", 4)
@@ -443,6 +449,26 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			_run(game, 0.05)
 			game.m.give_puck(game.m.skaters[game.players[0].id])
 			_waits(game, [[0.0, 0.0], [5.2, 0.0]])
+		"cd_none", "cd_far":
+			game.factions = ["realm", "greenskins"]
+			game.joined = [{"device": "kb1", "team": 0, "role": "sorcerer", "tag": "P1"},
+					{"device": "pad0", "team": 1, "role": "cleric", "tag": "P2"}]
+			game._start_match()
+			_run(game, 0.2)
+			_spread(game)
+			game.m.phase = Match.Phase.PLAY
+			game.m.clock = 61.0
+			game.m.puck.pos = Vector3(8.0, 0.05, 24.0)
+			for k in [1, 2]:
+				var o: Skater = game.m.team_skaters(1)[k]
+				o.pos = Vector3(4.0 * k, 0.0, -24.0)
+			for k in 40:
+				game.step_frame(DT)
+			if scene == "cd_far":
+				game._on_event({"kind": "freeze_none", "who": game.players[0].id, "why": "far"})
+				hud.tick(0.25)
+				for k in 8:
+					game.step_frame(DT)
 		"cd2", "cd4":
 			game.factions = ["realm", "greenskins"]
 			var roles: Array = ["sorcerer", "paladin"] if scene == "cd2" else ["ranger", "druid", "heavy", "rogue"]

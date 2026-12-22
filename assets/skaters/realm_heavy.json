@@ -1,7 +1,7 @@
 {
  "height": 2.0,
- "stick_len": 1.2910140898864206,
- "lie_deg": 51.89631623486643,
+ "stick_len": 1.2088453246777624,
+ "lie_deg": 51.74231563945377,
  "L": 0.7239260804154362,
  "W": 0.12239281460642815,
  "hip_z": 0.9751567244529724,
@@ -32,11 +32,13 @@
   "smite",
   "roots",
   "throw",
+  "breath",
   "wrap",
   "wrap_b",
   "bless",
   "flurry",
   "block"
  ],
- "carry": "low"
+ "blade_wide": 0.025,
+ "carry": "hip"
 }

@@ -174,7 +174,6 @@ UPRIGHT = {
 # look -> how it carries the stick when not the default (#38): "low", the top hand down at the hip (the owner's photo:
 # "I want them to hold the stick like this")
 CARRY = {
-    "realm_heavy": "low",
     # ticket 245, the trial: "hip", the owner's second photo: the top hand at the butt out beside the hip, the bottom
     # hand a third of the way down the shaft (skate_poses.carry_body); the view adds the stickhandling (skater_view.gd)
     "realm_monk": "hip",
@@ -182,6 +181,12 @@ CARRY = {
     "realm_dragon": "hip",
     "greenskins_dragon": "hip",
 }
+# ... and since #463 everybody but the goalies (the owner, 22 Dec: "Their hands are way too close together ... one hand is near
+# the top of the shaft and the dominant hand is about 1/3 of the way down")
+CARRY.update({look: "hip" for look, it in LOOKS.items() if not it[2]})
+# looks with the real skating (ticket 442); the others keep the stride and the stop from before it (skate_classic.py) until
+# the owner is happy with the Monk's
+REAL = {"realm_monk"}
 # looks whose top hand holds the stick from beneath, the lower one over it (the owner, 21 Dec; hip carry only)
 GRIP_UNDER = {"realm_dragon", "greenskins_dragon"}
 # look -> its arms made longer by this much (#38): the barbarian's arms are a quarter of his height where a person's
@@ -193,10 +198,49 @@ ARM_SCALE = {
     "realm_monk": 1.25,
     "realm_dragon": 1.25,
     "greenskins_dragon": 1.25,
+    # #463: the others' as long for their height as the Monk's are now (a person's), at most 1.4 times
+    "greenskins_bard": 1.35,
+    "greenskins_bulwark": 1.35,
+    "greenskins_cleric": 1.20,
+    "greenskins_druid": 1.15,
+    "greenskins_heavy": 1.10,
+    "greenskins_light": 1.15,
+    "greenskins_medium": 1.15,
+    "greenskins_monk": 1.30,
+    "greenskins_paladin": 1.10,
+    "greenskins_penguin": 1.5,
+    "greenskins_ranger": 1.15,
+    "greenskins_riftweaver": 1.25,
+    "greenskins_rogue": 1.25,
+    "greenskins_rogue_lass": 1.25,
+    "greenskins_sorcerer": 1.20,
+    "realm_bard": 1.35,
+    "realm_bulwark": 1.15,
+    "realm_cleric": 1.40,
+    "realm_druid": 1.20,
+    "realm_light": 1.25,
+    "realm_medium": 1.30,
+    "realm_paladin": 1.10,
+    "realm_penguin": 1.25,
+    "realm_ranger": 1.15,
+    "realm_riftweaver": 1.40,
+    "realm_rogue": 1.35,
+    "realm_sorcerer": 1.40,
 }
 # looks with a tail on bones of its own (#457, tools/skaters/dragon_tail.py): "cape", a new one that comes out below the
 # cape's hem; "own", the model's own
 TAIL = {"realm_dragon": "cape", "greenskins_dragon": "own"}
+
+
+# m further out from the puck than a thin blade a fat one stands, or its near face is in the puck (#463; stick_hands.gd
+# `wide`; the skater check's "goes over the puck, not through it" says when a look needs one)
+BLADE_WIDE = {
+    "realm_heavy": 0.025, "greenskins_heavy": 0.035, "realm_ranger": 0.015, "greenskins_ranger": 0.02,
+    "realm_paladin": 0.02, "greenskins_paladin": 0.065, "greenskins_sorcerer": 0.03, "realm_druid": 0.025,
+    "greenskins_druid": 0.075, "greenskins_rogue": 0.01, "greenskins_rogue_lass": 0.015, "greenskins_monk": 0.07,
+    "realm_dragon": 0.01, "greenskins_dragon": 0.01, "realm_bulwark": 0.025, "greenskins_bulwark": 0.02,
+    "realm_riftweaver": 0.01, "greenskins_riftweaver": 0.015,
+}
 
 
 def build(look):
@@ -209,7 +253,8 @@ def build(look):
         (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \
         (["--carry", CARRY[look]] if look in CARRY else []) + \
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \
-        (["--grip-under"] if look in GRIP_UNDER else []) + \
+        (["--blade-wide", str(BLADE_WIDE[look])] if look in BLADE_WIDE else []) + \
+        (["--grip-under"] if look in GRIP_UNDER else []) + (["--classic"] if look not in REAL and not goalie else []) + \
         (["--bow"] if look in BOW else []) + (["--cloak"] if look in CLOAK else []) + \
         (["--cloak-cloth", CLOAK_CLOTH[look]] if look in CLOAK_CLOTH else []) + \
         (["--no-quiver"] if look in NO_QUIVER else []) + (["--tail", TAIL[look]] if look in TAIL else [])

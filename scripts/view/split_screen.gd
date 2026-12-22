@@ -237,15 +237,15 @@ func update(skaters: Array, dt: float, falling: Dictionary = {}) -> void:
 				hair.set_power(p, s.charge >= 0.0 and bool(falling.get(s.id, false)), _shot_word(s))
 				hair.set_stamina(s.stamina, float(s.stats().get("stamina", 1.0)))
 				hair.set_cooldowns(s, dt)   # #165: the ability's and the body check's icons
-				hair.tags.update(skaters)
+				hair.tags.update(skaters, dt)
 		else:
 			var cam := cell.cam as Camera3D
 			cam.global_transform = broadcast.global_transform
 			cam.fov = broadcast.fov
 			if cell.tags != null:
-				(cell.tags as NameTags).update(skaters)
+				(cell.tags as NameTags).update(skaters, dt)
 	if _bcast_tags != null:
-		_bcast_tags.update(skaters)
+		_bcast_tags.update(skaters, dt)
 
 
 ## A faceoff: every camera behind its skater facing the way its team attacks.

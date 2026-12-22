@@ -14,6 +14,10 @@ extends Control
 ## camera is over the stick side's shoulder, so the skater is drawn on the other side). While one recharges its symbol
 ## is dimmed under a dark sweep that unwinds clockwise from twelve o'clock, and the seconds left are in the middle
 ## (whole seconds, one decimal under 3 s); when it's ready again it lights up with a short flash and a ring going out.
+## Ready but with nothing to use it on (#464: the puck out of the freeze's reach, no teammate for the shield; the owner's
+## freeze was refused as TOO FAR 29 times of 36), the symbol is slate and see-through in a broken ring, with no sweep and
+## no number, so it can't be taken for a wait; it lights up gold the moment it has a target (has_target, fed from
+## Match.y_none). Y pressed for nothing: an ember ring beats round it (refuse).
 ## Under each, its button for the person's device (UiText.CONTROLS: Y / V, LB / E).
 ##
 ## It reads only Skater.ability(), puck_ability(), has_puck, ability_cd, Match.ability_cooldown and Skater.cooldown, so
@@ -32,6 +36,11 @@ const GAP := 9.0               # between the two plates
 const X_OFF := 132.0           # the ability plate's middle, sideways from the crosshair ...
 const Y_OFF := 44.0            # ... and down (level with the meters)
 const FLASH := 0.45            # s of the "ready" flash
+const IDLE := Color(0.62, 0.7, 0.8, 0.5)       # #464: ready, no target: the symbol ...
+const IDLE_RIM := Color(0.62, 0.7, 0.8, 0.75)  # ... and its broken ring
+const IDLE_DASHES := 8
+const LIGHT := 9.0             # it lights up (and goes out) this fast, of its whole, a second
+const REFUSE := 0.7            # s of the ring when Y does nothing
 const SEGS := 40               # a circle's sides
 
 var ability := ""              # Skater.ability(): Y without the puck ("": none)
@@ -46,6 +55,9 @@ var chk_left := 0.0            # s until the body check can be used again (Skate
 var chk_whole := Match.CHECK_COOLDOWN
 var ab_flash := 0.0            # s left of the ready flash
 var chk_flash := 0.0
+var has_target := true         # #464: Y would do something now
+var lit := 1.0                 # 0..1: how lit the ability's symbol is (has_target, eased)
+var refused := 0.0             # s left of refuse's ring
 var _ab_num: Label
 var _chk_num: Label
 var _ab_key: Label
@@ -80,6 +92,9 @@ func setup(p_ability: String, p_pad: bool, p_puck_ability: String = "") -> void:
 	chk_left = 0.0
 	ab_flash = 0.0
 	chk_flash = 0.0
+	has_target = true
+	lit = 1.0
+	refused = 0.0
 	var ab_row := UiText.control(UiText.ABILITY_ROW)
 	var chk_row := UiText.control("Body check")
 	_ab_key.text = _keys(ab_row)
@@ -101,6 +116,12 @@ func shown() -> String:
 	return ability if ability != "" else puck_ability
 
 
+## Y was pressed and did nothing (#464: TOO FAR, NO TEAMMATE, SILENCED ...).
+func refuse() -> void:
+	refused = REFUSE
+	queue_redraw()
+
+
 ## Every rendered frame: the skater's waits now (s), the ability's whole cooldown (Match.ability_cooldown), the
 ## stick side (+1 right) and whether it has the puck (the symbol: shown()).
 func update_waits(p_ab_left: float, ab_cd: float, p_chk_left: float, p_side: float, dt: float,
@@ -119,12 +140,18 @@ func update_waits(p_ab_left: float, ab_cd: float, p_chk_left: float, p_side: flo
 		ab_whole = maxf(ab_cd, p_ab_left)
 	elif p_ab_left < ab_left - 0.25:
 		ab_whole = p_ab_left
-	if p_ab_left <= 0.0 and ab_left > 0.0 and shown() != "":
+	if p_ab_left <= 0.0 and ab_left > 0.0 and shown() != "" and has_target:
 		ab_flash = FLASH
 	if p_chk_left > chk_left + 0.001:
 		chk_whole = maxf(Match.CHECK_COOLDOWN, p_chk_left)
 	if p_chk_left <= 0.0 and chk_left > 0.0:
 		chk_flash = FLASH
+	var to := 1.0 if has_target else 0.0
+	if lit != to or refused > 0.0:
+		redraw = true
+	lit = move_toward(lit, to, LIGHT * dt)
+	refused = maxf(refused - dt, 0.0)
+	_ab_key.modulate.a = lerpf(0.6, 1.0, lit)
 	if absf(p_ab_left - ab_left) > 0.0005 or absf(p_chk_left - chk_left) > 0.0005 or ab_flash > 0.0 or chk_flash > 0.0:
 		redraw = true
 	ab_left = maxf(p_ab_left, 0.0)
@@ -205,15 +232,23 @@ func mock_shapes() -> Array:
 	var out := []
 	var p := plates()
 	if p[0] != null:
-		_plate(out, p[0].c, p[0].r, shown(), ab_left, ab_whole, ab_flash)
+		_plate(out, p[0].c, p[0].r, shown(), ab_left, ab_whole, ab_flash, lit)
+		if refused > 0.0:
+			var t := 1.0 - refused / REFUSE
+			var beat := fmod(t * 2.0, 1.0)
+			for ring in [[1.0, 1.0 - t], [1.0 + 0.5 * beat, 1.0 - beat]]:
+				var pts := _circle(p[0].c, p[0].r * float(ring[0]))
+				pts.append(pts[0])
+				out.append({"line": pts, "color": Color(UiTheme.EMBER, float(ring[1])), "width": 3.5 * k})
 	_plate(out, p[1].c, p[1].r, "check", chk_left, chk_whole, chk_flash)
 	return out
 
 
-func _plate(out: Array, c: Vector2, r: float, what: String, left: float, whole: float, flash: float) -> void:
+func _plate(out: Array, c: Vector2, r: float, what: String, left: float, whole: float, flash: float,
+		p_lit: float = 1.0) -> void:
 	var ready := left <= 0.0
 	out.append({"poly": _circle(c, r), "color": PLATE})
-	var col := LIT if ready else DIM
+	var col := IDLE.lerp(LIT, p_lit) if ready else DIM
 	if flash > 0.0:
 		col = LIT.lerp(FLASH_COL, flash / FLASH)
 	for s in symbol(what):
@@ -235,6 +270,13 @@ func _plate(out: Array, c: Vector2, r: float, what: String, left: float, whole: 
 			pie.append(c + Vector2.from_angle(lerpf(a0, PI * 1.5, float(i) / n)) * r)
 		if frac > 0.001:
 			out.append({"poly": pie, "color": SWEEP})
+	if ready and flash <= 0.0 and p_lit < 0.5:
+		for j in IDLE_DASHES:
+			var dash := PackedVector2Array()
+			for q in 5:
+				dash.append(c + Vector2.from_angle(TAU * (j + q / 4.0 * 0.55) / IDLE_DASHES) * r)
+			out.append({"line": dash, "color": IDLE_RIM, "width": maxf(2.0 * k, 1.0)})
+		return
 	var rim := _circle(c, r)
 	rim.append(rim[0])
 	out.append({"line": rim, "color": (LIT if ready else RIM) if flash <= 0.0 else FLASH_COL, "width": maxf(2.0 * k, 1.0)})
@@ -479,6 +521,6 @@ static func symbol(what: String) -> Array:
 
 ## For tools: what is shown now.
 func debug_state() -> Dictionary:
-	return {"ability": ability, "puck_ability": puck_ability, "holding": holding, "shown": shown(), "ab_left": ab_left, "ab_whole": ab_whole, "ab_text": _ab_num.text, "ab_flash": ab_flash,
+	return {"ability": ability, "puck_ability": puck_ability, "holding": holding, "shown": shown(), "ab_left": ab_left, "ab_whole": ab_whole, "ab_text": _ab_num.text, "ab_flash": ab_flash, "has_target": has_target, "lit": lit, "refused": refused,
 			"chk_left": chk_left, "chk_whole": chk_whole, "chk_text": _chk_num.text, "chk_flash": chk_flash,
 			"ab_key": _ab_key.text, "chk_key": _chk_key.text, "visible": is_visible_in_tree(), "side": side}

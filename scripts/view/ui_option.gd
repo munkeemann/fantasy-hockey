@@ -8,13 +8,15 @@ extends Button
 signal stepped(dir: int)
 
 var key := ""
+var _name: Label
 var _value: Label
+var _mid: Control
 var _left: Label
 var _bar: ProgressBar
 var _zone: Control
 
 
-func _init(title: String, p_key: String = "", width: int = 640) -> void:
+func _init(title: String, p_key: String = "", width: int = 640, mid_w: int = 170) -> void:
 	key = p_key
 	custom_minimum_size = Vector2(width, 54)
 	theme_type_variation = "Row"   # #219: a settings row is a dark board, not a plank (its corners would hide the words)
@@ -24,20 +26,21 @@ func _init(title: String, p_key: String = "", width: int = 640) -> void:
 	h.offset_left = 20
 	h.offset_right = -14
 	add_child(h)
-	var name_l := UiTheme.label(title)
-	name_l.add_theme_font_size_override("font_size", 24)
-	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(name_l)
+	_name = UiTheme.label(title)
+	_name.add_theme_font_size_override("font_size", 24)
+	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(_name)
 	_zone = UiTheme.hbox(8)
 	h.add_child(_zone)
 	_left = UiTheme.label("<", "", UiTheme.GOLD)
 	_left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_zone.add_child(_left)
 	var mid := UiTheme.vbox(2)
-	mid.custom_minimum_size.x = 170
+	mid.custom_minimum_size.x = mid_w
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
 	_zone.add_child(mid)
+	_mid = mid
 	_value = UiTheme.label("")
 	_value.add_theme_font_size_override("font_size", 24)
 	_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -62,6 +65,26 @@ func show_value(text: String, frac: float = -1.0) -> void:
 	_bar.value = clampf(frac, 0.0, 1.0)
 
 
+func set_title(text: String) -> void:
+	_name.text = text
+
+
+## For tools: the words, the value and the bar (when shown) that don't fit inside the row, [] when all do.
+func overflow() -> Array[String]:
+	var out: Array[String] = []
+	var box := get_global_rect()
+	for c: Control in [_name, _value, _bar]:
+		var need := c.get_combined_minimum_size()
+		var r := Rect2(c.global_position, c.size.max(need) * c.get_global_transform().get_scale())
+		if c.visible and not box.grow(0.5).encloses(r):
+			out.append("%s: %s %s outside %s" % [_name.text, c.get_class(), r, box])
+	var line := _zone.get_parent_control()   # (name and value side by side: too long, they push the value out of its column)
+	var over := line.get_combined_minimum_size().x - (size.x - line.offset_left + line.offset_right)
+	if over > 0.0:
+		out.append("%s: %.0f too long for its row" % [_name.text, over])
+	return out
+
+
 func value_text() -> String:
 	return _value.text
 
@@ -77,7 +100,7 @@ func _gui_input(e: InputEvent) -> void:
 		accept_event()
 		var x: float = (e as InputEventMouseButton).position.x
 		var z0 := _zone.get_parent_control().position.x + _zone.position.x
-		var mid := z0 + _left.size.x + 8.0 + 85.0
+		var mid := z0 + _left.size.x + 8.0 + _mid.size.x / 2.0
 		stepped.emit(-1 if (x < mid and x > z0 - 10.0) else 1)
 
 
