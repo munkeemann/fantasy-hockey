@@ -79,7 +79,7 @@ var patrons: Array[Node3D] = []         # the animated ones (tools count them)
 var _rng := RandomNumberGenerator.new()
 var _props := {}                        # model -> Array[Transform3D], merged at the end
 var _scenes := {}                       # patron -> PackedScene
-const MAX_REAL := 38                    # animated patrons at most, CrowdLife.GLASS more at the glass: each is a skinned draw
+const MAX_REAL := 36                    # animated patrons at most, CrowdLife.GLASS more at the glass: each is a skinned draw, as are the 2 of ArenaCast
 										# (the rink check wants 30 to 50 in all)
 var _real := 0                          # how many are up; past MAX_REAL the rest of the places stay painted crowd only
 var _leaping: Array = []                # the hearths and torches: they leap up at a goal (_flare_spots)
@@ -134,6 +134,7 @@ func build() -> void:
 	_halos()
 	_gallery_crowd(crowd)
 	_hearths(stone, fires)
+	_new_cast().tavern()
 	life.at_glass([CrowdLife.REALM, CrowdLife.GREEN], func(_at: Vector3) -> Vector3: return Vector3.ONE * 0.8, 0,
 			func(at: Vector3) -> bool: return at.x < 0.0 and absf(at.z) < 3.0)      # (not in front of the bard)
 	_emit(wood, "wood", "Timber")
@@ -792,7 +793,7 @@ func _gallery_crowd(crowd: Pack) -> void:
 			var at := a + dir * (ln * (i + 0.5) / n)
 			if absf(at.x) > HALL_X - 0.6 or absf(at.z) > HALL_Z - 0.6:
 				continue
-			var near_stairs := at.x < -HALL_X + STAIR_W + 0.6
+			var near_stairs := at.x < -HALL_X + STAIR_W + 0.6 or ArenaCast.keep_off_tavern(at)      # (the maid's way, #487)
 			var row1 := at - face * 0.45 + Vector3(0, MEZ_Y, 0)
 			var row2 := at - face * 1.5 + Vector3(0, MEZ_Y + 0.45, 0)
 			var row3 := at - face * 2.6 + Vector3(0, MEZ_Y + 0.9, 0)

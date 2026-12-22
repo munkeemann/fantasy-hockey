@@ -112,6 +112,10 @@ SOUNDS = {
                    "lk": -16, "inf": 0.7, "kind": "hit", "hits": 3, "ring": 0.6, "br": (600, 6000),
                    "text": "A puck striking a wall of pure magic: a soft knock that opens into a rising shimmer of glassy bell "
                            "tones, quickly fading." + FX},
+    # #487: the castle's war drums. Free: tools/synth_drum.py writes its takes.
+    "war_drum": {"when": "the castle's war drums, in a close last minute, on a rush and at a goal (quiet, under the crowd)", "s": 0.9,
+                 "max": 0.85, "lk": -16, "inf": 0.7, "kind": "hit", "hits": 1, "ring": 0.8, "br": (60, 1500),
+                 "text": "One stroke of a soft mallet on a huge medieval war drum: a deep round boom, no click, a short stone echo." + FX},
     "post": {"when": "the puck ringing off a post or the crossbar", "s": 1.0, "max": 0.9, "lk": -13, "inf": 0.7, "kind": "hit",
              "ring": 0.8, "br": (1200, 9000), "low": (0.0, 0.12), "core": True,
              "text": "A hockey puck hitting an iron goal post: one loud bright metallic ping-clang that rings briefly." + FX},

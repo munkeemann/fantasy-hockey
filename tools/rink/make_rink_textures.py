@@ -797,8 +797,9 @@ def elven_sky():
     hd = ImageDraw.Draw(halo)
     for k in range(40, 0, -1):
         r = 26 + k * 9
-        hd.ellipse((mx - r, my - r, mx + r, my + r), fill=int(150 * (1.0 - k / 40.0) ** 2))
-    halo = halo.filter(ImageFilter.GaussianBlur(18))
+        for ox in (0, W):      # (it reaches over the picture's edge: the two ends meet in the sky)
+            hd.ellipse((mx + ox - r, my - r, mx + ox + r, my + r), fill=int(150 * (1.0 - k / 40.0) ** 2))
+    halo = ImageChops.offset(ImageChops.offset(halo, W // 2, 0).filter(ImageFilter.GaussianBlur(18)), -(W // 2), 0)
     img = Image.composite(Image.new("RGB", (W, H), (190, 206, 230)), img, halo)
     disc = Image.new("L", (W, H), 0)
     R = 46

@@ -56,6 +56,7 @@ const SOUNDS := {
 	"boards": {"db": 0.0, "max": 3, "pv": 0.05, "dv": 1.0},
 	"glass": {"db": -1.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"ward_chime": {"db": -1.0, "max": 2, "pv": 0.03, "dv": 1.0},   # #484: the magic wall over the glass (tools/synth_ward.py)
+	"war_drum": {"db": -5.0, "max": 3, "pv": 0.02, "dv": 1.0},      # #487: the castle's drummers (tools/synth_drum.py)
 	"post": {"db": 0.0, "max": 2, "pv": 0.02},
 	"net": {"db": 0.0, "max": 1},
 	"save": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},
@@ -114,6 +115,7 @@ const HOOKS := {
 	"blink": ["magic_pull", "ice_shatter"],   # #389
 	"warp": ["magic_pull"], "sling": ["bowstring", "magic_pull"],   # #460
 	"chord": ["bowstring"],   # #388
+	"@drums": ["war_drum"],   # #487
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	# #394: cues for this PC's own people only (CUES): the moments a player couldn't hear before
 	"freeze_none": ["ui_back"], "shield_none": ["ui_back"], "wrap_none": ["ui_back"],
@@ -489,6 +491,16 @@ func cue(name: String, id: int) -> void:
 ## A sound made at pos on the ice: quieter the further it is from the nearest listener.
 func play_at(name: String, pos: Vector3, db: float = 0.0, pitch: float = 1.0) -> void:
 	play(name, db + distance_db(pos), pitch, false)
+
+
+## The castle's war drums (#487): the strokes ArenaCast.struck() says there were. The two are on one beat: the nearer is heard.
+func drums(strokes: Array) -> void:
+	var best := []
+	for s in strokes:
+		if best.is_empty() or listener_distance(s[0]) < listener_distance(best[0]):
+			best = s
+	if not best.is_empty():
+		play_at("war_drum", best[0], best[1])
 
 
 ## dB down for a sound at pos (0 near the nearest listener, -FAR_DB far away).

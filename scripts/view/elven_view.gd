@@ -67,7 +67,7 @@ const ELVES := ["elf_m", "elf_f", "ranger", "wizard", "rogue"]
 const CHEERS := ["cheer", "wave", "talk", "idle_b", "cheer"]
 ## The models merged into the arena (assets/rink/elven/props), for tools/rink/rink_check.gd.
 const PROP_NODES := ["GalleryBays", "Rotundas", "Balustrades", "Archway", "Footbridge", "Lanterns", "LanternPosts", "Trees"]
-const MAX_REAL := 36                    # animated elves at most, CrowdLife.GLASS more at the glass (30 to 50 in all)
+const MAX_REAL := 32                    # animated elves at most, CrowdLife.GLASS more at the glass, 4 of ArenaCast's (30 to 50 in all)
 
 const WATER_SHADER := """
 shader_type spatial;
@@ -147,6 +147,7 @@ func build() -> void:
 	_woods()
 	_lanterns(glow)
 	_elves(crowd, glow)
+	_new_cast().elven(_mat("glow"))
 	life.at_glass([CrowdLife.ELVES, CrowdLife.ELVES], func(_at: Vector3) -> Vector3: return Vector3.ONE * 0.8, SHADE_LAYER,
 			func(at: Vector3) -> bool: return absf(at.z) < CH + 0.8)      # (the stream)
 	_emit(stone, "estone", "Stonework")
@@ -274,6 +275,7 @@ func moment(team: int, level: float, t: float) -> void:
 		if glass != null and glass.emission_enabled:
 			glass.emission = LANTERN_WARM.lerp(c, k)
 			glass.emission_energy_multiplier = LANTERN_GLOW * more
+	life.cast.lamp(LANTERN_WARM.lerp(c, k), more)
 
 
 func set_wall_fade(on: bool) -> void:

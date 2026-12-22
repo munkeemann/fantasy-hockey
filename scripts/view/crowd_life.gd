@@ -131,6 +131,7 @@ void fragment() {
 var now := [REST.duplicate(), REST.duplicate()]     # each side's mood as it is ...
 var want := [REST, REST]                            # ... and what it is going to
 var beats := [0.0, 0.0]
+var cast: ArenaCast = null     # the arena's own characters (#487): told all this too
 var fans: Array = []           # the animated ones: {node, ap, side, clip, me, pace, glass, own, until, y, is}
 var glass: Array[Node3D] = []  # ... those at the glass
 var bangs := 0                 # how often a hit has set them banging (the checks)
@@ -329,6 +330,16 @@ func turn(factions: Array) -> void:
 
 ## The match as it is this frame. speed: a recorded match's (0 while it is paused).
 func watch(m: Match, practice: bool, speed := 1.0) -> void:
+	_watch(m, practice, speed)
+	if cast != null:
+		cast.watch(m, practice, rush(m).y if m.phase == Match.Phase.PLAY else 0.0, _tense(m), _scored >= 0)
+
+
+static func _tense(m: Match) -> bool:
+	return m.overtime or (m.clock < LAST and absi(m.score[0] - m.score[1]) <= CLOSE)
+
+
+func _watch(m: Match, practice: bool, speed: float) -> void:
 	_replaying = false
 	_rate = speed
 	turn(m.factions)
@@ -354,7 +365,7 @@ func watch(m: Match, practice: bool, speed := 1.0) -> void:
 				want[w] = WILD
 				want[1 - w] = SAD
 			return
-	var base: Array = TENSE if m.overtime or (m.clock < LAST and absi(m.score[0] - m.score[1]) <= CLOSE) else REST
+	var base: Array = TENSE if _tense(m) else REST
 	want = [base, base]
 	if m.phase != Match.Phase.PLAY:
 		return
@@ -394,6 +405,8 @@ static func rush(m: Match) -> Vector2:
 
 ## Something happened.
 func event(e: Dictionary, m: Match, practice: bool) -> void:
+	if cast != null:
+		cast.event(e, m, practice)
 	if practice:
 		return
 	match String(e.get("kind", "")):
@@ -463,6 +476,8 @@ func replay(u: float, speed: float) -> void:
 	if team < 0:
 		return
 	_rate = speed
+	if cast != null:
+		cast.replay(u)
 	if u < 0.0:
 		var k := smoothstep(-2.8, -1.0, u)
 		want[team] = _mix(REST, RUSH, k)
@@ -477,6 +492,8 @@ func replay(u: float, speed: float) -> void:
 
 ## No match (the menus): at their ease.
 func rest() -> void:
+	if cast != null:
+		cast.rest()
 	want = [REST, REST]
 	_pulse = [[], []]
 	_scored = -1
@@ -499,6 +516,8 @@ func _process(dt: float) -> void:
 func advance(dt: float) -> void:
 	dt *= _rate
 	_t += dt
+	if cast != null:
+		cast.advance(dt, _rate)
 	for side in 2:
 		var to: Array = want[side]
 		var p: Array = _pulse[side]
@@ -605,6 +624,8 @@ func bake(mi: MeshInstance3D, rows := POSES) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	mesh.surface_set_material(0, mat)
 	mi.mesh = mesh
+	if cast != null:
+		cast.bake()
 	for f in fans:
 		f["is"] = ""
 		_act(f, true)

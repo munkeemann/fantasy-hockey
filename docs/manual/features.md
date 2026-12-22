@@ -624,6 +624,10 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   split screen all have it. Two sides, each with its mood: jumping at their goal or hands on their heads at the others',
   on their feet as a rush comes in, a groan at a post or a big save, a roar or a wince at a big hit, restless in the
   last minute of a close match, wild for the winners at the end; quiet in practice. `docs/rink/README.md`, "The crowd".
+- Characters to spot (#487): `scripts/view/arena_cast.gd` (`ArenaCast`, `RinkView.life.cast`), a view only, told everything
+  `CrowdLife` is told: the castle's troll drummers (faster on a rush and in a close last minute, wild at a goal; heard through
+  `Audio.drums`) and its dragon, the tavern's barmaids who duck from a puck on the glass near them, the elves' lantern bearers
+  on the roof walk. `docs/rink/README.md`, "Characters to spot".
 - `scripts/view/rink_view.gd` builds the castle round the rink; `tavern_view.gd` (`TavernView`, a `RinkView`: the same
   ice, boards, glass and nets) builds the tavern; `elven_view.gd` (`ElvenView`, a `RinkView`, #203) the elven
   galleries; `Game.build_arena` puts up the one Settings asks for (online, the host's: LOBBY and START carry it). The
