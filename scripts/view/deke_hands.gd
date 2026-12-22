@@ -215,8 +215,7 @@ func apply(s: Skater, dt: float, free := false) -> void:
 			var c: Dictionary = _leg[g]
 			feet[g] = _skel.get_bone_global_pose(c.hand)
 		var hp := _skel.get_bone_global_pose(_hips)
-		_skel.set_bone_global_pose(_hips, Transform3D(hp.basis,
-				hp.origin + side_v * float(body.shift) * w - up * float(body.drop) * w))
+		place(_skel, _hips, Transform3D(hp.basis, hp.origin + side_v * float(body.shift) * w - up * float(body.drop) * w))
 		for g in ["r", "l"]:
 			var c: Dictionary = _leg[g]
 			var ft: Transform3D = feet[g]
@@ -239,7 +238,7 @@ func apply(s: Skater, dt: float, free := false) -> void:
 	var dip := -signf(fwd.cross(side_v).dot(up))                # turning about fwd by +dip lowers the puck's side
 	var turn := Basis(up, ang) * Basis(fwd, dip * deg_to_rad(float(body.roll)) * weight) \
 			* Basis(pitch_ax, deg_to_rad(float(body.pitch)) * weight)
-	_skel.set_bone_global_pose(_chest, Transform3D(turn * cp.basis, cp.origin))
+	face_to(_skel, _chest, turn * cp.basis)
 	# the head: turned over the ice to the puck (on the blade) or up the ice (reading the play), and nodded
 	var hb2 := _skel.get_bone_global_pose(_head)
 	var yaw := 0.0
@@ -254,7 +253,7 @@ func apply(s: Skater, dt: float, free := false) -> void:
 		if face.length() > 1e-4:
 			yaw = angle_difference(fwd.signed_angle_to(face.normalized(), up), aim) * weight
 	var look := Basis(up, yaw) * Basis(pitch_ax, deg_to_rad(float(body.nod)) * weight)
-	_skel.set_bone_global_pose(_head, Transform3D(look * hb2.basis, hb2.origin))
+	face_to(_skel, _head, look * hb2.basis)
 	# where the clip's hands are on the stick now that the body has moved (the arms hang off it)
 	bp = _skel.get_bone_global_pose(_stick)
 	var t_b := bp.origin
@@ -284,13 +283,32 @@ func apply(s: Skater, dt: float, free := false) -> void:
 	t_f = heel_f - d_f * L
 	# the blade rolled over, toe down (about the shaft: the toe of the blade is the way the puck's side is)
 	var rot := Basis(d_f, -dip * deg_to_rad(float(body.blade)) * weight) * _turn_from(d_b, d_f)
-	_skel.set_bone_global_pose(_stick, Transform3D(rot * bp.basis, t_f))
+	place(_skel, _stick, Transform3D(rot * bp.basis, t_f))
 	# the hands with the stick, the arms onto them
 	for h in ["r", "l"]:
 		var c: Dictionary = _arm[h]
 		var off: Vector3 = held[h][0]
 		var hand_b: Basis = held[h][1]
 		_limb_to(c, t_f + rot * off, rot * hand_b)
+
+
+## Turns `bone` to `b` (the skeleton's space), and only turns it. The clips write no place or size for a bone that never
+## changes them, so set_bone_global_pose, which writes all three, would leave its rounding on the bone for the next frame
+## to start from: at a high frame rate an arm or a head was soon squashed flat (#453). A size a clip does move (a
+## scaled arm's, #38; the Ranger's arrow) stays the clip's.
+static func face_to(skel: Skeleton3D, bone: int, b: Basis) -> void:
+	var par := skel.get_bone_parent(bone)
+	var pb := skel.get_bone_global_pose(par).basis if par >= 0 else Basis.IDENTITY
+	if absf(pb.determinant()) < 1e-9 or absf(b.determinant()) < 1e-9 or not (b.x.is_finite() and b.y.is_finite() and b.z.is_finite()):
+		return
+	skel.set_bone_pose_rotation(bone, _quat(pb.inverse() * b))
+
+
+## Puts a bone every clip moves (the hips, the stick) at `at`, in the skeleton's space: its place and its turn, no size.
+static func place(skel: Skeleton3D, bone: int, at: Transform3D) -> void:
+	var par := skel.get_bone_parent(bone)
+	skel.set_bone_pose_position(bone, skel.get_bone_global_pose(par).affine_inverse() * at.origin if par >= 0 else at.origin)
+	face_to(skel, bone, at.basis)
 
 
 ## The smallest rotation taking direction a to b.
@@ -320,14 +338,9 @@ func _limb_to(c: Dictionary, wrist: Vector3, hb: Basis) -> void:
 	var wn := sh + dhat * dist
 	var up_p := _skel.get_bone_global_pose(c.up)
 	var lo_p := _skel.get_bone_global_pose(c.lo)
-	_skel.set_bone_global_pose(c.up, Transform3D(_turn_from((el0 - sh).normalized(), (el - sh).normalized()) * up_p.basis, sh))
-	_skel.set_bone_global_pose(c.lo, Transform3D(_turn_from((wr0 - el0).normalized(), (wn - el).normalized()) * lo_p.basis, el))
-	# the end bone turned as asked: set as its own rotation under the forearm (shin) just placed, so a scaled arm's (#38)
-	# scale stays the clip's and nothing builds up frame to frame
-	var par := _skel.get_bone_global_pose(c.lo).basis
-	if absf(par.determinant()) < 1e-9 or absf(hb.determinant()) < 1e-9 or not (hb.x.is_finite() and hb.y.is_finite() and hb.z.is_finite()):
-		return
-	_skel.set_bone_pose_rotation(c.hand, _quat(par.inverse() * hb))
+	face_to(_skel, c.up, _turn_from((el0 - sh).normalized(), (el - sh).normalized()) * up_p.basis)
+	face_to(_skel, c.lo, _turn_from((wr0 - el0).normalized(), (wn - el).normalized()) * lo_p.basis)
+	face_to(_skel, c.hand, hb)
 
 
 ## A basis's rotation as a quaternion, built from its axes (Basis.get_rotation_quaternion() refuses a basis a few
