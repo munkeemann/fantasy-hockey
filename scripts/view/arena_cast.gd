@@ -114,8 +114,7 @@ var _began := 0.0              # where on its way it began
 var _phase := 0.0              # the drummers' loop, 0..1
 var _t := 0.0
 var _played := -1.0
-var _over := false             # an overtime winner's flight is waiting (s left in _wait)
-var _wait := 0.0
+var _wait := 0.0               # s until an overtime winner's flight
 var _rng := RandomNumberGenerator.new()
 var _lamp: StandardMaterial3D = null
 var _mats: Array = []
@@ -535,7 +534,7 @@ static func way(m: float, first: float) -> Vector3:
 func _fly(dt: float) -> void:
 	if _wait > 0.0:
 		_wait -= dt
-		if _wait <= 0.0:
+		if _wait <= 0.0 and u < 0.0:      # (one already up there flies on)
 			fly(_from, FLY_WINNER)
 	if u < 0.0:
 		return
