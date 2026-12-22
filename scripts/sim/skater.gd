@@ -51,7 +51,7 @@ enum State {
 # relative to the field, but not slower than they were before": turn 2.5 / 2.6 (2.2 / 2.3 before #285, 1.6 / 1.7 with it), so
 # at the new speed a quarter turn takes them what it did at the old one, still the longest of all. No class has "reverse" now.
 const ROLES := {
-	"heavy":  {"name": "Barbarian", "top": 10.0, "sprint": 12.5, "push": 9.5, "turn": 2.55, "weight": 1.6, "shot": 30.0,
+	"heavy":  {"name": "Barbarian", "top": 10.0, "sprint": 12.4, "push": 9.5, "turn": 2.55, "weight": 1.6, "shot": 30.0,
 		"stamina": 1.0, "size": 2},   # (#451: 9.8 / 12.2, 9.0 and 2.5 before; the turn up with the speed, so a quarter turn takes as long)
 	"medium": {"name": "Sniper", "top": 10.0, "sprint": 12.5, "push": 11.5, "turn": 2.8, "weight": 1.0, "shot": 38.0,
 		"stamina": 1.2, "size": 1, "hidden": true},

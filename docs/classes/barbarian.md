@@ -31,7 +31,7 @@ he is nearly as fast as a medium in a straight line; since ticket 291 he turns a
 
 | Top / sprint | Push | Turn | Weight | Hardest shot | Stamina | Size |
 |---|---|---|---|---|---|---|
-| 10.0 / 12.5 m/s (9.8 / 12.2 before ticket 451, 9.0 / 11.0 before ticket 285) | 9.5 m/s/s (9.0 before ticket 451) | 2.55 (2.5 before ticket 451, 2.2 before ticket 285, 1.6 with it) | 1.6 (the heaviest skater) | 30 m/s | 1.0 (about 3 s of sprint) | 2 |
+| 10.0 / 12.4 m/s (9.8 / 12.2 before ticket 451, 9.0 / 11.0 before ticket 285) | 9.5 m/s/s (9.0 before ticket 451) | 2.55 (2.5 before ticket 451, 2.2 before ticket 285, 1.6 with it) | 1.6 (the heaviest skater) | 30 m/s | 1.0 (about 3 s of sprint) | 2 |
 
 His hockey stop brakes at 13 m/s/s, the longest stop with the Paladin's. Measured sprinting, alone, before ticket 451 (before ticket 285,
 then the Sniper): 30 m from rest 3.6 s (3.8; 3.3), a 90 degree turn 1.10 s and 8.1 m wide (1.12 s, 7.4 m; 1.02 s, 7.7 m),

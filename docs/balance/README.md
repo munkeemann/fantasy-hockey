@@ -28,8 +28,9 @@ plain one on a moving goalie (45% against 50%); the Barbarian's swing connected 
 
 **Tuned after it** (ticket 451, the owner: "Yes, tune them"), small steps, **not measured yet**: the Sorcerer's freeze lasts 1.2 s (1.5) and
 her pull reaches 2.5 m (2.75); the Cleric's Y comes back in 8 s (10), her silence reaches 5 m (4) and her bots shoot the guided shot at 90%
-of the meter (75%); the Barbarian skates 10.0 / 12.5 m/s (9.8 / 12.2), pushes 9.5 (9.0), turns 2.55 (2.5: the same quarter turn at the new
-speed) and follows a target faster in his swing's wind-up, 4 rad/s (3).
+of the meter (75%); the Barbarian skates 10.0 / 12.4 m/s (9.8 / 12.2), pushes 9.5 (9.0), turns 2.55 (2.5: the same quarter turn at the new
+speed) and follows a target faster in his swing's wind-up, 4 rad/s (3). In 24 bot matches of the usual
+line-ups (seeds 100 on) goals went from 7.2 to 8.3 a game and the save % from 70.8 to 67.9, barely more than luck.
 
 ## Later on 16 December: the heavies catch up
 

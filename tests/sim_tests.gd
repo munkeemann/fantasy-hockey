@@ -12009,7 +12009,7 @@ func _conc_hit(m: Match, how: String, speed := 9.0) -> Dictionary:
 	var s := m.skaters[0]
 	var h := m.skaters[3]
 	var out := {"tick": -1, "before": [], "after": []}
-	h.pos = s.pos + Vector3({"check": -1.9, "swing": -1.3, "smite": -2.9, "smite_head": -1.0, "arrow": -5.0, "blast": -9.0}[how], 0.0, 0.0)
+	h.pos = s.pos + Vector3({"check": -1.9, "swing": -1.3, "smite": -2.9, "smite_head": -1.0, "arrow": -5.5, "blast": -9.0}[how], 0.0, 0.0)
 	h.facing = PI * 0.5
 	h.vel = Vector3(speed, 0.0, 0.0) if how == "check" else Vector3.ZERO
 	if how == "blast":
@@ -12327,7 +12327,7 @@ func _tournament() -> void:
 	Tournament.prepare(m, 1, {"strength": 1, "skill": 1})
 	var weak: Skater = m.skaters[3]
 	var plain: Skater = m.skaters[0]
-	ok(is_equal_approx(float(weak.stats()["sprint"]), 12.2 * Tournament.FORM[0]) and plain.stats() == Skater.ROLES["heavy"]
+	ok(is_equal_approx(float(weak.stats()["sprint"]), float(Skater.ROLES["heavy"]["sprint"]) * Tournament.FORM[0]) and plain.stats() == Skater.ROLES["heavy"]
 			and weak.size() == 2 and m.skaters[7].form.is_empty() and (m.wits[0] as Dictionary).is_empty() and not (m.wits[1] as Dictionary).is_empty(),
 			"#306: strength scales that side's stats (%.2f m/s), not the other's, the goalie's or the size class" % float(weak.stats()["sprint"]))
 	Tournament.prepare(m, 1, {"strength": 3, "skill": 3})

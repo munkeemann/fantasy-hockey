@@ -55,7 +55,7 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
 
 | `ROLES` | Top / sprint (m/s) | Push | Turn | Weight | Shot (m/s) | Stamina | Size |
 |---|---|---|---|---|---|---|---|
-| `heavy` (Barbarian) | 10.0 / 12.5 | 9.5 | 2.55 | 1.6 | 30 | 1.0 | 2 |
+| `heavy` (Barbarian) | 10.0 / 12.4 | 9.5 | 2.55 | 1.6 | 30 | 1.0 | 2 |
 | `medium` (Sniper) | 10.0 / 12.5 | 11.5 | 2.8 | 1.0 | 38 | 1.2 | 1 |
 | `light` (Dangler) | 11.0 / 14.0 | 14.0 | 3.6 | 0.7 | 31 | 1.7 | 0 |
 | `ranger` | 10.4 / 13.0 | 12.5 | 3.1 | 0.9 | 34 (42 at the meter's top) | 1.4 | 1 |
