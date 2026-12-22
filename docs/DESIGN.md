@@ -2698,6 +2698,11 @@ elves' pale moonlight. The ice, boards, crowd and sky are untouched, so nothing 
 the backs lit by the end behind them, the broadcast camera the sides. The join screen keeps its lamp as well; the
 compendium has its own candlelit world and no fill.
 
+Since #472 the two are a warm side (`FILL_WARM` 1.35, from one side of the rink) and a weaker, cooler one (`FILL_COOL`
+0.5) from the other, so a skater has a lit and a shadow side for both teams' cameras; `skater_fill(parent, warm, cool)`,
+`FILL_WARM_FROM`, `FILL_COOL_FROM`. The skaters' measured colour must not fall under what #327 left (`light_shot.py
+--stats`, "skater colour"); numbers in `docs/rink/README.md`, "Lighting".
+
 Pictures: `render_shot.py` links lights marked `"skaters"` (the exporters mark them by their cull mask) to the meshes
 under a node named `Skater...` (Blender's light linking). Blender's view transform is not Godot's filmic and glow isn't
 drawn, so how rich it really reads needs a look in the game. rink_check's light budgets don't count the fill.

@@ -533,10 +533,13 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   sees the same). Not for an own goal (the views stay as they were) nor in practice. The replay's pan uses
   `GoalCam.frame` too. Checks: flow_check's `goal camera:` step; pictures with `match_shot.gd --moment=goalcam
   --after=1.0` and its `goalcam.json`.
-- The skater fill (#327, Sean: "The lighting on all the characters is very desaturated"): two directional lights from
-  the rink's ends light only render layer 20 (`SkaterView.LIGHT_LAYER`, every skater mesh is on it), so the high key
+- The arenas' lighting (#472): the ice is the brightest thing, in a pool that falls off to the boards; stands, walls and
+  sky lie in shade with the fires' glow baked in; a thin edge light and a soft foot shadow on every skater.
+  `docs/rink/README.md`, "Lighting": every knob, what it costs, and how to try a change without opening the game.
+- The skater fill (#327, Sean: "The lighting on all the characters is very desaturated"): two directional lights, a warm
+  and a cool side (#472), light only render layer 20 (`SkaterView.LIGHT_LAYER`, every skater mesh is on it), so the high key
   light and the coloured ambient no longer grey the characters out. `RinkView.skater_fill`, `FILL_*`; every arena calls
-  it in its own colour. `docs/DESIGN.md`, "The skater fill".
+  it in its own colours. `docs/DESIGN.md`, "The skater fill".
 - Hats for a hat trick (#300): `scripts/view/hat_shower.gd` (`HatShower`), a view only: a skater's third goal (and every
   third after; the sim counts in `Match.goals_by`, the goal event's `n`) and the crowd throws 120 hats on the ice, HAT
   TRICK! on the HUD (`Hud.hat_trick`); that goal's replay starts at `HatShower.LEAD` (3 s) or when the celebration is over, if later, and its pause is 0.7 s longer

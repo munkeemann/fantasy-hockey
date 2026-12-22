@@ -105,29 +105,7 @@ func _init() -> void:
 	var env := RinkView.shot_info(world)
 	var e := rink.env_node.environment
 	env["ambient"] = [e.ambient_light_color.r, e.ambient_light_color.g, e.ambient_light_color.b, e.ambient_light_energy]
-	var lights := []
-	for n in world.find_children("*", "Light3D", true, false):
-		var l := n as Light3D
-		var d := {"pos": [l.global_position.x, l.global_position.y, l.global_position.z],
-			"color": [l.light_color.r, l.light_color.g, l.light_color.b], "energy": l.light_energy}
-		if l is DirectionalLight3D:
-			var f := -l.global_basis.z
-			d["type"] = "sun"
-			d["dir"] = [f.x, f.y, f.z]
-			if l.light_cull_mask == SkaterView.LIGHT_LAYER:
-				d["skaters"] = true     # #327: the skater fill, lights only the skaters
-		elif l is SpotLight3D:
-			var f := -l.global_basis.z
-			d["type"] = "spot"
-			d["dir"] = [f.x, f.y, f.z]
-			d["range"] = (l as SpotLight3D).spot_range
-			d["angle"] = (l as SpotLight3D).spot_angle
-		else:
-			d["type"] = "omni"
-			d["range"] = (l as OmniLight3D).omni_range
-		lights.append(d)
-		l.get_parent().remove_child(l)
-		l.free()
+	var lights := RinkView.shot_lights(world)   # (and takes them out of the scene)
 	var we := rink.env_node
 	we.get_parent().remove_child(we)
 	we.free()

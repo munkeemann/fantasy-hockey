@@ -179,7 +179,12 @@ class IceBake:
             nt.links.new(uvn.outputs[0], t.inputs[0])
         sep = nt.nodes.new("ShaderNodeSeparateColor")
         nt.links.new(tr.outputs[0], sep.inputs[0])
-        nt.links.new(ta.outputs[0], bsdf.inputs["Base Color"])
+        pool = nt.nodes.new("ShaderNodeVertexColor")          # the light pool in the ice's vertex colours
+        mul = nt.nodes.new("ShaderNodeVectorMath")
+        mul.operation = "MULTIPLY"
+        nt.links.new(ta.outputs[0], mul.inputs[0])
+        nt.links.new(pool.outputs[0], mul.inputs[1])
+        nt.links.new(mul.outputs[0], bsdf.inputs["Base Color"])
         nt.links.new(sep.outputs[0], bsdf.inputs["Roughness"])
         if "Coat Weight" in bsdf.inputs:
             nt.links.new(sep.outputs[1], bsdf.inputs["Coat Weight"])

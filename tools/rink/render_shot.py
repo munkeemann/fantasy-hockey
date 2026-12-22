@@ -9,7 +9,8 @@ is lit by the old flat night fill, every material gets the game's fog (Godot's f
 plus height fog below env.fog.height, mixed toward the fog colour), the far plane is the game's, and the meshes the game
 draws without a shadow cast none here either. Lights marked "skaters" (the skater fill, #327: in the game only what is on
 SkaterView.LIGHT_LAYER) light only the meshes under a node whose name has "Skater" in it (Blender's light linking).
-Emissive materials come through glTF; materials named FireAdd_<k %>_ (the Dragon-Knight's fire, #439) are added, as the
+The lighting is Blender's and so is the tone curve (AgX): to judge the arena's light itself use tools/rink/light_shot.py
+(#472), which works it out with Godot's own sums. Emissive materials come through glTF; materials named FireAdd_<k %>_ (the Dragon-Knight's fire, #439) are added, as the
 game draws them. Not reproduced: glow/bloom, decals
 (the ball's shadow), labels, particles. The ice's shader looks (#185, RinkView.ICE_LOOKS) come through ice_bake.py.
 """
@@ -48,6 +49,8 @@ for o in list(bpy.data.objects):
         # glTF has no cast-shadow flag: what the game draws without a shadow casts none here (the haze sheets would
         # shade the whole city, the light masts would stripe the pitch).
         o.visible_shadow = False
+# what the key light leaves out (RinkView.SHADE_LAYER, #472: the stands) is left out here too
+shade = {_base(n) for n in env.get("shade", [])}
 scene = bpy.context.scene
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
@@ -87,6 +90,12 @@ for L in info["lights"]:
     if kind != "sun" or L.get("skaters"):
         lt.use_shadow = False   # as in the game, where only the sun casts shadows
     scene.collection.objects.link(ob)
+    if kind == "sun" and shade and not L.get("skaters"):
+        sunc = bpy.data.collections.new("sunlit")
+        for o in bpy.data.objects:
+            if o.type == "MESH" and _base(o.name) not in shade:
+                sunc.objects.link(o)
+        ob.light_linking.receiver_collection = sunc
     if L.get("skaters"):
         if "skater_fill" not in bpy.data.collections:
             skc = bpy.data.collections.new("skater_fill")
@@ -118,7 +127,7 @@ if sky_path and os.path.exists(sky_path):
     etex = wt.nodes.new("ShaderNodeTexEnvironment")
     etex.image = bpy.data.images.load(sky_path)
     sky_bg = wt.nodes.new("ShaderNodeBackground")
-    sky_bg.inputs[1].default_value = 1.0
+    sky_bg.inputs[1].default_value = float(env.get("look", {}).get("sky", 1.0))
     lp = wt.nodes.new("ShaderNodeLightPath")
     mix = wt.nodes.new("ShaderNodeMixShader")
     wt.links.new(coord.outputs["Generated"], mp.inputs["Vector"])

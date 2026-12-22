@@ -88,7 +88,7 @@ void fragment() {
 		}
 		col = mix(col, rc, k * on);
 	}
-	ALBEDO = col;
+	ALBEDO = col * COLOR.rgb;      // the light pool (RinkView._pool): bright middle, dusk at the boards, warm by the fires
 	ROUGHNESS = clamp(rough + scr * scratch_rough * sk + sn * snow_rough, 0.0, 1.0);
 	SPECULAR = spec;
 	CLEARCOAT = coat * (1.0 - sn);
