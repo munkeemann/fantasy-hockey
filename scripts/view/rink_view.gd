@@ -171,6 +171,16 @@ var _pool_warm := Color(0.55, 0.24, 0.044)
 var _pool_r := 2.6
 var _pool_fires: Array[Vector3] = []
 var _fires: Array[Vector3] = []       # where the castle's braziers burn (_fire_spots)
+# A goal's moment (#485, ArenaMoments): how much of it shows now, and what of the arena it works on.
+var _moment := 0.0
+var _flares: Flares = null            # the fires leaping up (_flare_spots), made the first time
+var _lamps: Array = []                # [[an arena's lamp, its energy, its colour], ...]
+var _cloth: Array = []                # the banners' mesh arrays, hanging still
+const LAMP_MORE := 0.45               # each lamp by this share more at a goal: the ice near it hardly notices
+const FLAME_MORE := 0.3               # ... and the small flames
+const RIPPLE := 0.75                   # m the foot of a banner swings, the scoring side's; the other side's (where the scorer looks) OTHER_SIDE of it
+const OTHER_SIDE := 0.85
+const BANNER_H := 4.6
 
 
 ## Team colour (as in docs/CONTRACTS.md).
@@ -428,6 +438,13 @@ func _mat(key: String) -> StandardMaterial3D:
 			m.emission = Color(1.0, 0.55, 0.2)
 			m.emission_energy_multiplier = 2.0
 			m.billboard_keep_scale = true
+		"halo":            # the glow round a fire leaping up (Flares), as the tavern's lanterns'
+			m.albedo_texture = load("res://assets/rink/elven/glow.png") as Texture2D
+			m.vertex_color_use_as_albedo = true
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"coals":
 			m.albedo_color = Color(1.0, 0.45, 0.1)
 			m.emission_enabled = true
@@ -568,6 +585,7 @@ func build() -> void:
 		remove_child(c)
 		c.queue_free()
 	_flames.clear()
+	_moment_reset()
 	_environment()
 	_fires = _fire_spots()
 	_pool_fires = _fires
@@ -589,7 +607,72 @@ func _process(_dt: float) -> void:
 		return
 	var t := Time.get_ticks_msec() * 0.001
 	var k := 1.0 + 0.1 * sin(t * 9.0) + 0.06 * sin(t * 23.0 + 1.3)
-	_mat("flame").albedo_color = Color(1.6, 1.25, 0.9) * k
+	_mat("flame").albedo_color = Color(1.6, 1.25, 0.9) * k * (1.0 + FLAME_MORE * _moment)
+
+
+# --- a goal's moment (#485) -------------------------------------------------------------------------------------------
+
+## The arena answers a goal (ArenaMoments, every frame while it does): team scored; level 0 (as ever) to 1, 1.5 for an
+## overtime winner; t s since. Here the castle's: the braziers flare and the banners ripple. Others say their own.
+func moment(team: int, level: float, t: float) -> void:
+	_lamps_up(level)
+	_flare_up(level, t)
+	_ripple(team, level, t)
+
+
+## The lamps (the omni lights round the rink) brighter by LAMP_MORE; `tint`: turned to that colour by as much.
+func _lamps_up(level: float, tint := Color.TRANSPARENT) -> void:
+	_moment = level
+	if _lamps.is_empty():
+		for l in find_children("*", "OmniLight3D", false, false):
+			_lamps.append([l, (l as OmniLight3D).light_energy, (l as OmniLight3D).light_color])
+	for l in _lamps:
+		(l[0] as OmniLight3D).light_energy = float(l[1]) * (1.0 + LAMP_MORE * level)
+		(l[0] as OmniLight3D).light_color = (l[2] as Color).lerp(tint, minf(level, 1.0)) if tint.a > 0.0 else l[2]
+
+
+func _flare_up(level: float, t: float) -> void:
+	if _flares == null:
+		var spots := _flare_spots()
+		if spots.is_empty():
+			return
+		_flares = Flares.new(spots, _mat("flame"), _mat("halo"))
+		add_child(_flares)
+	_flares.show_at(level, t)
+
+
+## The fires that leap up at a goal: [[the fire's foot, how tall, how wide], ...].
+func _flare_spots() -> Array:
+	return _fires.map(func(f: Vector3) -> Array: return [f - Vector3(0.0, 0.5, 0.0), 3.0, 1.7])
+
+
+## The banners swing from their poles, a wave running down each, the scoring side's most.
+func _ripple(team: int, level: float, t: float) -> void:
+	var mi := get_node_or_null("Banners") as MeshInstance3D
+	if mi == null:
+		return
+	if _cloth.is_empty():
+		if level <= 0.0:
+			return
+		_cloth = mi.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = (_cloth[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	var lit := PackedVector3Array()
+	if level > 0.0:
+		var n: PackedVector3Array = _cloth[Mesh.ARRAY_NORMAL]
+		lit = n.duplicate()
+		var uv: PackedVector2Array = _cloth[Mesh.ARRAY_TEX_UV]
+		for i in v.size():
+			var down := uv[i].y
+			if down <= 0.02:
+				continue
+			var amp := RIPPLE * level * (1.0 if (v[i].z < 0.0) == (team == 0) else OTHER_SIDE) * down
+			var at := v[i].x * 0.8 + v[i].z * 0.8
+			var wave := t * 8.0 - down * 6.0 + at
+			v[i] += n[i] * amp * (1.0 + sin(wave)) + Vector3.UP.cross(n[i]) * amp * 0.45 * sin(t * 5.0 - down * 3.0 + at * 0.4)
+			v[i].y += amp * 0.35
+			var steep := amp / down * (1.0 + sin(wave)) - 6.0 * amp * cos(wave)      # (the way it leans there, for the light on it)
+			lit[i] = (n[i] * BANNER_H + Vector3.UP * steep).normalized()
+	ArenaMoments.relay(mi.mesh as ArrayMesh, _cloth, v, lit)
 
 
 func _environment() -> void:
@@ -654,6 +737,14 @@ func _environment() -> void:
 			l.light_color = Color(1.0, 0.6, 0.3)
 			l.shadow_enabled = false
 			add_child(l)
+
+
+## A rebuilt arena: a goal's moment finds its things afresh.
+func _moment_reset() -> void:
+	_moment = 0.0
+	_flares = null
+	_lamps.clear()
+	_cloth.clear()
 
 
 ## Puts everything built since `lit` (get_children() before it) where the key light doesn't reach (SHADE_LAYER).
@@ -818,7 +909,7 @@ func _net(goal: Vector3) -> void:
 	mi.name = "NetFrame%s" % ("Plus" if s > 0 else "Minus")
 	mi.mesh = frame.commit(_mat("frame"))
 	add_child(mi)
-	# Netting: sides, back, top; 0.4 m a texture tile.
+	# Netting: sides, back, top; 0.4 m a texture tile. In small squares, so a puck can bulge it (ArenaMoments).
 	var net := Pack.new()
 	var top := H + r - fr
 	var xs := hw + r - fr * 1.5
@@ -827,12 +918,12 @@ func _net(goal: Vector3) -> void:
 	var k := 1.0 / 0.4
 	for side in [-1.0, 1.0]:
 		var x: float = side * xs
-		net.quad([Vector3(x, 0, z0), Vector3(x, 0, z1), Vector3(x, top, z1), Vector3(x, top, z0)], Vector3(side, 0, 0),
-				[Vector2(0, 0), Vector2(D * k, 0), Vector2(D * k, top * k), Vector2(0, top * k)])
-	net.quad([Vector3(-xs, 0, z1), Vector3(xs, 0, z1), Vector3(xs, top, z1), Vector3(-xs, top, z1)], Vector3(0, 0, s),
-			[Vector2(0, 0), Vector2(2 * xs * k, 0), Vector2(2 * xs * k, top * k), Vector2(0, top * k)])
-	net.quad([Vector3(-xs, top, z0), Vector3(xs, top, z0), Vector3(xs, top, z1), Vector3(-xs, top, z1)], Vector3.UP,
-			[Vector2(0, 0), Vector2(2 * xs * k, 0), Vector2(2 * xs * k, D * k), Vector2(0, D * k)])
+		_cut_quad(net, [Vector3(x, 0, z0), Vector3(x, 0, z1), Vector3(x, top, z1), Vector3(x, top, z0)], Vector3(side, 0, 0),
+				[Vector2(0, 0), Vector2(D * k, 0), Vector2(D * k, top * k), Vector2(0, top * k)], 6, 7)
+	_cut_quad(net, [Vector3(-xs, 0, z1), Vector3(xs, 0, z1), Vector3(xs, top, z1), Vector3(-xs, top, z1)], Vector3(0, 0, s),
+			[Vector2(0, 0), Vector2(2 * xs * k, 0), Vector2(2 * xs * k, top * k), Vector2(0, top * k)], 14, 7)
+	_cut_quad(net, [Vector3(-xs, top, z0), Vector3(xs, top, z0), Vector3(xs, top, z1), Vector3(-xs, top, z1)], Vector3.UP,
+			[Vector2(0, 0), Vector2(2 * xs * k, 0), Vector2(2 * xs * k, D * k), Vector2(0, D * k)], 14, 6)
 	var nm := MeshInstance3D.new()
 	nm.name = "Netting%s" % ("Plus" if s > 0 else "Minus")
 	nm.mesh = net.commit(_mat("netting"))
@@ -840,6 +931,18 @@ func _net(goal: Vector3) -> void:
 
 
 ## The flagstone walkway between the boards and the stands, and the courtyard floor under everything.
+## A quad cut into `cols` by `rows` smaller ones (corner 0 to 1 are the columns, 0 to 3 the rows).
+static func _cut_quad(p: Pack, at: Array, nrm: Vector3, t: Array, cols: int, rows: int) -> void:
+	var spot := func(q: Array, u: float, v: float) -> Variant:
+		return lerp(lerp(q[0], q[1], u), lerp(q[3], q[2], u), v)
+	for j in rows:
+		for i in cols:
+			var four := [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(func(c: Array) -> Vector2:
+				return Vector2(float(c[0]) / cols, float(c[1]) / rows))
+			p.quad(four.map(func(c: Vector2) -> Vector3: return spot.call(at, c.x, c.y)), nrm,
+					four.map(func(c: Vector2) -> Vector2: return spot.call(t, c.x, c.y)))
+
+
 func _walkway() -> void:
 	var p := Pack.new()
 	var inner := outline(BOARD_T, 3.0, 16)
@@ -1022,7 +1125,7 @@ func _wall() -> void:
 		stone.box(p + Vector3(0, WALL_H + MERLON * 0.5, 0), Vector3(MERLON, MERLON, WALL_T), Basis.looking_at(-nrm, Vector3.UP), dark, 0.25)
 	# Banners on the straight runs of the wall's inner face: blue on the -z half (team 0's end), orange on +z.
 	var bw := 2.6
-	var bh := 4.6
+	var bh := BANNER_H
 	var btop := WALL_H - 0.4
 	var spots := []
 	for z in [-17.0, -9.0, -1.0 - 3.0, 3.0 + 1.0, 9.0, 17.0]:
@@ -1039,8 +1142,8 @@ func _wall() -> void:
 		var u0 := 0.5 * team
 		var top := at + Vector3(0, btop, 0)
 		var bot := at + Vector3(0, btop - bh, 0)
-		banners.quad([bot - right, bot + right, top + right, top - right], face,
-				[Vector2(u0, 1), Vector2(u0 + 0.5, 1), Vector2(u0 + 0.5, 0), Vector2(u0, 0)])
+		_cut_quad(banners, [bot - right, bot + right, top + right, top - right], face,      # (in strips: a goal makes them ripple)
+				[Vector2(u0, 1), Vector2(u0 + 0.5, 1), Vector2(u0 + 0.5, 0), Vector2(u0, 0)], 2, 8)
 		# The iron pole the banner hangs from.
 		banners.quad([top - right * 1.1 + face * 0.02, top + right * 1.1 + face * 0.02, top + right * 1.1 + Vector3(0, 0.12, 0) + face * 0.02,
 				top - right * 1.1 + Vector3(0, 0.12, 0) + face * 0.02], face, [Vector2(0.25, 0.01), Vector2(0.25, 0.01), Vector2(0.25, 0.01), Vector2(0.25, 0.01)])

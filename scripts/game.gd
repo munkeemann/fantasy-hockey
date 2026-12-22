@@ -82,7 +82,11 @@ extends Node3D
 ## phase (Match.goal_hold, set here on the PC that steps the match). Any button but pause skips it (offline, straight on
 ## to the faceoff; online only this PC's replay, the match keeps the host's time). Not in practice. Before the replay,
 ## the goal camera (#434, scripts/view/goal_cam.gd) zooms in on the scorer for the live celebration, and the replay runs
-## on after the puck goes in, panning to the scorer.
+## on after the puck goes in, panning to the scorer. A button during that celebration starts the replay at once (#485).
+##
+## Big moments (#485): a goal's answer from the arena (ArenaMoments), an overtime winner called as one, the last moments on
+## the ice between the final horn and the score (Ending: the winners celebrate, any button goes on to the score), and the
+## two bodies of the biggest hits hanging for an instant (HitStop). Views only, all of them.
 
 enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
 
@@ -116,6 +120,11 @@ var stage_now := false          # tools: the stage loads its models at once inst
 var _lobby_shown: Array = []   # what the join screen was last drawn from (_refresh_lobby runs every tick)
 var replay: Replay             # the goal replay (#89): the recording and its camera
 var goal_cam: GoalCam          # #434: the close-up on the scorer from the goal to the replay
+var moments := ArenaMoments.new()   # #485: the net and the arena answering a goal
+var hit_stop := HitStop.new()  # #485
+var ending: Ending = null      # #485: the last moments on the ice, from the final horn till the match is left
+var _tour_end: Array = []      # a tournament match's result, settled at the final horn, for its score screen (menus.show_end's)
+const CHEER_LEAST := 1.2       # s of the scorer's celebration before a button cuts it short (one pressed as it went in doesn't)
 var puck_view: Node3D
 var skater_views: Array[Node3D] = []
 var m: Match
@@ -286,6 +295,8 @@ func _ready() -> void:
 	goal_cam = GoalCam.new()
 	goal_cam.cull_mask = DevOverlay.mask_for(-1)
 	add_child(goal_cam)
+	moments.name = "ArenaMoments"
+	add_child(moments)
 	net = Net.new()
 	net.name = "Net"
 	net.game = self
@@ -419,6 +430,7 @@ func build_arena(a: int) -> void:
 	add_child(rink_view)
 	move_child(rink_view, 0)
 	rink_view.call("build")
+	moments.setup(rink_view as RinkView)
 	rink_view.call("set_wall_fade", true)    # the boards and glass thin out in front of a camera outside them
 	ward = WardWall.new()                    # #484: the magic walls over the glass, in this arena's look
 	rink_view.add_child(ward)
@@ -537,6 +549,10 @@ func in_lobby() -> bool:
 
 func in_pause() -> bool:
 	return mode == Mode.PAUSE
+
+
+func at_score() -> bool:
+	return mode == Mode.OVER
 
 
 # --- online (scripts/net/net.gd) ---
@@ -791,7 +807,7 @@ func start_watch(path: String = WatchMatch.PERFECT) -> void:
 
 ## What a press does: pause, back, on, speed (round again), faster, slower, leave. True when the match is gone.
 func _watch_press(what: String, click: bool = false) -> bool:
-	if watch == null or mode != Mode.MATCH:
+	if watch == null or mode != Mode.MATCH or ending != null:
 		return false
 	if click:
 		swallow()
@@ -844,9 +860,9 @@ func _watch_tick(dt: float) -> void:
 		if evs == null:
 			break
 		_after_tick(dt, evs)
-		if mode != Mode.MATCH:
+		if mode != Mode.MATCH or ending != null:
 			break
-	if mode == Mode.MATCH and watch.at_end():
+	if mode == Mode.MATCH and ending == null and watch.at_end():
 		_show_over()
 	watch_bar.show_at(watch)
 
@@ -856,6 +872,7 @@ func _watch_jump(t: int) -> void:
 	_end_replay()
 	replay.reset()
 	ward.clear()
+	moments.clear()
 	if hats != null:
 		hats.clear()
 	if tracks != null:
@@ -1229,9 +1246,10 @@ func _tour_prepare() -> void:
 			str(m.skaters.map(func(s): return s.boon)).replace(" ", "")])
 
 
-## The final score of a tournament match: the round is settled and kept at once, so closing the game here loses nothing.
-func _tour_over() -> void:
-	if not tour_on:
+## A tournament match is over: the round is settled and kept at once, at the final horn, so closing the game here loses
+## nothing (a friend's PC: with the final score). What its score screen says goes in _tour_end.
+func _tour_settle() -> void:
+	if not tour_on or not _tour_end.is_empty():
 		return
 	var foe := tour.lord_of(tour.rival())
 	var round_ := String(Tournament.ROUNDS[tour.round_now()])
@@ -1242,9 +1260,9 @@ func _tour_over() -> void:
 		return   # (a draw: there are none, sudden death; it would be played again)
 	_tour_keep()
 	var mine: bool = m.score[0] > m.score[1]
-	menus.show_end("%s WIN" % Tournament.team_name(tour.my_lord if mine else foe).to_upper(), UiTheme.team(0 if mine else 1),
+	_tour_end = ["%s WIN" % Tournament.team_name(tour.my_lord if mine else foe).to_upper(), UiTheme.team(0 if mine else 1),
 			"%d  -  %d" % [m.score[0], m.score[1]], "%s%s" % [round_, ", after overtime" if m.overtime else ""]
-			+ ("" if tour.night.is_empty() else ".  %d gold won" % (int(tour.night.pay) + int(tour.night.tips) + int(tour.night.best))))
+			+ ("" if tour.night.is_empty() else ".  %d gold won" % (int(tour.night.pay) + int(tour.night.tips) + int(tour.night.best)))]
 
 
 ## CONTINUE on the final score: the camp (#312), then the bracket with the round's results; or how it ended.
@@ -2121,6 +2139,13 @@ func _leave_match() -> void:
 	_end_replay()
 	replay.reset()
 	ward.clear()
+	moments.clear()
+	hit_stop.clear()
+	_tour_end = []
+	if ending != null:
+		ending.free()
+		ending = null
+		hud.show_skip(false)
 	m = null
 	for v in skater_views:
 		v.queue_free()
@@ -2442,6 +2467,9 @@ func step_tick(dt: float) -> void:
 				presses.merge(net.take_presses())   # hosting: other PCs' devices ("net<peer>:<dev>"; never Start)
 				_lobby_input(presses)
 		Mode.MATCH:
+			if ending != null:
+				_ending_tick(dt, presses)
+				return
 			if watch != null:
 				if not _watch_presses(presses):
 					_board_tick(presses)
@@ -2454,6 +2482,8 @@ func step_tick(dt: float) -> void:
 			_board_tick(presses)
 			if replay.active and _skip_pressed(presses):
 				_end_replay(true)
+			elif _can_cut_cheer() and _skip_pressed(presses):
+				_cut_cheer()
 			_play_tick(dt, presses)
 		Mode.PAUSE:
 			if net.is_client() and m != null:
@@ -2669,11 +2699,12 @@ func _person_intent(id: int, presses: Dictionary) -> Intent:
 
 ## Where everything is before this tick moves it (the views draw from there to the new spots).
 func _mark_prev() -> void:
-	for s in m.skaters:
+	var now := ending.m if ending != null else m
+	for s in now.skaters:
 		_prev_pos[s.id] = s.pos
 		_prev_facing[s.id] = s.facing
 		_prev_out[s.id] = s.out_of_play()
-	_prev_puck = m.puck.pos
+	_prev_puck = now.puck.pos
 
 
 ## After a tick of the match (stepped here, or a client's next host tick): its events to the HUD and the sounds, the
@@ -2690,6 +2721,7 @@ func _after_tick(dt: float, evs: Array) -> void:
 	audio.tick(dt)
 	_track_charge()
 	_replay_tick()
+	var was := _last_phase
 	if m.phase != _last_phase:
 		if m.phase == Match.Phase.FACEOFF:
 			split.reset_behind(m)
@@ -2698,7 +2730,10 @@ func _after_tick(dt: float, evs: Array) -> void:
 		hud.banner("OVERTIME", UiTheme.GOLD, "Next goal wins", UiTheme.TEXT, 2.6)
 	_last_ot = m.overtime
 	if m.phase == Match.Phase.OVER and not practice and mode == Mode.MATCH:
-		_show_over()
+		if was == Match.Phase.GOAL or net.host_done:   # (won by that goal: it was celebrated and replayed)
+			_show_over()
+		else:
+			_begin_ending()
 
 
 ## The goal replay after a tick (#89): record it; a goal (the score went up) marks it, and on the PC that steps the
@@ -2738,8 +2773,83 @@ func _start_goal_cam() -> void:
 	split.show_replay(goal_cam)
 
 
+## The scorer's celebration can be cut short (#485), straight to the replay: from CHEER_LEAST s after the goal, by a person
+## or, with bots only, by anyone. Offline the pause is that much shorter; online the match keeps the host's time.
+func _can_cut_cheer() -> bool:
+	return replay.pending and not practice and watch == null and m.phase == Match.Phase.GOAL and m.phase_t >= CHEER_LEAST \
+			and replay.ready_to_start() and m.phase_t < HatShower.lead(_goal_n, replay.cheer)
+
+
+func _cut_cheer() -> void:
+	if not net.online():
+		m.goal_hold -= HatShower.lead(_goal_n, replay.cheer) - m.phase_t
+	_start_replay()
+
+
+## The match ended on the clock (#485): a last look at everyone before the score. The real match stands still from here.
+func _begin_ending() -> void:
+	_board_devs.clear()
+	show_board(false)
+	_close_log()
+	if not tour_guest:
+		_tour_settle()
+	var hands := {}
+	for s in m.skaters:
+		hands[s.id] = s.stick_side
+	var from := {}
+	for id in humans:
+		from[id] = split.cams.get(id)
+	ending = Ending.new()
+	add_child(ending)
+	ending.begin(m, _skater_props, hands, humans.keys(), from, get_viewport().get_camera_3d())
+	for id in humans:     # (a client's own people go on from where they're drawn, #448)
+		ending.m.skaters[id].pos = _draw[id].pos
+		ending.m.skaters[id].facing = _draw[id].facing
+	_mark_prev()
+	if ending.wide != null:
+		split.show_replay(ending.wide)
+	split.cover(true)
+	hit_stop.clear()
+	if ending.winner >= 0:
+		moments.win(ending.winner)
+	var says := _end_title()
+	hud.banner(says[0], says[1], "%d  -  %d" % [m.score[0], m.score[1]], UiTheme.TEXT, Ending.SECS + 0.4)
+	hud.show_skip(not net.is_client())
+	if watch != null:
+		watch_bar.visible = false
+	if net.test:
+		net.say("test: the ending, winner %d, MVP %d" % [ending.winner, ending.best])
+
+
+## A tick of the ending: its time, a button here (hosting: for everyone), or the host's word.
+func _ending_tick(dt: float, presses: Dictionary) -> void:
+	_mark_prev()
+	ending.tick(dt)
+	var on := ending.t >= Ending.SECS + (Ending.WAIT if net.is_client() else 0.0)
+	if net.is_client():
+		on = on or net.host_done
+	elif ending.t >= Ending.LEAST:
+		on = on or _skip_pressed(presses)
+		for dev in presses:
+			on = on or "pause" in presses[dev]
+	if on:
+		_show_over()
+
+
+## The words over the end of a match: [who won, their colour].
+func _end_title() -> Array:
+	if not _tour_end.is_empty():
+		return [_tour_end[0], _tour_end[1]]
+	if m.score[0] == m.score[1]:
+		return ["DRAW", UiTheme.TEXT]
+	var w := 0 if m.score[0] > m.score[1] else 1
+	var who := UiText.faction_name(String(m.factions[w]))
+	return [("%s WIN" if who.ends_with("S") else "%s WINS") % who, UiTheme.team(w)]
+
+
 func _start_replay() -> void:
 	goal_cam.stop()
+	hud.show_skip(false)
 	replay.start()
 	replay.pose(_draw, _draw_puck)
 	replay.place_cam(_draw_puck.pos, 0.0)
@@ -2763,6 +2873,7 @@ func _end_replay(skipped: bool = false) -> void:
 	goal_cam.stop()
 	split.end_replay()
 	hud.show_replay(false)
+	hud.show_skip(false)
 	audio.replay_quiet = false
 	if skipped and was and not net.online() and m != null and m.phase == Match.Phase.GOAL:
 		m.goal_hold = m.phase_t + HatShower.tail(_goal_n) - Match.GOAL_TIME   # (less than none when skipped early)
@@ -2801,7 +2912,7 @@ func _client_tick(dt: float, presses: Dictionary, away: bool) -> void:
 	if net.host_paused and _run_t - _paused_note > 1.0:
 		_paused_note = _run_t
 		hud.banner("PAUSED BY THE HOST", UiTheme.GOLD, "", UiTheme.TEXT, 1.2)
-	if m != null and m.phase == Match.Phase.OVER and mode == Mode.MATCH:
+	if m != null and m.phase == Match.Phase.OVER and mode == Mode.MATCH and ending == null:
 		_show_over()   # (it ended while this PC was in its pause menu)
 
 
@@ -2849,17 +2960,22 @@ func _mine(id: int) -> bool:
 
 func _on_event(e: Dictionary) -> void:
 	var kind := String(e.get("kind", ""))
+	if mode == Mode.MATCH and not players.is_empty() and not replay.active and HitStop.big(e) and bool(Settings.val("hit_stop")):
+		hit_stop.hit(e, _draw, _skater_props, humans.keys())   # #485
 	event_counts[kind] = int(event_counts.get(kind, 0)) + 1
 	match kind:
 		"goal":
 			var team := int(e.get("team", 0))
 			var who := int(e.get("who", -1))
 			_goal_n = int(e.get("n", 0))
+			var won := m.overtime and not practice   # (#485: sudden death: it's over, and says so)
 			if hats != null and HatShower.is_trick(_goal_n):   # #300
-				hud.hat_trick(UiTheme.team(team), _who(who), _goal_n)
+				hud.hat_trick(UiTheme.team(team), _who(who), _goal_n, won)
 				hats.start((m.puck.pos + m.skaters[who].pos) * 0.5, 300 + who * 10 + _goal_n)
 			else:
-				hud.banner("GOAL!", UiTheme.team(team), "OWN GOAL" if who < 0 else _who(who), UiTheme.team(team), 2.8)
+				hud.banner("OVERTIME WINNER" if won else "GOAL!", UiTheme.team(team), "OWN GOAL" if who < 0 else _who(who),
+						UiTheme.team(team), 3.6 if won else 2.8)
+			moments.goal(team, m.puck.pos, m.puck.vel, "" if practice else ("winner" if won else "goal"))
 			cam.kick(0.6)
 			split.kick_near(m.puck.pos, 0.5)
 		"draw_go":
@@ -3078,15 +3194,15 @@ func _show_over() -> void:
 	mode = Mode.OVER
 	_board_devs.clear()
 	show_board(false)
+	if ending != null:
+		split.cover(true)
+		hud.show_skip(false)
 	_close_log()
 	hud.show_mode("over")
-	var w := -1
-	if m.score[0] != m.score[1]:
-		w = 0 if m.score[0] > m.score[1] else 1
-	var names := [UiText.faction_name(String(m.factions[0])), UiText.faction_name(String(m.factions[1]))]
-	var title := "DRAW" if w < 0 else ("%s WIN" if String(names[w]).ends_with("S") else "%s WINS") % names[w]
+	_tour_settle()
+	var says := _end_title()
 	var sub := "Final score, after overtime" if m.overtime else "Final score"
-	menus.show_end(title, UiTheme.TEXT if w < 0 else UiTheme.team(w), "%d  -  %d" % [m.score[0], m.score[1]], sub)
+	menus.show_end(says[0], says[1], "%d  -  %d" % [m.score[0], m.score[1]], sub)
 	_over_box()
 	menus.update_online(online_info())
 	menus.tour_labels(tour_on, tour_guest)
@@ -3095,7 +3211,8 @@ func _show_over() -> void:
 		menus.watch_labels()
 		if m.phase != Match.Phase.OVER:
 			menus.show_end("THE RECORDING ENDS HERE", UiTheme.TEXT, "%d  -  %d" % [m.score[0], m.score[1]], "The match wasn't played to its end")
-	_tour_over()
+	if not _tour_end.is_empty():
+		menus.show_end.callv(_tour_end)
 	menus.show_screen("over")
 	if net.test:
 		net.say("test: final box score %s" % str(m.box.pack()).replace(" ", ""))
@@ -3137,18 +3254,25 @@ func step_frame(dt: float) -> void:
 	if not live:
 		alpha = 1.0
 	var real := dt
-	if watch != null:             # #349: at the recording's speed (paused: nothing moves)
+	if watch != null and ending == null:             # #349: at the recording's speed (paused: nothing moves)
 		dt *= watch.speed()
 		if live:
 			alpha = watch.between(alpha)
 	if replay.active and _replay_frame(dt if live else 0.0):
 		return
 	_build_draw(alpha)
-	net.own.ease_puck(_draw_puck, _draw, real)   # #448
+	if ending == null:
+		net.own.ease_puck(_draw_puck, _draw, real)   # #448
 	SkaterView.puck_at = _draw_puck.pos      # (#126: the Sorcerer's ribbon ends at the puck)
 	PuckView.smoke_hides = RogueFx.covers(_draw, _draw_puck.pos)   # (#174: in a Rogue's smoke it isn't drawn)
+	hit_stop.frame(dt if live else 0.0)
 	for i in skater_views.size():
-		skater_views[i].call("sync", _draw[i], dt if live else 0.0)
+		var as_seen := hit_stop.at(_draw[i])   # #485: a big hit's two bodies hang an instant
+		skater_views[i].call("sync", as_seen[0], (dt if live else 0.0) * float(as_seen[1]))
+		HitStop.back(_draw[i], as_seen)
+	if ending != null:
+		ending.bow(skater_views, _draw)
+	moments.sync(dt if live else 0.0, m.phase == Match.Phase.GOAL or ending != null)
 	puck_view.call("sync", _draw_puck, dt if live else 0.0)
 	ward.sync(_draw_puck, dt if live or mode == Mode.OVER else 0.0)   # #484 (the last ring fades behind the final score)
 	if tracks != null:
@@ -3161,7 +3285,9 @@ func step_frame(dt: float) -> void:
 	cam.follow(_draw_puck.pos, real)
 	if goal_cam.active and replay.scorer >= 0 and replay.scorer < _draw.size():
 		goal_cam.follow(_draw[replay.scorer], real if live else 0.0)   # #434 (the drawn copy: smooth, a client's too)
-	if live:
+		if live:
+			hud.show_skip(_can_cut_cheer())
+	if live and ending == null:
 		for p in players:
 			var pc: PlayerCam = split.cams.get(p.id)
 			if pc != null and controls.has(p.device):
@@ -3170,8 +3296,11 @@ func step_frame(dt: float) -> void:
 				pc.steer(ctl.look(dt), dt, cam_target(p.id))
 	else:
 		(controls["kb1"] as Controls).reset_look()
-	_targets()
+	if ending == null:
+		_targets()
 	split.update(_draw, dt, falling)
+	if ending != null:
+		ending.look(_draw, split, dt if live else 0.0)
 	_dev_frame(dt)
 	hud.update_match(m)
 	if mode == Mode.OVER:
@@ -3239,6 +3368,8 @@ func _replay_frame(dt: float) -> bool:
 		_end_replay()
 		return false
 	replay.pose(_draw, _draw_puck)
+	moments.replay(replay.u, dt)
+	hit_stop.clear()
 	SkaterView.puck_at = _draw_puck.pos
 	PuckView.smoke_hides = RogueFx.covers(_draw, _draw_puck.pos)
 	var vdt := dt * replay.speed
@@ -3259,7 +3390,8 @@ func _replay_frame(dt: float) -> bool:
 
 ## The drawn skaters and puck: the sim's, with position and facing interpolated between the last two ticks.
 func _build_draw(alpha: float) -> void:
-	for s in m.skaters:
+	var now := ending.m if ending != null else m   # (#485)
+	for s in now.skaters:
 		var d := _draw[s.id]
 		for prop in _skater_props:
 			d.set(prop, s.get(prop))
@@ -3267,8 +3399,9 @@ func _build_draw(alpha: float) -> void:
 		if from.distance_to(s.pos) < TELEPORT and not (_prev_out[s.id] and not s.out_of_play()):
 			d.pos = from.lerp(s.pos, alpha)
 			d.facing = lerp_angle(_prev_facing[s.id], s.facing, alpha)
-	net.own.draw(_draw, alpha)   # #448: a client's own people's skaters, ahead of the mirror's
-	var p := m.puck
+	if ending == null:
+		net.own.draw(_draw, alpha)   # #448: a client's own people's skaters, ahead of the mirror's
+	var p := now.puck
 	_draw_puck.vel = p.vel
 	_draw_puck.spin = p.spin
 	_draw_puck.holder = p.holder

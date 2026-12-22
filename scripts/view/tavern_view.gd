@@ -44,6 +44,7 @@ const STAIR_W := 1.6
 const FOG := Color(0.32, 0.22, 0.15)
 const FOG_D := 0.0055
 const LIGHTS := 6
+const LANTERN_GLOW := 1.6
 const WOOD_DARK := Color(0.56, 0.41, 0.32)    # tints of assets/rink/tavern/floor.jpg
 const WOOD_MID := Color(0.88, 0.69, 0.53)
 const WOOD_FLOOR := Color(1.0, 0.84, 0.67)
@@ -101,6 +102,8 @@ var _scenes := {}                       # patron -> PackedScene
 const MAX_REAL := 50                    # animated patrons at most: each is a skinned draw (the rink check wants 30 to 50)
 var _real := 0                          # how many are up; past MAX_REAL the rest of the places stay painted crowd only
 var _crowd: MeshInstance3D = null
+var _leaping: Array = []                # the hearths and torches: they leap up at a goal (_flare_spots)
+const LANTERN_MORE := 1.5               # the lanterns' glass and halos by this share more at a goal
 
 
 func build() -> void:
@@ -108,6 +111,8 @@ func build() -> void:
 		remove_child(c)
 		c.queue_free()
 	_flames.clear()
+	_moment_reset()
+	_leaping.clear()
 	patrons.clear()
 	_props.clear()
 	_rng.seed = 51
@@ -229,12 +234,29 @@ func _lantern_glow(mi: MeshInstance3D) -> Material:
 	m.emission_enabled = true
 	m.emission_texture = src.albedo_texture
 	m.emission = Color(1.0, 0.62, 0.3)
-	m.emission_energy_multiplier = 1.6
+	m.emission_energy_multiplier = LANTERN_GLOW
 	return m
 
 
 func ward_look() -> String:
 	return "tavern"
+
+
+## A goal's moment (#485): the hearths and torches leap up, the lanterns flare.
+func moment(_team: int, level: float, t: float) -> void:
+	_lamps_up(level)
+	_flare_up(level, t)
+	var k := 1.0 + LANTERN_MORE * level * (0.9 + 0.1 * sin(t * 12.0))
+	_mat("tglow").albedo_color = Color(k, k, k)
+	var lm := get_node_or_null("Lanterns") as MeshInstance3D
+	if lm != null and lm.mesh.get_surface_count() > 0:
+		var glass := lm.mesh.surface_get_material(0) as StandardMaterial3D
+		if glass != null and glass.emission_enabled:
+			glass.emission_energy_multiplier = LANTERN_GLOW * k
+
+
+func _flare_spots() -> Array:
+	return _leaping
 
 
 func set_wall_fade(on: bool) -> void:
@@ -764,6 +786,7 @@ func _torches(fires: Pack) -> void:
 		var mid := at + face * (0.31 * h)
 		_prop("sconce", "Sconces", mid, atan2(face.x, face.z), h)
 		var top := mid + face * (0.22 * h) + Vector3(0, 0.9 * h, 0)
+		_leaping.append([top, 1.1, 0.7])
 		for k in 2:
 			var a := PI * 0.5 * k + 0.4
 			var r := Vector3(cos(a), 0, sin(a)) * 0.2
@@ -864,6 +887,7 @@ func _hearths(_stone: Pack, fires: Pack) -> void:
 		var at := Vector3(sx * (HALL_X - 0.75), 0, 0.0)
 		_prop("fireplace", "Fireplaces", at, -sx * PI * 0.5, 3.6)
 		var fire := at + Vector3(-sx * 0.55, 0.35, 0)
+		_leaping.append([fire, 3.0, 2.4])
 		for k in 3:
 			var a := PI / 3.0 * k
 			var r := Vector3(cos(a), 0, sin(a)) * 0.55

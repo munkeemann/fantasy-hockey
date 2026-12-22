@@ -126,6 +126,22 @@ the castle (65 -> 52) and 13 less in the tavern (58 -> 46); the frozen lake, the
 To try a change: `docs/manual/pipelines.md`, "Judging a change to the lights". What the pictures can't say: how it holds up
 in motion, the game's own shadow edges, and what it costs.
 
+## A goal's moment (#485)
+
+`ArenaMoments` (`scripts/view/arena_moments.gd`) says how much of it shows (`level`: 0 as ever, 1 a goal, 1.5 an overtime
+winner) and calls the arena's own `moment(team, level, t)`:
+
+- **Castle**: the braziers' fires leap to about 3 m (`Flares`) and the wall banners ripple, the scoring team's side most.
+- **Tavern**: the two hearths and the wall torches leap, the lanterns' glass and halos flare (`LANTERN_MORE`).
+- **Elven**: every lantern, its halo and the light it throws turn the scoring team's colour.
+
+All of it is out in the stands; the lamps over the ice go up by `LAMP_MORE` (0.45) at most, and the ice stays the brightest
+thing. The nets are cut into small squares and the banners into strips, so both can be laid again while they move
+(`ArenaMoments.relay`); `EDGE` keeps the netting on its frame.
+
+Cost: nothing but the finer meshes when nothing happens (rink check's triangles). While it shows: 2 more draws (the flares'
+flames and their glow; none in the elven galleries) and one netting and, in the castle, the banners uploaded each frame.
+
 ## Pictures (Blender renders of the exported scene, `tools/rink/render_all.py`)
 
 | | |

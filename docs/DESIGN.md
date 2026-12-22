@@ -3084,7 +3084,7 @@ the crown. Five wins and your lord is king or queen of the realm.
   always wear the other faction's bodies.
 - **People on the couch** can take the teammates: with another device plugged in, the bracket has a row for each (Bot, or
   the device). They are asked again after a restart.
-- **The save** is `user://tournament.json`, written when a run begins and after every match (as the final score comes up), removed
+- **The save** is `user://tournament.json`, written when a run begins and after every match (at the final horn, #485), removed
   when the run ends. Runs with user arguments never read or write it (`Settings.keeps_file`). Leaving a match midway keeps
   the run, and that match starts over.
 - **The play log**'s start line has `tournament`: the round, the rival and its stars ({} in any other match).

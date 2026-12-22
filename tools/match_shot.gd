@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|goalcam|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry|wrap|hattrick]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|goalcam|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry|wrap|hattrick|ending]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern|elven] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -44,7 +44,10 @@ extends SceneTree
 ##   the puck about to go in; -2 for the full-speed part; up to Replay.after(), 4.8 for a belly slide, 3.2 for a knee: the pan to the scorer celebrating,
 ##   #434) and replay.json is the replay camera there.
 ## goalcam (#434): the first goal after --min seconds (not an own goal), --after s into its pause (1.0 by default: the
-##   goal camera eased in on the scorer, scripts/view/goal_cam.gd); goalcam.json is that camera.
+##   goal camera eased in on the scorer, scripts/view/goal_cam.gd); goalcam.json is that camera. --big=goal|winner: with the
+##   arena's answer (#485, ArenaMoments) as it is then; big.json from the ice, big_net.json the net from behind it, big_wall.json the wall over the end.
+## ending (#485): the last look on the ice (Ending) as if the match ended after --min seconds, --after s into it (1.6 by
+##   default); ending.json is on the winners' MVP, ending_lost.json on one who lost.
 ## flurry (#173): the Monk in team 0's middle place flurries at team 1's Ranger crossing 2 m ahead of him with the
 ##   puck; --after s into the flurry (0.2 by default: the blade mid-jab, its trail across the half circle). The player
 ##   camera behind him; flurry.json from his other side (the carrier's on his stick side), a little in front,
@@ -215,7 +218,7 @@ func _run() -> void:
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
 			"roam": "0.0", "goalie": "0.2", "freeze": "0.5", "attract": "0.15", "roots": "0.35",
-			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2", "wrap": "0.2", "conc": "0.3", "hattrick": "1.9", "goalcam": "1.0"}.get(moment, "0.12")))
+			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2", "wrap": "0.2", "conc": "0.3", "hattrick": "1.9", "goalcam": "1.0", "ending": "1.6"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -324,6 +327,8 @@ func _run() -> void:
 	var box_pop := -9          # mirrors --pop (#163): the spot of the copy that popped
 	var gc: GoalCam = null
 	var goal_cam := []
+	var went_in := []          # #485: --big: [the team, the puck, its way] as it went in
+	var lost_cam := []
 	if moment == "goalcam":
 		gc = GoalCam.new()
 		world.add_child(gc)
@@ -1110,6 +1115,7 @@ func _run() -> void:
 			if shot_at < 0.0 and t >= min_t and m.phase == Match.Phase.GOAL and m.last_scorer >= 0:
 				shot_at = t
 				who = m.last_scorer
+				went_in = [m.skaters[who].team, m.puck.pos, m.puck.vel]
 				gc.begin(cam, m.skaters[who])
 			elif shot_at >= 0.0:
 				gc.follow(m.skaters[who], DT)
@@ -1122,6 +1128,41 @@ func _run() -> void:
 					found = true
 					break
 			continue
+		if moment == "ending":
+			if t < min_t or m.phase != Match.Phase.PLAY:
+				continue
+			if m.score[0] == m.score[1]:
+				m.score[0] += 1
+			var props: Array[String] = []
+			for prop in Skater.new().get_property_list():
+				if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+					props.append(String(prop.name))
+			var end := Ending.new()
+			end.begin(m, props, {}, [0], {}, null)
+			var lost := 3 if end.winner == 0 else 0
+			var gcs := [GoalCam.new(), GoalCam.new()]
+			gcs[0].begin(null, end.m.skaters[end.star()])
+			gcs[1].begin(null, end.m.skaters[lost])
+			for k in roundi(after * 60.0):
+				end.tick(DT)
+				for s in end.m.skaters:
+					views[s.id].sync(s, DT)
+				end.bow(views, end.m.skaters)
+				gcs[0].follow(end.m.skaters[end.star()], DT)
+				gcs[1].follow(end.m.skaters[lost], DT)
+			pv.sync(end.m.puck, DT)
+			for k in 2:
+				var g: GoalCam = gcs[k]
+				var shot := [g.position, g.position - g.basis.z * 10.0, rad_to_deg(2.0 * atan(tan(deg_to_rad(g.fov) * 0.5) * 16.0 / 9.0))]
+				if k == 0:
+					goal_cam = shot
+				else:
+					lost_cam = shot
+				g.free()
+			who = end.star()
+			end.free()
+			found = true
+			break
 		if moment == "smite":
 			continue     # (#123: staged above; the camera stays behind the Paladin)
 		if moment in ["wall", "attract", "roots", "thorns", "mirrors", "penguin", "guided", "shield", "smoke", "flurry", "wrap", "conc"] \
@@ -1264,6 +1305,15 @@ func _run() -> void:
 		dov.sync(m, s0, s0.pos, dit, dit.aim_from, dit.aim)
 		print("DEV: arrow %.1f m way (%.2f, %.2f), arc %d dots, ends %s, aim %s" % [dov.arrow_len, dov.arrow_way.x,
 				dov.arrow_way.z, dov.arc_points.size(), dov.arc_end, Aim.resolve(m, s0, dit.aim_from, dit.aim)["kind"]])
+	var big := _flag("big", "")
+	if big != "" and not went_in.is_empty():   # #485: the arena as it answers the goal now
+		var mo := ArenaMoments.new()
+		world.add_child(mo)
+		mo.setup(rink)
+		mo.goal(went_in[0], went_in[1], went_in[2], big)
+		for k in roundi(m.phase_t * 60.0):
+			mo.sync(DT, true)
+		print("BIG: level %.2f, the net %.2f m out, puck in at %s going %s" % [mo.level, mo.give, went_in[1], went_in[2]])
 	# every skater its own skin (instances of one look share theirs, and the exporter would bind them all to one rig)
 	for n in world.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -1476,7 +1526,15 @@ func _run() -> void:
 	if not replay_cam.is_empty():
 		cams["replay"] = replay_cam
 	if not goal_cam.is_empty():
-		cams["goalcam"] = goal_cam
+		cams["goalcam" if moment == "goalcam" else "ending"] = goal_cam
+	if not lost_cam.is_empty():
+		cams["ending_lost"] = lost_cam
+	if big != "" and not went_in.is_empty():
+		var bg := Vector3(0.0, 0.0, signf((went_in[1] as Vector3).z) * Rink.GOAL_Z)
+		var bs2 := signf(bg.z)
+		cams["big"] = [Vector3(4.0, 2.4, bg.z - 24.0 * bs2), bg + Vector3(-3.0, 3.2, 0.0), 80.0]
+		cams["big_wall"] = [Vector3(3.0, 3.5, bg.z - 6.0 * bs2), Vector3(-7.0, 7.5, bg.z + 22.0 * bs2), 70.0]
+		cams["big_net"] = [bg + Vector3(4.2, 0.9, 2.2 * bs2), bg + Vector3(0.0, 0.75, 1.0 * bs2), 45.0]
 	for nm in cams:
 		var c: Array = cams[nm]
 		var p: Vector3 = c[0]
