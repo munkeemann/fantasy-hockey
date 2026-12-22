@@ -48,7 +48,7 @@ rune-written blue shaft and a horned skull on black runed wood (`prep_stick.py` 
   puck on his stick.
 - A violet ring closes where he was and another opens where he is (`BLINK_FX` 0.4 s); the Sorcerer's pull, quick and
   high, where he was, and a soft crack of ice where he comes out.
-- **Cooldown:** 6 s (`BLINK_COOLDOWN`), the same with the puck.
+- **Cooldown:** 9 s (`BLINK_COOLDOWN`; 6 before ticket 478, the owner: "Yeah up the riftweaver cd"), the same with the puck.
 
 ## Passive: Warp
 
