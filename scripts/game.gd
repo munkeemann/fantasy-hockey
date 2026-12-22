@@ -255,6 +255,7 @@ func _ready() -> void:
 	split.name = "Split"
 	add_child(split)
 	hud = Hud.new()
+	hud.pictures = _pictures
 	hud.name = "Hud"
 	add_child(hud)
 	menus = Menus.new()
@@ -2794,12 +2795,11 @@ func _client_tick(dt: float, presses: Dictionary, away: bool) -> void:
 ## A player's camera buttons: R3 / R / middle mouse quick turn, L3 / F puck cam (PlayerCam does the turning; #62: not
 ## Y any more, which is the class ability in a match).
 func _camera_presses(id: int, pc: PlayerCam, pr: Array[String]) -> void:
-	var who := (String(tags[id]) + "  ") if tags.has(id) and players.size() > 1 else ""
 	if "quick_turn" in pr:
 		pc.quick_turn()
 	if "puck_cam" in pr:
 		var on := pc.toggle_puck_cam()
-		hud.toast(who + ("PUCK CAM ON" if on else "PUCK CAM OFF"), UiTheme.GOLD if on else UiTheme.TEXT, 0.8)
+		hud.toast("PUCK CAM ON" if on else "PUCK CAM OFF", UiTheme.GOLD if on else UiTheme.TEXT, 0.8, [id])
 
 
 ## What skater id's puck cam looks at: the puck, or the chest of whoever carries it; null while id carries it itself.
@@ -2829,6 +2829,11 @@ func _who(id: int) -> String:
 	return UiText.class_name_of(s.role)
 
 
+## Whether a word about skater `id` alone is for this screen: a person on this PC (in a recorded match any person's).
+func _mine(id: int) -> bool:
+	return humans.has(id) or (watch != null and tags.has(id))
+
+
 func _on_event(e: Dictionary) -> void:
 	var kind := String(e.get("kind", ""))
 	event_counts[kind] = int(event_counts.get(kind, 0)) + 1
@@ -2848,8 +2853,9 @@ func _on_event(e: Dictionary) -> void:
 			# #167: the dropped puck touched the ice: the signal, big, for the centres to tap X
 			hud.banner("NOW!", UiTheme.GOLD, "", UiTheme.TEXT, 0.6)
 		"draw_jump":
-			if tags.has(int(e.get("who", -1))):   # #167: a person's tap before the puck landed: locked out a moment
-				hud.toast("TOO SOON!", UiTheme.TEXT, 0.6)
+			var early := int(e.get("who", -1))
+			if _mine(early):   # #167: a person's tap before the puck landed: locked out a moment
+				hud.toast("TOO SOON!", UiTheme.TEXT, 0.6, [early], true)
 		"draw":
 			var dw := int(e.get("who", -1))
 			if dw >= 0:   # #167: who won it and how quick (the old rule, nobody tapped: nothing to say)
@@ -2886,18 +2892,18 @@ func _on_event(e: Dictionary) -> void:
 				var by := int(e.get("who", 0))
 				var throw := float(e.get("throw", 0.0))   # #445: just short of a kill he is sent flying (the Barbarian's yeet)
 				hud.toast("BIG HIT!" if throw < 0.6 else ("YEET!" if m.skaters[by].role == "heavy" else "SENT FLYING!"),
-						UiTheme.team(m.skaters[by].team), lerpf(0.8, 1.1, throw))
+						UiTheme.team(m.skaters[by].team), lerpf(0.8, 1.1, throw), [by, int(e.get("target", by))])
 				var target := int(e.get("target", by))
 				split.kick_near(m.skaters[target].pos, lerpf(0.45, 0.7, throw))
 				cam.kick(lerpf(0.22, 0.35, throw))
 		"steal":
-			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
+			if _mine(int(e.get("who", -1))) or _mine(int(e.get("from", -1))):
 				var word := "KNOCKED LOOSE!" if String(e.get("by", "")) in ["hit", "stick"] else "STOLEN!"   # #54, #77
-				hud.toast(word, UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+				hud.toast(word, UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1)), int(e.get("from", -1))])
 		"head_off":
 			# the barbarian's bat swing connects (#63): the head flies, the victim is back on an own end-zone dot in a second (#131)
 			var by2 := int(e.get("who", 0))
-			hud.toast("HEAD OFF!", UiTheme.team(m.skaters[by2].team), 1.0)
+			hud.toast("HEAD OFF!", UiTheme.team(m.skaters[by2].team), 1.0, [by2, int(e.get("target", by2))])
 			split.kick_near(m.skaters[int(e.get("target", by2))].pos, 0.6)
 			cam.kick(0.3)
 		"arrow_hit":
@@ -2905,32 +2911,31 @@ func _on_event(e: Dictionary) -> void:
 			var by5 := int(e.get("who", 0))
 			var tier5 := String(e.get("tier", ""))
 			hud.toast({"explode": "BOOM!", "down": "ARROW!", "stumble": "STAGGERED!"}.get(tier5, "ARROW!"),
-					UiTheme.team(m.skaters[by5].team), 0.9)
+					UiTheme.team(m.skaters[by5].team), 0.9, [by5, int(e.get("target", by5))])
 			split.kick_near(m.skaters[int(e.get("target", by5))].pos, 0.6 if tier5 == "explode" else 0.4)
 		"freeze":
 			# the Sorcerer freezes the puck (#159): a word for her, and for the carrier it was taken off
 			var by6 := int(e.get("who", 0))
-			if tags.has(by6) or tags.has(int(e.get("from", -1))):
-				hud.toast("FROZEN!", UiTheme.team(m.skaters[by6].team), 0.8)
+			if _mine(by6) or _mine(int(e.get("from", -1))):
+				hud.toast("FROZEN!", UiTheme.team(m.skaters[by6].team), 0.8, [by6, int(e.get("from", -1))])
 			split.kick_near(e.get("pos", m.skaters[by6].pos), 0.25)
 		"mirrors":
 			# her mirrors go up (#163): a word for her own screen only (the copies are the show)
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("MIRRORS!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("MIRRORS!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6, [int(e.get("who", -1))])
 		"mirror_pop":
 			# a check went through one of her copies (#163): a word for the one who checked it
-			if tags.has(int(e.get("by", -1))):
-				hud.toast("ILLUSION!", UiTheme.team(m.skaters[int(e.get("by", 0))].team), 0.7)
+			if _mine(int(e.get("by", -1))):
+				hud.toast("ILLUSION!", UiTheme.team(m.skaters[int(e.get("by", 0))].team), 0.7, [int(e.get("by", -1))])
 		"freeze_none":
 			# Y with the puck out of her reach (#159): no cast, no cooldown; say so to the one who pressed
-			if tags.has(int(e.get("who", -1))):
-				hud.toast({"frozen": "ALREADY FROZEN", "held": "NOT NOW"}.get(String(e.get("why", "")), "TOO FAR"),
-						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+			_refused(int(e.get("who", -1)), {"frozen": "ALREADY FROZEN", "held": "NOT NOW"}.get(String(e.get("why", "")), "TOO FAR"),
+					UiTheme.team(m.skaters[int(e.get("who", 0))].team))
 		"smite_strike":
 			# the Paladin's smite lands (#123): the pillar and the crack are the view's; a word when it reaches someone
 			var by6 := int(e.get("who", 0))
 			if int(e.get("hits", 0)) > 0:
-				hud.toast("SMITE!", UiTheme.team(m.skaters[by6].team), 0.9)
+				hud.toast("SMITE!", UiTheme.team(m.skaters[by6].team), 0.9, [by6])
 			split.kick_near(m.skaters[by6].pos, 0.5)
 			cam.kick(0.2)
 		"roots":
@@ -2938,47 +2943,45 @@ func _on_event(e: Dictionary) -> void:
 			var by7 := int(e.get("who", 0))
 			var held7: Array = e.get("held", [])
 			if held7.size() > 0:
-				hud.toast("ROOTED!" if held7.size() == 1 else "ROOTED x%d!" % held7.size(), UiTheme.team(m.skaters[by7].team), 0.9)
+				hud.toast("ROOTED!" if held7.size() == 1 else "ROOTED x%d!" % held7.size(), UiTheme.team(m.skaters[by7].team), 0.9, [by7] + held7)
 			for h7 in held7:
 				if int(h7) >= 0 and int(h7) < m.skaters.size():
 					split.kick_near(m.skaters[int(h7)].pos, 0.3)
 		"holy_light":
 			# the Paladin's holy light (#161): the aura is the view's; the word for the one who pressed
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("HOLY LIGHT!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.9)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("HOLY LIGHT!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.9, [int(e.get("who", -1))])
 		"smoke":
 			# the Rogue's smoke bomb bursts (#174): the cloud is the view's; a word for the one who threw it
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("SMOKE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("SMOKE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6, [int(e.get("who", -1))])
 		"wrap":
 			# his sneak attack, the wrap-around (#283), is under way: the word for the one who pressed
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("SNEAK ATTACK!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("SNEAK ATTACK!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1))])
 		"wrap_none":
 			# Y with the puck where he can't wrap it round: nothing spent; say why to the one who pressed
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("SKATE ACROSS BEHIND THE NET" if String(e.get("why", "")) == "moving" else "GET BEHIND THE NET",
-						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+			_refused(int(e.get("who", -1)), "SKATE ACROSS BEHIND THE NET" if String(e.get("why", "")) == "moving"
+					else "GET BEHIND THE NET", UiTheme.team(m.skaters[int(e.get("who", 0))].team))
 		"pickpocket":
 			# the Rogue's passive (#174): he lifts a carrier's puck; a word for him and for the one robbed
-			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
-				hud.toast("PICKPOCKET!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.8)
+			if _mine(int(e.get("who", -1))) or _mine(int(e.get("from", -1))):
+				hud.toast("PICKPOCKET!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.8, [int(e.get("who", -1)), int(e.get("from", -1))])
 		"shield":
 			# the Cleric's holy shield on a teammate (#175): the bubble is the view's; a word for the two of them
 			var by8 := int(e.get("who", 0))
-			if tags.has(by8):
-				hud.toast("HOLY SHIELD!", UiTheme.team(m.skaters[by8].team), 0.9)
-			elif tags.has(int(e.get("target", -1))):
-				hud.toast("SHIELDED!", UiTheme.team(m.skaters[by8].team), 0.9)
+			if _mine(by8):
+				hud.toast("HOLY SHIELD!", UiTheme.team(m.skaters[by8].team), 0.9, [by8])
+			if _mine(int(e.get("target", -1))):
+				hud.toast("SHIELDED!", UiTheme.team(m.skaters[by8].team), 0.9, [int(e.get("target", -1))])
 		"shield_none":
 			# Y with no teammate to shield in reach (#175): no cast, no cooldown
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("NO TEAMMATE", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+			_refused(int(e.get("who", -1)), "NO TEAMMATE", UiTheme.team(m.skaters[int(e.get("who", 0))].team))
 		"rocket_arm", "guide_arm":
 			# #198: the Ranger's rocket or the Cleric's guided shot armed for the next shot (the glow on the blade is the view's)
-			if tags.has(int(e.get("who", -1))):
+			if _mine(int(e.get("who", -1))):
 				hud.toast("ROCKET READY" if String(e.get("kind", "")) == "rocket_arm" else "GUIDED SHOT READY",
-						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1))])
 		"shot":
 			# #329: LT let go in a gold band: the burst and the word on that person's own meter (the gold streak is the puck view's)
 			var hair: CrossHair = split.hairs.get(int(e.get("who", -1)))
@@ -2986,74 +2989,73 @@ func _on_event(e: Dictionary) -> void:
 				hair.perfect_hit(String(e.get("type", "")) != Match.SLAP)   # #370: the wrist band's is GREAT
 		"rocket":
 			# #198: her armed shot away; from range (the deadeye) a word for her
-			if tags.has(int(e.get("who", -1))) and float(e.get("edge", 0.0)) > 0.5:
-				hud.toast("DEADEYE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+			if _mine(int(e.get("who", -1))) and float(e.get("edge", 0.0)) > 0.5:
+				hud.toast("DEADEYE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1))])
 		"conc_end":
 			# #301: floored or killed, a caster loses the spell she held up (the cue over her is the view's): a word for her
 			# and for whoever did it, after this tick's others (the hit's own BOOM! or BIG HIT!)
 			var by9 := int(e.get("by", -1))
-			if tags.has(int(e.get("who", -1))) or tags.has(by9):
+			if _mine(int(e.get("who", -1))) or _mine(by9):
 				var armed := String(e.get("what", "")) in ["blast", "rocket", "guided"]
 				hud.toast.call_deferred("CHARGE BROKEN!" if armed else "SPELL BROKEN!",
-						UiTheme.team(m.skaters[by9].team) if by9 >= 0 else UiTheme.TEXT, 1.0)
+						UiTheme.team(m.skaters[by9].team) if by9 >= 0 else UiTheme.TEXT, 1.0, [int(e.get("who", -1)), by9])
 		"charge_lost":
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("CHARGE LOST", UiTheme.TEXT, 0.6)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("CHARGE LOST", UiTheme.TEXT, 0.6, [int(e.get("who", -1))])
 		"guided":
 			# the Cleric's guided shot (#175): the golden trail is the puck view's
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("GUIDED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("GUIDED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1))])
 		"silenced":
 			# Y pressed within a Cleric's silence (#175): nothing happens, no cooldown; say why
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("SILENCED", UiTheme.team(m.skaters[int(e.get("by", 0))].team), 0.6)
+			_refused(int(e.get("who", -1)), "SILENCED", UiTheme.team(m.skaters[int(e.get("by", 0))].team))
 		"scorched":
 			# across a Dragon-Knight's burning trail, and slowed (#456): the flames are the view's; a word for the one in them
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("SCORCHED", UiTheme.EMBER, 0.7)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("SCORCHED", UiTheme.EMBER, 0.7, [int(e.get("who", -1))])
 		"flurry_hit":
 			# the Monk's flurry knocks a puck loose (#173): the blade trail is the view's; a word for whoever was in it
-			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
-				hud.toast("FLURRY!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+			if _mine(int(e.get("who", -1))) or _mine(int(e.get("from", -1))):
+				hud.toast("FLURRY!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1)), int(e.get("from", -1))])
 		"monk_burst":
 			# the Monk's burst of speed with the puck (#173): the wind is the view's; the word for the one who pressed
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("BURST!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("BURST!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1))])
 		"tip":
 			# the Monk tips a teammate's shot (#173): a word for both of them
-			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
-				hud.toast("TIPPED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+			if _mine(int(e.get("who", -1))) or _mine(int(e.get("from", -1))):
+				hud.toast("TIPPED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1)), int(e.get("from", -1))])
 		"penguin":
 			# the Druid shape-shifts into his penguin (ticket 164): the puff is the view's; a word for whoever plays him
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("PENGUIN!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("PENGUIN!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1))])
 		"thorns":
 			# the Druid's thorns tangle a stick checker (#141)
-			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("target", -1))):
-				hud.toast("THORNS!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
+			if _mine(int(e.get("who", -1))) or _mine(int(e.get("target", -1))):
+				hud.toast("THORNS!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6, [int(e.get("who", -1)), int(e.get("target", -1))])
 		"pin":
 			# checked into the boards and held there (#76)
 			var by4 := int(e.get("who", 0))
-			hud.toast("PINNED!", UiTheme.team(m.skaters[by4].team), 0.8)
+			hud.toast("PINNED!", UiTheme.team(m.skaters[by4].team), 0.8, [by4, int(e.get("target", by4))])
 			split.kick_near(m.skaters[int(e.get("target", by4))].pos, 0.4)
 		"blast_arm":
 			# the barbarian charges his next shot (#160): a word for him (the sparks on his blade are the view's)
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("SHOT CHARGED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("SHOT CHARGED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1))])
 		"blast_lost":
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("CHARGE LOST", UiTheme.TEXT, 0.6)
+			if _mine(int(e.get("who", -1))):
+				hud.toast("CHARGE LOST", UiTheme.TEXT, 0.6, [int(e.get("who", -1))])
 		"blast_hit":
 			# his charged shot bursts through a defender (#160); a light or medium also gets its burst's BOOM! below
 			var by8 := int(e.get("who", 0))
 			if String(e.get("tier", "")) == "down":
-				hud.toast("BLASTED!", UiTheme.team(m.skaters[by8].team), 0.9)
+				hud.toast("BLASTED!", UiTheme.team(m.skaters[by8].team), 0.9, [by8, int(e.get("target", by8))])
 			split.kick_near(e.get("pos", m.skaters[by8].pos), 0.5)
 			cam.kick(0.25)
 		"burst":
 			# a body check big enough explodes its target (#75): a cartoon burst, back on an own end-zone dot in a second (#131)
 			var by3 := int(e.get("who", 0))
-			hud.toast("BOOM!", UiTheme.team(m.skaters[by3].team), 1.0)
+			hud.toast("BOOM!", UiTheme.team(m.skaters[by3].team), 1.0, [by3, int(e.get("target", by3))])
 			split.kick_near(m.skaters[int(e.get("target", by3))].pos, 0.7)
 			cam.kick(0.35)
 
@@ -3153,12 +3155,51 @@ func step_frame(dt: float) -> void:
 				pc.steer(ctl.look(dt), dt, cam_target(p.id))
 	else:
 		(controls["kb1"] as Controls).reset_look()
+	_targets()
 	split.update(_draw, dt, falling)
 	_dev_frame(dt)
 	hud.update_match(m)
 	if mode == Mode.OVER:
 		_over_box()
 	hud.draw_prompts(_draw_takers())
+
+
+## Each person's picture for the HUD's toasts (#464): [[skater id, where it is, where its corner tag is], ...].
+func _pictures() -> Array:
+	var out: Array = []
+	if split.replaying:
+		return out
+	for id in split.hairs:
+		var hair: CrossHair = split.hairs[id]
+		out.append([int(id), Rect2(hair.position, hair.size), hair.tag_rect()])
+	return out
+
+
+## Each person's icon: would Y do anything now (#464, Match.y_none), with their crosshair where it is this frame?
+func _targets() -> void:
+	for p in players:
+		var id := int(p.id)
+		var hair: CrossHair = split.hairs.get(id)
+		var pc: PlayerCam = split.cams.get(id)
+		if hair == null or pc == null:
+			continue
+		var it := Intent.new()
+		it.aim = pc.aim_dir()
+		it.aim_from = pc.aim_from()
+		var last: Intent = _intents.get(id)
+		if last != null:
+			it.move = last.move
+		hair.set_target(m.y_none(m.skaters[id], it) == "")
+
+
+## Y did nothing for skater `id` (#464): the word in their picture, big, and a ring round their icon.
+func _refused(id: int, text: String, color: Color) -> void:
+	if not _mine(id):
+		return
+	hud.toast(text, color, 0.7, [id], true)
+	var hair: CrossHair = split.hairs.get(id)
+	if hair != null:
+		hair.icons.refuse()
 
 
 ## Who on this screen takes the faceoff that's on, for the HUD's prompt (#299): [[their picture, a gamepad], ...]. None in

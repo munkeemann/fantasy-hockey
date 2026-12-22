@@ -190,6 +190,14 @@ const PRACTICE_SIDES := [
 	["Body check", "Stick check / deke", "Dangle (with puck)", ABILITY_ROW, "Quick turn", "Puck cam", "Puck back", "Pause"],
 ]
 
+## What practice's columns call a row, where its own name is too long for them (#464: the longest set the whole column's
+## width): on two lines.
+const PRACTICE_WORDS := {SHOOT_ROW: "Shoot (tap snap,\nhold wrist, full slap)"}
+
+
+static func practice_words(what: String) -> String:
+	return String(PRACTICE_WORDS.get(what, what))
+
 
 ## A row's gamepad buttons as shown now: "" when that button is switched off in Settings (#109: the puck cam's L3 with
 ## "Puck cam on L3" off). Where it's "", the pause card and practice's columns say PAD_OFF instead of a button.

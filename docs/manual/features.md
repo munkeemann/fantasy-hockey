@@ -279,7 +279,8 @@ of his blade goes exactly to his crosshair on the net, or with none on it, or wi
 Y would do now (the ability, or with the puck the with-the-puck one) and the body check's (#165, Sean: "a small icon
 for using a power with a more visible cooldown timer. I also want a cooldown timer for hitting.": `CooldownIcons`,
 gold symbols on dark plates that dim under a clockwise sweep with the seconds left while recharging and flash when
-ready, Y / V and LB / E under them; they replaced the gold bar; see `docs/DESIGN.md`, "The cooldown icons"); a skater beheaded or burst comes back three
+ready, Y / V and LB / E under them; they replaced the gold bar; slate in a broken ring when ready with nothing to use it on, #464, `Match.y_none`; see
+`docs/DESIGN.md`, "The cooldown icons" and "Nothing to use it on"); a skater beheaded or burst comes back three
 seconds later (#157, Sean: "When a player is killed, make a 3 second respawn time.") on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
 see `docs/DESIGN.md`, "Class abilities" and its "Where they come back").

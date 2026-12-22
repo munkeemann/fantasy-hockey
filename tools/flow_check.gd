@@ -1594,6 +1594,265 @@ func _goalie_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## #464, the four fixes to the in-game screen. Toasts: at the top of the picture, under the score panel, clear of the
+## crosshair, the banner and the draw's prompt, one, two and four people; a word about one person only in their picture; an
+## answer to a press pops and stays. Name tags: two in a line on the view, the farther fades, a person's stays before a
+## bot's, no flicker. Practice's columns fade and come back. The icon: lit only while Y would do something.
+func _hud_round_checks(menus: Menus, hud: Hud) -> void:
+	game.enter_menu()
+	var f0: Array = game.factions.duplicate()
+	game.factions = ["realm", "greenskins"]
+	var devs := ["kb1", "pad0", "pad1", "pad2"]
+	for n in [1, 2, 4]:
+		_people(devs.slice(0, n), ["sorcerer", "cleric", "rogue", "bard"])
+		var m: Match = game.m
+		var ids: Array = game.players.map(func(p: Dictionary) -> int: return int(p.id))
+		var bad := []
+		# (the draw's prompts up, then the longest words there are, in play)
+		for words in ["TOO SOON!", "SAVE!", "SKATE ACROSS BEHIND THE NET", "P1   DRAGON-KNIGHT WINS THE DRAW TO THE WING  0.23 s"]:
+			if words != "TOO SOON!":
+				_run(3.0 if m.phase == Match.Phase.FACEOFF else 0.0)
+				m.phase = Match.Phase.PLAY
+			game.step_frame(DT)
+			hud.toast(words)
+			hud.tick(DT)
+			var up: Dictionary = hud.toasts_up()
+			var score: Rect2 = hud.piece_rects().score
+			if up.size() != n:
+				bad.append("%s in %d pictures" % [words, up.size()])
+			for id in up:
+				var r: Rect2 = up[id][1]
+				var hair: CrossHair = game.split.hairs[id]
+				var cell := Rect2(hair.position, hair.size)
+				var clear := cell.encloses(r) and not r.intersects(score) and not r.intersects(hair.tag_rect()) \
+						and r.end.y < cell.get_center().y - cell.size.y * 0.12
+				for d in hud.draw_lines():
+					clear = clear and not r.intersects(d[1])
+				if n == 1:
+					clear = clear and r.end.y < hud._root.size.y * 0.5 + Hud.BANNER_DY
+				if not clear:
+					bad.append("%s %s in %s" % [words, r, cell])
+		_ok("#464 toasts, %d on the screen: at the top of each picture, clear of the score, the tag, the draw's prompt and the net" % n,
+				bad.is_empty(), "; ".join(bad))
+		# One person's own: Y with the puck out of reach, through the event.
+		hud.tick(9.0)
+		game._on_event({"kind": "freeze_none", "who": ids[0], "why": "far"})
+		var mine: Dictionary = hud.toasts_up()
+		var ring: float = (game.split.hairs[ids[0]] as CrossHair).icons.refused
+		var l: Label = hud._toasts[ids[0]].label
+		var big := l.scale.x
+		hud.tick(0.6)
+		var later: Dictionary = hud.toasts_up()
+		_ok("#464 toasts, %d on the screen: TOO FAR only in the picture of the one who pressed, popping, still up at 0.6 s, a ring on the icon" % n,
+				mine.keys() == [ids[0]] and mine[ids[0]][0] == "TOO FAR" and big > 1.2 and later.size() == 1 and l.scale.x < 1.01
+				and l.modulate.a > 0.99 and ring > 0.0, "%s, scale %.2f, ring %.2f" % [str(mine), big, ring])
+		if n > 1:
+			hud.tick(9.0)
+			game._on_event({"kind": "check", "who": ids[1], "target": ids[0], "down": true, "tier": "down", "throw": 0.1})
+			var two: Dictionary = hud.toasts_up()
+			hud.tick(9.0)
+			var bots: Array = range(6).filter(func(i: int) -> bool: return not ids.has(i))
+			game._on_event({"kind": "check", "who": bots[0], "target": bots[1], "down": true, "tier": "down", "throw": 0.1})
+			var none: Dictionary = hud.toasts_up()
+			game._on_event({"kind": "save", "who": 7})
+			_ok("#464 toasts, %d on the screen: BIG HIT! for the hitter and the hit, none for two bots', SAVE! for everybody" % n,
+					two.size() == 2 and two.has(ids[0]) and two.has(ids[1]) and none.is_empty() and hud.toasts_up().size() == n,
+					"%s; %s; %s" % [two.keys(), none.keys(), hud.toasts_up().keys()])
+		if n == 2:
+			_tag_checks(m, ids)
+			_target_checks(m, ids)
+		game.pause()
+		menus.press("leave")
+	_keys_checks(menus, hud)
+	game.factions = f0
+
+
+## A match with these devices' people: team 0, 1, 0, 1, each `roles`.
+func _people(devs: Array, roles: Array) -> void:
+	game.joined.clear()
+	for k in devs.size():
+		game.joined.append({"device": devs[k], "team": k % 2, "role": roles[k], "tag": "P%d" % (k + 1)})
+	game._start_match()
+	_run(0.3)
+
+
+## The first person's tags, everyone else stood where they're asked.
+func _tag_checks(m: Match, ids: Array) -> void:
+	var me: Skater = m.skaters[ids[0]]
+	var hair: CrossHair = game.split.hairs[me.id]
+	var tags: NameTags = hair.tags
+	var cam := Camera3D.new()          # (a camera of its own: the person's follows their skater about)
+	root.add_child(cam)
+	cam.global_position = Vector3(0.0, 3.0, -10.0)
+	cam.look_at(Vector3(0.0, 1.5, 10.0))
+	var was: Camera3D = tags.cam
+	tags.cam = cam
+	var all: Array[Skater] = []
+	for s in m.skaters:
+		var c := Skater.new()
+		c.id = s.id
+		c.pos = Vector3(200.0, 0.0, -200.0)
+		all.append(c)
+	var p2: int = ids[1]
+	var bots: Array = range(6).filter(func(i: int) -> bool: return not ids.has(i))
+	var a: int = bots[0]
+	var b: int = bots[1]
+	var alpha := func(id: int) -> float: return (tags._labels[id] as Label).modulate.a if (tags._labels[id] as Label).visible else -1.0
+	# Two bots in a line: the nearer stays, the farther fades over a few frames.
+	all[a].pos = Vector3(0.0, 0.0, 4.0)
+	all[b].pos = Vector3(4.0, 0.0, 8.0)
+	tags.update(all, DT)
+	var apart: Array = [alpha.call(a), alpha.call(b)]
+	all[b].pos = Vector3(0.2, 0.0, 8.0)
+	tags.update(all, DT)
+	var step: float = alpha.call(b)
+	for i in 30:
+		tags.update(all, DT)
+	var lined: Array = [alpha.call(a), alpha.call(b)]
+	# They swap places by a little, back and forth: the one that stayed keeps staying.
+	var flips := 0
+	for i in 60:
+		all[a].pos.z = 6.0 + 0.5 * sin(i * 0.7)
+		all[b].pos.z = 6.0 - 0.5 * sin(i * 0.7)
+		tags.update(all, DT)
+		if alpha.call(a) < 0.99 or alpha.call(b) > 0.01:
+			flips += 1
+	# A person further off than the bot: theirs is the one that stays.
+	all[b].pos = Vector3(200.0, 0.0, -200.0)
+	all[a].pos = Vector3(0.0, 0.0, 4.0)
+	all[p2].pos = Vector3(0.2, 0.0, 9.0)
+	for i in 30:
+		tags.update(all, DT)
+	var person: Array = [alpha.call(p2), alpha.call(a)]
+	all[p2].pos = Vector3(-7.0, 0.0, 9.0)
+	for i in 30:
+		tags.update(all, DT)
+	var back: float = alpha.call(a)
+	tags.cam = was
+	cam.queue_free()
+	_ok("#464 name tags: of two in a line the farther fades (over a few frames, no flicker as they jostle), a person's stays before a bot's, back when clear",
+			apart == [1.0, 1.0] and step > 0.5 and step < 1.0 and lined == [1.0, 0.0] and flips == 0 and person == [1.0, 0.0] and back == 1.0,
+			"apart %s, a frame on %.2f, lined up %s, %d flips, a person and a bot %s, back %.2f" % [apart, step, lined, flips, person, back])
+
+
+## The icon's light: P1 the Sorcerer (the freeze: the puck in reach or not), P2 the Cleric (the shield: a teammate or not),
+## then each as another class; the light is what Y then does.
+func _target_checks(m: Match, ids: Array) -> void:
+	m.phase = Match.Phase.PLAY
+	var p1: Skater = m.skaters[ids[0]]
+	var p2: Skater = m.skaters[ids[1]]
+	var seen := {}
+	for s in m.skaters:                 # (out of everybody's way)
+		s.pos = Vector3(-10.0 + 4.0 * s.id, 0.0, -20.0 if s.team == 0 else 20.0) if not s.is_goalie() else s.pos
+		s.vel = Vector3.ZERO
+		s.ability_cd = 0.0
+	var free := func(at: Vector3) -> void:
+		for s in m.skaters:
+			s.has_puck = false
+		m.puck.holder = -1
+		m.puck.frozen = 0.0
+		m.puck.vel = Vector3.ZERO
+		m.puck.pos = at
+	var look := func(who: Skater) -> bool:
+		who.ability_cd = 0.0
+		for i in 12:
+			game.step_frame(DT)
+		var ic: CooldownIcons = (game.split.hairs[who.id] as CrossHair).icons
+		return ic.has_target and ic.lit > 0.99
+	var rng: int = m.rng.state
+	free.call(p1.pos + Vector3(Match.FREEZE_RANGE + 1.0, 0.0, 0.0))
+	seen["far"] = look.call(p1)
+	free.call(p1.pos + Vector3(Match.FREEZE_RANGE - 1.0, 0.0, 0.0))
+	seen["near"] = look.call(p1)
+	m.give_puck(p1)
+	seen["mirrors"] = look.call(p1)
+	free.call(Vector3.ZERO)
+	var mates: Array = m.skaters.filter(func(s: Skater) -> bool: return s.team == p2.team and s != p2 and not s.is_goalie())
+	seen["mate"] = look.call(p2)
+	for s: Skater in mates:
+		s.pos = Vector3(0.0, 0.0, -24.0)
+	p2.pos = Vector3(0.0, 0.0, 24.0)
+	seen["no mate"] = look.call(p2)
+	# a wait is not the same as no target: the number and the sweep are the wait's only
+	var ic2: CooldownIcons = (game.split.hairs[p2.id] as CrossHair).icons
+	var idle := ic2.mock_shapes()
+	var idle_num: String = ic2.debug_state().ab_text
+	p2.ability_cd = 5.0
+	game.step_frame(DT)
+	var wait := ic2.mock_shapes()
+	var swept := func(s: Dictionary) -> bool: return s.color == CooldownIcons.SWEEP
+	var differs: bool = idle_num == "" and ic2.debug_state().ab_text == "5" and not idle.any(swept) and wait.any(swept)
+	p2.ability_cd = 0.0
+	# the other classes' (by the helper itself: every body's Y, with and without the puck)
+	var none := {}
+	var look0 := p1.look
+	for lk in Skater.ABILITIES:
+		if not String(lk).begins_with("realm"):
+			continue
+		p1.look = lk
+		for holds in [false, true]:
+			if holds:
+				m.give_puck(p1)
+			else:
+				free.call(Vector3(12.0, 0.0, 26.0))
+			var why := m.y_none(p1, Intent.new())
+			if why != "":
+				none["%s%s" % [String(lk).trim_prefix("realm_"), " + puck" if holds else ""]] = why
+	p1.look = look0
+	free.call(Vector3.ZERO)
+	_ok("#464 the icon: lit with the puck in the freeze's reach (and for the mirrors), a teammate for the shield; else dim, unlike a wait; nothing rolled",
+			not seen["far"] and seen["near"] and seen["mirrors"] and seen["mate"] and not seen["no mate"] and differs
+			and m.rng.state == rng, "%s, unlike a wait %s" % [str(seen), differs])
+	_ok("#464 only the freeze, the sneak attack and the Bard with the puck are ever without a use out here",
+			none == {"sorcerer": "far", "rogue + puck": "behind", "bard + puck": "puck"}, str(none))
+
+
+## Practice's columns (#464): up, gone after KEYS_SECS of play, back after a pause and for a new drill; the setting.
+func _keys_checks(menus: Menus, hud: Hud) -> void:
+	var had: Variant = Settings.values.get("practice_keys")
+	Settings.values["practice_keys"] = "fade"
+	Settings.put("drill", 1)
+	game.start_practice("kb1", "ranger")
+	var up := func() -> float: return hud._sides[0].modulate.a if hud.match_state().strip else 0.0
+	var seen := [up.call()]
+	hud.tick(9.0)
+	seen.append(up.call())
+	hud.tick(0.7)
+	seen.append(up.call())              # (fading)
+	hud.tick(0.5)
+	seen.append(up.call())
+	game.pause()
+	game.resume()
+	seen.append(up.call())
+	hud.tick(3.0)
+	seen.append(up.call())
+	hud.tick(3.0)
+	seen.append(up.call())
+	Settings.put("drill", 2)
+	game.start_practice("kb1", "ranger")   # another drill
+	seen.append(up.call())
+	hud.tick(11.0)
+	var gone: float = up.call()
+	Settings.values["practice_keys"] = "stay"
+	hud.settings_changed()
+	hud.tick(60.0)
+	var stay: float = up.call()
+	Settings.values["practice_keys"] = "off"
+	hud.settings_changed()
+	var off: float = up.call()
+	game.pause()
+	menus.press("leave")
+	Settings.put("drill", 1)
+	if had == null:
+		Settings.values.erase("practice_keys")
+	else:
+		Settings.values["practice_keys"] = had
+	_ok("#464 practice's columns: up at first, fading at 9.7 s, gone at 10.2, back after the pause menu for a few seconds and for a new drill; \"stay\" and \"off\"",
+			seen[0] == 1.0 and seen[1] == 1.0 and seen[2] > 0.0 and seen[2] < 1.0 and seen[3] == 0.0 and seen[4] == 1.0
+			and seen[5] == 1.0 and seen[6] == 0.0 and seen[7] == 1.0 and gone == 0.0 and stay == 1.0 and off == 0.0,
+			"%s, then %.1f, stay %.1f, off %.1f" % [str(seen), gone, stay, off])
+
+
 ## Ticks for `secs`, as _run, gathering every toast the HUD showed.
 func _run_toasts(secs: float, hud: Hud) -> Array:
 	var seen := []
@@ -2466,7 +2725,7 @@ func _practice_sides(hud: Hud) -> void:
 	var ab_name := UiText.ability_name(ability)
 	var every := names.size() == UiText.CONTROLS.size() + UiText.PRACTICE_CONTROLS.size() - (0 if ab_name != "" else 1)
 	for row in UiText.CONTROLS + UiText.PRACTICE_CONTROLS:
-		var want_name: String = ab_name if row[0] == UiText.ABILITY_ROW else String(row[0])
+		var want_name: String = ab_name if row[0] == UiText.ABILITY_ROW else UiText.practice_words(String(row[0]))
 		if want_name != "" and names.count(want_name) != 1:
 			every = false
 	_ok("practice: controls in two columns down the edges, centred, inside the screen, clear of each other and the HUD",
@@ -4135,7 +4394,7 @@ func _main() -> void:
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
 	var words: Array = hud.match_state().strip_words
 	_ok("practice: the strip says Shoot, Pass and Puck back (#85), no Dash, and the skater's own ability by name (#62, #86)",
-			hud.match_state().strip and "Pass (hold) / Block" in words and UiText.SHOOT_ROW in words and not "Dash" in words
+			hud.match_state().strip and "Pass (hold) / Block" in words and UiText.practice_words(UiText.SHOOT_ROW) in words and not "Dash" in words
 			and not "Class move" in words and not UiText.ABILITY_ROW in words and "Smoke bomb" in words
 			and "Puck back" in words and words.size() == UiText.CONTROLS.size() + UiText.PRACTICE_CONTROLS.size(), ", ".join(words))
 	await _practice_sides(hud)
@@ -4380,6 +4639,7 @@ func _main() -> void:
 		_hand_aim_check(m.skaters[me], game.split.cams[me])
 	await _tournament_checks(menus)
 	await _watch_checks(menus, hud)
+	_hud_round_checks(menus, hud)
 	print("flow_check: %d steps, %d failed" % [_steps, _failed])
 	game.queue_free()
 	await process_frame
