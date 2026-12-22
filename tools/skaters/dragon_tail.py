@@ -51,7 +51,7 @@ class Tail:
         self.isl = self._islands(me)
         if kind == "cape":
             self._find_cape(me)
-            self.rad = ((0.0, 0.05), (0.33, 0.066), (0.6, 0.052), (0.85, 0.027), (1.0, 0.006))
+            self.rad = ((0.0, 0.045), (0.33, 0.058), (0.6, 0.05), (0.85, 0.027), (1.0, 0.006))
             # the way each bone hangs, in the hips' level frame (back, up); bone 1 lies along the cape
             self.want = (None, (0.93, -0.36), (0.97, 0.24))
             self.len = [0.0, 0.36, 0.38]
@@ -71,6 +71,11 @@ class Tail:
         self.left0 = [Vector((1, 0, 0)) if kind == "cape" else d.cross(UP) for d in self.dir0]
         self.tot = sum(self.len)
         self.root = self.J[0] - H0[names["hips"]]
+        if kind == "cape":                             # the tail's middle line, for _through
+            us = np.linspace(0.0, 1.0, 21)
+            self.line = np.array([self._at(u) for u in us])
+            self.line_r = np.array([self.r(u) for u in us])
+            self.line_w = np.array([[self.weigh(u)[b] for b in BONES] for u in us])
 
     # ------------------------------------------------------------ measuring the body
     @staticmethod
@@ -116,7 +121,7 @@ class Tail:
             out /= max(np.linalg.norm(out), 1e-9)
             if out[1] < 0:
                 out = -out                 # both sides of the cloth: outward is behind him
-            for bary in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (.5, .5, 0), (0, .5, .5), (.5, 0, .5), (.34, .33, .33)):
+            for bary in [(a / 4, b / 4, (4 - a - b) / 4) for a in range(5) for b in range(5 - a)]:
                 P.append(np.dot(bary, self.V[vi[:3]]))
                 N.append(out)
                 W.append(np.dot(bary, w[vi[:3]]))
@@ -154,7 +159,7 @@ class Tail:
         wh = (np.exp(-((x[self.hem] - at) / 0.05) ** 2) * np.exp((X[self.hem] - m) @ t / 0.02))[:, None] + 1e-30
         h, nh = (X[self.hem] * wh).sum(0) / wh.sum(), (Y[self.hem] * wh).sum(0)
         nm, nh = nm / np.linalg.norm(nm), nh / np.linalg.norm(nh)
-        p, q = m - nm * (0.05 + 2 * CLEAR), h + t * (0.066 + CLEAR) - nh * 0.02
+        p, q = m - nm * (0.05 + 2 * CLEAR), h + t * (0.058 + CLEAR) - nh * 0.02
         room = 0.06
         for _ in range(3):                             # nothing of it through the cloth above the hem
             for u in (0.0, 0.2, 0.4, 0.6, 0.75):
@@ -168,7 +173,7 @@ class Tail:
                     p = p - n * over * (1 - u)
                     q = q - n * over * u
         if hit:                                        # a leg crossing behind there: out behind it, not folded round it
-            r = 0.066 + CLEAR
+            r = 0.058 + CLEAR
             for _ in range(16):
                 if not any(what == "legs" for what, _v in self._out(q, r - CLEAR, {"caps": hit["caps"]})):
                     break
@@ -234,7 +239,7 @@ class Tail:
             phi[n - 1] = phi[0]
         phi = np.clip(phi, -MOST, MOST)
         J = np.zeros((n, 4, 3))
-        env = []
+        env, cloth = [], []
         under = []
         if self.kind == "cape":              # its joints under the cape, smoothed over the frames
             U = np.array([[tuple(p) for p in self._under(s, dict(self._hits(s), back=np.array(F[f][1] * (1 - F[f][4]))))]
@@ -248,7 +253,8 @@ class Tail:
             hit["back"] = np.array(back * (1 - lie))
             if self.kind == "cape":
                 p = list(under[f])
-                hit["cape"] = self._cape(s)
+                X, Y = self._cape(s)
+                cloth.append((X, Y * np.where(Y @ np.array(D @ Vector((0, 1, 0))) < 0, -1.0, 1.0)[:, None]))
             else:
                 p = [hp + D @ self.root]
             env.append(hit)
@@ -267,6 +273,8 @@ class Tail:
             free = 2 if self.kind == "cape" else 1
             J[:, free:] = (K[:-4] + 3 * K[1:-3] + 4 * K[2:-2] + 3 * K[3:-1] + K[4:])[:, free:] / 12.0
             J = np.array([self._clear(J[f], env[f], 6) for f in range(n)])
+        if cloth:
+            J = self._behind(J, F, env, cloth, loop)
         if loop:
             J[-1] = J[0]
         deep = {"ice": 0.0, "legs": 0.0, "cape": 0.0}
@@ -277,7 +285,55 @@ class Tail:
                 s[nm] = (Vector(J[f][i]), q)
             for k, v in self._deep(J[f], env[f]).items():
                 deep[k] = max(deep[k], v)
+            if cloth:
+                deep["cape"] = max(deep["cape"], self._through(J[f], F[f][0], cloth[f]))
         return deep, math.degrees(np.abs(phi).max())
+
+    def _through(self, J, left, cloth):
+        """How far the tail's skin, as the game bends it, reaches out through the cape's cloth, metres."""
+        c = np.zeros_like(self.line)
+        for i in range(3):
+            d = (Vector(J[i + 1]) - Vector(J[i])).normalized()
+            R = np.array(_frame(d, left)) @ np.array(_frame(self.dir0[i], self.left0[i])).T
+            c += self.line_w[:, i:i + 1] * ((self.line - np.array(self.J[i])) @ R.T + J[i])
+        X, Y = cloth
+        X = X - c.mean(0)
+        c = c - c.mean(0)
+        h = c @ Y.T - np.einsum("ij,ij->i", X, Y)
+        side = (c * c).sum(1)[:, None] + (X * X).sum(1)[None] - 2 * c @ X.T - h * h
+        r = self.line_r[:, None] + 0.004
+        out = h + np.sqrt(np.maximum(r * r - side, 0.0))
+        return max(0.0, float(np.where((side < r * r) & (h < 0.15), out, 0.0).max()))
+
+    def _behind(self, J, F, env, cloth, loop):
+        """The whole tail put behind the cape's cloth and out under its hem: in every frame the least it must hang lower
+        and further in under him, spread over the frames next to it so that nothing jumps."""
+        n = len(J)
+        tries = sorted(((lo * 0.012, inn * 0.02) for lo in range(16) for inn in range(9)), key=lambda t: t[0] + 1.3 * t[1])
+        base, by = J.copy(), np.zeros((n, 2))
+
+        def put(j, f, lo, inn):
+            left, back, up = (np.array(v) for v in F[f][:3])
+            j = j - up * lo - back * inn * np.array((1.0, 1.0, 0.6, 0.3))[:, None]
+            j[:, 2] = np.maximum(j[:, 2], np.array([self.r(u) for u in (0.0, 0.33, 0.66, 1.0)]) + CLEAR)
+            return self._clear(j, env[f], 6)
+        for _ in range(3):
+            need = np.zeros((n, 2))
+            for f in range(n):
+                best = (9.0, None)
+                for lo, inn in tries:
+                    t = self._through(put(base[f], f, by[f][0] + lo, by[f][1] + inn), F[f][0], cloth[f])
+                    if t < best[0] - 0.002:
+                        best = (t, (lo, inn))
+                    if t < 0.002:
+                        break
+                need[f] = best[1]
+            if not need.any():
+                break
+            at = [[(f + k) % (n - 1) if loop and n > 1 else min(n - 1, max(0, f + k)) for k in range(-2, 3)] for f in range(n)]
+            most = np.array([need[a].max(0) for a in at])
+            by += np.array([most[a].mean(0) for a in at])
+        return np.array([put(base[f], f, *by[f]) for f in range(n)])
 
     def _hits(self, s):
         """The legs and skates in a pose: capsules (end, end, radius) and the runners' points."""
@@ -312,14 +368,6 @@ class Tail:
             ln = np.linalg.norm(d)
             if ln < cr + r + CLEAR:
                 yield "legs", d / max(ln, 1e-6) * (cr + r + CLEAR - ln)
-        if "cape" in hit:
-            X = hit["cape"][0]
-            d = p - X
-            ln2 = np.einsum("ij,ij->i", d, d)
-            i = int(ln2.argmin())
-            ln = math.sqrt(ln2[i])
-            if ln < r + CLEAR:
-                yield "cape", d[i] / max(ln, 1e-6) * (r + CLEAR - ln)
 
     def _clear(self, J, hit, rounds):
         J = J.copy()
@@ -501,17 +549,19 @@ class Tail:
         img.update()
         img.pack()
 
-    def _model(self):
-        """The new tail: a tube along a smooth line through the joints, a ridge of low plates on its back."""
+    def _at(self, u):
+        """The new tail's middle line at rest: a smooth line through the joints."""
         J = [np.array(j) for j in self.J]
         cum = np.cumsum([0.0] + self.len) / self.tot
         pts = [J[0] * 2 - J[1]] + J + [J[3] * 2 - J[2]]
+        k = min(2, int(np.searchsorted(cum[1:], u)))
+        t = (u - cum[k]) / (cum[k + 1] - cum[k])
+        a, b, c, d = pts[k:k + 4]
+        return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)
 
-        def at(u):
-            k = min(2, int(np.searchsorted(cum[1:], u)))
-            t = (u - cum[k]) / (cum[k + 1] - cum[k])
-            a, b, c, d = pts[k:k + 4]
-            return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)
+    def _model(self):
+        """The new tail: a tube along a smooth line through the joints, a ridge of low plates on its back."""
+        at = self._at
         RINGS, SIDES = 30, 12
         verts, uvs, along, faces = [], [], [], []
         for i in range(RINGS + 1):

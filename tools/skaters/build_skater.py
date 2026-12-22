@@ -1464,6 +1464,7 @@ if CLOAK and not GOALIE and QUIVER:
     print("QUIVER on %s, %.2f m long, its mouth %.2f m above the ice" % (top, ql, mouth.z))
 
 if tail:
+    tail.blades = BLADE_PTS          # (measured since)
     print("TAIL", tail.make(skins))
 
 # ---------------------------------------------------------------- bake the clips

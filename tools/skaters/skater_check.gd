@@ -444,7 +444,114 @@ func _check_tail(root: Node3D) -> void:
 			print("TAIL  %-18s side %+d: its lowest point %.3f m up, its tip %.2f m or more behind his hips" % [look, int(side), low, -near])
 			_expect(low > -0.01, "%s side %+d: the tail stays out of the ice (%.3f m)" % [look, int(side), low])
 			_expect(near < -0.3, "%s side %+d: skating, the tail trails behind him (%.2f m)" % [look, int(side), -near])
+		if look == "realm_dragon":
+			_check_cape(v, skel)
 		v.queue_free()
+
+
+## The Realm's tail comes out from under his cape's hem, never through its cloth: standing, striding, crossing over,
+## stopping, checking and cheering, no more than a few points of its skin lie just outside the cape.
+func _check_cape(v: SkaterView, skel: Skeleton3D) -> void:
+	var body: MeshInstance3D = null
+	for n in v._model.find_children("*", "MeshInstance3D", true, false):
+		if (n as MeshInstance3D).skin != null and not n.name in [&"Stick", &"Gear", &"Tail"]:
+			body = n
+	var tail := v._model.find_child("Tail", true, false) as MeshInstance3D
+	_expect(body != null and tail != null, "realm_dragon: his body and his tail are there")
+	if body == null or tail == null:
+		return
+	var a := body.mesh.surface_get_arrays(0)
+	var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var up := PackedInt32Array(range(pv.size()))       # the model's pieces: the two tall ones behind him are the cape
+	for i in idx.size():
+		var p := idx[i]
+		var q := idx[i - i % 3]
+		while up[p] != p:
+			up[p] = up[up[p]]
+			p = up[p]
+		while up[q] != q:
+			up[q] = up[up[q]]
+			q = up[q]
+		up[p] = q
+	var box := {}
+	for i in pv.size():
+		var r := i
+		while up[r] != r:
+			r = up[r]
+		up[i] = r
+		box[r] = (box[r] as AABB).expand(pv[i]) if box.has(r) else AABB(pv[i], Vector3.ZERO)
+	var tris := PackedInt32Array()
+	for i in range(0, idx.size(), 3):
+		var b: AABB = box[up[idx[i]]]
+		if b.size.y > 1.2 and b.size.x > 0.35 and b.end.z < 0.12 and minf(pv[idx[i]].y, pv[idx[i + 1]].y) < 0.9:
+			tris.append_array([idx[i], idx[i + 1], idx[i + 2]])
+	_expect(tris.size() > 300, "realm_dragon: his cape is found")
+	var worst := 0
+	var at := ""
+	for step in [["standing", Skater.State.SKATE, {"vel": Vector3.ZERO, "push": 0.0}], ["striding", Skater.State.SKATE, {"vel": Vector3(0, 0, 8), "push": 1.0}],
+			["crossing over", Skater.State.SKATE, {"crossover": true, "lean": 0.9}], ["stopping", Skater.State.STOP, {"crossover": false, "lean": 0.0}],
+			["checking", Skater.State.CHECK, {}], ["cheering", Skater.State.CELEBRATE, {}]]:
+		var s := _skater("dragon", 0)
+		s.set_state(step[1])
+		for k in step[2]:
+			s.set(k, step[2][k])
+		for i in 24:
+			s.state_t = i * DT
+			s.stride = fposmod(s.stride + DT * 1.4, 1.0)
+			v.sync(s, DT)
+		var cloth := _skinned(body, skel)
+		var skin := _skinned(tail, skel)
+		var back := -(skel.global_transform.basis * skel.get_bone_global_pose(skel.find_bone("Hips")).basis).z
+		var on := PackedVector3Array()
+		var out := PackedVector3Array()
+		for i in range(0, tris.size(), 3):
+			var p := cloth[tris[i]]
+			var q := cloth[tris[i + 1]]
+			var r := cloth[tris[i + 2]]
+			var n := (q - p).cross(r - p).normalized()
+			n = -n if n.dot(back) < 0.0 else n
+			for w in [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(0.5, 0.5, 0), Vector3(0, 0.5, 0.5), Vector3(0.5, 0, 0.5), Vector3.ONE / 3.0]:
+				on.append(p * w.x + q * w.y + r * w.z)
+				out.append(n)
+		var through := 0
+		for p in skin:
+			var best := INF
+			var j := 0
+			for i in on.size():
+				var d := p.distance_squared_to(on[i])
+				if d < best:
+					best = d
+					j = i
+			var h := (p - on[j]).dot(out[j])
+			if h > 0.004 and h < 0.1 and h > 0.85 * sqrt(best):
+				through += 1
+		if through > worst:
+			worst = through
+			at = step[0]
+	print("TAIL  realm_dragon       at most %d points of its skin out through the cape %s" % [worst, at])
+	_expect(worst <= 6, "realm_dragon: his tail stays under the cape (%d points through it, %s)" % [worst, at])
+
+
+## A mesh's points as the skeleton's pose bends them, in the world.
+func _skinned(mi: MeshInstance3D, skel: Skeleton3D) -> PackedVector3Array:
+	var a := mi.mesh.surface_get_arrays(0)
+	var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var per := int(a[Mesh.ARRAY_BONES].size() / float(pv.size()))
+	var xf := []
+	for j in mi.skin.get_bind_count():
+		var b := mi.skin.get_bind_bone(j)
+		b = skel.find_bone(mi.skin.get_bind_name(j)) if b < 0 else b
+		xf.append(skel.global_transform * skel.get_bone_global_pose(b) * mi.skin.get_bind_pose(j))
+	var out := PackedVector3Array()
+	for i in pv.size():
+		var p := Vector3.ZERO
+		for k in per:
+			var w: float = a[Mesh.ARRAY_WEIGHTS][i * per + k]
+			if w > 0.0:
+				p += (xf[a[Mesh.ARRAY_BONES][i * per + k]] as Transform3D) * pv[i] * w
+		out.append(p)
+	return out
 
 
 func _expect(ok: bool, what: String) -> void:
