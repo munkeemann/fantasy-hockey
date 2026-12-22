@@ -186,7 +186,7 @@ extends Node
 ## one; a host of 59 would send none and its guests would hear their own.
 ## 61 (#433): the scorer's celebration rides the snapshots (Skater.cheer, cheer_t: the belly slide or the knee); a game
 ## of 60 would draw every scorer with the team's cheer while the host's slid him across the ice.
-const PROTO := 61
+const PROTO := 62
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and

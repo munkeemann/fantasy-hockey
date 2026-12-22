@@ -2882,10 +2882,12 @@ func _on_event(e: Dictionary) -> void:
 		"check":
 			if bool(e.get("down", false)) and String(e.get("tier", "")) != "explode":   # an explode says BOOM! (burst)
 				var by := int(e.get("who", 0))
-				hud.toast("BIG HIT!", UiTheme.team(m.skaters[by].team), 0.8)
+				var throw := float(e.get("throw", 0.0))   # #445: just short of a kill he is sent flying (the Barbarian's yeet)
+				hud.toast("BIG HIT!" if throw < 0.6 else ("YEET!" if m.skaters[by].role == "heavy" else "SENT FLYING!"),
+						UiTheme.team(m.skaters[by].team), lerpf(0.8, 1.1, throw))
 				var target := int(e.get("target", by))
-				split.kick_near(m.skaters[target].pos, 0.5)
-				cam.kick(0.25)
+				split.kick_near(m.skaters[target].pos, lerpf(0.45, 0.7, throw))
+				cam.kick(lerpf(0.22, 0.35, throw))
 		"steal":
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
 				var word := "KNOCKED LOOSE!" if String(e.get("by", "")) in ["hit", "stick"] else "STOLEN!"   # #54, #77

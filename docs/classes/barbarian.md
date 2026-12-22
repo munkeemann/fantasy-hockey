@@ -60,6 +60,14 @@ he keeps his own lifted carry, the Realm's barbarian his low one.
 
 ![The three options](../concept/heavy_stick_options.jpg)
 
+## His body check throws furthest (ticket 445)
+
+> "Like if it barely doesnt kill you it sends you flying. It would be fun to see barbarian yeet someone" (ticket 445)
+
+A check that floors someone throws him through the air by how near it was to exploding him. The Barbarian's counts 1.5 times
+(`Match.YEET`), so a check two thirds of the way there already throws as far as it goes: 1.7 m up, a tumble, a slide, and YEET!
+on the HUD. It is only how it looks: who goes down, and for how long, is as for anyone's check of that force.
+
 ## Active (Y): the bat swing
 
 Numbers from `scripts/sim/match.gd` (`SWING_*`), all Claude's.

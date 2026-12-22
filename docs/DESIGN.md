@@ -2633,8 +2633,8 @@ know nothing of it. Numbers are Claude's (constants at the top of the file):
 
 - **Striding.** Each skate draws a thin pale blue-grey line (2.2 cm, alpha 0.3), a mark every 0.6 m it travels, 12 cm
   either side of the skater's middle. The pushing skate swings out up to 14 cm over its half of the stride and draws a
-  little wider and stronger, so the strides show. Slower than 0.8 m/s leaves nothing; so does lying DOWN, GETUP, a pin,
-  a save move or being out of play.
+  little wider and stronger, so the strides show. Slower than 0.8 m/s leaves nothing; so does GETUP, a pin,
+  a save move or being out of play. DOWN, the skates leave nothing and the body a smear (#445, "Hits: which way and how hard").
 - **Sharp turns.** Past a lean of 0.5 (or crossovers) the lines widen into carves (up to 6 cm, stronger); past a lean of
   0.8 at over 5 m/s a little puff of snow flies off the outside skate (at most every 0.9 s a skater; six one-shot
   particle emitters used in turn).
@@ -2654,7 +2654,7 @@ know nothing of it. Numbers are Claude's (constants at the top of the file):
   game's. `docs/match/tracks_top.jpg` (castle, from above) and `tracks_tavern.jpg` (a hockey stop's scrape behind the
   stopper, two skate lines leading in).
 - **Checks.** sim_tests' `_skate_tracks`: marks while striding, wider carves and puffs in a turn, wide scrapes in a stop,
-  none while down, the fade, the cap, and no skater field touched.
+  only the body's smear while down, the fade, the cap, and no skater field touched.
 
 ## The skater fill (#327)
 
@@ -2940,6 +2940,8 @@ The owner, on the design review's "Feel pass: rumble, hit-stop, distinct save so
   | you take a head off or burst someone | kill_landed | 0.55 / 0.4 | 0.14 s |
   | checked, rebuffed, staggered | hit_taken | 0.25 / 0.55 | 0.16 s |
   | knocked down, pinned | knocked_down | 0.35 / 0.85 | 0.28 s |
+  | thrown by a check (#445): again as you land | knocked_down, 50-90% by the throw | | |
+  | your check throws him 0.6 or more (#445) | kill_landed, 90% | | |
   | your head off, exploded | killed | 0.5 / 1.0 | 0.42 s |
   | your shot released | shot | 0.4 / 0.25 times 40-100% by power | 0.09 s |
   | a PERFECT or GREAT release | perfect | 0.7 / 0, twice, 0.09 s apart | 0.05 s each |
@@ -3334,3 +3336,31 @@ belly like a penguin. the other is dropping to one knee and pumping a fist. look
   once and glides on, slowed `KNEE_DRAG`; `celebrate_knee` is down by 0.3 s, pumps at 0.62, 1.07 and 1.52 s and ends
   with the fist punched high, held. The stick stays in the top hand in both.
 - Online version 61: `cheer` and `cheer_t` are skater fields, so they ride the snapshots and recorded matches.
+
+## Hits: which way and how hard (#445)
+
+The owner: "Let's add some animations for the direction and force of impact for checks. Like if it barely doesnt kill you it
+sends you flying. It would be fun to see barbarian yeet someone". Numbers are Claude's.
+
+- **One place floors a skater**: `Match._floor(o, n, secs, by, force)`, for the body check, the arrow, the smite, the blast
+  and the dragon's breath: DOWN for `secs`, `down_dir` the way of the hit, `hit_force` how hard, whatever he was winding up
+  stopped.
+- **How hard** (`Skater.hit_force`, 0..1): a check's is how near its score was to a kill (`Match.near_kill`: 0 at
+  `KNOCKDOWN` 11, 1 at `EXPLODE_AT` 20), the Barbarian's 1.5 times that (`YEET`, at most 1). An arrow 0.3, a smite 1 at
+  the edge of its killing circle down to 0 at its rim, a blast 0.8, the breath 0.6.
+- **The flight** (`Skater.air_time`, `air_h`, `flying`): from `FLY_FROM` 0.25 on he leaves the ice, 0.3 to 0.75 s and 0.15
+  to 1.7 m up by the force, never more than 62% of his time down. It is inside the DOWN he already had: the time out of
+  play, the push along the ice, the boards and that nobody can hit him are as before, so the balance is too.
+- **Drawn** (`scripts/view/hit_react.gd`, `HitReact`), in code over every look's own fall and getup clips. Floored, the
+  body turns so its head goes the way of the hit: on his front if struck from behind (`PRONE`), else on his back, off his
+  side onto it. In the air his legs kick; from a force of 0.55 he goes right over once more. He lands with a small hop.
+  The top hand stays on the stick, and nothing goes through the ice or the boards. Beheaded and exploded look as before.
+- **Staggered** (a stumble, a knock-back; `Skater.rock`): the back bends away from the hit, the head follows late, one
+  skate steps out to catch him and the stick goes with both hands. A whiffed one-timer, with no hit behind it, still wobbles.
+- **On the ice** (`SkateTracks._slide`): three puffs of snow where a thrown skater lands and the wide smear of his slide.
+- **Heard and felt**: the check's crack is up to 3 dB louder and deeper by the force; a thrown skater's thud comes as he
+  lands, with a scrape; the crowd gasps from 0.7. The pads: "Rumble and cues". The HUD says SENT FLYING! from 0.6, YEET!
+  if the Barbarian did it.
+- Online version 62: `hit_force` is a skater field, so it rides the snapshots; the `check` event has `throw` and `air`.
+- **Checks and pictures.** sim_tests' `_floored`, skater_check's `HITS` lines, sound_check. `tools/skaters/hit_shot.gd`
+  plays a real check and exports it moment by moment (its header has the flags).

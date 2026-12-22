@@ -160,7 +160,7 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1260 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1283 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -182,7 +182,7 @@ What each proves:
   in the same commit.
 - **flow_check**: the whole game driven as a person would, through menus, matches, practice, the tournament, the
   compendium (its words checked against a match and readable at 4.5 : 1), replays, both hands.
-- **skater_check**: every built skater's model and clips (hands on the stick, the deke, the block, the carry, a
+- **skater_check**: every built skater's model and clips (hands on the stick, the deke, the block, the carry, a hit's fall and flight, a
   class's ability clip where `Skater.ABILITIES` has one).
 - **rink_check**: the ice, boards, glass and nets as drawn match `Rink`, the puck as drawn, and every arena (the
   aisle round the boards clear, the animated crowd's numbers).

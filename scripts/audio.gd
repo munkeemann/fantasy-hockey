@@ -175,6 +175,7 @@ var _was_state := []               # skater id -> its state last tick
 var _was_swing_t := []             # skater id -> how far into a bat swing it was last tick, -1 when not swinging (#63)
 var _count := -1                   # the faceoff count last shown (2, 1)
 var cues := {}                     # cue name -> how many times it played (sound_check)
+var _was_fly := {}                 # skater id -> thrown through the air last tick (#445: the thud as he lands)
 var _cd_was := {}                  # skater id -> its ability_cd last tick (this PC's people's: the "ready" cue)
 var _pass_by := -1                 # the skater whose pass is on its way (-1 none): picked off if the other team takes it
 var replay_quiet := false          # a goal's replay is on (#89): its moments make no sound and the live ice is hushed
@@ -650,9 +651,13 @@ func event(e: Dictionary) -> void:
 			if who != null and t >= 0 and t < m.skaters.size():
 				var tg := m.skaters[t]
 				var force := float(e.get("force", 6.0))
-				play_at("check", tg.pos, lerpf(-9.0, 0.0, clampf((force - 2.0) / 12.0, 0.0, 1.0)), _pitch(who))
-				if bool(e.get("down", false)):
+				var throw := float(e.get("throw", 0.0))   # #445: the nearer to a kill, the louder and deeper the crack
+				play_at("check", tg.pos, lerpf(-9.0, 0.0, clampf((force - 2.0) / 12.0, 0.0, 1.0)) + 3.0 * throw,
+						_pitch(who) * lerpf(1.0, 0.8, throw))
+				if bool(e.get("down", false)) and float(e.get("air", 0.0)) <= 0.0:   # (thrown: it thuds as he lands, tick)
 					play_at("knockdown", tg.pos, 0.0, _pitch(tg) * randf_range(0.97, 1.03))
+				if throw >= 0.7:
+					_ooh()
 		"steal":
 			if who != null:
 				play_at("steal", who.pos, 0.0, randf_range(0.95, 1.06))
@@ -924,6 +929,7 @@ func tick(_dt: float) -> void:
 		_was_state = []
 		_was_swing_t = []
 		_cd_was = {}
+		_was_fly = {}
 		_pass_by = -1
 		for s in m.skaters:
 			_was_state.append(s.state)
@@ -942,6 +948,12 @@ func tick(_dt: float) -> void:
 		# the bat swing's whoosh (#63): as the stick starts round, big and low
 		if s.state == Skater.State.SWING and s.state_t >= Match.SWING_WINDUP and _was_swing_t[s.id] < Match.SWING_WINDUP:
 			play_at("deke", s.pos, 3.0, 0.7 * _pitch(s))
+		# #445: thrown by a hit and down on the ice: the knockdown's thud, by how hard he was thrown
+		var fly := s.flying()
+		if bool(_was_fly.get(s.id, false)) and not fly and s.state == Skater.State.DOWN:
+			play_at("knockdown", s.pos, lerpf(-2.0, 3.0, s.hit_force), _pitch(s) * lerpf(1.0, 0.82, s.hit_force))
+			play_at("stop", s.pos, lerpf(-14.0, -7.0, s.hit_force), 0.7)   # (and the slide)
+		_was_fly[s.id] = fly
 		_was_swing_t[s.id] = s.state_t if s.state == Skater.State.SWING else -1.0
 		# #394: a person's Y off its cooldown (a class with an ability only): the "ready" chime
 		if _own(s.id):

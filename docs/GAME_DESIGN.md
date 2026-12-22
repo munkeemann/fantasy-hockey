@@ -427,6 +427,12 @@ A Developer setting, off by default, until ticket 86 made every pass go the left
   later, ticket 157, on an end-zone dot in its own zone, ticket 131). A smaller skater never explodes a bigger one, at
   most knocks it down. The owner: "give advantage to heavier characters, so for example a light can never explode a
   heavy, and a heavy knocks down a light for an average impact."
+- **In the game** (ticket 445): a hit shows which way it came from and how hard it was. A skater knocked down falls away
+  from it: onto his back from the front, onto his front from behind, over his side from a side; one only rocked is thrown
+  the same way and catches himself with a step. The nearer a knockdown was to exploding him, the further he's sent flying,
+  up to a tumble 1.7 m up, and he lands in a puff of snow and slides. The Barbarian throws hardest (YEET!). He's down no
+  longer than before. The owner: "Like if it barely doesnt kill you it sends you flying. It would be fun to see barbarian
+  yeet someone".
 - **In the game** (ticket 76): a check into the boards pins the skater (up to 2.5 s) and the puck squirts loose along
   the boards. A heavy pins a light longest. The owner: "body checking someone into the boards ties them up, again
   giving advantage to heaver players."

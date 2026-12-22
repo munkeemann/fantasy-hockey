@@ -502,6 +502,8 @@ func _check_moments(game, au, m: Match) -> void:
 				["check", "knockdown"]],
 		[{"kind": "respawn", "who": 3, "pos": Vector3.ZERO}, ["ui_select"]],
 		[{"kind": "burst", "who": 0, "target": 3, "pos": near, "dir": Vector3(1, 0, 0), "puck": false}, ["knockdown"]],
+		# #445: thrown through the air: only the crack now (the thud is his landing, below)
+		[{"kind": "check", "who": 0, "target": 3, "force": 15.0, "down": true, "throw": 0.5, "air": 0.45}, ["check"]],
 		[{"kind": "pin", "who": 0, "target": 3, "pos": near, "normal": Vector3(-1, 0, 0), "time": 1.0, "puck": false},
 				["boards"]],
 		[{"kind": "stick", "who": 0, "dir": Vector3(1, 0, 0)}, []],   # the stick check (#77): its whoosh is the state's
@@ -588,6 +590,24 @@ func _check_moments(game, au, m: Match) -> void:
 	au.tick(DT)
 	_report("moves without an event whoosh: a deke, a check lunge and a stick check (#77) (%d)" % (int(au.plays.get("deke",
 			0)) - d0), int(au.plays.get("deke", 0)) - d0 == 3)
+	# #445: a thrown skater thuds as he comes down, once; one dropped where he stands thuds with the check, not again
+	var thuds := []
+	for force in [1.0, 0.0]:
+		b.set_state(Skater.State.DOWN)
+		b.hold_t = 1.2
+		b.hit_force = force
+		var t0 := int(au.plays.get("knockdown", 0))
+		var at := -1.0
+		while b.state_t < b.hold_t:
+			b.state_t += DT
+			au.tick(DT)
+			if at < 0.0 and int(au.plays.get("knockdown", 0)) > t0:
+				at = b.state_t
+		thuds.append([int(au.plays.get("knockdown", 0)) - t0, at, b.air_time()])
+		b.set_state(Skater.State.SKATE)
+		au.tick(DT)
+	_report("a thrown skater thuds once as he lands (%.2f s; %.2f s in the air), a dropped one not again (%d) (#445)" % [
+			thuds[0][1], thuds[0][2], thuds[1][0]], thuds[0][0] == 1 and absf(thuds[0][1] - thuds[0][2]) < 0.04 and thuds[1][0] == 0)
 
 
 # --- the voices (#246) ---
@@ -849,6 +869,21 @@ func _check_rumble_and_cues(game, au, m: Match) -> void:
 		pads[int(s0[0])] = true
 	_report("rumble: %d moments each start their pattern on the person's own pad, never a bot's, a keyboard's or "
 			% cases.size() + "another skater's (pads used: %s)" % str(pads.keys()), bad.is_empty(), "; ".join(bad))
+	# #445: a check by how hard it was, and a thrown skater's pad again as he lands
+	rb._later.clear()
+	var hits := []
+	for e in [{"force": 3.0, "down": false}, {"force": 10.0, "down": false}, {"force": 18.0, "down": true, "throw": 0.9, "air": 0.6}]:
+		rb._clock += 1.0
+		var n4: int = rb.sent.size()
+		rb.event({"kind": "check", "who": foe, "target": 0}.merged(e))
+		hits.append(float(rb.sent[-1][3]))
+		if e.has("air"):
+			rb._process(0.55)
+			hits.append(rb.sent.size() - n4)
+			rb._process(0.1)
+			hits.append(rb.sent.size() - n4)
+	_report("rumble: a check taken scales with its force (%s), a thrown skater's pad buzzes again as he lands (%d, then %d) (#445)"
+			% [str(hits.slice(0, 3)), hits[3], hits[4]], hits[0] < hits[1] and hits[1] < hits[2] and hits[3] == 1 and hits[4] == 2)
 	# a PERFECT release ticks twice; the shot scales with power
 	rb._clock += 1.0
 	rb._later.clear()   # (the goal's second swell above)

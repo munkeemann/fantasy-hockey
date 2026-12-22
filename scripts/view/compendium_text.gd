@@ -342,6 +342,7 @@ static func topic(id: String, pad: bool) -> Array:
 		"checks":
 			return [["Body check", "Lunge the way %s. Only without the puck." % points],
 				["", "Speed and size decide it: the other skater shrugs it off, stumbles, is knocked back, is knocked down, or bursts."],
+				["", "Someone knocked down falls the way you hit him. Just short of bursting him, you send him flying."],
 				["", "A knock-back or harder shakes the puck loose."],
 				["", "A heavy hits hardest. A smaller skater can never burst a bigger one."],
 				["", "Hit someone into the boards to pin them there, for up to %s." % secs(Match.PIN_MAX)],

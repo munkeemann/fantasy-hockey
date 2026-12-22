@@ -234,6 +234,18 @@ const STUMBLE_TIME := 0.6      # s slowed (Skater.stun) ...
 const STUMBLE_WOBBLE := 0.18   # ... wobbling this much (radians, the view)
 const KNOCKBACK_TIME := 0.8
 const KNOCKBACK_WOBBLE := 0.4
+# How hard he goes down (#445, the owner: "if it barely doesnt kill you it sends you flying. It would be fun to see
+# barbarian yeet someone"): Skater.hit_force, 0 a knockdown that only just floors him, 1 one that all but killed him
+# (near_kill, between KNOCKDOWN and EXPLODE_AT). From FLY_FROM up he is thrown off the ice: in the air longer and higher
+# the harder it was (Skater.air_time, air_h), landing before he'd get up anyway. It is only how he falls: the push along
+# the ice, how long he is down, and what can touch him meanwhile are a knockdown's as before. Claude's numbers.
+const FLY_FROM := 0.25         # hit_force from which he leaves the ice
+const FLY_TIME := [0.3, 0.75]  # s in the air, at FLY_FROM and at 1 ...
+const FLY_SHARE := 0.62        # ... and at most this much of the time he is down
+const FLY_HIGH := [0.15, 1.7]  # m his middle rises above where it would be on the ice
+const YEET := {"heavy": 1.5}   # the Barbarian throws them: x hit_force
+const ARROW_FORCE := 0.3       # the arrow into a medium, ...
+const BLAST_FORCE := 0.8       # ... the blast shot (it bursts anyone lighter) into a heavy (the smite's goes by how near)
 const BURST_TIME := 3.0        # s gone after an explode (#157, Sean: "When a player is killed, make a 3 second respawn time."; 1 s before)
 # Pinned to the boards (#76, the owner: "body checking someone into the boards ties them up, again giving advantage to
 # heaver players."): a check that lands as a stumble, a knock-back or a knockdown while its target is within PIN_NEAR of
@@ -1423,8 +1435,7 @@ func _whiff(s: Skater) -> void:
 	s.swing_t = -1.0
 	s.whiff = SWING_MISS * float(s.stats().get("whiff", 1.0))
 	s.no_pick = maxf(s.no_pick, s.whiff)
-	s.wobble = s.whiff
-	s.wobble_amp = SWING_WOBBLE
+	s.rock(Vector3.ZERO, s.whiff, SWING_WOBBLE)
 	s.set_state(Skater.State.SHOOT)
 	stats["whiffs"][s.team] += 1
 	events.append({"kind": "whiff", "who": s.id, "why": why, "t": t, "d": s.swing_d, "pos": s.blade()})
@@ -2406,12 +2417,11 @@ func _arrow_hit(s: Skater, o: Skater, at: Vector3) -> void:
 			if had:
 				_knock_loose(o, o.vel * 0.6 + n * 3.0)
 			o.vel = o.vel * 0.3 + n * ARROW_PUSH
-			_floor(o, n, ARROW_DOWN, s.id)
+			_floor(o, n, ARROW_DOWN, s.id, ARROW_FORCE)
 		else:
 			o.vel = o.vel * 0.6 + n * ARROW_PUSH * 0.5
 			o.stun = maxf(o.stun, STUMBLE_TIME)
-			o.wobble = STUMBLE_TIME
-			o.wobble_amp = STUMBLE_WOBBLE
+			o.rock(n, STUMBLE_TIME, STUMBLE_WOBBLE)
 	events.append({"kind": "arrow_hit", "who": s.id, "target": o.id, "tier": tier, "pos": at, "dir": n, "puck": had})
 
 
@@ -3297,8 +3307,7 @@ func _roots_burst(s: Skater) -> void:
 func _thorns(d: Skater, c: Skater) -> void:
 	c.tangled = true
 	c.stun = maxf(c.stun, THORNS_TIME)
-	c.wobble = THORNS_TIME
-	c.wobble_amp = STUMBLE_WOBBLE
+	c.rock((c.pos - d.pos).normalized(), THORNS_TIME, STUMBLE_WOBBLE)
 	c.no_pick = maxf(c.no_pick, THORNS_TIME)
 	c.vel *= 0.6
 	d.thorn_t = 0.0
@@ -3392,16 +3401,14 @@ func _smite_strike(s: Skater) -> void:
 		o.charge = -1.0
 		o.pass_t = -1.0
 		if tier == "down":
-			_floor(o, n, SMITE_DOWN, s.id)
+			_floor(o, n, SMITE_DOWN, s.id, 1.0 - clampf((dist - SMITE_KILL_R) / (SMITE_R - SMITE_KILL_R), 0.0, 1.0))
 			stats["smite_downs"][s.team] += 1
 		elif tier == "back":
 			o.stun = maxf(o.stun, KNOCKBACK_TIME)
-			o.wobble = KNOCKBACK_TIME
-			o.wobble_amp = KNOCKBACK_WOBBLE
+			o.rock(n, KNOCKBACK_TIME, KNOCKBACK_WOBBLE)
 		else:
 			o.stun = maxf(o.stun, STUMBLE_TIME)
-			o.wobble = STUMBLE_TIME
-			o.wobble_amp = STUMBLE_WOBBLE
+			o.rock(n, STUMBLE_TIME, STUMBLE_WOBBLE)
 		events.append({"kind": "smite_hit", "who": s.id, "target": o.id, "tier": tier, "pos": o.pos, "dir": n,
 				"speed": push, "dist": dist, "puck": had, "loose": had})
 	events.append({"kind": "smite_strike", "who": s.id, "pos": c, "centre": c, "r": SMITE_R, "kill_r": SMITE_KILL_R,
@@ -3424,8 +3431,7 @@ func _brace(h: Skater, t: Skater, n: Vector3, score: float, closing: float) -> v
 	var into := t.vel.dot(n)
 	if into > 0.0:
 		t.vel -= n * into        # not pushed on into the boards
-	t.wobble = STUMBLE_TIME
-	t.wobble_amp = STUMBLE_WOBBLE
+	t.rock(n, STUMBLE_TIME, STUMBLE_WOBBLE)
 
 
 ## Where a swing's stick points t s into it: radians from straight ahead, + toward the stick side. Held at SWING_ARC
@@ -3500,9 +3506,11 @@ func _explode(h: Skater, t: Skater, n: Vector3) -> void:
 
 ## Floors skater `o` (#445): DOWN for `secs`, sliding along `n` (unit, the way the hit drove him), then GETUP. The one place
 ## a skater is knocked down, whatever did it (a body check, the arrow, the smite, the blast, the dragon's breath): a shot or a
-## pass he was winding up stops, and what he was holding up ends (#301). His push and the puck are the caller's. `by`: who.
-func _floor(o: Skater, n: Vector3, secs: float, by: int) -> void:
+## pass he was winding up stops, and what he was holding up ends (#301). His push and the puck are the caller's. `by`: who;
+## `force`: how near it was to killing him, 0..1 (Skater.hit_force: he is thrown into the air from FLY_FROM up).
+func _floor(o: Skater, n: Vector3, secs: float, by: int, force := 0.0) -> void:
 	o.down_dir = n
+	o.hit_force = clampf(force, 0.0, 1.0)
 	o.set_state(Skater.State.DOWN)
 	o.hold_t = secs
 	o.charge_t = -1.0
@@ -3674,7 +3682,7 @@ func _blast_through(o: Skater) -> void:
 		_explode(sh, o, n)
 	else:
 		o.vel = o.vel * 0.3 + n * BLAST_PUSH
-		_floor(o, n, BLAST_DOWN, sh.id)
+		_floor(o, n, BLAST_DOWN, sh.id, BLAST_FORCE)
 	puck.vel *= BLAST_KEEP
 	puck.through = o.id
 	stats["blast_hits"][sh.team] += 1
@@ -3742,8 +3750,7 @@ func _rebuff(h: Skater, t: Skater, n: Vector3) -> void:
 		t.vel += n * (REBUFF_SPEED - away)
 	t.stun = maxf(t.stun, REBUFF_STUN)
 	if t.wobble < REBUFF_WOBBLE:
-		t.wobble = REBUFF_WOBBLE
-		t.wobble_amp = REBUFF_AMP
+		t.rock(n, REBUFF_WOBBLE, REBUFF_AMP)
 	stats["rebuffs"][h.team] += 1
 	events.append({"kind": "rebuff", "who": h.id, "target": t.id, "pos": t.pos, "dir": n, "puck": t.has_puck})
 
@@ -4203,6 +4210,16 @@ static func hit_score(h: Skater, t: Skater, closing: float) -> float:
 	return maxf(closing, 0.0) * pow(h.weight() / t.weight(), 0.75)
 
 
+## How near a check of `score` that floors its target was to killing him: 0 at KNOCKDOWN, 1 at EXPLODE_AT (#445).
+static func near_kill(score: float) -> float:
+	return clampf((score - KNOCKDOWN) / (EXPLODE_AT - KNOCKDOWN), 0.0, 1.0)
+
+
+## How hard `h`'s check of `score` throws a skater it floors (Skater.hit_force): near_kill, harder off a Barbarian (YEET).
+static func throw_force(h: Skater, score: float) -> float:
+	return minf(near_kill(score) * float(YEET.get(h.role, 1.0)), 1.0)
+
+
 ## The body check's outcome (Hit) for a score: nothing, a stumble, a knock-back, a knockdown or an explode. The hard cap
 ## (#75, "a light can never explode a heavy"): a checker smaller than its target (Skater.size) never explodes it.
 static func hit_tier(h: Skater, t: Skater, score: float) -> int:
@@ -4258,14 +4275,12 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 			h.vel *= 0.5
 			t.vel += n * score * 0.3
 			t.stun = maxf(t.stun, STUMBLE_TIME)
-			t.wobble = STUMBLE_TIME
-			t.wobble_amp = STUMBLE_WOBBLE
+			t.rock(n, STUMBLE_TIME, STUMBLE_WOBBLE)
 		Hit.BACK:
 			h.vel *= 0.55
 			t.vel = t.vel * 0.4 + n * minf(score * 0.5, 9.0)
 			t.stun = maxf(t.stun, KNOCKBACK_TIME)
-			t.wobble = KNOCKBACK_TIME
-			t.wobble_amp = KNOCKBACK_WOBBLE
+			t.rock(n, KNOCKBACK_TIME, KNOCKBACK_WOBBLE)
 			t.pass_t = -1.0
 			if had:
 				_knock_loose(t, t.vel * 0.5 + n * 3.0)
@@ -4280,7 +4295,9 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 				ev["loose"] = true
 				stats["jarred"][h.team] += 1
 			t.vel = t.vel * 0.3 + n * minf(score * 0.55, 12.0)
-			_floor(t, n, DOWN_TIME + minf(score * 0.02, 0.5), h.id)
+			_floor(t, n, DOWN_TIME + minf(score * 0.02, 0.5), h.id, throw_force(h, score))
+			ev["throw"] = t.hit_force           # #445: how hard he goes down, and s in the air (0: he drops there)
+			ev["air"] = t.air_time()
 		Hit.EXPLODE:
 			h.vel *= 0.5
 			if had:

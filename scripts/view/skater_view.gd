@@ -14,7 +14,8 @@ extends Node3D
 ## goalie_save / goalie_save_r, the save moves goalie_glove, goalie_blocker, goalie_pad_l, goalie_pad_r and goalie_five
 ## (#104: Skater.save_move at move_t), and the barbarian's swing (#63).
 ## Head off (#63): a HEADLESS skater's head is hidden and a copy of it flies off, tumbling (_head).
-## Body checks (#75): a stumble or a knock-back rocks the body (Skater.wobble); an EXPLODED skater is gone in a cartoon
+## Body checks (#75): a stumble or a knock-back rocks the body (Skater.wobble; the way he was hit, and a fall's or a throw's:
+## HitReact, #445); an EXPLODED skater is gone in a cartoon
 ## burst, a puff of snow and bits of its kit flying along the hit (_burst), until it's back on an own end-zone dot (#131).
 ## Pinned to the boards (#76): leaning into them (the check's pose, held), shoved against them, shaking.
 ## The stick check (#77): the poke's jab, the body turned part way toward where the stick goes (STICK_TURN).
@@ -109,6 +110,7 @@ var _goalie := false                   # a goalie look: its goalie clips hold th
                                        # the catching glove on the left; every other clip holds it on the left
 var _lean := 0.0
 var _hands: StickHands                 # the stickhandling layer (ticket 245: scripts/view/stick_hands.gd), null for a look without it
+var _hit: HitReact                     # how he takes a hit (#445: scripts/view/hit_react.gd), every look
 var _deke_hands: DekeHands             # the deke drawn on the real puck (#390: scripts/view/deke_hands.gd), every look
 var puck_shift := Vector3.ZERO         # where this skater's puck is drawn from the sim's this frame (ticket 245; zero without the layer)
 var _last_state := -1
@@ -203,6 +205,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_monk_fx = null
 	_hands = null
 	_deke_hands = null
+	_hit = null
 	puck_shift = Vector3.ZERO
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
@@ -233,6 +236,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_build_head()
 	_hands = StickHands.make(look, _model)
 	_deke_hands = DekeHands.make(look, _model)
+	_hit = HitReact.make(_deke_hands)
 	lit_by_fill(self)
 
 
@@ -265,7 +269,7 @@ func sync(s: Skater, dt: float) -> void:
 	var lean_to := lean_x if s.state == Skater.State.SKATE else 0.0
 	_lean = move_toward(_lean, lean_to, dt * 4.0)
 	_lean_node.rotation = Vector3(0.0, 0.0, -_lean * LEAN_MAX)
-	if s.wobble > 0.0 and (s.state == Skater.State.SKATE or s.whiff > 0.0):
+	if s.wobble > 0.0 and (s.down_dir == Vector3.ZERO or _hit == null) and (s.state == Skater.State.SKATE or s.whiff > 0.0):
 		# rocked by a body check (#75): a quick wobble, back and forth and side to side, dying away
 		var w := s.wobble_amp * minf(s.wobble / 0.35, 1.0) * sin(s.wobble * WOBBLE_HZ)
 		_lean_node.rotation.x += w * 0.7
@@ -305,6 +309,8 @@ func sync(s: Skater, dt: float) -> void:
 		_fallback_pose(s)
 		return
 	_drive(s, dt, lean_x, sim_x)
+	if _hit != null:
+		_hit.apply(s, _lean_node, _w.act, _spray)   # #445: the way and the force of a hit: the fall, the throw, the stagger
 	if _deke_hands != null:
 		# #390, #414: the blade on a deke's or a dangle's puck, the body moving with it (legs, chest, head)
 		_deke_hands.apply(s, dt, _last_action == "")
@@ -347,7 +353,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			at = _fit(action, s.state_t, Match.STICK_TIME)
 		Skater.State.DOWN, Skater.State.HEADLESS, Skater.State.EXPLODED:
 			action = "fall"
-			at = s.state_t
+			at = HitReact.fall_at(s)   # #445: drawn out over a throw through the air
 		Skater.State.PINNED:
 			action = "check"
 			at = _clip_len("check") * PIN_POSE
