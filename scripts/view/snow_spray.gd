@@ -21,6 +21,7 @@ const PUFF_SIZE := Vector2(0.75, 1.3)      # (spread out, at full force)
 const FLAKE_LIFE := Vector2(0.4, 0.75)     # s
 const PUFF_LIFE := Vector2(0.6, 0.85)
 const PUFF_ALPHA := 0.62        # (thin: a puck in it still shows)
+const WITH_PUCK := 0.5         # of that, off a skater with the puck: it is right in his snow
 const FLAKE_G := 7.5           # m/s2 the flakes fall ...
 const PUFF_G := 0.8            # ... and the mist, which hangs
 const FLAKE_DRAG := 1.4        # of its speed lost a second to the air
@@ -34,6 +35,7 @@ static var _quad: QuadMesh
 
 var source := Vector3.ZERO     # where the snow leaves the ice now (a stop: under the sliding skater, SkaterView moves it) ...
 var slide := Vector3.ZERO      # ... and how fast he slides there, m/s
+var thin := 1.0                # of PUFF_ALPHA, how much of the mist shows (WITH_PUCK)
 var _n := 0
 var _t := 0.0                  # s since it was thrown
 var _end := 0.0
@@ -193,7 +195,7 @@ func _look(i: int) -> Vector2:
 	if k < 0.0 or k >= 1.0:
 		return Vector2.ZERO
 	if _is_puff(i):   # it spreads as it thins away
-		return Vector2(_size[i] * lerpf(0.4, 1.0, 1.0 - pow(1.0 - k, 2.0)), PUFF_ALPHA * smoothstep(0.0, 0.08, k) * pow(1.0 - k, 1.2))
+		return Vector2(_size[i] * lerpf(0.4, 1.0, 1.0 - pow(1.0 - k, 2.0)), PUFF_ALPHA * thin * smoothstep(0.0, 0.08, k) * pow(1.0 - k, 1.2))
 	return Vector2(_size[i] * lerpf(1.0, 0.35, k), 1.0 - smoothstep(0.45, 1.0, k))
 
 

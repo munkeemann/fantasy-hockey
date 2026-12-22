@@ -1482,6 +1482,7 @@ func _build_spray() -> void:
 func _snow(s: Skater, dt: float) -> void:
 	if _spray == null:
 		return
+	_spray.thin = move_toward(_spray.thin, SnowSpray.WITH_PUCK if s.has_puck else 1.0, 4.0 * dt)
 	var stop := s.state == Skater.State.STOP
 	var speed := Vector2(s.vel.x, s.vel.z).length()
 	if stop and _last_state != Skater.State.STOP:
