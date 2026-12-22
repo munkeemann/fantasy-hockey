@@ -11,7 +11,8 @@ extends Node3D
 ##               where the puck can leave)
 ##   nets        red posts and crossbar exactly at Rink.posts() / NET_H (centres), white frame round the back on the
 ##               ice and at the top, white netting on the sides, back and top (Rink.net_box)
-##   arena       a flagstone walkway, a bowl of stone stands (a painted crowd on every row), braziers on the parapet,
+##   arena       a flagstone walkway, a bowl of stone stands (a crowd on every row, blue round the -z end and orange
+##               round the +z one; how it lives through the match: crowd_life.gd), braziers on the parapet,
 ##               the fortress wall with merlons and team banners, four corner towers and a keep (-z, blue roofs) and a
 ##               gatehouse (+z, orange roofs) behind the ends (Spoken Realms Meshy models), a dusk sky with peaks
 ##   lights      one key, the last warm sun over the wall (the only shadows: boards, nets and whatever the skaters cast);
@@ -43,6 +44,14 @@ const ROW_D := 0.95            # each row's depth...
 const ROW_RISE := 0.5          # ...and rise
 const ICE_RINGS := [0.0, 0.3, 0.5, 0.65, 0.77, 0.86, 0.93, 1.0]      # the ice's mesh, as shares of the way to the boards
 const AISLE_W := 1.3           # the aisles up the stands
+const FAN_CELL := Vector2(1.5, 3.0)    # a fan's cell on assets/rink/fans/crowd.png, metres (tools/rink/fan_assets.py) ...
+const FAN_FEET := 0.5          # ... and how far above its bottom a standing one's feet are
+const FAN_STEP := 0.84         # m from one fan to the next
+const EMPTY_SEAT := 0.05
+const BANNERS := 0.05          # this many of them hold a hand banner
+const FRONT_EACH := 13         # every so many in the front row: an animated fan
+const REALM_FRONT := ["human_f", "dwarf_m", "human_m", "elf_m", "guard", "elf_f"]
+const GREEN_FRONT := ["goblin_f", "orc_m", "goblin_m", "orc_f"]
 const WALL_T := 1.2            # the fortress wall behind the top row
 const WALL_H := 11.0
 const MERLON := 1.1            # merlons this wide and tall, one every 2.2 m
@@ -161,6 +170,7 @@ const ICE_LOOKS := {
 }
 
 var env_node: WorldEnvironment
+var life: CrowdLife            # the crowd's moods, the fans at the glass (#483); every arena has one
 var _mats := {}
 var _texs := {}
 var _flames: Array[MeshInstance3D] = []
@@ -401,7 +411,7 @@ func _mat(key: String) -> StandardMaterial3D:
 			m.albedo_texture = _tex("flags.jpg")
 			m.roughness = 0.85
 		"crowd":
-			m.albedo_texture = _tex("crowd.png")
+			m.albedo_texture = _tex_mipped("fans/crowd.png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			m.alpha_scissor_threshold = 0.5
 			m.cull_mode = BaseMaterial3D.CULL_BACK
@@ -452,6 +462,29 @@ func set_wall_fade(on: bool) -> void:
 		var mi := get_node_or_null(String(pair[0])) as MeshInstance3D
 		if mi != null:
 			mi.material_override = _fade_mat(String(pair[1])) if on else null
+	var crowd := get_node_or_null("Crowd") as MeshInstance3D
+	if crowd != null:
+		if on and not _mats.has("crowd_live"):
+			_mats["crowd_live"] = _crowd_live()
+		crowd.material_override = _mats["crowd_live"] if on else null
+	if life != null:
+		life.set_live(on)
+
+
+## The painted crowd as its shader draws it now, for the picture tools (the exporter carries no shader).
+func bake_crowd() -> void:
+	life.bake(get_node("Crowd") as MeshInstance3D, _crowd_rows())
+
+
+## How many rows the arena's crowd sheet has: the castle's holds every pose in both teams' colours.
+func _crowd_rows() -> int:
+	return CrowdLife.POSES * 2
+
+
+## The painted crowd's shader in the game (each arena its own sheet and light).
+func _crowd_live() -> ShaderMaterial:
+	var c := _mat("crowd").albedo_color.srgb_to_linear()
+	return life.painted(_tex_mipped("fans/crowd.png"), _crowd_rows(), Vector3(c.r, c.g, c.b), true)
 
 
 func _fade_mat(key: String) -> ShaderMaterial:
@@ -563,6 +596,7 @@ func build() -> void:
 		remove_child(c)
 		c.queue_free()
 	_flames.clear()
+	_new_life()
 	_environment()
 	_fires = _fire_spots()
 	_pool_fires = _fires
@@ -576,6 +610,12 @@ func build() -> void:
 	_wall()
 	_braziers()
 	_buildings()
+
+
+func _new_life() -> void:
+	_mats.erase("crowd_live")
+	life = CrowdLife.new()
+	add_child(life)
 
 
 func _process(_dt: float) -> void:
@@ -889,7 +929,6 @@ func _stands() -> void:
 		var ra := outline(oa, 1.5, 24)
 		var rb := outline(ob, 1.5, 24)
 		var shade := Color(0.78, 0.76, 0.8) if k % 2 == 0 else Color(0.7, 0.68, 0.73)
-		var u_off := rng.randf() * 16.0
 		for i in ra.size() - 1:
 			var a: Vector3 = ra[i][0]
 			var b: Vector3 = ra[i + 1][0]
@@ -906,23 +945,75 @@ func _stands() -> void:
 			# Tread.
 			_lit_quad(stone, [a + Vector3(0, y1, 0), b + Vector3(0, y1, 0), c + Vector3(0, y1, 0), d + Vector3(0, y1, 0)], Vector3.UP,
 					[Vector2(a.x, a.z) / 4.0, Vector2(b.x, b.z) / 4.0, Vector2(c.x, c.z) / 4.0, Vector2(d.x, d.z) / 4.0], shade)
-		# The crowd on this row: a strip standing 0.35 m in from the tread's front edge, 2 m tall (the fans fill its
-		# lower part), facing the ice, with gaps for the aisles.
-		var cr := outline(oa + 0.35, 1.0, 40)
-		for i in cr.size() - 1:
-			var a: Vector3 = cr[i][0]
-			var b: Vector3 = cr[i + 1][0]
-			var na: Vector3 = cr[i][1]
-			var nb: Vector3 = cr[i + 1][1]
-			if _in_aisle((a + b) * 0.5, (na + nb).normalized(), oa + 0.35):
-				continue
-			var ua := (float(cr[i][2]) + u_off) / 16.0
-			var ub := (float(cr[i + 1][2]) + u_off) / 16.0
-			var lift := Vector3(0, y1, 0)
-			_lit_quad(crowd, [a + lift, b + lift, b + lift + Vector3(0, 2.0, 0), a + lift + Vector3(0, 2.0, 0)], [-na, -nb, -nb, -na],
-					[Vector2(ua, 1), Vector2(ub, 1), Vector2(ub, 0), Vector2(ua, 0)], Color.WHITE * (1.0 + BACK_ROWS * k / (ROWS - 1.0)))
+		_row_of_fans(crowd, k, oa, y1, rng)
+	life.at_glass([CrowdLife.REALM, CrowdLife.GREEN], _fan_light, SHADE_LAYER)
 	_emit(stone, "stands", "Stands").layers = SHADE_LAYER
 	_emit(crowd, "crowd", "Crowd").layers = SHADE_LAYER
+
+
+## The fans of row k (#483), whose tread's front edge is `o` out from the boards at height y: shoulder to shoulder, a
+## gap for the aisles and here and there an empty place. They sit on the edge of their step with their feet on the one
+## below; the front row stands at the parapet, and every FRONT_EACH-th there is an animated one. Neighbours stand a hand's
+## breadth one behind the other, so that their pictures never fight over a pixel.
+func _row_of_fans(crowd: Pack, k: int, o: float, y: float, rng: RandomNumberGenerator) -> void:
+	var ring := outline(o, 0.5, 48)
+	var total: float = ring[ring.size() - 1][2]
+	var light := Color.WHITE * (1.0 + BACK_ROWS * k / (ROWS - 1.0))
+	var s := rng.randf() * FAN_STEP
+	var j := 0
+	var n := 0
+	while s < total - FAN_STEP * 0.5:
+		while j < ring.size() - 2 and float(ring[j + 1][2]) < s:
+			j += 1
+		var here := (s - float(ring[j][2])) / maxf(float(ring[j + 1][2]) - float(ring[j][2]), 1e-4)
+		var p := (ring[j][0] as Vector3).lerp(ring[j + 1][0], here)
+		var out := (ring[j][1] as Vector3).lerp(ring[j + 1][1], here).normalized()
+		var right := Vector3.UP.cross(-out)
+		s += FAN_STEP * rng.randf_range(0.88, 1.12)
+		n += 1
+		if _in_aisle(p, ring[j][1], o) or _in_aisle(p + right * 0.4, ring[j][1], o) or _in_aisle(p - right * 0.4, ring[j][1], o) \
+				or rng.randf() < EMPTY_SEAT:
+			continue
+		if k == 0:
+			var by_fire := false
+			for f in _fires:
+				if Vector2(f.x - p.x, f.z - p.z).length() < 0.8:
+					by_fire = true
+			if by_fire:
+				continue
+			if n % FRONT_EACH == FRONT_EACH / 2:
+				var at := p + out * 0.3 + Vector3(0, y, 0)
+				life._place(at, atan2(-out.x, -out.z), ["idle", "talk", "idle_b", "wave"][n % 4], [REALM_FRONT, GREEN_FRONT],
+						_fan_light(at), SHADE_LAYER, false)
+				continue
+		var side := CrowdLife.side_at(p.z, rng.randf())
+		var cell := 7 if rng.randf() < BANNERS else rng.randi() % 7      # (the eighth of each half holds a banner)
+		var big := rng.randf_range(0.94, 1.06)
+		var foot := p + out * ((0.1 if k == 0 else -0.05) - (0.12 if n % 2 == 0 else 0.0) - rng.randf() * 0.03) + Vector3(0, y - FAN_FEET * big, 0)
+		var w := right * FAN_CELL.x * 0.5 * big
+		var h := Vector3(0, FAN_CELL.y * big, 0)
+		var u0 := (cell + 8 * side) / 16.0
+		var u1 := u0 + 1.0 / 16.0
+		var v0 := 0.5 * side
+		var v1 := v0 + 0.5 / CrowdLife.POSES
+		if cell != 7 and rng.randf() < 0.5:
+			var u := u0
+			u0 = u1
+			u1 = u
+		var pts := [foot - w, foot + w, foot + w + h, foot - w + h]
+		var c := light * rng.randf_range(0.8, 1.0)
+		var cols := []
+		for q: Vector3 in pts:
+			cols.append(_firelit(q, c))
+		var mark := CrowdLife.mark(rng.randf(), rng.randf(), side, k == 0, side == 1)
+		crowd.quad(pts, -out, [Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0), Vector2(u0, v0)], cols, [mark, mark, mark, mark])
+
+
+## How light it is for an animated fan at `at`, as for the painted ones.
+func _fan_light(at: Vector3) -> Vector3:
+	var c := _firelit(at + Vector3(0, 1.2, 0), Color.WHITE)
+	var t := _mat("crowd").albedo_color.srgb_to_linear()
+	return Vector3(c.r * t.r, c.g * t.g, c.b * t.b)
 
 
 ## A material colour that brings vertex colours held as a share of BAKE_MAX back up (they are linear light, a

@@ -4,16 +4,23 @@ clip of its own:
 
   blender -b --factory-startup --python tools/rink/build_patron.py -- <src_anims.glb> <out.glb>
       [--tris=3000] [--tex=512] [--keep=idle,cheer,...] [--tray=<tray.glb>] [--lute=<lute.glb>]
-      [--lantern=<lantern.glb>]
+      [--lantern=<lantern.glb>] [--fan=<painted.jpg> --scarf=u,v,u,v]
 
 --tray adds the clip "tray": the idle with the right hand up by the shoulder, palm up, a tray of tankards on it (a
 serving maid). --lute adds "lute": the idle with a lute held across the belly, the left hand on its neck, the right
 strumming. --lantern adds "lantern" (the elven arena, #203): the idle with the right hand held out in front at
 head height, a lantern hanging from it, bobbing a little. The prop is part of the mesh (a second material), skinned to one bone, so it costs no node of its own.
+--fan (#483, fan_assets.py) puts a team's colours on the character and a scarf round its neck, and adds the clips "roar"
+(hopping, fists in the air), "slump" (hands on the head) and "bang" (fists on the glass in front).
 tools/rink/tavern_assets.py runs this for every patron. The characters face -y in Blender, their left is +x.
 """
 import bpy, math, os, sys
 from mathutils import Matrix, Vector
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fan_pose                                 # noqa: E402
+from fan_pose import RIGHT, FWD, UP             # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 SRC, OUT = argv[0], argv[1]
@@ -32,6 +39,8 @@ KEEP = opt("keep", "idle,idle_b,cheer,drink,talk,wave,sit,interact").split(",")
 TRAY = opt("tray")
 LUTE = opt("lute")
 LANTERN = opt("lantern")
+FAN = opt("fan")
+SCARF = opt("scarf")
 
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
@@ -63,6 +72,16 @@ if tris0 > TRIS:
     body.modifiers.move(len(body.modifiers) - 1, 0)
     bpy.ops.object.modifier_apply(modifier=m.name)
 tris1 = sum(len(p.vertices) - 2 for p in body.data.polygons)
+if FAN:                          # a team's colours: the character's texture painted (fan_assets.py), and a scarf
+    img = bpy.data.images.load(os.path.abspath(FAN))
+    img.name = os.path.splitext(os.path.basename(OUT))[0]
+    for mat in body.data.materials:
+        for n in mat.node_tree.nodes:
+            if n.type == "TEX_IMAGE":
+                n.image = img
+    for i in list(bpy.data.images):
+        if i is not img:
+            bpy.data.images.remove(i)
 BODY_IMAGES = set(bpy.data.images)
 
 # --- clips -------------------------------------------------------------------------------------------------------------
@@ -81,58 +100,8 @@ def set_action(act):
         rig.animation_data.action_slot = act.slots[0]
 
 
-W = rig.matrix_world
-W_INV = W.inverted()
-
-
-def world_head(name):
-    return W @ rig.pose.bones[name].head
-
-
-def bone_world(name):
-    """The posed bone's matrix in world space (without the armature's 0.01 scale on its axes)."""
-    M = W @ rig.pose.bones[name].matrix
-    loc, q, _ = M.decompose()
-    return Matrix.Translation(loc) @ q.to_matrix().to_4x4()
-
-
-def rest_world(name):
-    M = W @ rig.data.bones[name].matrix_local
-    loc, q, _ = M.decompose()
-    return Matrix.Translation(loc) @ q.to_matrix().to_4x4()
-
-
-def aim(name, d_world):
-    """Turns a posed bone about its head so its length (y axis) points along d_world; children follow."""
-    pb = rig.pose.bones[name]
-    cur = pb.matrix.copy()
-    head = cur.translation.copy()
-    y = (cur.to_3x3() @ Vector((0, 1, 0))).normalized()
-    d = (W_INV.to_3x3() @ d_world).normalized()
-    q = y.rotation_difference(d)
-    pb.matrix = Matrix.Translation(head) @ q.to_matrix().to_4x4() @ Matrix.Translation(-head) @ cur
-    view.update()
-
-
-def rest_len(a, b):
-    return ((W @ rig.data.bones[b].head_local) - (W @ rig.data.bones[a].head_local)).length
-
-
-def reach(side, target, pole):
-    """Two-bone IK in world space: the upper arm and forearm of `side` ("Left"/"Right") put the hand's root on
-    `target`, the elbow bent toward `pole`."""
-    up, lo, hand = side + "Arm", side + "ForeArm", side + "Hand"
-    a, b = rest_len(up, lo), rest_len(lo, hand)
-    S = world_head(up)
-    t = target - S
-    d = min(t.length, (a + b) * 0.999)
-    u = t.normalized()
-    v = (pole - u * pole.dot(u)).normalized()
-    ca = (a * a + d * d - b * b) / (2.0 * a * d)
-    ang = math.acos(max(-1.0, min(1.0, ca)))
-    E = S + (u * math.cos(ang) + v * math.sin(ang)) * a
-    aim(up, E - S)
-    aim(lo, (S + u * d) - E)
+R = fan_pose.Rig(rig, body)
+aim, reach, world_head, bone_world, rest_world = R.aim, R.reach, R.world_head, R.bone_world, R.rest_world
 
 
 def add_prop(path, bone, place_world, length):
@@ -155,9 +124,9 @@ def add_prop(path, bone, place_world, length):
     k = length / max(hi - lo)
     ctr = (lo + hi) * 0.5
     # rest placement: where the bone's rest puts what the pose at frame 0 puts at place_world
-    R = rest_world(bone) @ bone_world(bone).inverted() @ place_world
+    rest = rest_world(bone) @ bone_world(bone).inverted() @ place_world
     for vx in me.vertices:
-        vx.co = R @ ((vx.co - ctr) * k)
+        vx.co = rest @ ((vx.co - ctr) * k)
     prop.matrix_world = Matrix.Identity(4)
     vg = prop.vertex_groups.new(name=bone)
     vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
@@ -194,9 +163,6 @@ def bake(name, pose_fn, src="idle", setup=None):
     return new
 
 
-RIGHT = Vector((-1, 0, 0))   # the character's right, forward, up in Blender
-FWD = Vector((0, -1, 0))
-UP = Vector((0, 0, 1))
 made = []
 
 if TRAY:
@@ -255,6 +221,37 @@ if LANTERN:
         add_prop(LANTERN, "RightHand", place, 0.34)
 
     made.append(bake("lantern", lantern_pose, setup=lantern_setup).name)
+
+if FAN:
+    if SCARF:
+        at = [float(x) for x in SCARF.split(",")]
+        rig.data.pose_position = "REST"
+        view.update()
+        fan_pose.scarf(R, body, at[:2], at[2:])
+        rig.data.pose_position = "POSE"
+        view.update()
+
+    def hop(z):
+        """The whole body z metres up, now."""
+        pb = rig.pose.bones["Hips"]
+        m = pb.matrix.copy()
+        m.translation += R.W_INV.to_3x3() @ (UP * z)
+        pb.matrix = m
+        view.update()
+
+    def roar_pose(t):
+        p = t * 4.0 % 1.0                        # four hops a loop, the fists pumping with them
+        hop(0.2 * math.sin(math.pi * min(p / 0.7, 1.0)))
+        k = math.sin(math.tau * p)
+        R.up(0.86 + 0.1 * k, 0.86 - 0.1 * k)
+
+    def slump_pose(t):
+        R.on_head()
+        R.bow(0.05 * math.sin(math.tau * t))
+
+    made.append(bake("roar", roar_pose).name)
+    made.append(bake("slump", slump_pose).name)
+    made.append(bake("bang", R.bang).name)
 
 for img in bpy.data.images:     # the body's texture TEX, a held prop's half that (it is a hand's size)
     size = TEX if img in BODY_IMAGES else TEX // 2

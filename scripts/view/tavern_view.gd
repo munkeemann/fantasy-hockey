@@ -25,7 +25,7 @@ extends RinkView
 ## (they face in), so from there they vanish; the roof timbers on the near half (CUTAWAY: rafters, purlins, braces) would
 ## still cross its view, so with set_wall_fade(true) (the game) they are drawn only for a camera inside the hall (each
 ## split-screen cell decides for its own camera); the picture tools leave them out of a view from outside instead
-## (tools/rink/rink_shot.gd: a camera's "hide" list). set_wall_fade(true) also lets the crowd sprites flip between
+## (tools/rink/rink_shot.gd: a camera's "hide" list). set_wall_fade(true) also lets the crowd live (crowd_life.gd), each sprite flipping between
 ## their two frames (arms up, arms down).
 
 const TAV := "res://assets/rink/tavern/"
@@ -51,7 +51,7 @@ const WOOD_FLOOR := Color(1.0, 0.84, 0.67)
 const CROWD_KINDS := ["human_m", "human_f", "dwarf_m", "dwarf_f", "elf_m", "elf_f", "orc_m", "orc_f", "goblin_m",
 		"halfling_f", "gnome_m", "tiefling_f", "tiefling_m", "dragonborn", "villager_m", "bandit", "guard", "cleric"]
 const CHEERS := ["cheer", "cheer", "wave", "drink", "talk", "idle_b", "cheer"]
-const CROWD_CELLS := 16                 # crowd.png: 16 patrons across, arms up on the top half, arms down below
+const CROWD_CELLS := 16                 # crowd.png: 16 patrons across, CrowdLife.POSES poses down
 const CROWD_W := 1.25                   # each cell is this much of the world wide ...
 const CROWD_H := 2.5                    # ... and tall (tools/rink/render_crowd.py)
 ## The models merged into the hall (assets/rink/tavern/props), for tools/rink/rink_check.gd.
@@ -74,33 +74,13 @@ void fragment() {
 }
 """
 
-const CROWD_SHADER := """
-shader_type spatial;
-render_mode cull_disabled;
-uniform sampler2D tex : source_color, filter_linear_mipmap;
-void vertex() {
-	// UV2: x the sprite's phase, y how fast it flips (both 0..1); the lower half of the sheet is the other frame
-	float f = step(0.5, fract(TIME * (0.45 + UV2.y * 0.5) + UV2.x));
-	UV.y += 0.5 * f;
-}
-void fragment() {
-	vec4 c = texture(tex, UV);
-	if (c.a < 0.5) {
-		discard;
-	}
-	ALBEDO = c.rgb * COLOR.rgb;
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.2;
-}
-"""
-
 var patrons: Array[Node3D] = []         # the animated ones (tools count them)
 var _rng := RandomNumberGenerator.new()
 var _props := {}                        # model -> Array[Transform3D], merged at the end
 var _scenes := {}                       # patron -> PackedScene
-const MAX_REAL := 50                    # animated patrons at most: each is a skinned draw (the rink check wants 30 to 50)
+const MAX_REAL := 38                    # animated patrons at most, CrowdLife.GLASS more at the glass: each is a skinned draw
+										# (the rink check wants 30 to 50 in all)
 var _real := 0                          # how many are up; past MAX_REAL the rest of the places stay painted crowd only
-var _crowd: MeshInstance3D = null
 
 
 func build() -> void:
@@ -109,6 +89,8 @@ func build() -> void:
 		c.queue_free()
 	_flames.clear()
 	patrons.clear()
+	_real = 0
+	_new_life()
 	_props.clear()
 	_rng.seed = 51
 	_environment()
@@ -147,13 +129,15 @@ func build() -> void:
 	_halos()
 	_gallery_crowd(crowd)
 	_hearths(stone, fires)
+	life.at_glass([CrowdLife.REALM, CrowdLife.GREEN], func(_at: Vector3) -> Vector3: return Vector3.ONE * 0.8, 0,
+			func(at: Vector3) -> bool: return at.x < 0.0 and absf(at.z) < 3.0)      # (not in front of the bard)
 	_emit(wood, "wood", "Timber")
 	_emit(near, "wood", "NearTimber")
 	_emit(stone, "stone", "Stonework")
 	_emit(iron, "iron", "Ironwork")
 	_emit(banners, "banner", "Banners")
 	_flames.append(_emit(fires, "flame", "Fires"))
-	_crowd = _emit(crowd, "tcrowd", "Crowd")
+	_emit(crowd, "tcrowd", "Crowd")
 	for model in _props:
 		var xf: Array[Transform3D] = []
 		xf.assign(_props[model][1])
@@ -208,7 +192,7 @@ func _mat(key: String) -> StandardMaterial3D:
 					m.albedo_texture = _tav_tex("floor.jpg")
 					m.roughness = 0.75
 				"tcrowd":
-					m.albedo_texture = _tav_tex("crowd.png")
+					m.albedo_texture = _tex_mipped("tavern/crowd.png")
 					m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 					m.alpha_scissor_threshold = 0.5
 					m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -246,19 +230,14 @@ func set_wall_fade(on: bool) -> void:
 			m.set_shader_parameter("hall", Vector2(HALL_X, HALL_Z))
 			_mats["cutaway"] = m
 		nt.material_override = _mats["cutaway"] if on else null
-	if _crowd == null:
-		return
-	if not on:
-		_crowd.material_override = null
-		return
-	if not _mats.has("tcrowd_live"):
-		var sh := Shader.new()
-		sh.code = CROWD_SHADER
-		var m := ShaderMaterial.new()
-		m.shader = sh
-		m.set_shader_parameter("tex", _tav_tex("crowd.png"))
-		_mats["tcrowd_live"] = m
-	_crowd.material_override = _mats["tcrowd_live"]
+
+
+func _crowd_rows() -> int:
+	return CrowdLife.POSES
+
+
+func _crowd_live() -> ShaderMaterial:
+	return life.painted(_tex_mipped("tavern/crowd.png"))
 
 
 # --- light --------------------------------------------------------------------------------------------------------------
@@ -833,7 +812,7 @@ func _gallery_crowd(crowd: Pack) -> void:
 
 
 ## One painted patron: a quad CROWD_W x CROWD_H (scaled a little) standing at `at`, facing `face`, a random cell of
-## the sheet, sometimes mirrored; its phase and flip speed in UV2 (the live shader), a brightness in its colour.
+## the sheet, sometimes mirrored; what CrowdLife's shader needs of it in UV2, a brightness in its colour.
 func _sprite(crowd: Pack, at: Vector3, face: Vector3) -> void:
 	var f := Vector3(face.x, 0, face.z).normalized()
 	var right := Vector3.UP.cross(f).normalized()
@@ -847,10 +826,11 @@ func _sprite(crowd: Pack, at: Vector3, face: Vector3) -> void:
 		var t := u0
 		u0 = u1
 		u1 = t
-	var ph := Vector2(_rng.randf(), _rng.randf())
+	var ph := CrowdLife.mark(_rng.randf(), _rng.randf(), 0)
+	ph.y += CrowdLife.side_at(at.z, fmod(ph.y * 57.0, 1.0))
 	var c := Color.WHITE * _rng.randf_range(0.78, 1.0)
 	c.a = 1.0
-	crowd.quad([at - w, at + w, at + w + h, at - w + h], f, [Vector2(u0, 0.5), Vector2(u1, 0.5), Vector2(u1, 0), Vector2(u0, 0)],
+	crowd.quad([at - w, at + w, at + w + h, at - w + h], f, [Vector2(u0, 0.2), Vector2(u1, 0.2), Vector2(u1, 0), Vector2(u0, 0)],
 			c, [ph, ph, ph, ph])
 
 
@@ -905,6 +885,7 @@ func _patron(kind: String, at: Vector3, yaw: float, clip: String) -> void:
 				y -= _hips_in(inst, anim) * k
 	inst.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k), Vector3(at.x, y, at.z))
 	patrons.append(inst)
+	life.add_patron(inst, clip)
 
 
 ## How high a clip holds the hips (at its start, from the model's feet, in the model's own size).

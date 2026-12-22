@@ -276,12 +276,11 @@ func _run() -> void:
 	get_root().add_child(world)
 	var tavern := _flag("arena", "castle") == "tavern"
 	var elven := _flag("arena", "castle") == "elven"
-	if tavern or elven:
-		# (the exporter draws the first skinned character in a wrong pose, below: a patron would be first here)
-		var spare_path := TavernView.TAV + "patrons/human_m.glb" if tavern else ElvenView.ELV + "patrons/elf_m.glb"
-		var sp := (load(spare_path) as PackedScene).instantiate() as Node3D
-		sp.position = Vector3(0, -200, 0)
-		world.add_child(sp)
+	# (the exporter draws the first skinned character in a wrong pose, below: a patron or a fan would be first here)
+	var spare_path := ElvenView.ELV + "patrons/elf_m.glb" if elven else TavernView.TAV + "patrons/human_m.glb"
+	var spare_fan := (load(spare_path) as PackedScene).instantiate() as Node3D
+	spare_fan.position = Vector3(0, -200, 0)
+	world.add_child(spare_fan)
 	var rink: RinkView = TavernView.new() if tavern else (ElvenView.new() if elven else RinkView.new())
 	world.add_child(rink)
 	rink.build()
@@ -1055,6 +1054,10 @@ func _run() -> void:
 				shot_at = t
 		m.step(intents, DT)
 		t += DT
+		for e in m.events:       # #483: the crowd's moods, as Game feeds them
+			rink.life.event(e, m, false)
+		rink.life.watch(m, false)
+		rink.life.advance(DT)
 		SkaterView.puck_at = m.puck.pos   # (#126: the Sorcerer's ribbon ends on the puck)
 		PuckView.smoke_hides = RogueFx.covers(m.skaters, m.puck.pos)   # (#174: in a Rogue's smoke it isn't drawn)
 		for i in m.skaters.size():
@@ -1264,6 +1267,10 @@ func _run() -> void:
 		dov.sync(m, s0, s0.pos, dit, dit.aim_from, dit.aim)
 		print("DEV: arrow %.1f m way (%.2f, %.2f), arc %d dots, ends %s, aim %s" % [dov.arrow_len, dov.arrow_way.x,
 				dov.arrow_way.z, dov.arc_points.size(), dov.arc_end, Aim.resolve(m, s0, dit.aim_from, dit.aim)["kind"]])
+	rink.bake_crowd()
+	print("CROWD: moods %s and %s (arms up, on their feet, hands on heads, hop, lean, pace), %d hits on the glass" % [
+			rink.life.now[0].map(func(x: float) -> float: return snappedf(x, 0.01)),
+			rink.life.now[1].map(func(x: float) -> float: return snappedf(x, 0.01)), rink.life.bangs])
 	# every skater its own skin (instances of one look share theirs, and the exporter would bind them all to one rig)
 	for n in world.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
