@@ -8,7 +8,7 @@ extends SceneTree
 ##   ... -- --sizes [--part=1/4] [--look=realm_monk]
 ## Every look instead (or one, or a part of them), both hands, at SIZE_RATE steps a second: dekes both ways, dangles,
 ## wind-ups and shots, one after another, and no bone may leave its rest size (#453, #454: the squashed arm, the thin
-## head). Ends with "SIZES ok" or the failures.
+## head); and the top elbow of a look that stickhandles steady and under his shoulder (#453). Ends with "SIZES ok" or the failures.
 
 const DT := 1.0 / 60.0
 const HAND_OFF_SHAFT := 0.03    # m: how much further from the shaft a hand may be than in the glide
@@ -167,6 +167,7 @@ func _run(look: String, verbose: bool) -> void:
 				print(line)
 			if float(w[0]) > float(w[1]):
 				fails.append(line)
+		fails.append_array(_elbow(root, look, side, verbose))
 	for l in fails:
 		print("  FAIL ", l)
 	print("MOTION %s %s" % [look, "ok" if fails.is_empty() else "%d failures" % fails.size()])
@@ -175,6 +176,65 @@ func _run(look: String, verbose: bool) -> void:
 func _most(worst: Dictionary, n: String, x: float, limit: float, part: String, f: int) -> void:
 	if not worst.has(n) or x - limit > float(worst[n][0]) - float(worst[n][1]):
 		worst[n] = [x, limit, part, f]
+
+
+# ---------------------------------------------------------------- the top arm while he strides with the puck (#453)
+const ELBOW_JUMP := 0.025       # m a frame at 60, against the body, striding and gliding with the puck
+const ELBOW_OVER := 0.06        # m over the shoulder, on the steepest part of the stride (it was up to 17 cm)
+const ELBOW_TURN := 0.05        # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm)
+
+
+## A look that stickhandles (StickHands) skating with the puck: the elbow of the arm on top of the stick neither flaps nor
+## comes up to his shoulder. The failures.
+func _elbow(root: Node3D, look: String, side: float, verbose: bool) -> Array[String]:
+	var fails: Array[String] = []
+	var v := SkaterView.new()
+	root.add_child(v)
+	v.setup(look, 0, Color.WHITE)
+	if v._hands == null:
+		v.queue_free()
+		return fails
+	var arm: Dictionary = v._deke_hands._arm.r
+	var sk := v._skel
+	var s := Skater.new()
+	s.role = look.get_slice("_", 1)
+	s.look = look
+	s.stick_side = side
+	s.has_puck = true
+	var ev: Array[Dictionary] = []
+	var worst := {}
+	var prev := Vector3.INF
+	for part in [["standing", 40, Vector3.ZERO], ["setting off", 50, Vector3(0, 0, 1)], ["striding", 190, Vector3(0, 0, 1)],
+			["gliding", 120, Vector3.ZERO], ["turning left", 60, Vector3(1, 0, 0.2)], ["turning right", 60, Vector3(-0.6, 0, 1)],
+			["backwards", 90, Vector3(0, 0, -1)]]:
+		var steady: bool = part[0] in ["striding", "gliding"]
+		for f in int(part[1]):
+			var it := Intent.new()
+			it.move = part[2]
+			it.backward = part[0] == "backwards"
+			ev.clear()
+			s.state_t += DT
+			s.skate(it, DT, ev, Vector3(0, 0, 40))
+			s.pos += s.vel * DT
+			v.sync(s, DT)
+			var Xi := v._mirror_node.global_transform.affine_inverse() * sk.global_transform    # (without his lean into a turn)
+			var el := Xi * sk.get_bone_global_pose(arm.lo).origin
+			var sh := Xi * sk.get_bone_global_pose(arm.up).origin
+			if prev != Vector3.INF and v._hands.weight > 0.999 and not v._flipped:
+				_most(worst, "the top elbow jumps" if steady else "the top elbow jumps, turning", el.distance_to(prev),
+						ELBOW_JUMP if steady else ELBOW_TURN, part[0], f)
+				if steady:
+					_most(worst, "the top elbow over his shoulder", el.y - sh.y, ELBOW_OVER, part[0], f)
+			prev = el
+	for n in worst:
+		var w: Array = worst[n]
+		var line := "%s: %s %.3f (at most %.3f) in %s, frame %d" % ["left stick" if side > 0.0 else "right stick", n, w[0], w[1], w[2], w[3]]
+		if verbose:
+			print(line)
+		if float(w[0]) > float(w[1]):
+			fails.append(line)
+	v.queue_free()
+	return fails
 
 
 # ---------------------------------------------------------------- every bone keeps its size (#453, #454)
@@ -205,6 +265,9 @@ func _sizes(one: String, part: String) -> void:
 				bad += 1
 				print("  FAIL %s, %s: %d bones off their rest size, first %s in %s after %.1f s; at worst %s, %.0f%% off (at most %.0f%%)" % [
 						looks[i], "left stick" if side > 0.0 else "right stick", off[5], off[1], off[2], off[3], off[4], float(off[0]) * 100.0, SIZE_OFF * 100.0])
+			for l in _elbow(root, looks[i], side, false):
+				bad += 1
+				print("  FAIL %s, %s" % [looks[i], l])
 	if n == 0:
 		bad += 1
 		print("  FAIL no look to check")

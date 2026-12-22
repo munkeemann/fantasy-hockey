@@ -106,7 +106,16 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   elbow out; the lower hand on the shaft's outer side, the back of the hand outside, the thumb toward the blade; the body
   tipped over the stick, knees deep, eyes down (`skate_poses.HIP_OUT_*`, the same as StickHands' `OUT_*`; `HIP_LEAN`,
   `HIP_CROUCH`, `HIP_LOOK`, `HIP_ELBOW`). Every skater that gets the hip carry is held to it. "Make sure the stick goes over the
-  puck instead of through it": the blade is up (`LIFT`) before it goes across (`HOP_UP`, `HOP_OVER`).
+  puck instead of through it": the blade is up (`LIFT`) before it goes across (`HOP_UP`, `HOP_OVER`). The hop would push
+  the stick's butt, and the top arm with it, up and back in three or four frames (#453, "monk's arm looks weird"): the top
+  hand holds the shaft `TOP_GRIP` below the butt and lets it run through as the blade hops (`HOP_EASE`), so the elbow
+  stays out behind him (`ELBOW_TOP`) and moves about 2 cm a frame at most; and the forearm takes `WRIST_SHARE` of the
+  lower hand's turn. motion_check holds the elbow to it.
+- **Moving a bone from the view** (`deke_hands.gd`, `skate_legs.gd`, `stick_hands.gd`, `hit_react.gd`): only through
+  `DekeHands.face_to` (its turn) or, for the hips and the stick, `DekeHands.place` (its place and turn), never
+  `set_bone_global_pose`: that writes a size too, the clips never set it back, and the rounding builds up frame by frame
+  until an arm is squashed flat (#453, #454). `motion_check.gd -- --sizes [--part=1/3]` checks every look at 165 frames a
+  second.
   skater_check's `CARRY` lines check it on both stick sides (the blade's own mesh against the drawn puck, the palms). Numbers: `tools/skaters/carry_measure.gd -- --look=<look>
   [--role=monk]`. Frame strips and clips: `tools/skaters/carry_strip.gd -- <out_dir> --name=<n> --look=<look>
   --mode=cycle|run|stand|moves --view=three|front|side|back|player|top [--side=-1] [--fps --from --to]`, rendered by
