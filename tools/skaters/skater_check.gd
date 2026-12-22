@@ -47,6 +47,11 @@ func _process(_delta: float) -> bool:
 func _run() -> void:
 	var root := Node3D.new()
 	get_root().add_child(root)
+	if "--falls" in OS.get_cmdline_user_args():      # (only the ragdoll, while working on it)
+		_check_falls(root)
+		print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
+		quit(0 if fails == 0 else 1)
+		return
 	for look in LOOKS + CLIP_ONLY_LOOKS:
 		_check_look(root, look)
 	# a look that does not exist: the capsule, and sync still runs
@@ -61,6 +66,7 @@ func _run() -> void:
 	_check_shift(root)
 	_check_carry(root)
 	_check_hits(root)
+	_check_falls(root)
 	print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
 	quit(0 if fails == 0 else 1)
 
@@ -362,6 +368,202 @@ func _check_hits(root: Node3D) -> void:
 				"%s: a knock-back throws his head the way of the hit (%.2f m), hands on the stick (%.3f m), no jump (%.3f)" % [look,
 				worst.rock, worst.rock_grip, worst.rock_jump])
 		v.queue_free()
+
+
+## The falls of skaters sent flying (#455: scripts/view/ragdoll.gd): FALLS a look, thrown every way at every force, sliding on
+## as the sim has them, both stick hands, one in four along the boards or beside a net. In every one he keeps his lengths, stays
+## out of the ice, the boards and the nets, bends no further than a back and a neck go, is never jerked, ends lying still on the
+## sim's spot, and falls the same at 200 frames a second, played slowly and joined half way. And a few as drawn, through the
+## getting up: no bone's size changes, the stick stays in his top hand, nothing under the ice, no jump (the getup clip itself has
+## hands and knees at 30 m/s; cut short by a goal he went at 100 before). "Odd": see `odd`; under 1 in 100.
+const FALL_LOOKS := ["greenskins_rogue", "greenskins_rogue_lass", "realm_heavy", "greenskins_heavy", "realm_dragon", "realm_monk",
+		"greenskins_druid", "realm_paladin", "realm_penguin"]
+const FALLS := 150
+
+func _fall(rag: Ragdoll, at: Transform3D, s: Skater, dt: float, out: Dictionary, from := 0.0) -> PackedVector3Array:
+	s.set_state(Skater.State.DOWN)
+	var was := PackedVector3Array()
+	while s.state_t < s.hold_t:
+		var left := minf(dt, s.hold_t - s.state_t)
+		var sp := s.vel.length()                      # (slides as Skater.skate has it)
+		s.pos += s.vel * left
+		s.vel = s.vel.limit_length(maxf(sp - 6.0 * left, 0.0))
+		var kept := Rink.keep_in(s.pos, Rink.SKATER_R)
+		if kept["hit"]:
+			s.pos = kept["pos"]
+			s.vel -= (kept["normal"] as Vector3) * s.vel.dot(kept["normal"])
+		for g in [Rink.own_goal(0), Rink.own_goal(1)]:
+			var b := Rink.net_box(g)
+			var lo: Vector3 = b[0]
+			var hi: Vector3 = b[1]
+			if s.pos.x > lo.x - 0.45 and s.pos.x < hi.x + 0.45 and s.pos.z > lo.z - 0.45 and s.pos.z < hi.z + 0.45:
+				s.pos -= s.vel * left
+				s.vel = Vector3.ZERO
+		s.state_t += left
+		if s.state_t < from:
+			continue
+		rag.run(s, at)
+		if out.is_empty():
+			continue
+		var m := rag.measure()
+		for k in ["off", "neck", "waist", "far"]:
+			out[k] = maxf(out[k], m[k])
+		out.low = minf(out.low, m.low)
+		var p := rag.points()
+		var turned := Transform3D(Basis(Vector3.UP, s.facing), s.pos)
+		for i in Ragdoll.N:
+			if not p[i].is_finite():
+				out.off = INF
+			var w := turned * p[i]
+			out.wall = maxf(out.wall, Rink.board_sd(w))
+			for g in [Rink.own_goal(0), Rink.own_goal(1)]:
+				if i < Ragdoll.BODY and s.state_t > 0.1 and Rink.in_net(w, g):      # (he may stand with a hand on it)
+					out.net = maxf(out.net, 1.0)
+			if i < Ragdoll.BODY and not was.is_empty():
+				var v := p[i].distance_to(was[i]) / maxf(left, DT * 0.5)
+				out.speed = maxf(out.speed, v)
+				if s.state_t > s.hold_t - 0.1:
+					out.late = maxf(out.late, v)
+		was = p.duplicate()
+		out.high = maxf(out.high, (p[Ragdoll.LH].y + p[Ragdoll.RH].y) * 0.5)
+	return rag.points().duplicate()
+
+
+## Fall number `n`, as the match would give it.
+func _thrown(n: int) -> Skater:
+	var s := _skater("light", n % 2)
+	var a := n * 2.399
+	s.id = n % 6
+	s.stick_side = 1.0 if n % 3 else -1.0
+	s.facing = n * 1.13
+	s.down_dir = Vector3(sin(a), 0.0, cos(a))
+	s.hit_force = lerpf(Match.FLY_FROM, 1.0, fposmod(n * 0.381966, 1.0))
+	s.hold_t = 1.2 + 0.1 * (n % 3) if s.hit_force > 0.6 else [1.0, 1.1, 1.2, 1.3][n % 4]   # (the breath's 1.0 is the shortest throw)
+	s.pos = Vector3.ZERO
+	if n % 8 == 3:                                    # into the boards
+		s.pos = Vector3(Rink.HALF_W - 0.6 - (n % 5) * 0.5, 0.0, (n % 7) - 3.0)
+		s.down_dir = Vector3(1.0, 0.0, sin(a)).normalized()
+	elif n % 8 == 7:                                  # against the net's side or its back
+		s.pos = Vector3(Rink.NET_W * 0.5 + 0.7, 0.0, Rink.GOAL_Z + 0.6) if n % 16 == 7 else Vector3(0.4, 0.0, Rink.GOAL_Z + Rink.NET_DEPTH + 0.6)
+		s.down_dir = Vector3(-1.0, 0.0, 0.2 * sin(a)).normalized() if n % 16 == 7 else Vector3(0.2 * sin(a), 0.0, -1.0).normalized()
+	s.vel = s.down_dir * (3.0 + n % 6)
+	return s
+
+
+func _check_falls(root: Node3D) -> void:
+	var talk := "--falls" in OS.get_cmdline_user_args()
+	for look in FALL_LOOKS:
+		if talk and not OS.get_cmdline_user_args()[-1].contains(look) and OS.get_cmdline_user_args()[-1] != "--falls":
+			continue
+		var v := SkaterView.new()
+		root.add_child(v)
+		v.setup(look, 0, Color.WHITE)
+		var rag := v._hit._rag
+		_expect(rag != null, look + ": has its ragdoll")
+		if rag == null:
+			continue
+		var size := v._deke_hands._size
+		var all := {}
+		var odd := 0
+		var apart := 0.0
+		var joined := 0.0
+		for n in FALLS:
+			var s := _thrown(n)
+			v.sync(s, DT)                                 # (which hand he shoots with)
+			v._lean_node.transform = Transform3D.IDENTITY
+			var at := v._hit._skeleton_in(v)
+			var o := {"off": 0.0, "low": 9.0, "neck": 0.0, "waist": 0.0, "far": 0.0, "speed": 0.0, "late": 0.0, "high": 0.0,
+					"wall": -99.0, "net": 0.0}
+			var open: bool = n % 4 != 3
+			var end := _fall(rag, at, s, DT, o)
+			o["end_far"] = rag.measure().far
+			o["end_up"] = (end[Ragdoll.LH].y + end[Ragdoll.RH].y) * 0.5
+			var is_odd: bool = o.speed > 20.0 or o.late > 1.0 or (open and o.far > 0.6) or o.end_far > (0.35 if open else 0.8) or o.end_up > 0.3 * size \
+					or o.neck > 90.0 or o.waist > 90.0 or o.off > (0.08 if open else 0.15) * size or o.low < -0.02 or o.wall > 0.1 or o.net > 0.0
+			if is_odd:
+				odd += 1
+				if talk:
+					print("   odd %s #%d force %.2f way %d %s: %s" % [look, n, s.hit_force, Ragdoll._fall_of(s)[1] * 2, "" if open else "(wall or net)", o])
+			for k in o:
+				if not all.has(k):
+					all[k] = []
+				all[k].append(o[k])
+			if n % 10 == 0 and open:                    # the same fall at another frame rate, and joined half way
+				for how in [[1.0 / 200.0, 0.0], [1.0 / 60.0, 0.6]]:
+					rag._key = []
+					var s2 := _thrown(n)
+					var e2 := _fall(rag, at, s2, how[0], {}, how[1])
+					for i in Ragdoll.N:
+						if how[1] > 0.0:
+							joined = maxf(joined, end[i].distance_to(e2[i]))
+						else:
+							apart = maxf(apart, end[i].distance_to(e2[i]))
+		var line := "FALLS %-21s odd %d of %d; same fall within %.3f m at 200 frames, %.3f joined half way; %d us a step;" % [look, odd, FALLS, apart, joined,
+				rag.cost / maxi(rag.ran, 1)]
+		for k in all:
+			var a: Array = all[k]
+			a.sort()
+			line += " %s %.2f/%.2f" % [k, a[a.size() / 2], a[0] if k == "low" else a[-1]]
+		print(line)
+		_expect(odd * 100 <= FALLS, "%s: %d odd falls of %d" % [look, odd, FALLS])
+		_expect(apart < 0.01 and joined < 0.01, "%s: the same fall at 200 frames a second (%.3f m) and joined half way (%.3f m)" % [look, apart, joined])
+		_check_drawn_falls(v, look, size)
+		v.queue_free()
+
+
+## Five of them as SkaterView draws them, from skating through the fall and up again, and one cut short by a goal.
+func _check_drawn_falls(v: SkaterView, look: String, size: float) -> void:
+	var skel := v._hit._skel
+	var names := ["Hips", "Head", "RightHand", "LeftHand", "RightFoot", "LeftFoot", "RightLeg", "LeftLeg", "RightForeArm", "LeftForeArm"]
+	var stick := skel.find_bone("fb_stick")
+	var w := {"low": 9.0, "grip": 0.0, "size": 0.0, "speed": 0.0, "jump": 0.0, "cut": 0.0, "off": 0.0}
+	for n in [1, 5, 8, 12, 18, 24]:
+		var s := _thrown(n)
+		s.pos = Vector3.ZERO
+		for i in 40:
+			v.sync(s, DT)
+		s.set_state(Skater.State.DOWN)
+		var cut: bool = n == 24
+		var last := {}
+		for i in 150:
+			if s.state == Skater.State.DOWN and s.state_t >= s.hold_t:
+				s.set_state(Skater.State.GETUP)
+			elif s.state == Skater.State.GETUP and s.state_t >= Match.GETUP_TIME:
+				s.set_state(Skater.State.SKATE)
+			elif cut and s.state == Skater.State.DOWN and s.state_t > 0.5:
+				s.set_state(Skater.State.CELEBRATE)
+			v.sync(s, DT)
+			var to_world := skel.global_transform
+			var b := to_world * skel.get_bone_global_pose(stick)
+			var d := b.basis.y.normalized()
+			for name: String in names:
+				var p := to_world * skel.get_bone_global_pose(skel.find_bone(name)).origin
+				if s.state != Skater.State.CELEBRATE:
+					w.low = minf(w.low, p.y)
+				if name == "RightHand" and s.state != Skater.State.CELEBRATE:
+					var r := p - b.origin
+					w.grip = maxf(w.grip, (r - d * r.dot(d)).length())
+				if last.has(name):
+					var by: float = p.distance_to(last[name]) / DT
+					if s.state == Skater.State.DOWN:
+						w.speed = maxf(w.speed, by)
+					elif s.state == Skater.State.GETUP:
+						w.jump = maxf(w.jump, by)
+					elif s.state == Skater.State.CELEBRATE and s.state_t < 0.25:
+						w.cut = maxf(w.cut, by)
+				last[name] = p
+			for k in skel.get_bone_count():
+				w.size = maxf(w.size, (skel.get_bone_pose_scale(k) - skel.get_bone_rest(k).basis.get_scale()).length())
+			if s.state == Skater.State.DOWN and s.state_t > 0.2:
+				var pts := v._hit._rag.points()
+				for e in [["LeftHand", Ragdoll.LW], ["RightHand", Ragdoll.RW], ["LeftFoot", Ragdoll.LA], ["RightFoot", Ragdoll.RA]]:
+					var p := v.global_transform.affine_inverse() * (to_world * skel.get_bone_global_pose(skel.find_bone(e[0])).origin)
+					w.off = maxf(w.off, p.distance_to(pts[e[1]]))
+			s.state_t += DT
+	print("DRAWN %-21s lowest %.3f, stick %.3f m off the hand, bone sizes %.4f, a point at %.1f m/s, getting up %.1f, cut short %.1f, %.3f m off the ragdoll" % [look, w.low, w.grip,
+			w.size, w.speed, w.jump, w.cut, w.off])
+	_expect(w.low > -0.05 and w.grip < 0.14 * maxf(size, 1.0) and w.size < 0.001, "%s: a fall as drawn: lowest %.3f, the stick %.3f m off the hand, sizes %.4f" % [look, w.low, w.grip, w.size])
+	_expect(w.speed < 30.0 and w.jump < 42.0 and w.cut < 35.0, "%s: no jump in a fall (%.1f m/s), getting up (%.1f) or cut short (%.1f)" % [look, w.speed, w.jump, w.cut])
 
 
 func _expect(ok: bool, what: String) -> void:
