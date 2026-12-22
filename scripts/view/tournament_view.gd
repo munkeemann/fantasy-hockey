@@ -318,7 +318,7 @@ func _show_class(row: int) -> void:
 		return
 	var info := UiText.class_info(roles[row])
 	_class_name.text = "%s: %s" % ["You" if row == 0 else "Teammate", UiText.class_name_of(roles[row]).capitalize()]
-	_class_line.text = "%s. %s" % [info.weight, info.line]
+	_class_line.text = "%s. %s" % [info.weight, UiText.class_line(roles[row], menus.last_dev.begins_with("pad"))]
 
 
 # --- the bracket ---

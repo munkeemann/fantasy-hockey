@@ -30,6 +30,7 @@ const WORTH := [0.07, 0.12, 0.17]
 const NIGHT := 0.11
 const NIGHT_FORM := 0.012
 
+## Words in {}: the device in use (UiText.by_device, #465).
 ## id: {brief (on the card), rank, name, line (what it does, in full), and what it does: "x" (the class's stats times this), "get" (stats it hasn't got: another class's
 ## passive; never offered to a class that has it), "boon" (Skater.boon: wait, hands, breath)}.
 const CARDS := {
@@ -39,7 +40,7 @@ const CARDS := {
 	"hare": {"brief": "quicker start", "rank": COMMON, "name": "Hare's Foot", "line": "Gets up to speed 15% quicker.", "x": {"push": 1.15}},
 	"edges": {"brief": "tighter turns", "rank": COMMON, "name": "Keen Edges", "line": "Turns 15% tighter.", "x": {"turn": 1.15}},
 	"shaft": {"brief": "8% harder shots", "rank": COMMON, "name": "Oaken Shaft", "line": "Shoots 8% harder.", "x": {"shot": 1.08, "full_shot": 1.08}},
-	"hourglass": {"brief": "Y ready 25% sooner", "rank": FINE, "name": "Sands of Haste", "line": "The Y ability is ready 25% sooner.", "boon": {"wait": 0.75}},
+	"hourglass": {"brief": "{ability} ready 25% sooner", "rank": FINE, "name": "Sands of Haste", "line": "The {ability} ability is ready 25% sooner.", "boon": {"wait": 0.75}},
 	"gauntlets": {"brief": "checks 35% sooner", "rank": FINE, "name": "Quicksilver Grips", "line": "Stick and body checks are ready 35% sooner.",
 		"boon": {"hands": 0.65}},
 	"boots": {"brief": "sprints 9% faster", "rank": FINE, "name": "Winged Skates", "line": "Sprints 9% faster.", "x": {"sprint": 1.09}},
@@ -56,7 +57,7 @@ const CARDS := {
 	"beads": {"brief": "tips in shots", "rank": ROYAL, "name": "Prayer Beads", "line": "Tips teammates' shots in front of the net.", "get": {"tip": 1.3}},
 	"oath": {"brief": "can't be pinned", "rank": ROYAL, "name": "Oath of the Wall", "line": "Can't be pinned to the boards, and 10% heavier.",
 		"get": {"steadfast": true}, "x": {"weight": 1.1}},
-	"veil": {"brief": "silences Y nearby", "rank": ROYAL, "name": "Veil of Silence", "line": "Opponents within 10 ft can't use their Y ability.", "get": {"silence": 3.0}},
+	"veil": {"brief": "silences {ability} nearby", "rank": ROYAL, "name": "Veil of Silence", "line": "Opponents within 10 ft can't use their {ability} ability.", "get": {"silence": 3.0}},
 }
 
 

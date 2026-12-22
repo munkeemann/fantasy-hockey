@@ -59,6 +59,12 @@ var _practice_role := "ranger"  # the practice class card last in focus (its usu
 const CARD_COLS := 4               # practice's class cards per row (#151: four of 290 px fit the 1600 px canvas)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
 var _cam_pad_cell: HBoxContainer   # #109: the pause card's gamepad button for the puck cam (L3, or "L3 off")
+var _page := 0                 # the settings screen's page showing (Settings.PAGES, #465)
+var _pages: Array[VBoxContainer] = []
+var _page_tabs: Array[Button] = []
+var _dev_text: Label           # the Developer page: what its overlays do
+var _practice_line := ""       # the practice screen's line as written, before the device's buttons go in (UiText.by_device)
+var _tut_line := ""            # ... and the tutorial screen's
 var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
 var _slots: Array[Dictionary] = []   # join screen: the eight spots, team * 4 + place (_build_spot)
 var _faction_heads: Array[Label] = []
@@ -127,6 +133,10 @@ func _ready() -> void:
 func show_screen(name: String) -> void:
 	if name == "settings" and not screen in ["settings", "developer"]:
 		_from = screen if screen != "" else "pause"
+		_show_page(0)
+	elif name == "settings" and screen == "settings":
+		_refresh_settings()   # (F11: what's in focus keeps it)
+		return
 	screen = name
 	if game != null:
 		game.show_class_stage(name == "compendium")
@@ -275,6 +285,8 @@ func press(id: String) -> void:
 					game.step_bot(i / 4, int(_slots[i].bot), 1 if id.ends_with("_next") else -1)
 				elif i >= 0 and i < _slots.size() and bool(_slots[i].get("mine", false)):
 					game.mouse_press("class_next" if id.ends_with("_next") else "class_prev")   # #251: the person's own
+			elif id.begins_with("settings_page"):
+				_show_page(int(id.substr(13)))   # #465: a click on a page's name
 			elif id.begins_with("spot"):
 				game.mouse_press(id)   # #251: a click on a skater or its plank
 			elif id.begins_with("faction") and id.length() > 8:
@@ -359,8 +371,23 @@ func _input(e: InputEvent) -> void:
 		_practice_dev.text = _dev_line()
 		_show_practice_hand()   # this person's side
 		_show_practice_skin()   # ... and skin (#361)
+		_say_practice(_practice_line)   # #465: the words name this device's buttons
+		_say_tutorial(_tut_line)
+		_refresh_settings()
 		if screen == "compendium":
 			_compendium.set_device(dev)
+	# #465: LB / RB or Q / E turn the settings' pages, any device's.
+	if screen == "settings" and e.is_pressed() and not e.is_echo():
+		var way := 0
+		if e is InputEventJoypadButton:
+			way = int(e.button_index == JOY_BUTTON_RIGHT_SHOULDER) - int(e.button_index == JOY_BUTTON_LEFT_SHOULDER)
+		elif e is InputEventKey:
+			way = int(e.physical_keycode == KEY_E) - int(e.physical_keycode == KEY_Q)
+		if way != 0:
+			Audio.ui("move")
+			_show_page(posmod(_page + way, _pages.size()))
+			get_viewport().set_input_as_handled()
+			return
 	# Nothing in focus (a click on empty space dropped it): the first move or accept picks the screen's first button.
 	var first: Control = _first.get(screen)
 	if first != null and get_viewport().gui_get_focus_owner() == null:
@@ -621,25 +648,25 @@ func _build_practice() -> void:
 	_drill_row = UiOption.new("Drill", "drill", 595)
 	_drill_row.set_meta("id", "set_drill")
 	_drill_row.stepped.connect(_drill_step)
-	_drill_row.focus_entered.connect(func() -> void: _practice_text.text = _drill_line())
+	_drill_row.focus_entered.connect(func() -> void: _say_practice(_drill_line()))
 	drill_col.add_child(_drill_row)
 	# #378: where the Shooting drill shoots from (ShotDrill.SPOT_NAMES); this run only, not saved.
 	_spot_row = UiOption.new("Spot", "spot", 595)
 	_spot_row.set_meta("id", "set_spot")
 	_spot_row.stepped.connect(_spot_step)
-	_spot_row.focus_entered.connect(func() -> void: _practice_text.text = _spot_line())
+	_spot_row.focus_entered.connect(func() -> void: _say_practice(_spot_line()))
 	drill_col.add_child(_spot_row)
 	# #44: the side this person shoots from (as on the join screen; X / H switch it from anywhere here).
 	_hand_row = UiOption.new("Shoots", "hand", 595)
 	_hand_row.set_meta("id", "set_hand")
 	_hand_row.stepped.connect(func(_dir: int) -> void: switch_practice_hand())
-	_hand_row.focus_entered.connect(func() -> void: _practice_text.text = _hand_line())
+	_hand_row.focus_entered.connect(func() -> void: _say_practice(_hand_line()))
 	skater_col.add_child(_hand_row)
 	# #361: the skin of the class card in focus, in the practice side's faction (L / Y step it from anywhere here).
 	_skin_row = UiOption.new("Look", "skin", 595)
 	_skin_row.set_meta("id", "set_skin")
 	_skin_row.stepped.connect(func(dir: int) -> void: step_practice_skin("", dir))
-	_skin_row.focus_entered.connect(func() -> void: _practice_text.text = _skin_line())
+	_skin_row.focus_entered.connect(func() -> void: _say_practice(_skin_line()))
 	skater_col.add_child(_skin_row)
 	# The class cards in rows of CARD_COLS (#151, Sean: "The options for classes are running off the edge of the visible
 	# screen": seven cards in one row were 2140 px on the 1600 px canvas).
@@ -691,7 +718,7 @@ func _build_tutorial() -> void:
 	inner.add_child(_title("TUTORIAL"))
 	inner.add_child(_title("Six short lessons, about a minute each. Do them all, or pick one.", "Dim"))
 	var all := _button("tut_all", "ALL IN ORDER", 460)
-	all.focus_entered.connect(func() -> void: _tut_text.text = "Skating, shooting, passing, checking, defense, faceoffs.")
+	all.focus_entered.connect(func() -> void: _say_tutorial("Skating, shooting, passing, checking, defense, faceoffs."))
 	inner.add_child(_centered(all))
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -700,7 +727,7 @@ func _build_tutorial() -> void:
 	for i in Tutorial.NAMES.size():
 		var b := _button("tut_%d" % i, "%d   %s" % [i + 1, String(Tutorial.NAMES[i]).to_upper()], 300)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.focus_entered.connect(func() -> void: _tut_text.text = String(Tutorial.ABOUT[i]))
+		b.focus_entered.connect(func() -> void: _say_tutorial(String(Tutorial.ABOUT[i])))
 		grid.add_child(b)
 	inner.add_child(_centered(grid))
 	_tut_text = _title("", "Dim")
@@ -722,6 +749,17 @@ func _build_tutorial() -> void:
 	_footer("tutorial", [["Move", "W S", "D-pad"], ["Start", "Enter", "A"], ["Back", "Esc", "B"]])
 
 
+## #465: the practice screen's line, with the buttons of the device in use (again when another device is used).
+func _say_practice(line: String) -> void:
+	_practice_line = line
+	_practice_text.text = UiText.by_device(line, last_dev.begins_with("pad"))
+
+
+func _say_tutorial(line: String) -> void:
+	_tut_line = line
+	_tut_text.text = UiText.by_device(line, last_dev.begins_with("pad"))
+
+
 func _drill_line() -> String:
 	return Settings.DRILL_TEXT[clampi(int(Settings.val("drill")) - 1, 0, Settings.DRILL_TEXT.size() - 1)]
 
@@ -739,8 +777,8 @@ func _show_practice_hand() -> void:
 
 func _hand_line() -> String:
 	if Settings.hand(last_dev) == 0.0:
-		return "Not picked yet: every class shoots right. X / H switches."
-	return "You shoot %s with every class, kept for next time. X / H switches." % \
+		return "Not picked yet: every class shoots right. {X|H} switches."
+	return "You shoot %s with every class, kept for next time. {X|H} switches." % \
 			("right" if Settings.hand(last_dev) > 0.0 else "left")
 
 
@@ -753,7 +791,7 @@ func switch_practice_hand(dev: String = "") -> void:
 	Audio.ui("move")
 	Settings.set_hand(last_dev, -_practice_hand())
 	_show_practice_hand()
-	_practice_text.text = _hand_line()
+	_say_practice(_hand_line())
 
 
 ## #361: the look practice's class card in focus has on the practice side (team 0's faction).
@@ -777,7 +815,7 @@ func _show_practice_skin() -> void:
 func _skin_line() -> String:
 	if not Skins.has_choice(_practice_look()):
 		return "The %s has one look on this side for now." % UiText.class_name_of(_practice_role)
-	return "%d looks for this class, kept for next time. L / Y steps them." % Skins.of(_practice_look()).size()
+	return "%d looks for this class, kept for next time. {Y|L} steps them." % Skins.of(_practice_look()).size()
 
 
 ## The Look row, or L / Y anywhere on the practice screen (#361; Game passes the device that pressed it): the class card
@@ -791,14 +829,14 @@ func step_practice_skin(dev: String = "", dir: int = 1) -> void:
 		Audio.ui("move")
 		Settings.set_skin(last_dev, look, Skins.step(look, _practice_skin(), dir))
 	_show_practice_skin()
-	_practice_text.text = _skin_line()
+	_say_practice(_skin_line())
 
 
 func _drill_step(dir: int) -> void:
 	Audio.ui("move")
 	Settings.change("drill", Settings.stepped("drill", dir))
 	_drill_row.show_value(Settings.text_of("drill"), -1.0)
-	_practice_text.text = _drill_line()
+	_say_practice(_drill_line())
 	_show_spot_row()
 
 
@@ -826,7 +864,7 @@ func _spot_step(dir: int) -> void:
 	Audio.ui("move")
 	ShotDrill.pick = posmod(ShotDrill.pick + dir, ShotDrill.SPOT_NAMES.size())
 	_spot_row.show_value(String(ShotDrill.SPOT_NAMES[ShotDrill.pick]), -1.0)
-	_practice_text.text = _spot_line()
+	_say_practice(_spot_line())
 
 
 ## A class as a big button: its name, its weight, what it's good at.
@@ -855,7 +893,7 @@ func _class_card(role: String) -> Button:
 	else:
 		v.add_child(w)
 	b.focus_entered.connect(func() -> void:
-		_practice_text.text = String(info.line)
+		_say_practice(String(info.line))
 		_practice_role = role
 		_show_practice_hand()
 		_show_practice_skin())
@@ -1309,7 +1347,7 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 		# Room for what the class does.
 		var h := UiTheme.hbox(20)
 		h.add_child(v)
-		var about := UiTheme.label(String(UiText.class_info(role).line), "Small", UiTheme.WOOD_TEXT)
+		var about := UiTheme.label(UiText.class_line(role, pad), "Small", UiTheme.WOOD_TEXT)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		about.custom_minimum_size.x = 380
 		about.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1427,37 +1465,73 @@ func _mark_plank(p: PanelContainer, on_it: Array, lit: bool = true) -> void:
 
 # --- settings ---
 
+const SETTING_ROW := Vector2(684, 46)   # a settings row: its words are 34 high, a number's bar under them 7 more
+
+
+## The settings in short pages (#465; Settings.PAGES), their names along the top: LB / RB, Q / E or a click turns them.
+## The frame is as tall as the longest page on every one of them.
 func _build_settings() -> void:
 	var v := _screen("settings", 0.7)
-	var inner := UiTheme.vbox(4)   # (#51: 8 before the Arena row; 4 keeps the panel inside the smallest window)
+	var inner := UiTheme.vbox(10)
+	inner.custom_minimum_size.x = SETTING_ROW.x + 28.0   # (the rows clear of the painted frame)
 	inner.add_child(_title("SETTINGS"))
-	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 460))
-	var order: Array[Control] = []
-	for it in Settings.ORDER:
-		var o := _setting_row(inner, it)
-		o.custom_minimum_size.y = 30   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row; #246: 44 until
-		                               # the Voices volume row; #271: 40 until the Bot difficulty row; #394: 37 until the
-		                               # Rumble row; #399: 34 until the Share match logs row; #428: 32 until the Announcer
-		                               # row, 17 rows fit)
-		order.append(o)
+	var tabs := UiTheme.hbox(10)
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	inner.add_child(tabs)
+	var holder := UiTheme.vbox(0)
+	holder.custom_minimum_size.y = Settings.PAGE_ROWS * (SETTING_ROW.y + 8) - 8
+	inner.add_child(_centered(holder))
+	for i in Settings.PAGES.size():
+		var b := _button("settings_page%d" % i, String(Settings.PAGES[i][0]), 160, false)   # (never in focus: the rows keep it)
+		b.custom_minimum_size.y = 42
+		tabs.add_child(b)
+		_page_tabs.append(b)
+		var page := UiTheme.vbox(8)
+		holder.add_child(page)
+		_pages.append(page)
+		for it in Settings.ORDER:
+			if it[0] in Settings.PAGES[i][1]:
+				_setting_row(page, it)
 	inner.add_child(_title("Saved as you change them.   F11 or Alt+Enter switches full screen at any time.", "Small"))
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	btns.add_child(_button("settings_reset", "DEFAULTS", 220))
-	btns.add_child(_button("settings_dev", "DEVELOPER", 220))   # #33: its own page (the panel is full)
+	btns.add_child(_button("settings_dev", "DEVELOPER", 220))   # #33: its own page
 	btns.add_child(_button("settings_back", "BACK", 220))
 	inner.add_child(btns)
 	v.add_child(_panel(inner))
+	_show_page(0)
+	_footer("settings", [["Page", "Q|E", "LB|RB"], ["Move", "W S", "D-pad"], ["Change", "A D", "D-pad"], ["Back", "Esc", "B"]])
+
+
+## Page `i` of the settings (Settings.PAGES), its first row in focus.
+func _show_page(i: int) -> void:
+	_page = clampi(i, 0, _pages.size() - 1)
+	for k in _pages.size():
+		_pages[k].visible = k == _page
+		var b := _page_tabs[k]
+		if k == _page:   # lit as a small button in focus
+			b.add_theme_stylebox_override("normal", _root.theme.get_stylebox("focus", "Chip"))
+			b.add_theme_stylebox_override("hover", _root.theme.get_stylebox("focus", "Chip"))
+			b.add_theme_color_override("font_color", UiTheme.WOOD_FOCUS)
+		else:
+			for st in ["normal", "hover"]:
+				b.remove_theme_stylebox_override(st)
+			b.remove_theme_color_override("font_color")
+	var rows := _pages[_page].get_children()
+	var last: Control = rows[-1]
 	for id in ["settings_reset", "settings_dev", "settings_back"]:
 		var bt: Button = _buttons[id]
-		bt.focus_neighbor_top = bt.get_path_to(order[-1])
-	order[-1].focus_neighbor_bottom = order[-1].get_path_to(_buttons["settings_back"])
-	_first["settings"] = _setting_rows["display"]
-	_footer("settings", [["Move", "W S", "D-pad"], ["Change", "A D", "D-pad"], ["Back", "Esc", "B"]])
+		bt.focus_neighbor_top = bt.get_path_to(last)
+	last.focus_neighbor_bottom = last.get_path_to(_buttons["settings_back"])
+	_first["settings"] = rows[0]
+	if screen == "settings" and (rows[0] as Control).is_visible_in_tree():
+		(rows[0] as Control).grab_focus()
 
 
 func _setting_row(inner: Control, it: Array) -> UiOption:
-	var o := UiOption.new(it[1], it[0], 640)
+	var o := UiOption.new(it[1], it[0], int(SETTING_ROW.x), 250)   # (250: the longest value, "1  Frostbreak Theme")
+	o.custom_minimum_size.y = SETTING_ROW.y
 	o.set_meta("id", "set_" + it[0])
 	o.stepped.connect(_setting_step.bind(it[0]))
 	inner.add_child(_centered(o))
@@ -1474,6 +1548,7 @@ func _setting_row(inner: Control, it: Array) -> UiOption:
 func _build_developer() -> void:
 	var v := _screen("developer", 0.7)
 	var inner := UiTheme.vbox(8)
+	inner.custom_minimum_size.x = SETTING_ROW.x + 28.0   # (the rows clear of the painted frame)
 	inner.add_child(_title("DEVELOPER"))
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 460))
 	inner.add_child(_title("Ways of playing being tried out. Saved as you change them.", "Small"))
@@ -1481,15 +1556,16 @@ func _build_developer() -> void:
 	for it in Settings.DEVELOPER:
 		order.append(_setting_row(inner, it))
 	_shot_mode_text = _title("", "Dim")
-	_shot_mode_text.custom_minimum_size.x = 640
+	_shot_mode_text.custom_minimum_size.x = SETTING_ROW.x
 	_shot_mode_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inner.add_child(_shot_mode_text)
 	var rules := _title(Settings.RULES_TEXT, "Dim")   # #107: what the Icing and Offside rows do
-	rules.custom_minimum_size.x = 640
+	rules.custom_minimum_size.x = SETTING_ROW.x
 	rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inner.add_child(rules)
-	var dev := _title(Settings.DEV_TEXT, "Dim")   # #169: what the Developer overlays row does
-	dev.custom_minimum_size.x = 640
+	var dev := _title("", "Dim")   # #169: what the Developer overlays row does (_refresh_settings)
+	_dev_text = dev
+	dev.custom_minimum_size.x = SETTING_ROW.x
 	dev.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inner.add_child(dev)
 	var btns := UiTheme.hbox(18)
@@ -1505,10 +1581,14 @@ func _build_developer() -> void:
 
 
 func _refresh_settings() -> void:
+	var pad := last_dev.begins_with("pad")
+	for it in Settings.ORDER + Settings.DEVELOPER:   # #465: a row's name by the device in use
+		(_setting_rows[it[0]] as UiOption).set_title(UiText.by_device(it[1], pad))
+	_dev_text.text = UiText.by_device(Settings.DEV_TEXT, pad)
 	for k in _setting_rows:
 		(_setting_rows[k] as UiOption).show_value(Settings.text_of(k), Settings.fraction(k))
 	var mode := clampi(int(Settings.val("shot_mode")) - 1, 0, Settings.SHOT_MODE_TEXT.size() - 1)
-	_shot_mode_text.text = Settings.SHOT_MODE_TEXT[mode]
+	_shot_mode_text.text = UiText.by_device(Settings.SHOT_MODE_TEXT[mode], pad)
 	_refresh_cam_pad()
 
 

@@ -22,6 +22,7 @@ const ROLE_ORDER := ["heavy", "ranger", "paladin", "sorcerer", "druid",
 const BEGINNER := ["paladin", "cleric"]
 const BEGINNER_TAG := "BEGINNER FRIENDLY"
 
+## The classes' weights and lines. Words in {}: the device in use (class_line, #465).
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
 		"move": "BIG HIT"},
@@ -29,30 +30,30 @@ const CLASSES := {
 		"move": "SHOULDER"},
 	"light": {"weight": "Light", "line": "Fastest, most stamina. The quickest stick check.",
 		"move": "STICK CHECK"},
-	"ranger": {"weight": "Medium", "line": "Y: an arrow off the bow-stick. With the puck: arms a rocket shot, deadly from range.",
+	"ranger": {"weight": "Medium", "line": "{ability}: an arrow off the bow-stick. With the puck: arms a rocket shot, deadly from range.",
 		"move": "ARROW"},
-	"sorcerer": {"weight": "Light", "line": "Y: freeze the puck near her. Nobody can take it till it thaws. Loose pucks slide to her stick.",
+	"sorcerer": {"weight": "Light", "line": "{ability}: freeze the puck near her. Nobody can take it till it thaws. Loose pucks slide to her stick.",
 		"move": "FREEZE"},
-	"paladin": {"weight": "Heavy", "line": "Y: smite the ice, throwing back all round. Can't be pinned to the boards.",
+	"paladin": {"weight": "Heavy", "line": "{ability}: smite the ice, throwing back all round. Can't be pinned to the boards.",
 		"move": "SMITE"},
-	"druid": {"weight": "Medium", "line": "Y: a line of roots where you aim holds opponents in place. Stick checks on you tangle.",
+	"druid": {"weight": "Medium", "line": "{ability}: a line of roots where you aim holds opponents in place. Stick checks on you tangle.",
 		"move": "ROOTS"},
-	"rogue": {"weight": "Light", "line": "Y: a smoke bomb at your crosshair hides the puck. With the puck, behind their net: a wrap-around. Picks pockets.",
+	"rogue": {"weight": "Light", "line": "{ability}: a smoke bomb at your crosshair hides the puck. With the puck, behind their net: a wrap-around. Picks pockets.",
 		"move": "SMOKE"},
-	"cleric": {"weight": "Light", "line": "Y: a holy shield on a teammate. With the puck: her next shot curves to the corner. Silences Y near her.",
+	"cleric": {"weight": "Light", "line": "{ability}: a holy shield on a teammate. With the puck: her next shot curves to the corner. Silences {ability} near her.",
 		"move": "SHIELD"},
-	"monk": {"weight": "Medium", "line": "Y: a flurry of stick checks all round in front. With the puck: a burst of speed. Tips shots on net, facing it or not.",
+	"monk": {"weight": "Medium", "line": "{ability}: a flurry of stick checks all round in front. With the puck: a burst of speed. Tips shots on net, facing it or not.",
 		"move": "FLURRY"},
-	"dragon": {"weight": "Heavy", "line": "Y: fire breath bursts lights and mediums, floors heavies. With the puck: a fire shot that staggers the goalie. Leaves burning ice.",
+	"dragon": {"weight": "Heavy", "line": "{ability}: fire breath bursts lights and mediums, floors heavies. With the puck: a fire shot that staggers the goalie. Leaves burning ice.",
 		"move": "BREATH"},
-	"bulwark": {"weight": "Heavy", "line": "Y: a shield of light that turns with your aim and bounces pucks away. With the puck: a pass no one can steal. Pucks die on him.",
+	"bulwark": {"weight": "Heavy", "line": "{ability}: a shield of light that turns with your aim and bounces pucks away. With the puck: a pass no one can steal. Pucks die on him.",
 		"move": "WARD"},
-	"riftweaver": {"weight": "Light", "line": "Y: blinks 10 ft the way you steer, with or without the puck. Pucks slingshot round him.",
+	"riftweaver": {"weight": "Light", "line": "{ability}: blinks 10 ft the way you steer, with or without the puck. Pucks slingshot round him.",
 		"move": "BLINK"},
-	"bard": {"weight": "Light", "line": "Teammates near him are 10% better at everything. Y: a power chord, further and stronger.",
+	"bard": {"weight": "Light", "line": "Teammates near him are 10% better at everything. {ability}: a power chord, further and stronger.",
 		"move": "CHORD"},
 	# #103: the join screen's goal spot (empty: the AI plays it)
-	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
+	"goalie": {"weight": "In goal", "line": "Slide the crease, {flick the right stick|press Q, E, Z, C or X} for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
 }
 
@@ -75,7 +76,7 @@ const MENU_TEXT := {
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
 	"compendium": "Every class up close, what it does and what beats it, and how the game is played.",
 	"watch": "Perfect team v perfect team: six skaters who look ahead before every move.",
-	"settings": "Display, camera sensitivity, invert Y, puck cam on L3, volume, the online port. Developer: the shooting mode.",
+	"settings": "Display, arena and bots; the controls; the sound; playing online. Developer: ways of playing being tried out.",
 	"quit": "Close the game.",
 }
 
@@ -266,13 +267,43 @@ static func bars(role: String) -> Dictionary:
 	return out
 
 
-## A class's weight and line. A class with no entry in CLASSES yet gets its weight from its size (Skater.ROLES) and
-## no line, rather than another class's words.
 ## #392: a beginner-friendly class (BEGINNER)?
 static func beginner(role: String) -> bool:
 	return role in BEGINNER
 
 
+## The class's line for a person on this device (`pad`: a gamepad).
+static func class_line(role: String, pad: bool) -> String:
+	return by_device(String(class_info(role).line), pad)
+
+
+## Words with the buttons of the device in use (#465: keyboard players were told "Y" and "the left stick"). In them:
+## "{ability}" and "{shoot}": that control's button from CONTROLS ("Y" / "V", "LT" / "left mouse");
+## "{gamepad words|keyboard words}": the ones for this device (those two may be inside).
+static func by_device(text: String, pad: bool) -> String:
+	if not text.contains("{"):
+		return text
+	text = text.replace("{ability}", short_button(ABILITY_ROW, pad)).replace("{shoot}", short_button(SHOOT_ROW, pad))
+	var bits := text.split("{")
+	var out := bits[0]
+	for i in range(1, bits.size()):
+		var ways := bits[i].get_slice("}", 0)
+		out += ways.get_slice("|", 0 if pad else 1) + bits[i].substr(ways.length() + 1)
+	return out
+
+
+## The mouse's buttons in a sentence.
+const MOUSE_WORDS := {"LMB": "left mouse", "RMB": "right mouse", "MMB": "middle mouse", "MB4": "the mouse's back button"}
+
+
+## A control's first button in a sentence: "LT", "left mouse" (CompendiumText.button gives them all).
+static func short_button(row: String, pad: bool) -> String:
+	var k := String(control(row)[2 if pad else 1]).get_slice("|", 0)
+	return String(MOUSE_WORDS.get(k, k))
+
+
+## A class's weight and line. A class with no entry in CLASSES yet gets its weight from its size (Skater.ROLES) and
+## no line, rather than another class's words. (The line as it is here: class_line has the device's buttons in.)
 static func class_info(role: String) -> Dictionary:
 	if CLASSES.has(role):
 		return CLASSES[role]

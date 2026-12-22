@@ -1176,8 +1176,8 @@ carries the ability press as a third counter, like the check and the dash (onlin
 "Puck cam on L3", On / Off, kept in the settings file (`l3_puck_cam`, section `controls`). Off by default (Claude's
 pick, since the owner hits L3 by accident): L3 then does nothing (`Controls.l3_cam`, set by `Game.apply_settings`); F
 on the keyboard toggles the puck cam either way. The pause card and practice's columns say "L3 off" in place of the
-button while it is off. The settings screen's rows are 48 px tall (54 before) so its eleven rows fit the smallest
-window.
+button while it is off. The settings screen's rows are 46 units tall, on short pages (#465,
+`Settings.PAGES`), so they fit the smallest window.
 
 **Shooting modes** (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
 shooting modes. Then make a new one where holding LT slows down how quickly you aim with RS, which makes it easier to
