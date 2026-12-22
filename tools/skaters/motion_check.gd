@@ -1,7 +1,8 @@
 extends SceneTree
 ## Dev tool (headless, no window): skates a look through the real sim and the game's own view, move after move, and
 ## measures what a picture can't show (tickets 442 to 446): both hands on the stick every frame, nothing jumping from one
-## frame to the next, the skates out of the ice, the blade at the puck while a shot is drawn, the legs moving under it.
+## frame to the next (hands, skates, the puck as drawn), also from a wind-up into a deke, a stop or a fall, the skates
+## out of the ice, the blade at the puck while a shot is drawn, the legs moving under it.
 ##   Godot_console --headless --path . --script res://tools/skaters/motion_check.gd -- --look=realm_monk [--verbose=1]
 ## Ends with "MOTION ok" or the failures.
 
@@ -9,6 +10,7 @@ const DT := 1.0 / 60.0
 const HAND_OFF_SHAFT := 0.03    # m: how much further from the shaft a hand may be than in the glide
 const JUMP := 0.17              # m a frame: the most a hand or a skate moves against the body
 const SLAP_JUMP := 0.40         # ... and in the slap's own swing: the hands really are that fast there
+const PUCK_JUMP := 0.07         # ... and the puck as drawn, against the sim's
 const UNDER := 0.03             # m a skate's ankle may be lower than in the glide
 const LEGS := 0.8               # m/s: the least the skates move against the body winding up at speed
 
@@ -32,13 +34,13 @@ func _process(_d: float) -> bool:
 func _run(look: String, verbose: bool) -> void:
 	var root := Node3D.new()
 	get_root().add_child(root)
-	var v := SkaterView.new()
-	root.add_child(v)
-	v.setup(look, 0, Color.WHITE)
-	var rig: DekeHands = v._deke_hands
-	var sk := rig._skel
 	var fails: Array[String] = []
 	for side in [1.0, -1.0]:
+		var v := SkaterView.new()      # (a new one each: the first ends floored)
+		root.add_child(v)
+		v.setup(look, 0, Color.WHITE)
+		var rig: DekeHands = v._deke_hands
+		var sk := rig._skel
 		var s := Skater.new()
 		s.role = look.get_slice("_", 1)
 		s.look = look
@@ -47,6 +49,7 @@ func _run(look: String, verbose: bool) -> void:
 		var home := {}            # each hand's distance to the shaft in the glide
 		var low := 0.0
 		var prev := {}
+		var was := Vector3.INF    # where the puck was drawn from the sim's
 		var worst := {}
 		var legs := []
 		# [name, frames, intent's way, backward, has the puck, what winds up]
@@ -58,7 +61,13 @@ func _run(look: String, verbose: bool) -> void:
 			["wrist away", 40, Vector3(0, 0, 1), false, false, "shoot"], ["with the puck 2", 50, Vector3(0, 0, 1), false, true, ""],
 			["slap", 60, Vector3(0, 0, 1), false, true, "slap"], ["slap away", 40, Vector3(0, 0, 1), false, false, "shoot"],
 			["with the puck 3", 50, Vector3(0, 0, 1), false, true, ""], ["pass", 30, Vector3(0, 0, 1), false, true, "pass"],
-			["pass away", 40, Vector3(0, 0, 1), false, false, "shoot"], ["glide 2", 60, Vector3.ZERO, false, false, ""]]
+			["pass away", 40, Vector3(0, 0, 1), false, false, "shoot"], ["glide 2", 60, Vector3.ZERO, false, false, ""],
+			# out of a wind-up into something else: a deke, a stop, a knockdown
+			["with the puck 4", 50, Vector3(0, 0, 1), false, true, ""], ["wrist 2", 40, Vector3(0, 0, 1), false, true, "wrist"],
+			["deke", 27, Vector3(0, 0, 1), false, true, "deke"], ["with the puck 5", 50, Vector3(0, 0, 1), false, true, ""],
+			["wrist 3", 40, Vector3(0, 0, 1), false, true, "wrist"], ["stop 2", 24, Vector3.ZERO, false, true, "stop"],
+			["with the puck 6", 60, Vector3(0, 0, 1), false, true, ""], ["wrist 4", 40, Vector3(0, 0, 1), false, true, "wrist"],
+			["knocked down", 20, Vector3.ZERO, false, false, "down"]]
 		for part in script:
 			for f in int(part[1]):
 				var it := Intent.new()
@@ -73,8 +82,12 @@ func _run(look: String, verbose: bool) -> void:
 				if f == 0 and part[5] == "stop":
 					s.set_state(Skater.State.STOP)
 				if f == 0 and part[5] == "shoot":
+					s.shot_kind = {"wrist away": Match.WRIST, "slap away": Match.SLAP}.get(part[0], "")
 					s.set_state(Skater.State.SHOOT)
-				if (part[5] == "shoot" and f == int(Match.SHOOT_TIME / DT)) or (f == 0 and part[0] == "backwards"):
+				if f == 0 and part[5] in ["deke", "down"]:
+					s.deke_dir = 1.0
+					s.set_state(Skater.State.DEKE if part[5] == "deke" else Skater.State.DOWN)
+				if (part[5] == "shoot" and f == int(Match.SHOOT_TIME / DT)) or (f == 0 and part[5] == "" and s.state != Skater.State.SKATE):
 					s.set_state(Skater.State.SKATE)
 				ev.clear()
 				s.state_t += DT
@@ -92,7 +105,7 @@ func _run(look: String, verbose: bool) -> void:
 					now["hand " + h] = p
 					if part[0] == "glide" and f == 50:
 						home[h] = off
-					elif home.has(h):
+					elif home.has(h) and part[5] != "down":      # (knocked down he lets go)
 						_most(worst, "hand %s off the stick" % h, off - float(home[h]), HAND_OFF_SHAFT, part[0], f)
 						_most(worst, "hand %s along the stick" % h, along, rig._len * 0.62, part[0], f)
 				for g in ["r", "l"]:
@@ -100,14 +113,19 @@ func _run(look: String, verbose: bool) -> void:
 					now["skate " + g] = p
 					if part[0] == "glide" and f == 50:
 						low = p.y
-					elif low > 0.0 and absf(s.lean) < 0.05:
+					elif low > 0.0 and absf(s.lean) < 0.05 and part[5] != "down":
 						_most(worst, "skate %s in the ice" % g, low - p.y, UNDER, part[0], f)
 				for n in now:
+					if part[5] == "down" and n.begins_with("hand"):
+						continue              # (thrown up as he goes down)
 					if prev.has(n) and not v._flipped:
 						_most(worst, n + " jumps", (now[n] as Vector3).distance_to(prev[n]),
 								SLAP_JUMP if part[0] == "slap away" and f < 6 else JUMP, part[0], f)
 						if part[0] == "slap" and n.begins_with("skate"):
 							legs.append((now[n] as Vector3).distance_to(prev[n]) / DT)
+				if s.has_puck and was != Vector3.INF:
+					_most(worst, "the puck jumps", (v.puck_shift - was).length(), PUCK_JUMP, part[0], f)
+				was = v.puck_shift if s.has_puck else Vector3.INF
 				if part[0] in ["wrist", "pass"] and f > 12:
 					var heel := v.global_transform * (bp.origin + d * rig._len)
 					var pk := s.blade() + v.puck_shift

@@ -269,7 +269,7 @@ def stride(t, P):
     return merge({"hips": (sway * c, (-0.06 + 0.015 * math.cos(2 * w)) * P.L, hz), "hips_rot": (24, -6 * c, -9 * late),
                   "spine": (16, 5 * c, 7 * late), "chest": (12, 5 * c, 11 * late), "head": (-40, -3 * c, -9 * late)},
                  feet(P, lx, -rx, yl=ly, yr=ry, zl=lz, zr=rz, rl=(lp, -lr, lyaw), rr=(rp, rr, -ryaw)),
-                 swing_carry(P, hz, late))
+                 swing_carry(P, hz, late, 0.75))
 
 
 def start(t, P):

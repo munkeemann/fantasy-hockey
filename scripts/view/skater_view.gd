@@ -76,6 +76,7 @@ const BURST_PUFFS := 16               # snow puffs: they balloon out from where 
 # puck has gone: the blade is already sweeping).
 # (the puck DRAW_FACE ahead of the blade's middle: in front of its face, not through it)
 const DRAW_FACE := 0.035
+const DRAW_BACK := 4.0            # m/s, the most: about the clips' own cross-fade
 const WRIST_BACK := Vector2(0.12, -0.38 + DRAW_FACE)
 const PASS_BACK := Vector2(0.05, -0.24 + DRAW_FACE)
 const SWEEP_FROM := 0.02
@@ -326,11 +327,14 @@ func sync(s: Skater, dt: float) -> void:
 	if _deke_hands != null:
 		# #390, #414: the blade on a deke's or a dangle's puck, the body moving with it (legs, chest, head)
 		_deke_hands.apply(s, dt, _last_action == "")
+	puck_shift = Vector3.ZERO
 	if _hands != null:
 		# stickhandling (ticket 245): the stick laid on the drawn puck and the hands on the stick, fading with the actions
 		# (and with a dangle's body, #414)
 		var dh := _deke_hands.weight if _deke_hands != null else 0.0
 		puck_shift = _hands.apply(s, dt, (1.0 - _w.act) * (1.0 - dh))
+	if _legs != null and _w.act > 0.001:
+		_legs.onto_stick(_slot_clip[_slot])
 	if s.has_puck:
 		if shot_back != Vector2.ZERO:      # the wind-up's draw (ticket 446)
 			puck_shift += s.right() * (s.stick_side * shot_back.x) + s.forward() * shot_back.y
@@ -347,6 +351,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	var drawn := Vector2.ZERO
 	if s.state != Skater.State.SHOOT:
 		_shot = _winding(s)
+	elif s.swing_t < 0.0 and s.whiff <= 0.0:
+		# what the sim says left his stick, not a guess from the wind-up (a one-timer let go late never showed one)
+		_shot = {Match.SNAP: "snap", Match.WRIST: "wrist", Match.SLAP: "slap", "one_timer": "slap"}.get(s.shot_kind, "pass")
 	_t.loop += dt
 	match s.state:
 		Skater.State.STOP:
@@ -459,12 +466,15 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 				at = lerpf(WRIST_DRAW, 0.999, clampf(s.slap_t / Match.SLAP_WINDUP, 0.0, 1.0)) * _clip_len("shoot_windup")
 			elif s.charge >= 0.0 and s.has_puck and _len.has("wrist_windup"):
 				action = "wrist_windup"
-				at = clampf(s.charge, 0.0, 1.0)
-				drawn = WRIST_BACK * smoothstep(0.0, 1.0, at)
+				# (a bot's snap: drawn back as little as a person's tap of LT)
+				var u := clampf(s.charge, 0.0, 1.0) * (Match.SNAP_T / Match.FILL if _shot == "snap" and s.charge_t < 0.0 else 1.0)
+				at = u * _clip_len(action)
+				drawn = WRIST_BACK * smoothstep(0.0, 1.0, u)
 			elif s.pass_charge >= 0.0 and s.has_puck and _len.has("pass_windup"):
 				action = "pass_windup"
-				at = clampf(s.pass_charge, 0.0, 1.0)
-				drawn = PASS_BACK * smoothstep(0.0, 1.0, at)
+				var u := clampf(s.pass_charge, 0.0, 1.0)
+				at = u * _clip_len(action)
+				drawn = PASS_BACK * smoothstep(0.0, 1.0, u)
 			elif s.charge >= 0.0 and s.has_puck:
 				# a wrist shot draws the stick back only part way (#217: WRIST_DRAW at the meter's top; the slap goes on)
 				action = "shoot_windup"
@@ -512,7 +522,8 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	_w.slot = move_toward(_w.slot, float(_slot), dt / fast)
 	_w.act = move_toward(_w.act, 1.0 if action != "" else 0.0, dt / (ACT_FADE * 1.5))
 	_last_action = action
-	shot_back = drawn * _w.act
+	# (eased: a wrist shot's draw that turns into a slap, a deke or a stop lets the puck slide back, as the clips fade)
+	shot_back = shot_back.move_toward(drawn * _w.act, dt * DRAW_BACK) if s.has_puck else Vector2.ZERO
 	# skating underneath: idle when still, glide, the stride by push, crossovers in hard carves
 	var moving := speed > 0.4 or s.push > 0.05
 	_w.move = move_toward(_w.move, 1.0 if moving else 0.0, dt * 3.0)
@@ -582,7 +593,9 @@ func _winding(s: Skater) -> String:
 	if s.slap_t >= 0.0 or s.one_timer:
 		return "slap"
 	if s.charge >= 0.0:
-		return "wrist" if s.charge_t < 0.0 or s.charge_t >= Match.SNAP_T else "snap"
+		if s.charge_t < 0.0:      # a bot's: it holds no meter, the sim says which
+			return "snap" if s.shot_kind == Match.SNAP else "wrist"
+		return "wrist" if s.charge_t >= Match.SNAP_T else "snap"
 	if s.pass_charge >= 0.0 or s.state_t > 0.1:
 		return "pass"
 	return _shot

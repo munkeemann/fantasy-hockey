@@ -284,6 +284,8 @@ func _check_look(root: Node3D, look: String) -> void:
 	if goalie:
 		want += GOALIE_CLIPS
 	var ability := String(Skater.ABILITIES.get(look, ""))
+	if look == "realm_monk":   # real skating and shots of their own (#442, #446); the others at their next rebuild
+		want += ["skate_start", "skate_back", "wrist_windup", "wrist_release", "snap_release", "pass_windup", "pass_release"]
 	if ability == "swing":
 		want.append("swing")   # the barbarian's bat swing (#63); other looks get the clip at their next rebuild
 	if ability == "arrow":

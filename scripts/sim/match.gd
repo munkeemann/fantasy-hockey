@@ -1185,6 +1185,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		s.faked = false
 	s.charge = meter(s.charge_t) if s.charge_t >= 0.0 and person else -1.0
 	if not person and it.windup > 0.0 and s.has_puck and free:
+		s.shot_kind = it.shot_type if it.shot_type != "" else WRIST
 		s.charge = it.windup           # #333: a bot winding up: the stick drawn back, the body turned to the shot
 	_a_button(s, it, person, free, dt)
 	_dangle_input(s, it, free, dt)
@@ -3901,6 +3902,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		stats["blast_shots"][s.team] += 1
 	Kits.let_go(self, s, is_shot)   # the December classes (#386 on)
 	var type := _next_type if is_shot else ""
+	s.shot_kind = "" if not is_shot else "one_timer" if one_timer else type if type != "" else WRIST
 	var warn := _next_warn if is_shot else 0.0
 	puck.perfect = is_shot and _next_perfect
 	puck.drag_t = 0.0          # (Puck.fly: perfect till something touches it)

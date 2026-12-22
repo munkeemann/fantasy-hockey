@@ -15,6 +15,8 @@ const FADE := 7.0              # a second
 const LOWEST := 0.90           # of an ankle's height at rest: a skate tipped onto its edge gets this low
 const ONE_HAND := ["poke", "breath"]   # the clips whose hands stay where they are: a poke is the one move with one hand on the stick
 
+const HELD := ["deke", "deke_l", "hockey_stop"]   # what a wind-up can turn into with both hands still on it (not a fall)
+
 var weight := 0.0
 var _rig: DekeHands
 var _feet := {}                # "r" / "l": the skate's pose as the skating has it
@@ -54,7 +56,7 @@ func wants(clip: String, act: float, speed: float, dt: float) -> bool:
 		weight = to            # nothing shows yet: start where it belongs
 	else:
 		weight = move_toward(weight, to, dt * FADE)
-	return act > 0.001 and clip in KEEP
+	return act > 0.001 and (clip in KEEP or weight > 0.001)      # (into any other move the skating fades out, no snap)
 
 
 ## The skating's own pose, while the tree shows only that.
@@ -66,6 +68,30 @@ func read() -> void:
 	for h in ["r", "l"]:
 		var at := _rig._skel.get_bone_global_pose(_rig._arm[h].hand).origin - bp.origin
 		_off[h] = (at - bp.basis.y.normalized() * at.dot(bp.basis.y.normalized())).length()
+
+
+## Last of all, in a move of HELD: a hand whose arm is too short for where the stick has swung to (a deke straight out of a
+## wind-up) slides along the shaft to where it reaches, as a player's does, instead of coming off it.
+func onto_stick(clip: String) -> void:
+	if not clip in HELD or _off.is_empty():
+		return
+	var sk := _rig._skel
+	var bp := sk.get_bone_global_pose(_rig._stick)
+	var d := bp.basis.y.normalized()
+	for h in ["r", "l"]:
+		var c: Dictionary = _rig._arm[h]
+		var hand := sk.get_bone_global_pose(c.hand)
+		var along := (hand.origin - bp.origin).dot(d)
+		var out := hand.origin - bp.origin - d * along
+		var off: float = _off[h]
+		if out.length() <= off * 1.02:
+			continue
+		var from := bp.origin + out.normalized() * off - sk.get_bone_global_pose(c.up).origin   # the shaft's line, from his shoulder
+		var near := -from.dot(d)
+		var reach := (float(c.a) + float(c.b)) * 0.998
+		var span := sqrt(maxf(reach * reach - (from + d * near).length_squared(), 0.0))
+		along = maxf(clampf(along, near - span, near + span), 0.0)
+		_rig._limb_to(c, bp.origin + d * along + out.normalized() * off, hand.basis)
 
 
 ## After the action is blended in: the hips, the legs, the stick and the arms.
@@ -82,7 +108,8 @@ func apply(ice: Vector3, up: Vector3, k: float, clip: String) -> void:
 	var held := {}
 	for h in ["r", "l"]:
 		held[h] = sk.get_bone_global_pose(_rig._arm[h].hand)
-	var go := (_hips - hp.origin) * (HIPS * weight)
+	# (on the way into a deke or a stop the body goes over sooner than the legs, or the top hand can't reach the stick)
+	var go := (_hips - hp.origin) * (HIPS * (weight if clip in KEEP else weight * weight * weight))
 	sk.set_bone_global_pose(_rig._hips, Transform3D(hp.basis, hp.origin + go))
 	# a stick held up goes with the body; one with its blade on the ice stays on the puck
 	var heel := bp.origin + bp.basis.y.normalized() * (_rig._len * k)
@@ -93,11 +120,12 @@ func apply(ice: Vector3, up: Vector3, k: float, clip: String) -> void:
 		_rig._limb_to(_rig._leg[g], feet[g].origin, feet[g].basis)
 	for h in ["r", "l"]:
 		var t: Transform3D = held[h]
-		if not clip in ONE_HAND:       # one clip blending into the next must not lift a hand off the shaft
+		if (clip in KEEP or clip in HELD) and not clip in ONE_HAND:       # one clip blending into the next must not lift a hand off the shaft
 			var d := bp.basis.y.normalized()
 			var foot := bp.origin + d * (t.origin - bp.origin).dot(d)
 			var out := t.origin - foot
 			if out.length() > float(_off[h]):
 				t.origin = foot + out.normalized() * float(_off[h])
 		_rig._limb_to(_rig._arm[h], t.origin + carry, t.basis)
-	on_ice()
+	if clip in KEEP or clip == "hockey_stop":
+		on_ice()

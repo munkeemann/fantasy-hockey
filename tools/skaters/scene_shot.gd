@@ -58,10 +58,10 @@ func _cell(what: String) -> Array:
 			"hstop": return [what, Skater.State.STOP, {"state_t": a}]
 			"wrist": return [what, Skater.State.SKATE, {"vel": Vector3(0, 0, 1), "has_puck": true, "charge": a, "charge_t": 0.5}]
 			"pass": return [what, Skater.State.SKATE, {"vel": Vector3(0, 0, 1), "has_puck": true, "pass_charge": a}]
-			"wristgo": return [what, Skater.State.SHOOT, {"state_t": a, "shot_was": "wrist"}]
-			"snapgo": return [what, Skater.State.SHOOT, {"state_t": a, "shot_was": "snap"}]
-			"passgo": return [what, Skater.State.SHOOT, {"state_t": a, "shot_was": "pass"}]
-			"slapgo": return [what, Skater.State.SHOOT, {"state_t": a, "shot_was": "slap"}]
+			"wristgo": return [what, Skater.State.SHOOT, {"state_t": a, "shot_kind": "wrist"}]
+			"snapgo": return [what, Skater.State.SHOOT, {"state_t": a, "shot_kind": "snap"}]
+			"passgo": return [what, Skater.State.SHOOT, {"state_t": a, "shot_kind": ""}]
+			"slapgo": return [what, Skater.State.SHOOT, {"state_t": a, "shot_kind": "slap"}]
 			"wind": return [what, Skater.State.SKATE, {"vel": Vector3(0, 0, 8), "push": 0.4, "stride": a, "has_puck": true, "charge": 1.0}]
 	match what:
 		"glide": return ["glide", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "push": 0.0}]
@@ -81,7 +81,7 @@ func _cell(what: String) -> Array:
 		"slap_start": return ["slap wind-up 0.1 s", Skater.State.SKATE, {"has_puck": true, "charge": 1.0, "slap_t": 0.1}]
 		"slap": return ["slap wound up", Skater.State.SKATE, {"has_puck": true, "charge": 1.0, "slap_t": 0.35}]
 		"one_timer": return ["one-timer ready", Skater.State.SKATE, {"one_timer": true}]
-		"release": return ["release +0.1 s", Skater.State.SHOOT, {"state_t": 0.1}]
+		"release": return ["release +0.1 s", Skater.State.SHOOT, {"state_t": 0.1, "shot_kind": "slap"}]
 		"check": return ["check", Skater.State.CHECK, {"state_t": 0.11}]
 		"deke": return ["deke (dir -1)", Skater.State.DEKE, {"deke_dir": -1.0, "state_t": 0.12}]
 		"deke_l": return ["deke (dir +1)", Skater.State.DEKE, {"deke_dir": 1.0, "state_t": 0.12}]
@@ -203,9 +203,6 @@ func _pose(v: SkaterView, s: Skater, state: int, fields: Dictionary) -> void:
 	var end_t: float = fields.get("state_t", 1.0)
 	for k in fields:
 		if k in ["dangle_kind", "dangle_side"]:
-			continue
-		if k == "shot_was":
-			v._shot = fields[k]
 			continue
 		if k == "wrap_fore":
 			s.wrap_side = -Rink.attack_sign(s.team) * s.stick_side * (1.0 if fields[k] else -1.0)
