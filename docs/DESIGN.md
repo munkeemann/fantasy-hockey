@@ -3021,7 +3021,7 @@ roof (a roof would promise a bounce that isn't there: only gravity brings a puck
   into the wall, gone in 0.85 s, four at once; a faint glow by a loose puck up there within 3.5 m of the wall.
 - **Where it comes from**: the `boards` event's own place (`WardWall.off_ward`: higher than `GLASS_H`), so the sim and what
   is sent online are as they were, and a client sees and hears the same. A goal's replay shows the hits again: each
-  remembers the replay tick it came on (`Replay.ticks`, `at_tick`). Bots hardly ever lift a puck that high (none in six
+  remembers the replay tick it came on (`Replay.ticks`, `at_tick`). Bots hardly ever lift a puck that high (one hit in seven
   whole matches): it is people's shots that meet it.
 - **Its sound** (`ward_chime`, free: `tools/synth_ward.py`): a soft knock that opens into rising glassy bells, higher and louder
   the harder the hit.
