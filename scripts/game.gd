@@ -96,6 +96,7 @@ const TELEPORT := 4.0          # m in one tick: a line-up, not skating (drawn th
 
 var mode := Mode.MENU
 var rink_view: Node3D          # the arena standing (build_arena)
+var ward: WardWall              # #484: the magic walls over its glass
 var arena := 0                 # which one it is (Settings "arena": 1 Castle, 2 Tavern, 3 Elven; 0 before the first)
 var host_arena := 1            # a client: the host's arena (its LOBBY and START)
 var host_ice := 1              # a client: the host's ice (#185; Settings "ice", its LOBBY and START)
@@ -419,6 +420,9 @@ func build_arena(a: int) -> void:
 	move_child(rink_view, 0)
 	rink_view.call("build")
 	rink_view.call("set_wall_fade", true)    # the boards and glass thin out in front of a camera outside them
+	ward = WardWall.new()                    # #484: the magic walls over the glass, in this arena's look
+	rink_view.add_child(ward)
+	ward.build(String(rink_view.call("ward_look")))
 
 
 # --- settings ---
@@ -851,6 +855,7 @@ func _watch_tick(dt: float) -> void:
 func _watch_jump(t: int) -> void:
 	_end_replay()
 	replay.reset()
+	ward.clear()
 	if hats != null:
 		hats.clear()
 	if tracks != null:
@@ -2115,6 +2120,7 @@ func _leave_match() -> void:
 		factions = _watch_was
 	_end_replay()
 	replay.reset()
+	ward.clear()
 	m = null
 	for v in skater_views:
 		v.queue_free()
@@ -2678,6 +2684,7 @@ func _after_tick(dt: float, evs: Array) -> void:
 		_on_event(e)
 		audio.event(e)
 		rumble.event(e)
+		ward.event(e, replay.ticks())
 	_points_tick()
 	_dev_events(evs)   # #169 (before _track_charge: the meters as they were let go)
 	audio.tick(dt)
@@ -2790,6 +2797,7 @@ func _client_tick(dt: float, presses: Dictionary, away: bool) -> void:
 			_on_event(e)
 			audio.event(e)
 			rumble.event(e)
+			ward.event(e, replay.ticks())
 	if net.host_paused and _run_t - _paused_note > 1.0:
 		_paused_note = _run_t
 		hud.banner("PAUSED BY THE HOST", UiTheme.GOLD, "", UiTheme.TEXT, 1.2)
@@ -3114,6 +3122,7 @@ func step_frame(dt: float) -> void:
 	frames += 1
 	_update_mouse()
 	if m == null:
+		ward.sync(null, dt)
 		if stage != null:
 			stage.tick(dt)
 			menus.lay_stage(stage)   # the planks at the skaters' feet
@@ -3141,6 +3150,7 @@ func step_frame(dt: float) -> void:
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], dt if live else 0.0)
 	puck_view.call("sync", _draw_puck, dt if live else 0.0)
+	ward.sync(_draw_puck, dt if live or mode == Mode.OVER else 0.0)   # #484 (the last ring fades behind the final score)
 	if tracks != null:
 		tracks.sync(_draw, dt if live else 0.0)
 	if hats != null:   # #300: gone by the faceoff (a client's pause is the host's, as long as hold() says)
@@ -3235,6 +3245,7 @@ func _replay_frame(dt: float) -> bool:
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], vdt)
 	puck_view.call("sync", _draw_puck, vdt)
+	ward.sync_replay(_draw_puck, replay.at_tick())   # #484
 	if tracks != null:
 		tracks.sync(_draw, dt, false)   # #184: the replay lays no marks (live play's stay, fading)
 	if hats != null:

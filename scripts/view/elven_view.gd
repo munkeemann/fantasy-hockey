@@ -246,6 +246,10 @@ func _glowing(src_mat: Material, energy: float) -> Material:
 	return m
 
 
+func ward_look() -> String:
+	return "elven"
+
+
 func set_wall_fade(on: bool) -> void:
 	super.set_wall_fade(on)
 	var shaders := [["Water", "elv_water", WATER_SHADER, "water.jpg"], ["Falls", "elv_falls", FALL_SHADER, "fall.png"]]

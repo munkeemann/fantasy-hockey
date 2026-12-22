@@ -80,6 +80,7 @@ func _init() -> void:
 	_arena(rink, "", ["Braziers", "Towers", "Keep", "Gatehouse"])
 	_stats(rink, ms, "castle")
 	_ice_looks(rink, "")
+	_ward(rink, "", "castle")
 	root.remove_child(rink)
 	rink.free()
 
@@ -92,6 +93,7 @@ func _init() -> void:
 	_arena(tav, "tavern ", TavernView.PROP_NODES)
 	_tavern(tav)
 	_ice_looks(tav, "tavern ")
+	_ward(tav, "tavern ", "tavern")
 	_stats(tav, ms, "tavern")
 	root.remove_child(tav)
 	tav.free()
@@ -105,6 +107,7 @@ func _init() -> void:
 	_arena(elv, "elven ", ElvenView.PROP_NODES)
 	_elven(elv)
 	_ice_looks(elv, "elven ")
+	_ward(elv, "elven ", "elven")
 	_stats(elv, ms, "elven")
 	root.remove_child(elv)
 	elv.free()
@@ -275,6 +278,74 @@ func _ice_looks(rink: RinkView, pre: String) -> void:
 	_check(seen == ["classic"] + RinkView.ICE_LOOKS.keys() + ["classic"] and Settings.ICE_KEYS == ["classic"]
 			+ RinkView.ICE_LOOKS.keys(), "%sset_ice lays every look on the ice: %s (Settings' Ice keys %s)" % [pre,
 			"/".join(PackedStringArray(seen)), "/".join(PackedStringArray(Settings.ICE_KEYS))])
+
+
+## The magic walls over the glass (#484, WardWall): in the arena's own look, on the glass's line from its top up, one draw;
+## its shader compiles (a broken one has no parameters); a puck that meets the boards above the glass, and only there,
+## starts a ring where it hit, four show at once, gone after LIFE; a replay shows it again at its own tick; the glow is
+## for a loose puck up there near the wall. Taken down again (Game puts it up, the pictures' exports have none).
+func _ward(rink: RinkView, pre: String, look: String) -> void:
+	var ward := WardWall.new()
+	rink.add_child(ward)
+	ward.build(rink.ward_look())
+	var mi := ward.get_node("Runes") as MeshInstance3D
+	var v := _verts(mi)
+	var off := 0.0
+	var low := 1e9
+	for p: Vector3 in v[0]:
+		off = maxf(off, absf(Rink.board_sd(p) - RinkView.GLASS_O))
+		low = minf(low, p.y)
+	var names := []
+	for u in ward.mat.shader.get_shader_uniform_list():
+		names.append(String(u.name))
+	var all := ["runes", "tint", "hot", "gaps", "rest", "base", "cell", "around", "cells", "hit_at", "hit_how", "puck"]
+	var tex := ward.mat.get_shader_parameter("runes") as Texture2D
+	_check_in(pre, rink.ward_look() == look and off < 0.03 and absf(low - Rink.GLASS_H) < 1e-4 and mi.mesh.get_surface_count() == 1
+			and all.all(func(n: String) -> bool: return names.has(n)) and tex != null and tex.get_width() == 1024,
+			"magic walls: %s, on the glass's line (%.3f m off) from %.2f m up, %d triangles in one draw, the shader compiles (%d parameters)" % [
+			look, off, low, (v[0] as PackedVector3Array).size() / 3, names.size()])
+	# a puck that flies over the glass comes back off the wall, and its event is the walls'
+	var seen := []
+	for y: float in [0.5, 2.0, 5.0, 9.0]:
+		var pk := Puck.new()
+		pk.pos = Vector3(Rink.HALF_W - 0.6, y, 3.0)
+		pk.vel = Vector3(24.0, 2.0, 0.0)
+		var ev := []
+		for i in 6:
+			pk.advance(1.0 / 60.0, ev)
+		for e: Dictionary in ev:
+			ward.event(e, 100)
+		seen.append([ev.size() >= 1 and pk.vel.x < 0.0, ward.hits.size()])
+	var strong := func() -> int:   # rings on the wall now
+		var at: Projection = ward.mat.get_shader_parameter("hit_at")
+		var n := 0
+		for i in 4:
+			n += int(at[i].w > 0.0)
+		return n
+	var pk2 := Puck.new()
+	ward.sync(pk2, 0.1)
+	var two: int = strong.call()
+	for i in 5:
+		ward.event({"kind": "boards", "pos": Vector3(Rink.HALF_W, 5.0, i), "speed": 10.0 + i, "glass": true}, 200)
+	ward.sync(pk2, 0.0)
+	var four: int = strong.call()
+	ward.sync(pk2, WardWall.LIFE)
+	var none: int = strong.call()
+	ward.sync_replay(pk2, 99.0)
+	var before: int = strong.call()
+	ward.sync_replay(pk2, 112.0)
+	var again: int = strong.call()
+	ward.clear()
+	_check_in(pre, seen == [[true, 0], [true, 0], [true, 1], [true, 2]] and two == 2 and four == 4 and none == 0 and before == 0
+			and again == 2 and WardWall.LIFE < 1.0,
+			"magic walls: the puck comes back at every height, a ring only over the glass (%s); %d at once of 7, all gone in %.2f s, a replay shows its %d again" % [
+			str(seen), four, WardWall.LIFE, again])
+	var glow := [WardWall.glow_at(Vector3(Rink.HALF_W - 0.5, 5.0, 0.0), false), WardWall.glow_at(Vector3(Rink.HALF_W - 0.5, 5.0, 0.0), true),
+			WardWall.glow_at(Vector3(Rink.HALF_W - 0.5, 1.0, 0.0), false), WardWall.glow_at(Vector3(0.0, 5.0, 0.0), false)]
+	_check_in(pre, glow[0] > 0.8 and glow[1] == 0.0 and glow[2] == 0.0 and glow[3] == 0.0,
+			"magic walls: they glow by a loose puck up there and near only (%s)" % str(glow))
+	rink.remove_child(ward)
+	ward.free()
 
 
 func _check_in(pre: String, good: bool, what: String) -> void:

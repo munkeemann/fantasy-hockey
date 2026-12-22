@@ -61,6 +61,29 @@ picture, the Frostbreak crest (centre ice, the banners, the puck).
 Cost: 19 mesh nodes (about 20 draws), ~122k triangles (the 13 braziers are 54k of them: the first thing to cut if the
 Deck needs it), 16 materials, 5 lights; build() takes ~0.35 s.
 
+## The magic walls over the glass (#484, `scripts/view/ward_wall.gd`)
+
+The puck comes back off the boards' line at any height; over the glass (3.4 m) nothing showed it. `WardWall` stands there: a
+faint row of runes along the top rail, a ring of them from the spot a puck hits, a faint glow near a puck up there. Game puts
+it up as a child of the arena and feeds it the match's events; `build()` leaves it out, so the picture exports don't have it.
+
+- **An arena's look**: `RinkView.ward_look()` names a row of `WardWall.LOOKS` (colours, how many gaps, how bright at rest) and its
+  picture `assets/rink/ward_<look>.png` (16 shapes; red the strokes, green their glow), drawn by
+  `python tools/rink/make_ward_runes.py`: chiselled frost-blue runes in the castle, amber chalk marks in the tavern (a tally, a
+  tankard, a horseshoe, a six-petal flower), silver leaf script on one running stem for the elves.
+- **The shader** (`assets/rink/ward_wall.gdshader`): only adds light; the side between the camera and the ice keeps 30% of it,
+  worked out from the camera drawing it (so in split screen each picture has its own); nothing within 1.2 m of the camera;
+  a hole round the puck when it is behind the wall.
+- **Cost**: one draw, 176 triangles. At rest it covers a strip 0.45 m high; its top edge goes up only beside a hit or
+  the puck. Not measured on a Steam Deck.
+- **Pictures**: glTF can't carry the shader, so `python tools/rink/ward_shot.py <gbuffer dir> <cam> <out.png> --look=
+  [--hit=x,y,z,speed,age] [--puck=x,y,z,glow]` works out the same sums and adds them to a `light_shot.py` picture. Change the
+  shader and it together.
+
+![The castle's wall a quarter of a second after a hard shot hit it](ward_castle.jpg)
+![The tavern's](ward_tavern.jpg)
+![The elves'](ward_elven.jpg)
+
 ## Lighting (#472)
 
 One idea for every arena: the ice is the brightest thing in the picture and everything round it steps back, each arena in

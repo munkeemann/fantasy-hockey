@@ -233,6 +233,10 @@ func _lantern_glow(mi: MeshInstance3D) -> Material:
 	return m
 
 
+func ward_look() -> String:
+	return "tavern"
+
+
 func set_wall_fade(on: bool) -> void:
 	super.set_wall_fade(on)
 	var nt := get_node_or_null("NearTimber") as MeshInstance3D
