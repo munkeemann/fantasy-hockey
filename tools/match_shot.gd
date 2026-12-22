@@ -45,7 +45,7 @@ extends SceneTree
 ##   #434) and replay.json is the replay camera there.
 ## goalcam (#434): the first goal after --min seconds (not an own goal), --after s into its pause (1.0 by default: the
 ##   goal camera eased in on the scorer, scripts/view/goal_cam.gd); goalcam.json is that camera. --big=goal|winner: with the
-##   arena's answer (#485, ArenaMoments) as it is then; big.json from the ice, big_net.json the net from behind it.
+##   arena's answer (#485, ArenaMoments) as it is then; big.json from the ice, big_net.json the net from behind it, big_wall.json the wall over the end.
 ## ending (#485): the last look on the ice (Ending) as if the match ended after --min seconds, --after s into it (1.6 by
 ##   default); ending.json is on the winners' MVP, ending_lost.json on one who lost.
 ## flurry (#173): the Monk in team 0's middle place flurries at team 1's Ranger crossing 2 m ahead of him with the
@@ -1533,6 +1533,7 @@ func _run() -> void:
 		var bg := Vector3(0.0, 0.0, signf((went_in[1] as Vector3).z) * Rink.GOAL_Z)
 		var bs2 := signf(bg.z)
 		cams["big"] = [Vector3(4.0, 2.4, bg.z - 24.0 * bs2), bg + Vector3(-3.0, 3.2, 0.0), 80.0]
+		cams["big_wall"] = [Vector3(3.0, 3.5, bg.z - 6.0 * bs2), Vector3(-7.0, 7.5, bg.z + 22.0 * bs2), 70.0]
 		cams["big_net"] = [bg + Vector3(2.6, 1.6, 4.0 * bs2), bg + Vector3(0.0, 0.7, 0.9 * bs2), 50.0]
 	for nm in cams:
 		var c: Array = cams[nm]
