@@ -1297,7 +1297,7 @@ func _buildings() -> void:
 	_dimmed(_merge_model(PROPS + "tower.glb", towers, "Towers", false))
 	var back := Rink.HALF_L + o + WALL_T * 0.5
 	_dimmed(_merge_model(PROPS + "keep.glb", [_place(Vector3(0, 0, -back - 6.0), 0.0, 23.0)], "Keep", false))
-	_dimmed(_merge_model(PROPS + "gatehouse.glb", [_place(Vector3(0, 0, back + 5.0), PI, 21.0)], "Gatehouse", false))
+	_dimmed(_merge_model(PROPS + "gatehouse.glb", [_place(Vector3(0, 0, back + 7.0), PI, 21.0)], "Gatehouse", false))
 
 
 ## TOWER_TINT on a merged model, on copies of its materials (the file's own are shared with whatever else loads it).
