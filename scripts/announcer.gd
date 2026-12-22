@@ -62,11 +62,11 @@ const CLASS_PIECE := {"heavy": "who_barbarian", "ranger": "who_ranger", "paladin
 		"dragon": "who_dragon", "bulwark": "who_bulwark", "riftweaver": "who_riftweaver", "bard": "who_bard",
 		"goalie": "who_keeper"}
 ## ... and by body (the skin worn, else the look; UiText.FACTIONS' names): the race, where there is one to say. Humans
-## and the dragonborn go by their class.
+## the dragonborn and the frog man (#468) go by their class.
 const BODY_PIECE := {"realm_ranger": "who_elf", "realm_druid": "who_elf", "realm_sorcerer": "who_gnome",
 		"realm_cleric": "who_halfling", "realm_rogue": "who_halfling", "realm_bard": "who_halfling",
 		"greenskins_heavy": "who_orc", "greenskins_paladin": "who_orc", "greenskins_monk": "who_orc",
-		"greenskins_ranger": "who_orc", "greenskins_druid": "who_orc", "greenskins_bulwark": "who_orc",
+		"greenskins_ranger": "who_orc", "greenskins_bulwark": "who_goblin",
 		"greenskins_medium": "who_orc", "greenskins_sorcerer": "who_goblin", "greenskins_cleric": "who_goblin",
 		"greenskins_rogue": "who_goblin", "greenskins_rogue_lass": "who_goblin", "greenskins_riftweaver": "who_goblin",
 		"greenskins_bard": "who_goblin", "greenskins_light": "who_goblin", "greenskins_goalie": "who_troll"}

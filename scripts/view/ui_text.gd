@@ -60,10 +60,10 @@ const CLASSES := {
 const FACTIONS := {
 	"realm": {"name": "REALM", "looks": {"heavy": "Human barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
 		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard",
-		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk", "dragon": "Dragon knight", "bulwark": "Battle mage", "riftweaver": "Star mage", "bard": "Bard"}},
+		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk", "dragon": "Dragon knight", "bulwark": "Old wizard", "riftweaver": "Star mage", "bard": "Bard"}},
 	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
-		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "druid": "Orc druid", "goalie": "Troll",
-		"cleric": "Goblin monk", "rogue": "Goblin cutpurse", "monk": "Orc monk", "dragon": "Dragon knight", "bulwark": "Orc battle mage", "riftweaver": "Goblin riftweaver", "bard": "Goblin bard"}},
+		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "druid": "Frog druid", "goalie": "Troll",
+		"cleric": "Goblin monk", "rogue": "Goblin cutpurse", "monk": "Orc monk", "dragon": "Dragon knight", "bulwark": "Goblin warlock", "riftweaver": "Goblin riftweaver", "bard": "Goblin bard"}},
 }
 
 ## What the front menu says under the button in focus.

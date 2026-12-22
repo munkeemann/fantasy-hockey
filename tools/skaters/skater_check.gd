@@ -387,7 +387,7 @@ func _check_hits(root: Node3D) -> void:
 ## faster than 20 m/s, still moving as he gets up, over 0.6 m from the spot on the way or 0.35 at the end (longer than the sim's
 ## body, he lies further off along the boards), not flat, or a length, the neck or the back far past its limit: under 1 in 100.
 const FALL_LOOKS := ["greenskins_rogue", "greenskins_rogue_lass", "realm_heavy", "greenskins_heavy", "realm_dragon", "realm_monk",
-		"greenskins_druid", "realm_paladin", "realm_penguin"]
+		"greenskins_druid", "realm_paladin", "realm_penguin", "realm_bulwark", "greenskins_bulwark"]
 const FALLS := 150
 
 func _fall(rag: Ragdoll, at: Transform3D, s: Skater, dt: float, out: Dictionary, from := 0.0, turned_off := 0.0) -> PackedVector3Array:

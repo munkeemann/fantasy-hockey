@@ -35,10 +35,17 @@ His hockey stop brakes at 17.5 m/s/s (the Sniper 17, the Ranger 18).
 
 | The Realm | The Greenskins |
 |---|---|
-| the D&D game's male elf (`realm_druid`, `body_elf_m`, 1.95 m on the ice), clearly not the Realm's Ranger: a purple tunic that takes the team colour, its white trim turned a pale bark tan, and a hooded earth-brown cloak with no quiver | the D&D game's male orc (`greenskins_druid`, `body_orc_m`, 2.0 m; Claude's pick): a slate tunic that takes the team colour, gold trim turned moss, the same hooded earth-brown cloak |
+| the D&D game's male elf (`realm_druid`, `body_elf_m`, 1.95 m on the ice), clearly not the Realm's Ranger: a purple tunic that takes the team colour, its white trim turned a pale bark tan, and a hooded earth-brown cloak with no quiver | a stout frog man (`greenskins_druid`, 2.09 m with his hat; ticket 468, the owner's pick, below): a lily pad for a hat, a hooded poncho of woven orange reed that takes the team colour, a belt hung with gourds and herb pouches; his olive skin and the lily pad stay green |
 
-The cloak is the Ranger's build-made one (`build_all.py`'s `CLOAK`), in earth-brown cloth (`CLOAK_CLOTH`, `--cloak-cloth
-earth`) and without the quiver (`NO_QUIVER`, `--no-quiver`). Both have the roots and the thorns: they are the class's,
+> "Let's make a new model for the greenskin Druid. He looks too much like a regular orc right now." "Use Claude 3d
+> modeling for these instead of meshy" (ticket 468)
+
+![The Greenskins' Druid](../concept/druid_greenskins.jpg)
+
+The frog man is modelled, painted and rigged in code (`tools/skaters/make_greenskins_druid.py`, on `body_kit.py`).
+
+The elf's cloak is the Ranger's build-made one (`build_all.py`'s `CLOAK`), in earth-brown cloth (`CLOAK_CLOTH`, `--cloak-cloth
+earth`) and without the quiver (`NO_QUIVER`, `--no-quiver`). Both Druids have the roots and the thorns: they are the class's,
 not one character's.
 
 ## The stick

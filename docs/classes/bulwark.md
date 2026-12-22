@@ -1,6 +1,6 @@
 # The Bulwark (heavy)
 
-**In the game** (ticket 387), on his own Meshy models. A person picks it on the join screen or in
+**In the game** (ticket 387), on bodies of his own (ticket 469). A person picks it on the join screen or in
 practice. All numbers are Claude's first guesses.
 [All classes](README.md)
 
@@ -27,9 +27,19 @@ His hockey stop brakes at 12.5 m/s/s.
 
 ## Bodies per faction
 
-The concept's look 1 for both sides, made and rigged by Meshy (`LOOKS` `realm_bulwark` 2.0 m, `greenskins_bulwark`
-2.2 m): the Realm's a broad man in a pale blue warded coat over a white and blue robe, the Greenskins' an orc in a
-glowing teal ward-cloak (team colour shades the coat and the cloak). Sticks: look 1, a crystal on a staff over a hockey
+> "And redo the bulwark model too. Get rid of his armor and just make him a big fat mage." "Use Claude 3d modeling for
+> these instead of meshy" (ticket 469)
+
+The widest skater there is, his belly the widest thing on him. The owner's picks of the concept pictures, modelled, painted
+and rigged in code (`tools/skaters/make_realm_bulwark.py`, `make_greenskins_bulwark.py`, on `body_kit.py`); his tall hat
+counts in his height (`LOOKS`):
+
+| The Realm (`realm_bulwark`, 2.2 m) | The Greenskins (`greenskins_bulwark`, 2.35 m) |
+|---|---|
+| a jolly fat old wizard: a white beard, a blue robe with gold stars at the hem and cuffs, a sash, a tall bent hat | a fat old goblin warlock: a grey beard, his belly bare, a torn rust-orange robe with moss on the shoulders, a patched hat with a skull at its tip |
+| ![The Realm's Bulwark](../concept/bulwark_realm.jpg) | ![The Greenskins' Bulwark](../concept/bulwark_greenskins.jpg) |
+
+Team colour shades the robes, the sash and the hats. Sticks, kept from his first look: look 1, a crystal on a staff over a hockey
 blade (`tools/skaters/prep_stick.py` rows `realm_bulwark`, `greenskins_bulwark`; a chip Meshy left floating off the
 Greenskins' toe is dropped, `loose`).
 
