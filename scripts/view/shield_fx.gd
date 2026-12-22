@@ -56,7 +56,7 @@ func build() -> void:
 ## How bright it is `t` s in (0..1): flickering over the last FLICKER, out over the last FADE_OUT.
 static func strength(t: float) -> float:
 	var k := 1.0
-	var left := Match.HOLY_TIME - t
+	var left := Match.SHIELD_TIME - t
 	if left < FADE_OUT:
 		k *= clampf(left / FADE_OUT, 0.0, 1.0)
 	if left < FLICKER:

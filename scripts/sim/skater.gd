@@ -124,7 +124,7 @@ const ABILITIES := {
 	"greenskins_druid": "roots",
 	"realm_rogue": "smoke",     # the Rogue (#174): a smoke bomb toward the crosshair that hides the puck (both factions')
 	"greenskins_rogue": "smoke",
-	"realm_cleric": "shield",     # the Cleric (#175): a holy shield on a teammate, 2 s of the Paladin's holy light (both factions')
+	"realm_cleric": "shield",     # the Cleric (#175): a holy shield on a teammate, 3 s of the Paladin's holy light (both factions')
 	"greenskins_cleric": "shield",
 	"realm_monk": "flurry",     # the Monk (#173): a flurry of stick checks across the half circle in front
 	"greenskins_monk": "flurry",
@@ -278,7 +278,7 @@ var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: non
 var smite_at := Vector3.ZERO   # VIEW: where the stick struck (Match.smite_spot): the pillar of light
 var smite_c := Vector3.ZERO    # VIEW: the crack's centre, the strike point (#155; it was his middle): its edge is SMITE_R out
 var holy_t := -1.0             # VIEW: s since his holy light began (#161: Y with the puck, Match._holy_light), -1: none;
-                               # while it shows (up to Match.HOLY_TIME) nothing knocks him down, about or off the puck
+                               # while it shows (up to Match.holy_time) nothing knocks him down, about or off the puck
 # The Druid's roots and thorns (#141, #156; Match._roots_burst, Match._thorns): they live on him, so they go online and
 # into replays with his other fields (the view: scripts/view/roots_line_fx.gd, the line; roots_fx.gd, round held feet).
 var roots_from := Vector3.ZERO # VIEW: ROOTS: where the line of roots starts (his middle at the stamp), on the ice
@@ -984,7 +984,7 @@ func puck_ability() -> String:
 
 
 ## Filled with holy light (#161, the Paladin's Y with the puck): checks, stick checks, bumps and (#177) the class
-## abilities can't move him or take his puck (Match.untouchable, which every hit path asks) until Match.HOLY_TIME is up.
+## abilities can't move him or take his puck (Match.untouchable, which every hit path asks) until Match.holy_time is up.
 func holy() -> bool:
 	return holy_t >= 0.0
 

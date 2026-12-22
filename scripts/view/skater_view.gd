@@ -1220,7 +1220,7 @@ func _cleric(s: Skater, dt: float) -> void:
 		add_child(_shield_fx)
 	elif not on and _shield_fx != null:
 		# (its own end fades it out first; a faceoff's line-up, the skater put elsewhere, just drops it)
-		if _pop_t < 0.0 and _shield_fx.seen < Match.HOLY_TIME - ShieldFx.FADE_OUT and s.pos.distance_to(_pop_at) < 1.0:
+		if _pop_t < 0.0 and _shield_fx.seen < Match.SHIELD_TIME - ShieldFx.FADE_OUT and s.pos.distance_to(_pop_at) < 1.0:
 			_pop_t = 0.0
 		elif _pop_t >= 0.0:
 			_pop_t += dt

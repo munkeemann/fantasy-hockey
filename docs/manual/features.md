@@ -264,7 +264,7 @@ or sprint for 1.5 s, a heavy 1.1 s, but stays on its feet, turns, keeps the puck
 goalie, a teammate or one in holy light, #177), #156 (Sean: "Make roots hold nearby characters in place for a short
 time", "make it a line ability where he is aiming"; #141's crosshair trip did nothing unless the crosshair was on
 someone; online version 38): Y without the puck always casts, 16.5 s apart, #141, #281 (with the puck Y is his penguin, ticket 164, his next Y 11 s later; his passive,
-thorns: a stick check on him tangles the checker, a 0.5 s stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
+thorns: a stick check on him tangles the checker, a 0.5 s stumble); the Cleric's holy shield, #175: the Paladin's holy light for 3 s on the teammate in the
 crosshair (up to 22.5 m), else the nearest within 11.25 m (#280), never herself or a goalie, nobody there nothing and no cooldown;
 with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
 meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable (a bot aims it 2.5 m wide of the post, low, #400); 10 s

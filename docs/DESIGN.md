@@ -2317,7 +2317,7 @@ Greenskins' Meshy goblin temple monk. Y (V) without the puck: `Match.shield_targ
 crosshair's ray passes within `SHIELD_SLACK` 0.5 m of, up to `SHIELD_RANGE_AIM` 22.5 m (a bot's: the teammate nearest
 its `Intent.target`), else the nearest teammate within `SHIELD_RANGE` 11.25 m (#280: 25% less than before); never herself, never a goalie. Nobody:
 no cast, no cooldown, a `shield_none` event (NO TEAMMATE). Someone: `_shield` gives him the Paladin's holy light at
-once (`holy_t` from 0 for `HOLY_TIME` 2 s, `shield_by` her id: everything holy light keeps off, the shield keeps off,
+once (`holy_t` from 0 for `SHIELD_TIME` 3 s, `shield_by` her id: everything holy light keeps off, the shield keeps off,
 #161's `_holy_check`, `holy_block`, the bump wall, and #177's `Match.untouchable`: arrows, roots, swings,
 smites and blasts shrug off him too), and she goes into `State.BLESS` (`BLESS_TIME` 0.6 s, the `bless`
 clip; she turns to him at `BLESS_TURN` and slows by `BLESS_DRAG`). A `shield` event (who, target, pos, dist); the
@@ -2339,8 +2339,9 @@ on her feet within 4 m makes the press nothing (no cooldown, a `silenced` event 
 person's HUD). Views: `scripts/view/shield_fx.gd` (the bubble, from `Skater.shielded()`), `cleric_fx.gd` (her silence
 ring and the blessing's beam to `bless_at`), `guided_trail.gd` (a PuckView child: the golden ribbon while `guide_t`
 runs, fading after). Bots (`Bot._shield_at`, `_guided_at`): the shield on a teammate carrier within 11.25 m with an
-opponent closing on him (`SHIELD_CHANCE` 12% a tick); the guided shot from `GUIDE_MIN` 7 to `GUIDE_FAR` 20 m in front
-of the net (`GUIDE_CHANCE` 3% a tick she arms it; armed there, she shoots it at once); a bot within an opponent Cleric's silence doesn't press Y. Online version 24
+opponent closing on him (`SHIELD_CHANCE` 12% a tick); the guided shot where the
+curve beats a plain one, aimed past the post away from her (`ClericBot`, #481: `docs/classes/cleric.md`, "How bots use it");
+a bot within an opponent Cleric's silence doesn't press Y. Online version 24
 (the new fields go out in the snapshots by themselves). Stats `shields`, `shield_none`, `guided`, `silenced`; selfplay
 prints a `shields` line, its `c` is the Cleric. The class page: `docs/classes/cleric.md`.
 

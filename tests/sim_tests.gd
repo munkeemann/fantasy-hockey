@@ -138,6 +138,7 @@ func _init() -> void:
 	_shots_364()
 	_shots_365()
 	_shot_fixes_400()
+	_cleric_bot_481()
 	_blast_kneel_400()
 	_log_share()
 	_tutorial_398()
@@ -7756,12 +7757,12 @@ func _cleric() -> void:
 	it = Intent.new()
 	it.ability = true
 	_aim_at(it, m.skaters[2], m.skaters[0].pos + Vector3(0.0, 1.0, 0.0))
-	seen = _cleric_run(m, int(Match.HOLY_TIME * 60.0) + 5, 2, it)
+	seen = _cleric_run(m, int(Match.SHIELD_TIME * 60.0) + 5, 2, it)
 	var he: Array = seen.get("holy_end", [])
 	ok(he.size() == 1 and int(he[0].who) == 0 and int(he[0].get("shield", -1)) == 2 and not m.skaters[0].holy()
-			and m.skaters[0].shield_by == -1 and absf((int(he[0].tick) + 1) / 60.0 - Match.HOLY_TIME) < 0.03
+			and m.skaters[0].shield_by == -1 and absf((int(he[0].tick) + 1) / 60.0 - Match.SHIELD_TIME) < 0.03
 			and m.skaters[2].state == Skater.State.SKATE,
-			"#175: the shield lasts 2 s (%.2f) and ends" % ((int(he[0].tick) + 1) / 60.0 if he.size() == 1 else -1.0))
+			"#175: the shield lasts 3 s (%.2f) and ends" % ((int(he[0].tick) + 1) / 60.0 if he.size() == 1 else -1.0))
 	# The guided shot: the crosshair 1 m outside each post, low and high: the puck ends in that corner, curving.
 	var corners_ok := 0
 	var curved := 0.0
@@ -7940,7 +7941,7 @@ func _cleric() -> void:
 	var cgb := mgb.skaters[2]
 	cgb.pos = Vector3(1.0, 0.0, Rink.target_goal(0).z - 13.0)
 	mgb.give_puck(cgb)
-	cgb.had_t = 1.0
+	cgb.had_t = ClericBot.PATIENCE + 0.1     # (#481: sooner she carries it to her spot first)
 	var gshot := false
 	for k in 300:
 		if Bot.think(mgb, 2).ability:
@@ -12766,6 +12767,83 @@ func _shots_365() -> void:
 	var want := lerpf(22.0, 38.0, Match.SNAP_POWER) + 4.47
 	ok(absf(float(snap["speed"]) - want) < want * 0.01, "#365: in a match a snap leaves at %.1f m/s (want %.1f)" % [float(snap["speed"]), want])
 
+## #481 (the owner: "for both cleric and rift maker give bots strategies to take advantage of the curve"): where a Cleric
+## bot aims her guided shot, when she arms it, and that she carries the puck to a spot for it first.
+func _cleric_bot_481() -> void:
+	var goal := Rink.target_goal(0)
+	# Where: past the post away from her, low, wider from further out; the other one now and then (she reads him wrong).
+	var far := 0
+	var low := true
+	var wide := {7.5: [], 13.0: []}
+	for k in 60:
+		var d: float = [7.5, 13.0][k % 2]
+		var sx: float = [1.0, -1.0][k / 2 % 2]
+		var m := _cleric_at(d, 0.6 * sx, k)
+		m.skaters[2].guide_armed = true
+		var at := ClericBot.aim(m, m.skaters[2])
+		if signf(at.x - goal.x) == -sx:
+			far += 1
+			var from := m.blade_spot(m.skaters[2])
+			var c := ClericBot.corner(m.skaters[2], -sx)
+			wide[d].append(absf(Vector3(at.x - from.x, 0.0, at.z - from.z).signed_angle_to(Vector3(c.x - from.x, 0.0, c.z - from.z), Vector3.UP)))
+		low = low and at.y < Rink.NET_H * 0.5 and absf(at.x - goal.x) > 0.05
+	var near_w: float = wide[7.5].reduce(func(a: float, x: float) -> float: return a + x, 0.0) / maxi(wide[7.5].size(), 1)
+	var far_w: float = wide[13.0].reduce(func(a: float, x: float) -> float: return a + x, 0.0) / maxi(wide[13.0].size(), 1)
+	ok(far >= 42 and far < 60 and low and far_w > near_w + 0.1,
+			"#481: she aims past the post away from her (%d of 60), low, %.2f rad outside the corner from 7.5 m and %.2f from 13" % [far, near_w, far_w])
+	# When: off to a side in range; not straight out in front close in with the lane open, nor from too far or too sharp.
+	var in_lane := _cleric_at(8.0, 0.0, 1)
+	in_lane.skaters[3].pos = in_lane.skaters[2].pos + Vector3(0.0, 0.0, 5.0)
+	var when := [ClericBot.good_moment(_cleric_at(9.0, 0.6, 1), _cleric_at(9.0, 0.6, 1).skaters[2]),
+			ClericBot.good_moment(in_lane, in_lane.skaters[2])]
+	var not_when := []
+	for w in [[7.5, 0.0], [19.0, 0.3], [9.0, 1.3], [5.0, 0.5]]:
+		var m := _cleric_at(w[0], w[1], 1)
+		not_when.append(ClericBot.good_moment(m, m.skaters[2]))
+	ok(not false in when and not true in not_when,
+			"#481: she arms it off to a side and round a man in her lane %s, not where a plain shot is better %s" % [when, not_when])
+	# Somebody in the curve's way: she goes round the other side.
+	var mb := _cleric_at(10.0, 0.0, 3)
+	var cb := mb.skaters[2]
+	mb.skaters[3].pos = cb.pos + Vector3(2.2, 0.0, 5.0)
+	var w10 := ClericBot.width(10.0)
+	var sides := [ClericBot.curve_clear(mb, cb, 1.0, w10), ClericBot.curve_clear(mb, cb, -1.0, w10)]
+	cb.guide_armed = true
+	var away := 0
+	for k in 20:
+		mb.bot_minds.clear()
+		away += 1 if ClericBot.aim(mb, cb).x < goal.x else 0
+	ok(sides == [false, true] and away >= 17, "#481: a man in the curve's way sends it round the other side (%s, %d of 20)" % [sides, away])
+	# Setting it up: Y ready and nobody near, she carries it off the middle before she arms it; Y spent, she plays on as ever.
+	var ms := _cleric_at(15.0, 0.1, 2)
+	var cs := ms.skaters[2]
+	var it := Intent.new()
+	it.shoot = true
+	var up := ClericBot.carry(ms, cs, it)
+	var to := Vector3(goal.x + sin(ClericBot.SPOT_A) * ClericBot.SPOT_R, 0.0, goal.z - cos(ClericBot.SPOT_A) * ClericBot.SPOT_R) - cs.pos
+	var it2 := Intent.new()
+	it2.shoot = true
+	cs.ability_cd = 3.0
+	var spent := ClericBot.carry(ms, cs, it2)
+	ok(up and not it.shoot and it.move.angle_to(to) < 0.05 and not spent and it2.shoot,
+			"#481: with Y ready she carries it to her spot first (%s), with Y spent she shoots as ever (%s)" % [up, not spent])
+
+
+## The Cleric (skater 2) with the puck `dist` m from the net and `ang` rad off straight out, everyone else far away.
+func _cleric_at(dist: float, ang: float, seed_value: int) -> Match:
+	var m := _cleric_match()
+	m.rng.seed = seed_value
+	var goal := Rink.target_goal(0)
+	var c := m.skaters[2]
+	for s in m.skaters:
+		if not s.is_goalie():
+			s.pos = Vector3(-12.0 + s.id * 4.0, 0.0, -22.0)
+	c.pos = goal + Vector3(sin(ang) * dist, 0.0, -cos(ang) * dist)
+	m.give_puck(c)
+	c.had_t = 1.0
+	return m
+
+
 ## #400, after the #377 shooting test. The owner: "let's have the cleric bot aim further from the net"; "for sorcerer, her
 ## Y should give her an advantage too since the goalie has 3 spots to guard instead of 1, at least for a moment until he
 ## recognizes the true skater"; "Barbarian should have a bonus on his blast too, with a skater in front. because the
@@ -12794,7 +12872,7 @@ func _shot_fixes_400() -> void:
 	var way := Vector3(tg.target.x - from.x, 0.0, tg.target.z - from.z).normalized()
 	var mid := Vector3(goal.x - from.x, 0.0, goal.z - from.z).normalized()
 	var vel := Vector3(mc.puck.vel.x, 0.0, mc.puck.vel.z).normalized()
-	ok(tg.shoot and absf(wide - Bot.GUIDE_WIDE) < 0.5 and tg.target.y < 0.5   # (a bot's hands: BotMind)
+	ok(tg.shoot and wide > 1.5 and tg.target.y < 0.8   # (how wide: ClericBot, #481; a bot's hands: BotMind)
 			and corner != Vector3.INF and signf(corner.x - goal.x) == signf(tg.target.x - goal.x)
 			and corner.y < Rink.NET_H * 0.5 and vel.angle_to(way) < 0.05 and vel.angle_to(mid) > 0.1
 			and Puck.would_score(mc.puck.pos, mc.puck.vel, 3.0, 1.0, corner) == 1,
