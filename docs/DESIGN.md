@@ -3420,7 +3420,7 @@ as played is on his page (`docs/classes/riftweaver.md`); this is how it works.
 - **It follows him** (`Riftweaver._follow`): a shot takes 0.3 to 0.8 s, and he has skated 1.5 m (median, up to 4) by the time
   it goes by, so round the spot he left it would swing round empty ice. Each tick the well goes to where he is now (at most
   `FOLLOW` 0.4 m), and the puck is steered by what that changes, at most `FOLLOW_TURN`. When that isn't enough (he skates
-  across its line) the well waits: the way it is on still lands. 474 random shots past one or two moving or blinking ones
+  across its line) the well waits: the way it is on still lands. 346 random shots past one or two moving or blinking ones
   in the real Match: the worst landed 1.3 cm off.
 - **The lock** (`Puck.rift_lock`): the wells it was solved round, whose they are and where it is bound, till anything touches it
   (`flight_t` starts again) or it hits the boards or a post. Then it is a loose puck and bends round where they are.

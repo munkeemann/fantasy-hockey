@@ -205,7 +205,7 @@ extends Node
 ## own people's skaters where the host will have them; an older game would read those bytes as the snapshot. #445: how near a
 ## hit was to killing him rides the snapshots (Skater.hit_force), and an older game's skaters would never leave the ice.
 ## #442, #446: so do the push's own rhythm (Skater.beat; stride is only the drawn skates' now) and the shot he let go (shot_kind).
-const PROTO := 62
+const PROTO := 63
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and

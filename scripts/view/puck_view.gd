@@ -13,6 +13,9 @@ extends Node3D
 ## Puck.blast) glows ember-orange. A Cleric's guided shot (#175) leaves a golden trail: a GuidedTrail child
 ## (guided_trail.gd). In a Rogue's smoke (#174, smoke_hides) it isn't drawn at all.
 
+# The Puck fields only its look reads: Game (the drawn puck) and Replay copy each of these (#461: they were left out, so
+# none of their effects showed in a match). A new effect on the puck adds its field here.
+const MARKS := ["frozen", "rocket", "perfect", "blast", "guide_t", "rift_turn"]
 const VIS := 2.4                 # drawn size over the real one (was 1.6 before issue #2)
 const STREAK_FROM := 9.0         # m/s: no streak below...
 const STREAK_FULL := 24.0        # ...full strength from here
