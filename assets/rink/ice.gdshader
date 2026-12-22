@@ -24,6 +24,7 @@ uniform vec3 deep_light : source_color = vec3(0.1, 0.36, 0.4);
 uniform float crack_amt = 0.0;
 uniform float bubble_amt = 0.0;
 uniform float marks_amt = 1.0;
+uniform float pool_amt = 1.0;         // how much of the light pool shows: little on dark ice, or the puck is lost at the boards
 uniform float rough = 0.2;
 uniform float scratch_rough = 0.2;    // scratches and snow roughen the ice ...
 uniform float snow_rough = 0.6;
@@ -88,7 +89,7 @@ void fragment() {
 		}
 		col = mix(col, rc, k * on);
 	}
-	ALBEDO = col;
+	ALBEDO = col * mix(vec3(1.0), COLOR.rgb, pool_amt);      // the light pool (RinkView._pool): bright middle, dusk at the boards, warm by the fires
 	ROUGHNESS = clamp(rough + scr * scratch_rough * sk + sn * snow_rough, 0.0, 1.0);
 	SPECULAR = spec;
 	CLEARCOAT = coat * (1.0 - sn);

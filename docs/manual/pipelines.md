@@ -357,6 +357,11 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the
   tavern (its pictures: `docs/rink/tavern_*.png`) and `--arena=elven` for the elven galleries (`docs/rink/elven_*.png`).
+- **Judging a change to the lights** (#472): Blender's lamps and tone curve are not Godot's, so `render_shot.py` can't say
+  how a light will look. `$BLENDER -b --factory-startup --python tools/rink/light_gbuffer.py -- <out_dir>/match.glb
+  <dir> <out_dir>/player.json ...` draws what the lights fall on, then `python tools/rink/light_shot.py <dir> player
+  out.png --stats` lights it with Godot's own sums and measures the puck, the skaters and the ice; `--set=sun=1.8` tries
+  a change in seconds. `docs/rink/README.md`, "Lighting".
 - **The tavern's assets** (#51): `python tools/rink/tavern_assets.py [--props] [--patrons[=maid,bard]] [--crowd]`
   (background Blender; finds Spoken Realms through `--sr=` or `SPOKEN_REALMS`, else beside the repo): Spoken Realms
   props and the five Meshy ones in `assets/rink/tavern/src/` copied with smaller textures and decimated

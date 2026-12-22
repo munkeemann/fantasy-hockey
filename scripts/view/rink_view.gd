@@ -14,8 +14,10 @@ extends Node3D
 ##   arena       a flagstone walkway, a bowl of stone stands (a painted crowd on every row), braziers on the parapet,
 ##               the fortress wall with merlons and team banners, four corner towers and a keep (-z, blue roofs) and a
 ##               gatehouse (+z, orange roofs) behind the ends (Spoken Realms Meshy models), a dusk sky with peaks
-##   lights      a high white key light (the only shadows: boards, nets and whatever the skaters cast), four warm omni
-##               lights by the corner braziers, ambient; flames are emission
+##   lights      one key, the last warm sun over the wall (the only shadows: boards, nets and whatever the skaters cast);
+##               it stops at the ice, so the stands lie in the dusk (SHADE_LAYER) with the braziers' firelight baked into
+##               them; four warm omni lights by the corner braziers, a cool ambient; flames are emission. How and why:
+##               docs/rink/README.md, "Lighting"
 ##
 ## Static meshes are merged by material, so the whole arena is about 20 draws. Only the boards and the nets cast
 ## shadows. build() makes everything; calling it again rebuilds.
@@ -39,18 +41,41 @@ const PARAPET_H := 1.6         # the stands' front wall above the walkway
 const ROWS := 10
 const ROW_D := 0.95            # each row's depth...
 const ROW_RISE := 0.5          # ...and rise
+const ICE_RINGS := [0.0, 0.3, 0.5, 0.65, 0.77, 0.86, 0.93, 1.0]      # the ice's mesh, as shares of the way to the boards
 const AISLE_W := 1.3           # the aisles up the stands
 const WALL_T := 1.2            # the fortress wall behind the top row
 const WALL_H := 11.0
 const MERLON := 1.1            # merlons this wide and tall, one every 2.2 m
 const BRAZIER_STEP := 14.0
-const SUN_ENERGY := 1.25
+const SUN_ENERGY := 1.5
+const SUN_COLOR := Color(1.0, 0.93, 0.82)        # warm, against the dusk's blue shade: the ice comes out white
+const DUSK := Color(0.46, 0.5, 0.78)              # the ambient light
+const DUSK_ENERGY := 0.55
+const LAMP_ENERGY := 3.5       # each corner brazier's lamp
+const SKY_ENERGY := 0.4        # the painted sky, down so that the ice is what the eye goes to
+const WALL_STONE := Color(0.38, 0.38, 0.47)          # the fortress wall ...
+const TOWER_TINT := Color(0.72, 0.72, 0.78)          # ... and the towers and gates on it, down with the sky
+const BACK_ROWS := 1.2         # the top row's fans this much lighter than the bottom row's (the sky reaches them)
+const FILMIC_WHITE := 5.0      # what counts as white in the film curve, every arena (6 left the ice grey)
+# What the key light leaves out (#472): rinks light the ice and let the seats fall dark, so the puck and the skaters are
+# what the eye goes to. Meshes put on this render layer by themselves get the ambient light and the lamps only.
+const SHADE_LAYER := 1 << 18
+# The braziers' firelight on the stands (#472), worked into the vertex colours as they are built: it costs nothing in
+# play. STANDS_SHADE away from them all, FIRE_AMOUNT * FIRE_COLOR more beside one, falling off over FIRE_R metres.
+# Vertex colours stop at 1, so they hold a share of BAKE_MAX and the material's colour brings it back.
+const STANDS_SHADE := Color(0.72, 0.74, 0.95)
+const FIRE_COLOR := Color(1.0, 0.58, 0.24)
+const FIRE_AMOUNT := 15.0
+const FIRE_R := 2.2
+const BAKE_MAX := 8.0
 # The skater fill (#327, Sean: "The lighting on all the characters is very desaturated"): the sun is high, so a standing
 # skater's sides got half the light the ice does and the night's lilac ambient made up much of the rest, greying their
 # own colours. Two soft lights, one from each end, light only the skaters (SkaterView.LIGHT_LAYER): no shadows, little
 # shine, the ice and the arena untouched.
-const FILL_ENERGY := 1.0       # each of the two (0.55 hardly showed; 1.2 began to flatten the painted shading)
-const FILL_UP := 35.0          # degrees above the ice they come from
+const FILL_WARM := 1.35        # the two of them (#472): a warm one along one side of the rink ...
+const FILL_COOL := 0.5         # ... and a weaker, cooler one from the other: a lit side and a shadow side, for both teams
+const FILL_WARM_FROM := Vector3(-0.8, 0.5, 0.3)      # from the skater toward each
+const FILL_COOL_FROM := Vector3(0.55, 0.4, 0.65)
 const FILL_SPECULAR := 0.2
 
 const FADE_KEEP := 0.3         # how much of the wall stays in front of a camera outside the rink
@@ -118,7 +143,7 @@ static var ice_pick := ""      # the game's pick (Settings "ice", online the hos
 const ICE_LOOKS := {
 	# Polished arena ice: a fresh flood. Near-white, a strong glossy clear coat that throws back the sun and the braziers,
 	# the boards and kick plates faintly mirrored, a few fine scuffs.
-	"polished": {"ice_col": Color(0.86, 0.92, 0.98), "cloud_col": Color(0.78, 0.86, 0.94), "scratch_amt": 0.18,
+	"polished": {"pool_amt": 0.6, "ice_col": Color(0.86, 0.92, 0.98), "cloud_col": Color(0.78, 0.86, 0.94), "scratch_amt": 0.18,
 		"scratch_col": Color(0.74, 0.8, 0.86), "rough": 0.05, "scratch_rough": 0.25, "coat": 0.6, "coat_rough": 0.02,
 		"spec": 0.6, "refl_amt": 1.0, "stands_amt": 0.85},
 	# Worn game ice: late in the period. Dense skate cuts, snow shaved up along the boards (thickest in the corners) and
@@ -129,7 +154,7 @@ const ICE_LOOKS := {
 		"coat_rough": 0.3, "spec": 0.45, "refl_amt": 0.06},
 	# Frozen-lake fantasy: deep blue-green water under a clear layer, cracks and trapped bubbles down in it (parallax),
 	# the lines and the crest painted on top, white skate cuts on the surface, a little snow at the boards.
-	"lake": {"ice_col": Color(0.6, 0.78, 0.82), "cloud_col": Color(0.5, 0.7, 0.75), "depth_amt": 1.0, "depth_m": 0.3,
+	"lake": {"pool_amt": 0.3, "ice_col": Color(0.6, 0.78, 0.82), "cloud_col": Color(0.5, 0.7, 0.75), "depth_amt": 1.0, "depth_m": 0.3,
 		"deep_col": Color(0.03, 0.2, 0.25), "deep_light": Color(0.12, 0.42, 0.46), "crack_amt": 0.8,
 		"bubble_amt": 0.45, "layer_m": 10.0, "scratch_amt": 0.3, "scratch_col": Color(0.85, 0.94, 0.97), "snow_amt": 0.45,
 		"rough": 0.1, "scratch_rough": 0.3, "coat": 0.9, "coat_rough": 0.03, "spec": 0.55, "refl_amt": 0.3},
@@ -139,6 +164,13 @@ var env_node: WorldEnvironment
 var _mats := {}
 var _texs := {}
 var _flames: Array[MeshInstance3D] = []
+# The light pool on the ice (#472, _pool): what is left of the light at the boards, and the warm patches by the fires.
+# It is in the ice's vertex colours, so it costs nothing to draw. Each arena sets its own before _ice().
+var _pool_edge := Color(0.34, 0.4, 0.56)
+var _pool_warm := Color(0.55, 0.24, 0.044)
+var _pool_r := 2.6
+var _pool_fires: Array[Vector3] = []
+var _fires: Array[Vector3] = []       # where the castle's braziers burn (_fire_spots)
 
 
 ## Team colour (as in docs/CONTRACTS.md).
@@ -158,7 +190,8 @@ class Pack:
 	var col := PackedColorArray()
 	var idx := PackedInt32Array()
 
-	func quad(p: Array, nrm, t: Array, c := Color.WHITE, t2: Array = []) -> void:
+	## `c`: one colour, or four, a corner each.
+	func quad(p: Array, nrm, t: Array, c = Color.WHITE, t2: Array = []) -> void:
 		var b := v.size()
 		var face := (p[1] - p[0]).cross(p[2] - p[0]) as Vector3
 		if face.length_squared() < 1e-12:
@@ -171,7 +204,7 @@ class Pack:
 			n.append(ni)
 			uv.append(t[i])
 			uv2.append(t2[i] if t2.size() == 4 else t[i])
-			col.append(c)
+			col.append(c[i] if c is Array else c)
 		if face.dot(avg) > 0.0:
 			idx.append_array([b, b + 2, b + 1, b, b + 3, b + 2])
 		else:
@@ -317,6 +350,7 @@ func _mat(key: String) -> StandardMaterial3D:
 	match key:
 		"ice":
 			m.albedo_texture = _tex("ice.jpg")
+			m.vertex_color_use_as_albedo = true      # the light pool (_pool)
 			m.roughness = 0.24              # glossy, but soft enough that the dusk sky's sheen doesn't drown the far lines
 			m.metallic_specular = 0.5
 			m.detail_enabled = true
@@ -358,6 +392,11 @@ func _mat(key: String) -> StandardMaterial3D:
 			m.albedo_texture = _tex("stone.jpg")
 			m.vertex_color_use_as_albedo = true
 			m.roughness = 0.9
+		"stands":          # the stone again, its vertex colours holding the firelight (_firelit)
+			m.albedo_texture = _tex("stone.jpg")
+			m.vertex_color_use_as_albedo = true
+			m.albedo_color = _baked(Color.WHITE)
+			m.roughness = 0.9
 		"flags":
 			m.albedo_texture = _tex("flags.jpg")
 			m.roughness = 0.85
@@ -367,7 +406,8 @@ func _mat(key: String) -> StandardMaterial3D:
 			m.alpha_scissor_threshold = 0.5
 			m.cull_mode = BaseMaterial3D.CULL_BACK
 			m.roughness = 1.0
-			m.albedo_color = Color(0.72, 0.7, 0.76)     # the fans stay a step darker than the ice
+			m.vertex_color_use_as_albedo = true
+			m.albedo_color = _baked(Color(0.72, 0.7, 0.76))     # the fans stay a step darker than the ice (_firelit)
 		"banner":
 			m.albedo_texture = _tex("banner.png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -524,6 +564,8 @@ func build() -> void:
 		c.queue_free()
 	_flames.clear()
 	_environment()
+	_fires = _fire_spots()
+	_pool_fires = _fires
 	_ice()
 	_boards()
 	_glass()
@@ -558,12 +600,13 @@ func _environment() -> void:
 		sky.radiance_size = Sky.RADIANCE_SIZE_64
 		env.sky = sky
 		env.background_mode = Environment.BG_SKY
+		env.background_energy_multiplier = SKY_ENERGY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.5, 0.72)
-	env.ambient_light_energy = 0.5
+	env.ambient_light_color = DUSK
+	env.ambient_light_energy = DUSK_ENERGY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 6.0
+	env.tonemap_white = FILMIC_WHITE
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = FOG_COLOR
@@ -572,23 +615,25 @@ func _environment() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.03
-	env.glow_hdr_threshold = 1.1
+	env.glow_hdr_threshold = 1.4      # over the lit ice and a white fur in the sun: the fires glow, not them
 	env_node = WorldEnvironment.new()
 	env_node.name = "Environment"
 	env_node.environment = env
 	add_child(env_node)
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	# High and a little warm, from over the -x, -z corner (behind the side broadcast camera and team 0's view up the
-	# ice): the ice is the brightest thing in the picture.
+	# High and warm, from over the -x, -z corner (behind the side broadcast camera and team 0's view up the ice): the ice
+	# is the brightest thing in the picture. It passes over the stands (SHADE_LAYER) and catches the wall and the towers.
 	sun.rotation_degrees = Vector3(-62, -150, 0)
 	sun.light_energy = SUN_ENERGY
-	sun.light_color = Color(1.0, 0.97, 0.93)
+	sun.light_color = SUN_COLOR
+	sun.light_cull_mask = 0xFFFFFFFF & ~SHADE_LAYER
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 70.0 * Rink.SCALE
 	add_child(sun)
-	skater_fill(self, Color(1.0, 0.95, 0.88))
+	skater_fill(self, Color(1.0, 0.88, 0.7), Color(0.85, 0.92, 1.0))
+	SkaterLight.sky(Color(0.75, 0.8, 1.0))      # the dusk sky along their edges
 	# Warm pools of light by the corner braziers (no shadows): they tint the boards and the near ice at the corners.
 	var hx := Rink.HALF_W - Rink.CORNER_R
 	var hz := Rink.HALF_L - Rink.CORNER_R
@@ -600,25 +645,40 @@ func _environment() -> void:
 			l.position = Vector3(sx * hx, 0, sz * hz) + d * (Rink.CORNER_R + WALK + 0.3) + Vector3(0, PARAPET_H + 1.6, 0)
 			l.omni_range = 16.0
 			l.omni_attenuation = 1.2
-			l.light_energy = 2.2
+			l.light_energy = LAMP_ENERGY
 			l.light_color = Color(1.0, 0.6, 0.3)
 			l.shadow_enabled = false
 			add_child(l)
 
 
+## Puts everything built since `lit` (get_children() before it) where the key light doesn't reach (SHADE_LAYER).
+func _in_shade(lit: Array[Node]) -> void:
+	for c in get_children():
+		if lit.has(c):
+			continue
+		var all := c.find_children("*", "GeometryInstance3D", true, false)
+		if c is GeometryInstance3D:
+			all.append(c)
+		for g in all:
+			(g as GeometryInstance3D).layers = SHADE_LAYER
+
+
 func _ice() -> void:
 	var p := Pack.new()
-	var ring := outline(0.06, 3.0, 16)     # a hair under the boards so no seam shows
-	var c := Vector3.ZERO
+	var ring := outline(0.06, 1.5, 16)     # a hair under the boards so no seam shows
 	for i in ring.size() - 1:
 		var a: Vector3 = ring[i][0]
 		var b: Vector3 = ring[i + 1][0]
-		var t := []
-		var t2 := []
-		for q: Vector3 in [c, a, b, b]:
-			t.append(Vector2((q.x + Rink.HALF_W) / (2.0 * Rink.HALF_W), (q.z + Rink.HALF_L) / (2.0 * Rink.HALF_L)))
-			t2.append(Vector2(q.x, q.z) / 4.0)
-		p.quad([c, a, b, b], Vector3.UP, t, Color.WHITE, t2)
+		for k in ICE_RINGS.size() - 1:     # rings out to the boards, closer together there: the pool's shape is in them
+			var pts := [a * ICE_RINGS[k], a * ICE_RINGS[k + 1], b * ICE_RINGS[k + 1], b * ICE_RINGS[k]]
+			var t := []
+			var t2 := []
+			var cols := []
+			for q: Vector3 in pts:
+				t.append(Vector2((q.x + Rink.HALF_W) / (2.0 * Rink.HALF_W), (q.z + Rink.HALF_L) / (2.0 * Rink.HALF_L)))
+				t2.append(Vector2(q.x, q.z) / 4.0)
+				cols.append(_pool(q))
+			p.quad(pts, Vector3.UP, t, cols, t2)
 	var look := ice_look()
 	var mi: MeshInstance3D
 	if ICE_LOOKS.has(look):
@@ -629,6 +689,20 @@ func _ice() -> void:
 	else:
 		mi = _emit(p, "ice", "Ice")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## How much of the key light the ice at `p` keeps (#472): all of it over the middle, falling off to `_pool_edge` at the
+## boards and some way down to the ends, with a warm patch by each fire. Never over 1: it only takes light away.
+func _pool(p: Vector3) -> Color:
+	var qx := absf(p.x) - (Rink.HALF_W - Rink.CORNER_R)
+	var qz := absf(p.z) - (Rink.HALF_L - Rink.CORNER_R)
+	var inside := Rink.CORNER_R - Vector2(maxf(qx, 0.0), maxf(qz, 0.0)).length() - minf(maxf(qx, qz), 0.0)
+	var k := smoothstep(0.0, 10.5, inside) * (1.0 - 0.35 * smoothstep(0.45, 1.0, absf(p.z) / Rink.HALF_L))
+	var f := 0.0
+	for b in _pool_fires:
+		f += pow(1.0 + Vector2(p.x - b.x, p.z - b.z).length_squared() / (_pool_r * _pool_r), -1.5)
+	var c := _pool_edge.lerp(Color.WHITE, k) + _pool_warm * f
+	return Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0))
 
 
 func _boards() -> void:
@@ -779,7 +853,7 @@ func _walkway() -> void:
 	var y := -0.02
 	p.quad([Vector3(-e, y, -e), Vector3(e, y, -e), Vector3(e, y, e), Vector3(-e, y, e)], Vector3.UP,
 			[Vector2(-e, -e) / 6.0, Vector2(e, -e) / 6.0, Vector2(e, e) / 6.0, Vector2(-e, e) / 6.0])
-	_emit(p, "flags", "Walkway")
+	_emit(p, "flags", "Walkway").layers = SHADE_LAYER
 
 
 ## The bowl of stands: a parapet wall at the walkway's edge, then ROWS stepped rows of stone, a crowd on each.
@@ -790,8 +864,8 @@ func _stands() -> void:
 	rng.seed = 7
 	var o0 := WALK
 	# Parapet: inner face, top.
-	var pa := outline(o0, 3.0, 16)
-	var pb := outline(o0 + 0.5, 3.0, 16)
+	var pa := outline(o0, 1.5, 24)      # (short enough pieces for the firelight to show its shape)
+	var pb := outline(o0 + 0.5, 1.5, 24)
 	for i in pa.size() - 1:
 		var a: Vector3 = pa[i][0]
 		var b: Vector3 = pa[i + 1][0]
@@ -800,11 +874,11 @@ func _stands() -> void:
 		var sa: float = pa[i][2]
 		var sb: float = pa[i + 1][2]
 		var h := Vector3(0, PARAPET_H, 0)
-		stone.quad([a, b, b + h, a + h], [-na, -nb, -nb, -na],
+		_lit_quad(stone, [a, b, b + h, a + h], [-na, -nb, -nb, -na],
 				[Vector2(sa, PARAPET_H) / 4.0, Vector2(sb, PARAPET_H) / 4.0, Vector2(sb, 0) / 4.0, Vector2(sa, 0) / 4.0], Color(0.92, 0.9, 0.92))
 		var c: Vector3 = pb[i + 1][0]
 		var d: Vector3 = pb[i][0]
-		stone.quad([a + h, b + h, c + h, d + h], Vector3.UP,
+		_lit_quad(stone, [a + h, b + h, c + h, d + h], Vector3.UP,
 				[Vector2(a.x, a.z) / 4.0, Vector2(b.x, b.z) / 4.0, Vector2(c.x, c.z) / 4.0, Vector2(d.x, d.z) / 4.0], Color(1.05, 1.03, 1.05))
 	# Rows.
 	for k in ROWS:
@@ -812,8 +886,8 @@ func _stands() -> void:
 		var y1 := PARAPET_H + k * ROW_RISE
 		var oa := o0 + 0.5 + k * ROW_D
 		var ob := oa + ROW_D
-		var ra := outline(oa, 3.0, 16)
-		var rb := outline(ob, 3.0, 16)
+		var ra := outline(oa, 1.5, 24)
+		var rb := outline(ob, 1.5, 24)
 		var shade := Color(0.78, 0.76, 0.8) if k % 2 == 0 else Color(0.7, 0.68, 0.73)
 		var u_off := rng.randf() * 16.0
 		for i in ra.size() - 1:
@@ -827,10 +901,10 @@ func _stands() -> void:
 			var d: Vector3 = rb[i][0]
 			# Riser (only above the parapet's top: row 0's riser is the parapet's back, unseen).
 			if k > 0:
-				stone.quad([a + Vector3(0, y0, 0), b + Vector3(0, y0, 0), b + Vector3(0, y1, 0), a + Vector3(0, y1, 0)],
+				_lit_quad(stone, [a + Vector3(0, y0, 0), b + Vector3(0, y0, 0), b + Vector3(0, y1, 0), a + Vector3(0, y1, 0)],
 						[-na, -nb, -nb, -na], [Vector2(sa, y1) / 4.0, Vector2(sb, y1) / 4.0, Vector2(sb, y0) / 4.0, Vector2(sa, y0) / 4.0], shade.darkened(0.15))
 			# Tread.
-			stone.quad([a + Vector3(0, y1, 0), b + Vector3(0, y1, 0), c + Vector3(0, y1, 0), d + Vector3(0, y1, 0)], Vector3.UP,
+			_lit_quad(stone, [a + Vector3(0, y1, 0), b + Vector3(0, y1, 0), c + Vector3(0, y1, 0), d + Vector3(0, y1, 0)], Vector3.UP,
 					[Vector2(a.x, a.z) / 4.0, Vector2(b.x, b.z) / 4.0, Vector2(c.x, c.z) / 4.0, Vector2(d.x, d.z) / 4.0], shade)
 		# The crowd on this row: a strip standing 0.35 m in from the tread's front edge, 2 m tall (the fans fill its
 		# lower part), facing the ice, with gaps for the aisles.
@@ -845,10 +919,47 @@ func _stands() -> void:
 			var ua := (float(cr[i][2]) + u_off) / 16.0
 			var ub := (float(cr[i + 1][2]) + u_off) / 16.0
 			var lift := Vector3(0, y1, 0)
-			crowd.quad([a + lift, b + lift, b + lift + Vector3(0, 2.0, 0), a + lift + Vector3(0, 2.0, 0)], [-na, -nb, -nb, -na],
-					[Vector2(ua, 1), Vector2(ub, 1), Vector2(ub, 0), Vector2(ua, 0)])
-	_emit(stone, "stone", "Stands")
-	_emit(crowd, "crowd", "Crowd")
+			_lit_quad(crowd, [a + lift, b + lift, b + lift + Vector3(0, 2.0, 0), a + lift + Vector3(0, 2.0, 0)], [-na, -nb, -nb, -na],
+					[Vector2(ua, 1), Vector2(ub, 1), Vector2(ub, 0), Vector2(ua, 0)], Color.WHITE * (1.0 + BACK_ROWS * k / (ROWS - 1.0)))
+	_emit(stone, "stands", "Stands").layers = SHADE_LAYER
+	_emit(crowd, "crowd", "Crowd").layers = SHADE_LAYER
+
+
+## A material colour that brings vertex colours held as a share of BAKE_MAX back up (they are linear light, a
+## material's colour is not).
+static func _baked(c: Color) -> Color:
+	return (c.srgb_to_linear() * Color(BAKE_MAX, BAKE_MAX, BAKE_MAX)).linear_to_srgb()
+
+
+## A quad of the stands with the braziers' firelight in its corners' colours (FIRE_*).
+func _lit_quad(p: Pack, pts: Array, nrm, t: Array, c := Color.WHITE) -> void:
+	var cols := []
+	for q: Vector3 in pts:
+		cols.append(_firelit(q, c))
+	p.quad(pts, nrm, t, cols)
+
+
+func _firelit(at: Vector3, c: Color) -> Color:
+	var f := 0.0
+	for b in _fires:
+		f += pow(1.0 + at.distance_squared_to(b) / (FIRE_R * FIRE_R), -1.5)
+	var k := STANDS_SHADE + FIRE_COLOR * (FIRE_AMOUNT * f)
+	return Color(minf(c.r * k.r / BAKE_MAX, 1.0), minf(c.g * k.g / BAKE_MAX, 1.0), minf(c.b * k.b / BAKE_MAX, 1.0))
+
+
+## The braziers' fires: spread evenly along the parapet's top, all round.
+func _fire_spots() -> Array[Vector3]:
+	var ring := outline(WALK + 0.25, 0.5, 48)
+	var total: float = ring[ring.size() - 1][2]
+	var count := int(round(total / BRAZIER_STEP))
+	var out: Array[Vector3] = []
+	var j := 0
+	for m in count:
+		var want := (m + 0.5) * total / count
+		while j < ring.size() - 2 and float(ring[j + 1][2]) < want:
+			j += 1
+		out.append((ring[j][0] as Vector3) + Vector3(0, PARAPET_H + 1.0, 0))
+	return out
 
 
 ## Is this point on an outline pushed out by `o` in one of the stands' aisles? They run straight up the bowl: at a few
@@ -874,7 +985,7 @@ func _wall() -> void:
 	var top_row := PARAPET_H + (ROWS - 1) * ROW_RISE
 	var ia := outline(o0, 3.0, 16)
 	var ib := outline(o0 + WALL_T, 3.0, 16)
-	var dark := Color(0.8, 0.78, 0.84)
+	var dark := WALL_STONE
 	for i in ia.size() - 1:
 		var a: Vector3 = ia[i][0]
 		var b: Vector3 = ia[i + 1][0]
@@ -934,18 +1045,11 @@ func _wall() -> void:
 
 ## Braziers on the parapet all round (a Spoken Realms model, merged into one mesh) with fire cards over them.
 func _braziers() -> void:
-	var ring := outline(WALK + 0.25, 0.5, 48)
-	var total: float = ring[ring.size() - 1][2]
-	var count := int(round(total / BRAZIER_STEP))
 	var xforms: Array[Transform3D] = []
 	var fires := Pack.new()
-	var j := 0
 	var size := 0.8
-	for m in count:
-		var want := (m + 0.5) * total / count
-		while j < ring.size() - 2 and float(ring[j + 1][2]) < want:
-			j += 1
-		var p: Vector3 = ring[j][0] + Vector3(0, PARAPET_H, 0)
+	for f in _fire_spots():
+		var p: Vector3 = f - Vector3(0, 1.0, 0)
 		xforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), p))
 		# Two crossed fire cards, set in the bowl.
 		var base := p + Vector3(0, size * 0.62, 0)
@@ -983,10 +1087,22 @@ func _buildings() -> void:
 			# The model's front (its banner) faces +z: turn it to face centre ice.
 			var yaw := atan2(-d.x, -d.z)
 			towers.append(_place(at, yaw, 17.0))
-	_merge_model(PROPS + "tower.glb", towers, "Towers", false)
+	_dimmed(_merge_model(PROPS + "tower.glb", towers, "Towers", false))
 	var back := Rink.HALF_L + o + WALL_T * 0.5
-	_merge_model(PROPS + "keep.glb", [_place(Vector3(0, 0, -back - 6.0), 0.0, 23.0)], "Keep", false)
-	_merge_model(PROPS + "gatehouse.glb", [_place(Vector3(0, 0, back + 5.0), PI, 21.0)], "Gatehouse", false)
+	_dimmed(_merge_model(PROPS + "keep.glb", [_place(Vector3(0, 0, -back - 6.0), 0.0, 23.0)], "Keep", false))
+	_dimmed(_merge_model(PROPS + "gatehouse.glb", [_place(Vector3(0, 0, back + 5.0), PI, 21.0)], "Gatehouse", false))
+
+
+## TOWER_TINT on a merged model, on copies of its materials (the file's own are shared with whatever else loads it).
+static func _dimmed(mi: MeshInstance3D) -> void:
+	if mi == null:
+		return
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
+		if m != null:
+			m = m.duplicate() as BaseMaterial3D
+			m.albedo_color *= TOWER_TINT
+			mi.mesh.surface_set_material(i, m)
 
 
 ## A placement for a model: stood at `at`, turned by `yaw`, scaled to `height` metres tall (the model's own size is read
@@ -1086,8 +1202,11 @@ static func _rel_xform(n: Node3D, root: Node3D) -> Transform3D:
 ## lights: the sky picture, the fog and the meshes that cast no shadow (glTF can't say so).
 static func shot_info(world: Node) -> Dictionary:
 	var no_shadow := []
+	var shade := []
 	for n in world.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
+		if g.layers == SHADE_LAYER:
+			shade.append(String(g.name))
 		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			no_shadow.append(String(g.name))
 	var c := FOG_COLOR
@@ -1100,22 +1219,61 @@ static func shot_info(world: Node) -> Dictionary:
 			sky = String(e.get("sky", ""))
 			c = e.get("fog_color", c)
 			density = float(e.get("fog_density", density))
-	return {"sky": ProjectSettings.globalize_path(sky) if sky != "" and FileAccess.file_exists(sky) else "",
+	# The environment's picture settings and the skaters' edge light (#472), for tools/rink/light_shot.py.
+	var look := {}
+	for n in world.find_children("*", "WorldEnvironment", true, false):
+		var e := (n as WorldEnvironment).environment
+		look = {"tone": "agx" if e.tonemap_mode == Environment.TONE_MAPPER_AGX else "filmic", "white": e.tonemap_white,
+			"exposure": e.tonemap_exposure, "glow": e.glow_intensity, "glow_bloom": e.glow_bloom,
+			"glow_threshold": e.glow_hdr_threshold, "edge": SkaterLight.info(),
+			"sky": e.background_energy_multiplier, "back": [e.background_color.r, e.background_color.g, e.background_color.b]}
+	return {"shade": shade, "look": look, "sky": ProjectSettings.globalize_path(sky) if sky != "" and FileAccess.file_exists(sky) else "",
 		"far": 500.0, "no_shadow": no_shadow,
 		"fog": {"color": [c.r, c.g, c.b], "density": density, "height": -1000.0, "height_density": 0.0},
 		"ice": _ice_info()}
 
 
-## The skater fill (#327; FILL_*): two directional lights, from either end of the rink, that only light what is on
+## The lights of `world` for the picture tools' json, taken out of the scene (the exporter would write them too): what
+## tools/rink/render_shot.py and tools/rink/light_shot.py rebuild. An effect's light that is off is left out (#173).
+static func shot_lights(world: Node) -> Array:
+	var lights := []
+	for n in world.find_children("*", "Light3D", true, false):
+		var l := n as Light3D
+		if not l.is_visible_in_tree():
+			continue
+		var d := {"name": String(l.name), "pos": [l.global_position.x, l.global_position.y, l.global_position.z],
+			"color": [l.light_color.r, l.light_color.g, l.light_color.b], "energy": l.light_energy,
+			"specular": l.light_specular, "shadow": l.shadow_enabled, "shadow_opacity": l.shadow_opacity}
+		var f := -l.global_basis.z
+		if l is DirectionalLight3D:
+			d["type"] = "sun"
+			d["dir"] = [f.x, f.y, f.z]
+			if l.light_cull_mask == SkaterView.LIGHT_LAYER:
+				d["skaters"] = true     # #327: the skater fill, lights only the skaters
+		elif l is SpotLight3D:
+			d["type"] = "spot"
+			d["dir"] = [f.x, f.y, f.z]
+			d["range"] = (l as SpotLight3D).spot_range
+			d["angle"] = (l as SpotLight3D).spot_angle
+		else:
+			d["type"] = "omni"
+			d["range"] = (l as OmniLight3D).omni_range
+			d["decay"] = (l as OmniLight3D).omni_attenuation
+		lights.append(d)
+		l.get_parent().remove_child(l)
+		l.free()
+	return lights
+
+
+## The skater fill (#327; FILL_*): two directional lights, a warm and a cool side, that only light what is on
 ## SkaterView.LIGHT_LAYER. Every arena adds them under its own sun, each in its own colour.
-static func skater_fill(parent: Node, col: Color, energy: float = FILL_ENERGY) -> void:
-	for sz: float in [-1.0, 1.0]:
+static func skater_fill(parent: Node, warm: Color, cool: Color) -> void:
+	for f in [[FILL_WARM_FROM, warm, FILL_WARM], [FILL_COOL_FROM, cool, FILL_COOL]]:
 		var l := DirectionalLight3D.new()
 		l.name = "SkaterFill"
-		var toward := Vector3(0.0, sin(deg_to_rad(FILL_UP)), sz * cos(deg_to_rad(FILL_UP)))   # from the skater toward the light
-		l.basis = Basis.looking_at(-toward, Vector3.UP)
-		l.light_color = col
-		l.light_energy = energy
+		l.basis = Basis.looking_at(-(f[0] as Vector3), Vector3.UP)
+		l.light_color = f[1]
+		l.light_energy = f[2]
 		l.light_specular = FILL_SPECULAR
 		l.light_cull_mask = SkaterView.LIGHT_LAYER
 		l.shadow_enabled = false
