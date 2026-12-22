@@ -605,7 +605,7 @@ func event(e: Dictionary) -> void:
 			if who != null:
 				play_at("stop", who.pos, lerpf(-8.0, 0.0, clampf(float(e.get("power", 1.0)), 0.0, 1.0)), _pitch(who))
 		"shot":
-			if who != null:
+			if who != null and not bool(e.get("ward", false)):   # (#470: off the ward: its own ring, no stick)
 				# louder and a touch higher the harder it's hit; a one-timer cracks a little louder
 				var f2 := clampf(float(e.get("power", 0.5)), 0.0, 1.0)
 				var extra := 1.5 if bool(e.get("one_timer", false)) else 0.0

@@ -142,6 +142,7 @@ func _init() -> void:
 	_log_share()
 	_tutorial_398()
 	_celebrations_433()
+	_ward_tips_470()
 	preload("res://tests/own_skater_tests.gd").new(self).run()   # #448: a client's own skater, drawn ahead
 	preload("res://tests/class_kit_tests.gd").new(self).run()   # the December classes (#386 on)
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
@@ -13176,3 +13177,231 @@ func _tut_step(m: Match, tut: Tutorial, pit: Intent) -> void:
 	tut.before_step(m, its)
 	m.step(its)
 	tut.after_step(m, Match.DT, its)
+
+
+## #470, the owner: "widen his shield significantly, about twice the width for now. And make a test to have him deflect
+## shots on goal on offense using his shield. Like have him put the shield up at an angle so it goes on net." The
+## Bulwark in front of their net turns a teammate's shot that is going wide onto it: Y and the crosshair as a person
+## has them, the shot a teammate's own LT.
+func _ward_tips_470() -> void:
+	ok(is_equal_approx(Bulwark.WARD_HALF, 2.0), "#470: the ward is 4 m wide (%.1f)" % (Bulwark.WARD_HALF * 2.0))
+	# From the point, the middle and the dot, wide of either post, 3 and 5 m out; every one for both teams, and with his
+	# aim 3 degrees off either way.
+	var n := 0
+	var bare := []
+	var missed := []
+	var whose := []
+	for team in 2:
+		for from: Vector3 in [Vector3(5.0, 0.0, 11.0), Vector3(0.0, 0.0, 14.0), Vector3(-7.9, 0.0, 21.0)]:
+			for wide: float in [-2.5, 2.5, 4.0]:
+				for out: float in [3.0, 5.0]:
+					var what := "%d %s wide %.1f, %.0f m out" % [team, str(from), wide, out]
+					var b := _ward_tip(team, from, wide, out, 0.0, false)
+					if b.goal or b.hits > 0 or not b.shot or b.on_target:
+						bare.append(what)
+					for off: float in [-3.0, 0.0, 3.0]:
+						n += 1
+						var r := _ward_tip(team, from, wide, out, off)
+						if not r.goal or r.hits != 1:
+							missed.append("%s, %+.0f deg" % [what, off])
+						elif r.who != r.b or r.box_b != "1g 0a 1s/1 0k 0b 0st 0sv" or r.box_s != "0g 1a 1s/0 0k 0b 0st 0sv":
+							whose.append([what, r.who, r.box_b, r.box_s])
+	ok(bare.is_empty(), "#470: without the ward every one of those shots misses the net %s" % str(bare))
+	ok(missed.is_empty(), "#470: a mate's shot going wide goes in off his angled ward: %d of %d %s" % [n - missed.size(), n, str(missed)])
+	ok(whose.is_empty(), "#470: ... his goal and his shot on goal, as a tip; the shooter's the assist and a shot wide %s" % str(whose))
+	# With the goalie in the net it is on goal: he saves it, or it goes in.
+	var on := 0
+	var ends := []
+	for wide: float in [-2.5, 2.5]:
+		for out: float in [3.0, 5.0]:
+			var r := _ward_tip(0, Vector3(0.0, 0.0, 14.0), wide, out, 0.0, true, true)
+			on += 1 if r.on_goal == 1 and (r.goal or r.saves == 1) else 0
+			ends.append("goal" if r.goal else "save" if r.saves == 1 else "?")
+	ok(on == 4, "#470: with a goalie there every one is a shot on goal of his (%s)" % str(ends))
+	# His stick, out in front of the ward, leaves a mate's shot to it, but not while he winds up a one-timer.
+	var m := _ward_match(0)
+	var b0 := m.skaters[0]
+	b0.pos = Vector3(0.0, 0.0, 20.0)
+	b0.ward_t = 1.0
+	b0.ward_dir = Vector3(0.0, 0.0, -1.0)
+	m.puck.pos = Vector3(0.0, 0.05, 15.0)
+	m.puck.vel = Vector3(0.0, 0.0, 25.0)
+	m.puck.shot_by = 1
+	m.puck.last_team = 0
+	var left := Bulwark.cant_take(m, b0)
+	b0.one_timer = true
+	var timed := Bulwark.cant_take(m, b0)
+	b0.one_timer = false
+	m.puck.shot_by = -1
+	var passed := Bulwark.cant_take(m, b0)
+	m.puck.shot_by = 3
+	m.puck.last_team = 1
+	ok(left and not timed and not passed and not Bulwark.cant_take(m, b0),
+			"#470: with the ward up his stick leaves a mate's shot to it; not a one-timer's, a pass or an opponent's shot")
+	# The wide ward in tight places. Fast pucks anywhere along it, met anywhere in a tick: none gets through.
+	var through := []
+	for x: float in [-1.95, -1.0, 0.1, 1.0, 1.95]:
+		for k in 8:
+			var mf := _ward_match(0)
+			_ward_up(mf, Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0))
+			_ward_puck(mf, Vector3(x, 0.8, 5.0 + k * 0.09), Vector3(0.0, 1.0, -46.0))
+			for j in 20:
+				mf.step(_ward_hold(mf, Vector3(0.0, 0.0, 1.0)))
+			if mf.puck.pos.z < 1.0:
+				through.append([x, k])
+	ok(through.is_empty(), "#470: a 46 m/s puck never skips through the ward %s" % str(through))
+	# Raised onto a puck just in front of the goal line, or by the boards: it leaves from
+	# where it is (into the net over the line is a goal), never put down past either.
+	var bad := []
+	for c: Array in [[Vector3(0.0, 0.0, Rink.GOAL_Z - 0.75), Vector3(1.4, 0.05, Rink.GOAL_Z - 0.2), Vector3(0.0, 0.0, 1.0)],
+			[Vector3(0.0, 0.0, Rink.GOAL_Z - 0.75), Vector3(-0.9, 0.05, Rink.GOAL_Z - 0.1), Vector3(0.0, 0.0, 1.0)],
+			[Vector3(Rink.HALF_W - 0.8, 0.0, 0.0), Vector3(Rink.HALF_W - 0.1, 0.05, 1.2), Vector3(1.0, 0.0, 0.0)]]:
+		var mc := _ward_match(0)
+		_ward_up(mc, c[0], c[2])
+		_ward_puck(mc, c[1], -(c[2] as Vector3) * 12.0)
+		var worst := -INF
+		var in_cage := false
+		for j in 6:
+			mc.step(_ward_hold(mc, c[2]))
+			worst = maxf(worst, Rink.board_sd(mc.puck.pos))
+			in_cage = in_cage or (mc.puck.loose() and mc.puck.in_goal < 0 and absf(mc.puck.pos.x) < Rink.NET_W * 0.5 and mc.puck.pos.z > Rink.GOAL_Z + 0.02)
+		if worst > 0.0 or in_cage or mc.stats["ward_deflects"][0] != 1:
+			bad.append([c[1], worst, in_cage, mc.stats["ward_deflects"][0]])
+	ok(bad.is_empty(), "#470: the ward never puts a puck through the boards or the net %s" % str(bad))
+	# His own goalie behind it: the goalie's puck goes out through the ward's back.
+	var mg := _ward_match(0)
+	_ward_up(mg, Vector3(0.0, 0.0, -Rink.GOAL_Z + 3.0), Vector3(0.0, 0.0, 1.0))
+	_ward_puck(mg, Vector3(1.5, 0.05, -Rink.GOAL_Z + 2.0), Vector3(0.0, 0.0, 12.0))
+	mg.puck.last_touch = 6
+	mg.puck.last_team = 0
+	mg.puck.shot_by = -1
+	for j in 30:
+		mg.step(_ward_hold(mg, Vector3(0.0, 0.0, 1.0)))
+	ok(mg.puck.pos.z > -Rink.GOAL_Z + 6.0 and mg.stats["ward_deflects"][0] == 0, "#470: his own goalie's puck goes out through its back")
+	# An opponent's shot off the ward is a block in the box score.
+	var mb := _ward_match(0)
+	_ward_up(mb, Vector3(0.0, 0.0, -20.0), Vector3(0.0, 0.0, 1.0))
+	mb.skaters[3].pos = Vector3(1.7, 0.0, -8.0)
+	mb.skaters[3].facing = PI
+	mb.give_puck(mb.skaters[3])
+	var its := _ward_hold(mb, Vector3(0.0, 0.0, 1.0))
+	(its[3] as Intent).shoot = true
+	(its[3] as Intent).power = 0.8
+	(its[3] as Intent).target = Vector3(1.4, 0.05, -Rink.GOAL_Z)
+	for j in 40:
+		mb.step(its)
+		its = _ward_hold(mb, Vector3(0.0, 0.0, 1.0))
+	ok(mb.box.count(0, BoxScore.BLOCKS) == 1 and mb.box.wrong(mb) == "", "#470: an opponent's shot off the ward is his block on the scoreboard (%d)"
+			% mb.box.count(0, BoxScore.BLOCKS))
+	# A bot in front of their net does it too, and keeps it down for a shot that is on net already.
+	var bots := []
+	for wide: float in [-2.5, 2.5, 4.0, 0.5]:
+		var r := _ward_tip(0, Vector3(0.0, 0.0, 12.0), wide, 4.0, 0.0, true, false, true)
+		bots.append([wide, r.hits, r.goal, r.who == r.b])
+	ok(bots.slice(0, 3).all(func(x): return x[1] == 1 and x[2] and x[3]) and bots[3][1] == 0,
+			"#470: a Bulwark bot turns a mate's wide shot on net, and leaves one on net alone %s" % str(bots))
+
+
+func _ward_match(team: int) -> Match:
+	var ours := ["bulwark", "medium", "light"]
+	var m := Match.new([ours, OLD_LINES[1]] if team == 0 else [OLD_LINES[0], ours])
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	for s in m.skaters:
+		if s.is_goalie():
+			continue                               # (in his net, as Match puts him)
+		s.pos = Vector3(-10.0 + s.id * 2.5, 0.0, -20.0 * Rink.attack_sign(team))    # out of the way, at his own end
+		s.vel = Vector3.ZERO
+		s.state = Skater.State.SKATE
+	return m
+
+
+## Skater 0 at `at` with his ward up, facing `way`; everyone's intents that hold it there.
+func _ward_up(m: Match, at: Vector3, way: Vector3) -> void:
+	var b := m.skaters[0]
+	b.pos = at
+	b.facing = atan2(way.x, way.z)
+	b.ward_t = Bulwark.WARD_TIME
+	b.ward_dir = way
+
+
+func _ward_hold(m: Match, way: Vector3) -> Array:
+	var its := _intents(m)
+	_ward_aim(its[0], m.skaters[0].pos, way)
+	return its
+
+
+## A person's crosshair on the ice 8 m from `at` along `way`, from the camera behind and over him.
+func _ward_aim(it: Intent, at: Vector3, way: Vector3) -> void:
+	it.aim_from = at - way * 5.4 + Vector3(0.0, 2.6, 0.0)
+	it.aim = (at + way * 8.0 - it.aim_from).normalized()
+
+
+## A loose puck, an opponent's shot.
+func _ward_puck(m: Match, at: Vector3, vel: Vector3) -> void:
+	m.puck.pos = at
+	m.puck.vel = vel
+	m.puck.flight_t = 0.3
+	m.puck.last_touch = 3
+	m.puck.last_team = 1
+	m.puck.shot_by = 3
+
+
+## Team `team`'s Sniper at `from` (as if attacking +z) shoots with LT at the ice `wide` m across from the middle of their
+## net on the goal line; the Bulwark stands `out` m in front of that line just past the puck's way. He looks at the net,
+## presses Y (when `ward`) and brings the crosshair round to halfway between the shot and the net, `off` degrees out. The
+## net is empty unless `keeper`; `bot`: the Bulwark plays himself.
+func _ward_tip(team: int, from: Vector3, wide: float, out: float, off: float, ward := true, keeper := false, bot := false) -> Dictionary:
+	var m := _ward_match(team)
+	var sg := Rink.attack_sign(team)
+	var b := m.skaters[team * 3]
+	var sh := m.skaters[team * 3 + 1]
+	var goal := Rink.target_goal(team)
+	var at := goal + Vector3(wide * sg, 0.0, 0.0)
+	sh.pos = from * sg
+	sh.facing = atan2(at.x - sh.pos.x, at.z - sh.pos.z)
+	m.give_puck(sh)
+	var blade := m.blade_spot(sh)
+	var l := Vector3(at.x - blade.x, 0.0, at.z - blade.z).normalized()
+	var meet := blade + l * (((goal.z - sg * out) - blade.z) / l.z)
+	meet.y = 0.0
+	var to_net := (goal - meet).normalized()
+	var way := (to_net - l).normalized()
+	b.pos = meet - way * (Bulwark.WARD_OUT + Bulwark.WARD_DEPTH)
+	b.facing = atan2(to_net.x, to_net.z) if not bot else atan2(-l.x, -l.z)   # (a bot there faces the puck)
+	way = way.rotated(Vector3.UP, deg_to_rad(off))
+	var r := {"goal": false, "who": -1, "b": b.id, "hits": 0, "shot": false, "on_target": false, "saves": 0}
+	var let_go := 36
+	for k in 130:
+		var its := _intents(m)
+		if bot:
+			its[b.id] = Bot.think(m, b.id)
+			(its[b.id] as Intent).move = Vector3.ZERO
+		else:
+			_ward_aim(its[b.id], b.pos, to_net if k < 6 else way)
+			(its[b.id] as Intent).ability = ward and k == 0
+		var si: Intent = its[sh.id]
+		si.aim_from = sh.pos - l * 5.4 + Vector3(0.0, 9.0, 0.0)
+		si.aim = (at - si.aim_from).normalized()
+		si.shoot = k >= let_go - 24 and k < let_go
+		if not keeper:
+			m.goalie(1 - team).pos = Vector3(12.0, 0.0, 10.0 * sg)
+		m.step(its)
+		for e in m.events:
+			match String(e.kind):
+				"shot":
+					if int(e.who) == sh.id:
+						r.shot = true
+						r.on_target = e.on_target
+				"ward_hit":
+					r.hits += 1
+				"goal":
+					r.goal = true
+					r.who = int(e.who)
+		if r.goal:
+			break
+	r.saves = m.box.count(6 + 1 - team, BoxScore.SAVES)
+	r.on_goal = m.box.count(b.id, BoxScore.ON_GOAL)
+	r.box_b = _box_line(m.box, b.id)
+	r.box_s = _box_line(m.box, sh.id)
+	return r
