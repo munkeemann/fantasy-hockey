@@ -183,7 +183,13 @@ class IceBake:
         mul = nt.nodes.new("ShaderNodeVectorMath")
         mul.operation = "MULTIPLY"
         nt.links.new(ta.outputs[0], mul.inputs[0])
-        nt.links.new(pool.outputs[0], mul.inputs[1])
+        amt = nt.nodes.new("ShaderNodeVectorMath")
+        amt.operation = "MULTIPLY_ADD"                        # 1 - pool_amt + pool_amt * the pool
+        k = float(self.p.get("pool_amt", 1.0))
+        amt.inputs[1].default_value = (k, k, k)
+        amt.inputs[2].default_value = (1 - k, 1 - k, 1 - k)
+        nt.links.new(pool.outputs[0], amt.inputs[0])
+        nt.links.new(amt.outputs[0], mul.inputs[1])
         nt.links.new(mul.outputs[0], bsdf.inputs["Base Color"])
         nt.links.new(sep.outputs[0], bsdf.inputs["Roughness"])
         if "Coat Weight" in bsdf.inputs:
@@ -202,7 +208,7 @@ def _lin(c):
 DEFAULTS = {"ice_col": _lin([0.93, 0.96, 0.99]), "cloud_col": _lin([0.86, 0.9, 0.95]), "layer_m": 7.0, "scratch_m": 3.0,
             "scratch_amt": 0.2, "scratch_patch": 0.0, "scratch_col": _lin([0.8, 0.84, 0.88]), "snow_amt": 0.0,
             "snow_col": _lin([0.97, 0.98, 1.0]), "depth_amt": 0.0, "depth_m": 0.25, "deep_col": _lin([0.02, 0.16, 0.2]),
-            "deep_light": _lin([0.1, 0.36, 0.4]), "crack_amt": 0.0, "bubble_amt": 0.0, "marks_amt": 1.0, "rough": 0.2,
+            "deep_light": _lin([0.1, 0.36, 0.4]), "crack_amt": 0.0, "bubble_amt": 0.0, "marks_amt": 1.0, "pool_amt": 1.0, "rough": 0.2,
             "scratch_rough": 0.2, "snow_rough": 0.6, "coat": 0.0, "coat_rough": 0.05, "spec": 0.5, "refl_amt": 0.0,
             "board_col": _lin([0.3, 0.2, 0.12]), "cap_col": _lin([0.12, 0.1, 0.09]), "stands_col": _lin([0.3, 0.22, 0.3]), "stands_amt": 0.0, "kick0": _lin([0.18, 0.5, 0.9]),
             "kick1": _lin([0.9, 0.4, 0.09])}

@@ -50,9 +50,9 @@ picture, the Frostbreak crest (centre ice, the banners, the puck).
   gatehouse behind +z (`bld_gatehouse`, orange roofs), a dusk sky with stylised peaks.
 - **Lights**: one high key light (only the boards and the nets cast shadows from the arena), four warm omni lights by
   the corner braziers, ambient; flames are emission. A WorldEnvironment (sky, fog, filmic, glow) is part of build().
-  The skater fill (#327): two soft directional lights, one from each end 35 degrees up, that light only the skaters
-  (`RinkView.skater_fill`, `SkaterView.LIGHT_LAYER`); every arena adds them in its own colour. See `docs/DESIGN.md`,
-  "The skater fill".
+  The skater fill (#327, #472): two soft directional lights, a warm side and a weaker cool side, that light only the
+  skaters (`RinkView.skater_fill`, `SkaterView.LIGHT_LAYER`); every arena adds them in its own colours. See
+  `docs/DESIGN.md`, "The skater fill". How the whole picture is lit, and what it costs: "Lighting" below.
 - **Puck**: drawn 1.6x real size (6 cm radius, 4 cm thick: a true puck is 2-3 pixels from centre ice), its bottom on
   the ice; the crest pressed into both faces so the spin shows; a soft shadow blob straight under it that widens and
   fades as it rises (the body casts no shadow of its own, so there's exactly one); a faint dark streak behind it from
@@ -60,6 +60,48 @@ picture, the Frostbreak crest (centre ice, the banners, the puck).
 
 Cost: 19 mesh nodes (about 20 draws), ~122k triangles (the 13 braziers are 54k of them: the first thing to cut if the
 Deck needs it), 16 materials, 5 lights; build() takes ~0.35 s.
+
+## Lighting (#472)
+
+One idea for every arena: the ice is the brightest thing in the picture and everything round it steps back, each arena in
+its own colour (castle: warm sun, blue dusk, fire; tavern: lantern light on ice that stays white; elven: moon and lanterns).
+
+| what | where | what it costs |
+|---|---|---|
+| **The light pool**: the ice falls off from a bright middle to the boards and the ends, a warm patch by each fire | `RinkView._pool` into the ice's vertex colours; `_pool_edge`, `_pool_warm`, `_pool_r`, `_pool_fires` per arena; `pool_amt` per ice look (0.3 on the dark lake, or the puck is lost there) | nothing to draw (1,856 more triangles in the ice) |
+| **The key light stops at the ice**: the castle's stands and the elven galleries lie in shade | `SHADE_LAYER`, the key's `light_cull_mask` | a little less than before |
+| **Firelight on the castle's stands and crowd** | baked in their vertex colours, `_firelit`, `FIRE_*`, `BACK_ROWS` | nothing to draw; shorter pieces of stone |
+| **Sky, wall and towers down** | `SKY_ENERGY`, `WALL_STONE`, `TOWER_TINT` | nothing |
+| **A lit and a shadow side on the skaters** | `RinkView.skater_fill`, `FILL_*` | nothing: the same two lights without shadows |
+| **A thin light along a skater's outline** | `SkaterLight.edge`: `AMOUNT`, `POWER` (lower spreads over faces and turns skin blue), `TEAM` | one more unlit draw of each body: 8 in a match |
+| **A soft dark patch under a skater** | `SkaterLight.foot_shade` | one small see-through square each: 8 |
+| **Halos round the tavern's lanterns** | `TavernView._halos` | one draw |
+| **Film curve and glow**: white at 5 (6), glow from 1.4 so the fires glow and the ice does not | `FILMIC_WHITE`, `glow_hdr_threshold` | nothing |
+| Moonlight let through the elven boards' shadow, so the puck shows in it | the key's `shadow_opacity` 0.7 | nothing |
+
+Lights before and after: the same, castle 7, tavern and elven 9 (each 1 with shadows, 2 for the skaters only). No new
+screen effect. Not measured: the frame rate on a Steam Deck.
+
+Left out: SSAO, SSIL, SSR, automatic exposure and more lamps (each costs every pixel, SSAO hardly showed on this art);
+AgX (it crushed the dark kit colours); StandardMaterial's rim (it ignores shadow and distance, so a brazier would light a
+whole skater's edge).
+
+Measured with `tools/rink/light_shot.py --stats` on one bot-match moment (lightness L*, 0 to 100; before -> after):
+
+| | castle | tavern | elven |
+|---|---|---|---|
+| ice, the player's view | 85 -> 86 | 80 -> 86 | 76 -> 84 |
+| the ice's darkest 3 m square there | 83 -> 71 | 75 -> 67 | 50 -> 51 |
+| puck against the ice round it (player) | 66 -> 68 | 63 -> 65 | 67 -> 72 |
+| the skater hardest to tell from behind them (player) | 2.6 -> 7.7 | 1.8 -> 8.3 | 4.1 -> 11.8 |
+| skaters' colour, player / close up | 21.7 -> 22.8 / 17.1 -> 16.9 | 24.3 -> 23.9 / 21.2 -> 20.8 | 20.9 -> 22.6 / 15.8 -> 16.3 |
+| blue against orange, player / close up | 47 -> 49 / 11 -> 17 | 44 -> 46 / 9 -> 16 | 45 -> 44 / 12 -> 16 |
+
+The price of the pool: right at the boards the ice is darker than it was, so the puck stands out about 12 less there in
+the castle (65 -> 52) and 13 less in the tavern (58 -> 46); the frozen lake, the darkest ice, has always given about 23.
+
+To try a change: `docs/manual/pipelines.md`, "Judging a change to the lights". What the pictures can't say: how it holds up
+in motion, the game's own shadow edges, and what it costs.
 
 ## Pictures (Blender renders of the exported scene, `tools/rink/render_all.py`)
 
@@ -120,7 +162,7 @@ smoky light, dark beams overhead; blue banners at the -z end (team 0), orange at
   barrel racks stacked against the walls (4.6 m high on the near wall), round tables with chairs under the galleries
   and by the near wall, a big hearth under the far gallery and one on the near wall.
 - **Light**: a warm high key light (the only shadows, as in the castle: boards, nets, skaters), six warm omni lights
-  (the two hearths, the four bars), warm ambient and fog, glow; hanging iron lanterns (their glass glows), torches on
+  (the two hearths, the four bars), warm ambient and fog, glow; hanging iron lanterns (their glass glows, a soft halo round each), torches on
   the gallery posts and walls, candles and the hearth fires as emission (the castle's flicker).
 - **Patrons**: 50 animated ones (Spoken Realms characters, see below): two on every third rink-side bench, the
   maids, the bard, the four barkeeps, every eleventh place along the gallery rail and a few sitting on it, each
@@ -209,7 +251,8 @@ orange at +z (team 1).
   posts along it, the Meshy footbridge over the stream 32 m out; 34 more trees all round as woods (none on the near
   side behind the broadcast camera).
 - **Light**: a moonlit painted sky (`sky.jpg`: night gradient, stars, the moon toward the +z end and two painted
-  treelines); a cool silver-blue moon light, the only shadows (boards, nets, skaters), 52 degrees up so the boards'
+  treelines); a pale silver moon light on the ice alone (#472; the galleries lie in blue shade), the only shadows (boards,
+  nets, skaters; let through a little so the puck shows in them), 52 degrees up so the boards'
   shadows stay short; six warm omni lights among the galleries; amber glow cards round every lantern (`glow.png`),
   the lanterns themselves emissive; blue fog.
 - **Elves**: 46 animated (`MAX_REAL`; five lean elves, each holding the hanging lantern's model out at head height in

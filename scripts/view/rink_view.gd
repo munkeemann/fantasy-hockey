@@ -143,7 +143,7 @@ static var ice_pick := ""      # the game's pick (Settings "ice", online the hos
 const ICE_LOOKS := {
 	# Polished arena ice: a fresh flood. Near-white, a strong glossy clear coat that throws back the sun and the braziers,
 	# the boards and kick plates faintly mirrored, a few fine scuffs.
-	"polished": {"ice_col": Color(0.86, 0.92, 0.98), "cloud_col": Color(0.78, 0.86, 0.94), "scratch_amt": 0.18,
+	"polished": {"pool_amt": 0.6, "ice_col": Color(0.86, 0.92, 0.98), "cloud_col": Color(0.78, 0.86, 0.94), "scratch_amt": 0.18,
 		"scratch_col": Color(0.74, 0.8, 0.86), "rough": 0.05, "scratch_rough": 0.25, "coat": 0.6, "coat_rough": 0.02,
 		"spec": 0.6, "refl_amt": 1.0, "stands_amt": 0.85},
 	# Worn game ice: late in the period. Dense skate cuts, snow shaved up along the boards (thickest in the corners) and
@@ -154,7 +154,7 @@ const ICE_LOOKS := {
 		"coat_rough": 0.3, "spec": 0.45, "refl_amt": 0.06},
 	# Frozen-lake fantasy: deep blue-green water under a clear layer, cracks and trapped bubbles down in it (parallax),
 	# the lines and the crest painted on top, white skate cuts on the surface, a little snow at the boards.
-	"lake": {"ice_col": Color(0.6, 0.78, 0.82), "cloud_col": Color(0.5, 0.7, 0.75), "depth_amt": 1.0, "depth_m": 0.3,
+	"lake": {"pool_amt": 0.3, "ice_col": Color(0.6, 0.78, 0.82), "cloud_col": Color(0.5, 0.7, 0.75), "depth_amt": 1.0, "depth_m": 0.3,
 		"deep_col": Color(0.03, 0.2, 0.25), "deep_light": Color(0.12, 0.42, 0.46), "crack_amt": 0.8,
 		"bubble_amt": 0.45, "layer_m": 10.0, "scratch_amt": 0.3, "scratch_col": Color(0.85, 0.94, 0.97), "snow_amt": 0.45,
 		"rough": 0.1, "scratch_rough": 0.3, "coat": 0.9, "coat_rough": 0.03, "spec": 0.55, "refl_amt": 0.3},
