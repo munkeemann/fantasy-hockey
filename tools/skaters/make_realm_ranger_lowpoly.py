@@ -320,7 +320,7 @@ B.on_rig("hero_ranger_anims", "realm_ranger_lowpoly_anims")
 # ================================================================ her bow-stick: the elven bow's plan in chunky facets
 # standing as elf_bow_stick.glb does: z up, the blade bending toward +x, the string on the other side; the landmarks are the same
 K = Low("realm_ranger_lowpoly_stick", 5)
-WOOD, WOOD2, ICE, WRAP = "d9a551", "b97f35", "e8eef2", "2f5f9e"
+WOOD, WOOD2, ICE, WRAP = "d9a551", "b97f35", "e8eef2", TEAM
 none = lambda p: {}
 
 

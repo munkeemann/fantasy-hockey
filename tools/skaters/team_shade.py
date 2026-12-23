@@ -17,7 +17,7 @@ Run it after tools/skaters/build_all.py (which calls it at the end). The cloth i
 hue bands (degrees) with saturation and value ranges, and a strength; look at the preview masks and a render after
 changing one.
 """
-import colorsys, io, json, math, os, shutil, struct, subprocess, sys, tempfile
+import colorsys, glob, io, json, math, os, shutil, struct, subprocess, sys, tempfile
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -69,8 +69,6 @@ UNIFORM = {
     "greenskins_goalie": {"bands": [(338, 34, 0.14, 0.10, 0.72)], "strength": 0.9, "edge": 3.0},
     # the Ranger (#115): the elf's hooded cloak and leathers (recoloured blue by recolor.py; her brown leather left)
     "realm_ranger": {"bands": [(192, 245, 0.30, 0.05, 1.0)], "strength": 0.85, "edge": 10.0},
-    # #501, her low-poly model: flat blues, bright already (nothing else on her is blue)
-    "realm_ranger_lowpoly": {"lit": False, "bands": [(195, 245, 0.35, 0.05, 1.0)], "strength": 0.95, "edge": 10.0},
     # the orc huntress's leather jerkin, and the cloak and hood the build cuts from the same painted leather (her
     # boots and belts are the same hue, darker: value keeps them out)
     "greenskins_ranger": {"bands": [(14, 40, 0.35, 0.40, 0.85)], "strength": 0.85, "edge": 6.0},
@@ -135,6 +133,10 @@ UNIFORM = {
     "realm_bard": {"bands": [(195, 240, 0.30, 0.08, 1.0), (195, 270, 0.0, 0.50, 1.0, 0.36, 0.90), (0, 360, 0.0, 0.60, 1.0, 0.10, 0.90)], "strength": 0.85, "edge": 10.0},
     "greenskins_bard": {"bands": [(14, 40, 0.50, 0.35, 1.0)], "strength": 0.85, "edge": 6.0},
 }
+# the low-poly models (<look>_lowpoly, #501, #503): on both sides the uniform is modelled in flat bright blues, and nothing else is blue
+LOW = {"lit": False, "bands": [(195, 245, 0.35, 0.05, 1.0)], "strength": 0.95, "edge": 10.0}
+for _f in sorted(glob.glob(os.path.join(SKATERS, "*_lowpoly.glb"))):
+    UNIFORM.setdefault(os.path.basename(_f)[:-4], LOW)
 EDGE_SV = 0.06       # saturation and value edges fade over this
 
 

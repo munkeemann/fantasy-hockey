@@ -18,6 +18,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+TEAM = "fb_team"              # a stick's colour that is the team's own: that material, which the game tints (#503)
 CELL, SIDE = 16, 1024        # a colour's square and the texture, in pixels (a JPEG's blocks are 16 wide: no bleeding)
 
 
@@ -49,7 +50,7 @@ def ring(c, u, v, ru, rv, n, turn=0.0):
 class Low:
     def __init__(self, name, seed=3):
         self.name = name
-        self.co, self.w, self.tris, self.cols, self.string = [], [], [], [], []
+        self.co, self.w, self.tris, self.cols, self.string, self.team = [], [], [], [], [], []
         self.rng = np.random.default_rng(seed)
 
     # ------------------------------------------------------------ pieces
@@ -80,7 +81,9 @@ class Low:
             self.w.append({w: 1.0} if isinstance(w, str) else w(V(*v.co)))
         for f in bm.faces:
             m, n = f.calc_center_median(), f.normal
-            c = rgb(col if isinstance(col, str) else col(f[tag], V(*m), V(*n)))
+            c = col if isinstance(col, str) else col(f[tag], V(*m), V(*n))
+            self.team.append(c == TEAM)
+            c = rgb("ffffff" if c == TEAM else c)
             k = 1 + .13 * n.z - .03 + rough * .055 * self.rng.uniform(-1, 1)      # light from above, no two facets quite alike
             c = c * k * (V(1, 1, 1) if k >= 1 else V(.98, .99, 1.03))
             self.tris.append(tuple(at + v.index for v in f.verts))
@@ -188,6 +191,16 @@ class Low:
             me.materials.append(s)
             for p, x in zip(me.polygons, self.string):
                 p.material_index = int(x)
+        if any(self.team):
+            t = bpy.data.materials.new("fb_team")
+            t.use_nodes = True
+            b = next(n for n in t.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            b.inputs["Base Color"].default_value = (.92, .92, .92, 1)
+            b.inputs["Roughness"].default_value = .55
+            me.materials.append(t)
+            for p, x in zip(me.polygons, self.team):
+                if x:
+                    p.material_index = len(me.materials) - 1
         me.update()
         print("LOW %s: %d triangles, %d colours" % (self.name, len(self.tris), len(uniq)))
         return me
