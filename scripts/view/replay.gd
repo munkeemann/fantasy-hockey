@@ -248,6 +248,7 @@ func pose(draw: Array, puck: Puck) -> void:
 	var at_facing := _props.find("facing")
 	var at_state := _props.find("state")
 	var at_state_t := _props.find("state_t")
+	var runs_down := [_props.find("storm_t"), _props.find("chill_t")]   # (#476: the blizzard is drawn from its clock)
 	for i in n:
 		var d: Skater = draw[i]
 		var v0: Array = s0[i]
@@ -262,6 +263,9 @@ func pose(draw: Array, puck: Puck) -> void:
 			d.facing = lerp_angle(float(v0[at_facing]), float(v1[at_facing]), a)
 			if int(v0[at_state]) == int(v1[at_state]) and float(v1[at_state_t]) >= float(v0[at_state_t]):
 				d.state_t = lerpf(float(v0[at_state_t]), float(v1[at_state_t]), a)   # (slow motion: no stepped clips)
+			for k: int in runs_down:
+				if k >= 0 and float(v1[k]) > 0.0 and float(v1[k]) <= float(v0[k]):
+					d.set(_props[k], lerpf(float(v0[k]), float(v1[k]), a))
 	_scorer = draw[scorer] if scorer >= 0 and scorer < n else null
 	var q0: Array = s0[n]
 	var q1: Array = s1[n]

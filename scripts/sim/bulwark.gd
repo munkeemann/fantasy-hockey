@@ -91,7 +91,7 @@ static func _storms(m: Match, dt: float) -> void:
 		if s.storm_t <= 0.0:
 			continue
 		for o in m.skaters:
-			if o.team == s.team or o.chill_t >= s.storm_t or not in_storm(s, o) or Match.untouchable(o):
+			if o.team == s.team or m.benched.has(o.id) or o.chill_t >= s.storm_t or not in_storm(s, o) or Match.untouchable(o):
 				continue
 			if o.chill_t <= 0.0:
 				m.stats["chills"][s.team] += 1

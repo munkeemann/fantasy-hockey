@@ -72,7 +72,25 @@ void fragment() {
 }
 """
 
+## The ribbons of wind: their own colours, faded near the camera (none across the picture right by it), cut at the boards.
+const WIND_SHADER := """shader_type spatial;
+render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+uniform float strength = 1.0;
+uniform vec3 rink = vec3(14.0, 33.0, 8.0);
+varying vec3 p;
+void vertex() {
+	p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 c = abs(p.xz) - rink.xy + rink.z;
+	float sd = length(max(c, 0.0)) + min(max(c.x, c.y), 0.0) - rink.z;
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a * strength * smoothstep(2.5, 7.0, distance(p, CAMERA_POSITION_WORLD)) * (1.0 - step(-0.1, sd));
+}
+"""
+
 static var _shader: Shader
+static var _wind_shader: Shader
 static var _quad: QuadMesh
 
 var _r := Bulwark.STORM_R
@@ -84,7 +102,7 @@ var _wind: Array[MeshInstance3D] = []
 var _ice: MeshInstance3D
 var _ice_mat: StandardMaterial3D
 var _edge_mat: StandardMaterial3D
-var _wind_mat: StandardMaterial3D
+var _wind_mat: ShaderMaterial
 
 
 func _snow_mat() -> ShaderMaterial:
@@ -133,16 +151,19 @@ func build(id: int, chill := false) -> void:
 			_mm.multimesh.set_instance_color(i, Color(float(_gust(i)), (cell(i) % 2) * 0.5, (cell(i) / 2) * 0.5))
 	add_child(_mm)
 	_ice_mat = _plain(Color(1.0, 1.0, 1.0, FROST_A), false)
+	_ice_mat.render_priority = -2      # (under the shadows and the rings at the skates)
 	_ice_mat.albedo_texture = load(FROST) as Texture2D
 	_edge_mat = _plain(EDGE, true)
 	_ice = _piece("Frost", ArrayMesh.new())
 	if chill:
 		_frost(0.62, 1.0, EDGE)
 		return
-	_wind_mat = _plain(Color.WHITE, true)
-	_wind_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # (none across the picture right by the camera)
-	_wind_mat.distance_fade_min_distance = 2.5
-	_wind_mat.distance_fade_max_distance = 7.0
+	if _wind_shader == null:
+		_wind_shader = Shader.new()
+		_wind_shader.code = WIND_SHADER
+	_wind_mat = ShaderMaterial.new()
+	_wind_mat.shader = _wind_shader
+	_wind_mat.set_shader_parameter("rink", Vector3(Rink.HALF_W, Rink.HALF_L, Rink.CORNER_R))
 	for k in 3:
 		var w := _piece("Wind%d" % k, _ribbons(k, rng))
 		w.material_override = _wind_mat
@@ -252,7 +273,7 @@ func update(at: Vector3, left: float, side := EDGE) -> void:
 	var t := Bulwark.STORM_TIME - left
 	for i in _wind.size():
 		_wind[i].transform = Transform3D(Basis(Vector3.UP, t * (2.2 + 0.5 * i)).scaled(Vector3(g, 1.0, g)), Vector3.ZERO)
-	_wind_mat.albedo_color.a = k
+	_wind_mat.set_shader_parameter("strength", k)
 
 
 ## The frost on the ice out to `r`, cut short at the boards, and (the storm's) the ring at its edge.
@@ -312,6 +333,8 @@ func _clear() -> ArrayMesh:
 ## The snow as plain quads facing `cam`, for a GLB picture (the exporter carries no MultiMesh), one material a strength.
 func bake(cam: Vector3, left: float) -> MeshInstance3D:
 	const STEPS := 5
+	for w in _wind:
+		w.material_override = _plain(Color(1.0, 1.0, 1.0, thick(left)), true)      # (nor a shader)
 	var am := ArrayMesh.new()
 	var tex := ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path(SHEET)))
 	for gust: bool in [false, true]:

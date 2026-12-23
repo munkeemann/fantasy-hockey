@@ -573,10 +573,23 @@ func _process(dt: float) -> void:
 	if music != null:
 		music.volume_db = move_toward(music.volume_db, float(MUSIC_DB.get(mode, -6.0)), 12.0 * dt)
 	_crowd(mode, dt)
+	_hush_storm(dt)
 	if voices != null:
 		voices.step(dt)
 	if announcer != null:
 		announcer.step(dt)
+
+
+## The blizzard's howl stops with the storm (#476): he was floored, or the whistle went.
+func _hush_storm(dt: float) -> void:
+	for i in _voices.size():
+		if _voice_name[i] != "blizzard" or not _voices[i].playing or _clock - _voice_t[i] < 0.3:
+			continue                       # (online, the event can come before the skater's news)
+		if game != null and game.m != null and game.m.skaters.any(func(s: Skater) -> bool: return s.storm_t > 0.0):
+			return
+		_voices[i].volume_db -= 80.0 * dt
+		if _voices[i].volume_db < -40.0:
+			_voices[i].stop()
 
 
 ## The crowd loop: under every match on screen (quieter paused, swelling after a goal), never in the menus.
