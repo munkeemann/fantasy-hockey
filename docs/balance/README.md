@@ -3,8 +3,35 @@
 Measured three times: 15 December 2026 (ticket 243, before any tuning), 16 December (ticket 288, after that day's balance
 round) and later on 16 December (tickets 291, 292 and 294: the heavies' turning, their bots, the new stick check).
 
-Measured three times more since: 21 December, and twice on 22 December with **the Dragon-Knight, the Bulwark, the Riftweaver and the Bard** for
+Measured four times more since: 21 December, and three times on 22 December with **the Dragon-Knight, the Bulwark, the Riftweaver and the Bard** for
 the first time. How those four are measured: "The December classes", below.
+
+## 22 December, night: the Bulwark's blizzard, and the Dragon-Knight as he was
+
+The owner: "then rerun the balance test". The same suite and match-ups as the evening's (below), after two changes: the
+Bulwark's blizzard (ticket 476) in place of his ward pass, and the Dragon-Knight's breath back to its full width and 15 s (ticket 495).
+
+| Class | Evening | Night | Goals a match, evening | Night | Beyond luck? |
+|---|---|---|---|---|---|
+| Riftweaver | 58% | **58%** [54, 62] | +0.48 | +0.44 | no |
+| Dragon-Knight | 51% | **57%** [53, 60] | -0.01 | +0.34 | just short of it |
+| Sorcerer | 56% | **56%** [53, 59] | +0.35 | +0.35 | same matches |
+| Cleric | 53% | **53%** [50, 56] | +0.26 | +0.26 | same matches |
+| Druid | 53% | **53%** [50, 55] | +0.08 | +0.08 | same matches |
+| Bard | 47% | **51%** [47, 55] | -0.25 | -0.14 | no |
+| Monk | 50% | **50%** [48, 53] | +0.03 | +0.03 | same matches |
+| Ranger | 48% | **48%** [46, 51] | -0.21 | -0.21 | same matches |
+| Paladin | 48% | **48%** [45, 51] | -0.06 | -0.06 | same matches |
+| Rogue | 47% | **47%** [44, 50] | -0.12 | -0.12 | same matches |
+| Barbarian | 45% | **45%** [43, 49] | -0.32 | -0.32 | same matches |
+| Bulwark | 39% | **42%** [38, 46] | -0.69 | -0.60 | no |
+
+- "Same matches": the first eight are measured without the December classes, so nothing they play in changed.
+- The Dragon-Knight is about where he was that morning (59%, +0.45).
+- The blizzard catches somebody every time it is used, but moves the score by nothing that can be measured (-0.02 goals a use
+  [-0.09, +0.04]). These are bots: nobody has measured what a person makes of three slowed opponents.
+- His passes under pressure get there less often with it up: 54% [50, 58] against 66% [62, 69] without. Probably (not checked) because the
+  defender this drill puts in the lane is slowed too, and so stays in it longer.
 
 ## 22 December, evening: after three classes were tuned
 
@@ -31,8 +58,8 @@ her bots curve the guided shot.
 - The Cleric's two changes went in together: this run can't say which of them did it.
 - Left at the ends: the Riftweaver and the Sorcerer above, the Bulwark and the Barbarian below. The Bulwark's with-the-puck
   ability is on hold (the owner).
-- After this run the owner put the Dragon-Knight's breath back as it was in the morning (ticket 495), not measured again: the
-  morning's 59% is the nearest number for him.
+- After this run the owner put the Dragon-Knight's breath back as it was in the morning (ticket 495): measured in the night's run
+  (above).
 
 ## 22 December: the four new classes
 
