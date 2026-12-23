@@ -20,7 +20,8 @@ const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"realm_cleric", "greenskins_cleric",   # the Cleric (#175)
 		"realm_rogue", "greenskins_rogue",   # the Rogue (#174)
 		"greenskins_rogue_lass",   # the Greenskins Rogue's second look, the goblin lass (#361)
-		"realm_monk", "greenskins_monk"]   # the Monk (#173)
+		"realm_monk", "greenskins_monk",   # the Monk (#173)
+		"realm_bulwark", "greenskins_bulwark", "realm_riftweaver", "greenskins_riftweaver", "realm_bard", "greenskins_bard"]   # (#503: not checked before)
 ## Looks whose model and clips are checked (#439: the Dragon-Knight's breath clip) but not the stickhandling: his
 ## two-handed battle-axe hold (#438) has the bottom hand under the shaft, not the photo's carry _check_carry holds to.
 const CLIP_ONLY_LOOKS := ["realm_dragon", "greenskins_dragon"]
