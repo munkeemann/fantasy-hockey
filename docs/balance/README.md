@@ -30,7 +30,9 @@ her bots curve the guided shot.
 - The scale is relative: the Cleric is one of the eight the average is made of, so her step up moves the others down a little.
 - The Cleric's two changes went in together: this run can't say which of them did it.
 - Left at the ends: the Riftweaver and the Sorcerer above, the Bulwark and the Barbarian below. The Bulwark's with-the-puck
-  ability is on hold (the owner). Nothing was tuned after this run.
+  ability is on hold (the owner).
+- After this run the owner put the Dragon-Knight's breath back as it was in the morning (ticket 495), not measured again: the
+  morning's 59% is the nearest number for him.
 
 ## 22 December: the four new classes
 
