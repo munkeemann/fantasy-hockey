@@ -3,8 +3,34 @@
 Measured three times: 15 December 2026 (ticket 243, before any tuning), 16 December (ticket 288, after that day's balance
 round) and later on 16 December (tickets 291, 292 and 294: the heavies' turning, their bots, the new stick check).
 
-Measured twice more since: 21 December, and 22 December with **the Dragon-Knight, the Bulwark, the Riftweaver and the Bard** for
+Measured three times more since: 21 December, and twice on 22 December with **the Dragon-Knight, the Bulwark, the Riftweaver and the Bard** for
 the first time. How those four are measured: "The December classes", below.
+
+## 22 December, evening: after three classes were tuned
+
+The owner: "Run it again with the changes". The same suite and the same match-ups as that morning's (below), after: the Riftweaver's
+blink waits 9 s instead of 6; the Dragon-Knight's breath is half as wide and waits 20 s; the Cleric's shield holds 3 s instead of 2 and
+her bots curve the guided shot.
+
+| Class | Morning | Evening | Goals a match, morning | Evening | Beyond luck? |
+|---|---|---|---|---|---|
+| Riftweaver | 62% | **58%** [54, 62] | +0.76 | +0.48 | in goals, just; not in wins |
+| Sorcerer | 56% | **56%** [53, 59] | +0.38 | +0.35 | no |
+| Cleric | 44% | **53%** [50, 56] | -0.35 | +0.26 | yes |
+| Druid | 53% | **53%** [50, 55] | +0.12 | +0.08 | no |
+| Dragon-Knight | 59% | **51%** [47, 55] | +0.45 | -0.01 | yes |
+| Monk | 52% | **50%** [48, 53] | +0.09 | +0.03 | no |
+| Ranger | 49% | **48%** [46, 51] | -0.11 | -0.21 | no |
+| Paladin | 51% | **48%** [45, 51] | +0.09 | -0.06 | no |
+| Bard | 50% | **47%** [43, 51] | -0.11 | -0.25 | no |
+| Rogue | 48% | **47%** [44, 50] | -0.03 | -0.12 | no |
+| Barbarian | 46% | **45%** [43, 49] | -0.19 | -0.32 | no |
+| Bulwark | 41% | **39%** [35, 43] | -0.58 | -0.69 | no |
+
+- The scale is relative: the Cleric is one of the eight the average is made of, so her step up moves the others down a little.
+- The Cleric's two changes went in together: this run can't say which of them did it.
+- Left at the ends: the Riftweaver and the Sorcerer above, the Bulwark and the Barbarian below. The Bulwark's with-the-puck
+  ability is on hold (the owner). Nothing was tuned after this run.
 
 ## 22 December: the four new classes
 
