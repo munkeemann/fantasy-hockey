@@ -94,7 +94,8 @@ func _process(_delta: float) -> bool:
 ## fire puck and shoots it up the ice (--after s past Y; the shot leaves at FIRE_SHOOT), the camera fireshot.json beside
 ## the puck's flight; trail: he skates fast in a long curve, laying his scorched ice (--after s past the start).
 ## ward: the Bulwark's ward up, team 1's Ranger shooting at it from 7 m ahead (--after s past Y: 0.45, the puck coming off).
-const KIT_MOMENTS := {"breath": "dragon", "fireshot": "dragon", "trail": "dragon", "ward": "bulwark", "blink": "riftweaver",
+## storm: the Bulwark, the puck his, calls his blizzard on three of team 1 closing on him (#476; --after=1.2).
+const KIT_MOMENTS := {"breath": "dragon", "fireshot": "dragon", "trail": "dragon", "ward": "bulwark", "storm": "bulwark", "blink": "riftweaver",
 		"chord": "bard"}
 const FIRE_SHOOT := 0.25        # s after Y (fireshot) the armed shot leaves
 
@@ -144,6 +145,11 @@ func _kit_stage(m: Match, moment: String, intents: Array) -> int:
 			foes[1].pos = k.pos + Vector3(0.4, 0.0, 7.0)    # the Ranger, the puck on her stick
 			foes[1].facing = PI
 			m.give_puck(foes[1])
+		"storm":
+			m.give_puck(k)
+			for i in 3:
+				foes[i].pos = k.pos + [Vector3(1.6, 0.0, 3.6), Vector3(-3.4, 0.0, 2.4), Vector3(3.6, 0.0, -1.6)][i]
+				foes[i].facing = atan2(k.pos.x - foes[i].pos.x, k.pos.z - foes[i].pos.z)
 		"blink":
 			# the puck on his stick, a Barbarian closing in front: he blinks past on the right
 			m.give_puck(k)
@@ -182,6 +188,11 @@ func _kit_hold(m: Match, moment: String, intents: Array, who: int) -> void:
 		var r: Skater = m.team_skaters(1)[1]
 		if r.has_puck and m.skaters[who].ward_t > 0.0 and m.skaters[who].ward_t < Bulwark.WARD_TIME - 0.15:
 			m.release(r, m.skaters[who].pos + Vector3(0.0, 0.7, 0.0), 22.0, true)
+
+
+## #476: the blizzard from where a person playing him sees it (behind and above), which its baked snow faces.
+func _storm_cam(s: Skater) -> Vector3:
+	return s.pos - s.forward() * 4.6 + Vector3(0.0, 3.0, 0.0)
 
 
 ## #439: where the Dragon-Knight's fire is seen from close up (its baked quads face it), and what it looks at.
@@ -1364,6 +1375,15 @@ func _run() -> void:
 		fire_cam = _fire_cam(moment, kc, m.puck.pos)
 	for n in world.find_children("KitFx", "ClassFx", true, false):
 		var fb := (n as ClassFx).bake_fire(fire_cam)
+		if KIT_MOMENTS.has(moment) and n.get_parent() is SkaterView:
+			var snow_of: Skater = null
+			for o in m.skaters:
+				if snow_of == null or o.pos.distance_to((n.get_parent() as Node3D).global_position) < snow_of.pos.distance_to((n.get_parent() as Node3D).global_position):
+					snow_of = o
+			for w in n.find_children("Snow", "MultiMeshInstance3D", true, false):
+				(w as Node3D).visible = false
+			for q in (n as ClassFx).bake_snow(snow_of, _storm_cam(m.skaters[who]) if moment == "storm" else fire_cam):
+				world.add_child(q)
 		for d in n.find_children("*", "DragonFire", true, false):
 			var ks: Skater = m.skaters[who] if KIT_MOMENTS.has(moment) else m.skaters[0]
 			print("FIRE: %s puffs/embers/scorch %s; breath flames reach %s m ahead, either side (the sim: %.1f, %.2f)" % [
@@ -1429,6 +1449,9 @@ func _run() -> void:
 		var kr := kz.right()
 		cams[moment] = [kz.pos + kf * 3.0 - kr * 6.5 + Vector3(0.0, 2.6, 0.0), kz.pos + kf * 2.0 + Vector3(0.0, 0.8, 0.0), 55.0]
 		cams[moment + "_top"] = [kz.pos - kf * 4.5 + Vector3(0.0, 8.0, 0.0), kz.pos + kf * 2.5, 55.0]
+		if moment == "storm":
+			cams["storm_play"] = [_storm_cam(kz), kz.pos + kf * 5.0 + Vector3(0.0, 0.6, 0.0), 62.0]
+			cams["storm_wide"] = [kz.pos - kf * 10.0 - kr * 6.0 + Vector3(0.0, 7.5, 0.0), kz.pos + Vector3(0.0, 0.5, 0.0), 55.0]
 		if moment in ["breath", "fireshot", "trail"]:   # #439: the fire close up (the GLB's fire faces this camera)
 			cams[moment + "_fire"] = [_fire_cam(moment, kz, m.puck.pos), _fire_look(moment, kz, m.puck.pos), 50.0]
 		victim = -1

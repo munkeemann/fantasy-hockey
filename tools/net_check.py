@@ -20,7 +20,7 @@ What runs (about seven minutes; the games run at below-normal priority):
                                                                              first puck drop, then holds A 0.1 s (#86),
                                                                              plays the match to the end
                                                                              and stays until the host goes
-  B  host    --host --start-when=1 --net-test --quit-after=75              (runs from the checkout)
+  B  host    --host --start-when=1 --net-test --quit-after=110             (runs from the checkout)
              --factions=greenskins,realm --bot-classes=auto,rogue,auto/auto,auto,auto   (#361) the centre a Greenskins Rogue
      client  --join=127.0.0.1 --humans=1 --net-test --net-draw --leave-after=10   (#299) its stand-in takes team 0's
              --net-skin=greenskins_rogue:greenskins_rogue                    second spot, the centre, and the draw (the
@@ -611,7 +611,7 @@ def main():
           % ("yes" if menu else "no", told.group(1) if told else "-"))
 
     # --- B: leaving mid-match, then other builds ---
-    host_b = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=75", "--factions=greenskins,realm",
+    host_b = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=110", "--factions=greenskins,realm",
                             "--bot-classes=auto,rogue,auto/auto,auto,auto", "--announcer=elvish"] + common, logs["host_b"])
     wait_for(logs["host_b"], "hosting on port", 30)
     client_b = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-draw", "--leave-after=10", "--quit-after=60",
@@ -621,7 +621,7 @@ def main():
     for name, pose in [("older", stamp(1, "2", "0" * 12)), ("newer", stamp(999999, "3", "0" * 12)),
                        ("build", "--net-build=0000000"), ("proto", "--net-proto=99")]:
         finish(launch(godot, ["--join=127.0.0.1", pose, "--net-test", "--quit-after=20"] + common, logs[name]), 30)
-    finish(host_b, 90)
+    finish(host_b, 125)
     # --- C: a person in goal from the client (#103) ---
     host_c = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=30", stamp(999999, "4", "same")]
                     + common, logs["host_c"])

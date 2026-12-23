@@ -17,6 +17,7 @@ func run() -> void:
 	_dragon()
 	_scorch_bites()
 	_bulwark()
+	_blizzard()
 	_riftweaver()
 	_rift_pass()
 	_rift_shots()
@@ -315,14 +316,14 @@ func loose(m: Match, at: Vector3, vel: Vector3, shot := true) -> void:
 
 ## #387, the owner: "Creates a magic shield held in front of him (tracks with crosshairs) for 2 seconds. The shield has a
 ## wider hitbox and is used to deflect pucks" and "maybe a sound effect when the puck hits him that shows it he absorbed
-## the impact". The ward pass (with the puck) and the big body (the passive) are Claude's.
+## the impact". The big body (the passive) is Claude's; the blizzard (with the puck): _blizzard.
 func _bulwark() -> void:
 	ok(int(Skater.ROLES["bulwark"].size) == 2 and "bulwark" in UiText.classes()
 			and Skater.ABILITIES.get("realm_bulwark") == "ward" and Skater.ABILITIES.get("greenskins_bulwark") == "ward"
-			and Skater.PUCK_ABILITIES.get("realm_bulwark") == "ward_pass" and Skater.PUCK_ABILITIES.get("greenskins_bulwark") == "ward_pass"
-			and Match.ability_cooldown("ward") == Bulwark.WARD_COOLDOWN and Match.ability_cooldown("ward_pass") == Bulwark.WARD_PASS_COOLDOWN
+			and Skater.PUCK_ABILITIES.get("realm_bulwark") == "storm" and Skater.PUCK_ABILITIES.get("greenskins_bulwark") == "storm"
+			and Match.ability_cooldown("ward") == Bulwark.WARD_COOLDOWN and Match.ability_cooldown("storm") == Bulwark.STORM_COOLDOWN
 			and Tournament.JOBS.has("bulwark") and BotMind.HABITS.has("bulwark") and not CompendiumText.page("bulwark", false).is_empty(),
-			"#387 the Bulwark: a heavy, the ward on Y and the ward pass with the puck on both sides, a job, a habit, a page")
+			"#387 the Bulwark: a heavy, the ward on Y and the blizzard with the puck on both sides, a job, a habit, a page")
 	# The ward: up in front of him, a shot at it from ahead bounces back the way it came.
 	var m := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
 	var b := m.skaters[0]
@@ -373,29 +374,6 @@ func _bulwark() -> void:
 		if k == 40:
 			turned = bt.ward_dir.angle_to(spot.normalized()) < 0.12
 	ok(turned and bt.ward_t == 0.0, "#387: the ward turns to a person's crosshair, and is down after %.1f s" % Bulwark.WARD_TIME)
-	# The ward pass: through an opponent standing in its lane to a teammate.
-	var got := []
-	for warded in [true, false]:
-		var mp := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
-		var bp := mp.skaters[0]
-		bp.pos = Vector3.ZERO
-		bp.facing = 0.0
-		mp.skaters[1].pos = Vector3(bp.blade().x, 0.0, 9.0)
-		mp.skaters[1].facing = PI
-		mp.skaters[3].pos = Vector3(bp.blade().x + 0.2, 0.0, 4.0)
-		mp.give_puck(bp)
-		if warded:
-			press_y(mp, 0, 1)
-		var armed := bp.ward_armed
-		mp.pass_puck(bp, Vector3(0.0, 0.0, 1.0), 0.4)
-		var w := mp.puck.ward == bp.id
-		for k in 60:
-			mp.step(intents(mp))
-			if mp.puck.holder >= 0:
-				break
-		got.append([armed, w, mp.puck.holder])
-	ok(got[0][0] and got[0][1] and int(got[0][2]) == 1 and int(got[1][2]) == 3,
-			"#387: a ward pass goes through an opponent in its lane to the teammate; the same pass unwarded he takes (%s)" % str(got))
 	# The big body: standing, a hard shot at him dies at his feet; skating, it bounces off as off anyone.
 	var soaked := []
 	for v in [0.0, 5.0]:
@@ -417,8 +395,8 @@ func _bulwark() -> void:
 			"#387: a 24 m/s shot dies at his feet standing; skating it doesn't (%s)" % str(soaked))
 	# Online.
 	var f := NetSnap.fields()
-	ok("ward_t" in f.skater and "ward_dir" in f.skater and "ward_armed" in f.skater and "ward_out" in f.skater
-			and "absorb_t" in f.skater and "ward" in f.puck, "#387: the ward, the ward pass and the soak go online")
+	ok("ward_t" in f.skater and "ward_dir" in f.skater and "storm_t" in f.skater and "chill_t" in f.skater
+			and "absorb_t" in f.skater, "#387, #476: the ward, the blizzard and the soak go online")
 	# Bots: a Bulwark bot raises the ward in a carrier's lane to his net as it winds up.
 	var mb := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
 	var own := Rink.own_goal(0)
@@ -436,6 +414,117 @@ func _bulwark() -> void:
 			break
 		bi = Bot.think(mb, 0)
 	ok(bi.ability, "#387: a Bulwark bot raises the ward in a carrier's lane as it winds up")
+
+
+## #476, the owner: "let's have him slow everyone in a wide area around him when he has the puck ... reduce enemy speed by
+## 50% for 3S if they're in the area".
+func _blizzard() -> void:
+	# Three opponents: one skating in the storm, one outside it who comes in late, one who stays out; a teammate in it.
+	var m := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
+	var b := m.skaters[0]
+	b.pos = Vector3.ZERO
+	b.facing = 0.0
+	m.give_puck(b)
+	var near := m.skaters[3]
+	var late := m.skaters[4]
+	var far := m.skaters[5]
+	var mate := m.skaters[1]
+	near.pos = Vector3(4.0, 0.0, -4.0)
+	near.vel = Vector3(0.0, 0.0, 11.0)
+	late.pos = Vector3(-(Bulwark.STORM_R + 1.0), 0.0, 0.0)
+	far.pos = Vector3(12.0, 0.0, -20.0)
+	mate.pos = Vector3(2.0, 0.0, 2.0)
+	var full := near.top_speed(true)
+	var goalies_free := true
+	var slowed_at := -1
+	var left_slow := false
+	var late_t := -1.0
+	var caught := {}
+	var ended := {}
+	for k in int(Bulwark.STORM_TIME * 60.0) + 20:
+		var its := intents(m)
+		(its[0] as Intent).ability = k == 0
+		(its[3] as Intent).move = Vector3(0.0, 0.0, 1.0)
+		(its[3] as Intent).sprint = true
+		if k == 60:
+			late.pos = Vector3(-3.0, 0.0, 0.0)
+		b.pos = Vector3.ZERO                 # (he stands; the sprinter skates out of it up the ice)
+		b.vel = Vector3.ZERO
+		m.step(its)
+		for e in kinds(m.events, "chilled"):
+			caught[int(e.who)] = int(caught.get(int(e.who), 0)) + 1
+		for g in m.skaters:
+			goalies_free = goalies_free and (not g.is_goalie() or g.chill_t == 0.0)
+		if slowed_at < 0 and near.vel.length() <= full * (1.0 - Bulwark.CHILL_SLOW) + 0.05:
+			slowed_at = k
+		if near.chill_t > 0.0 and near.pos.distance_to(b.pos) > Bulwark.STORM_R:
+			left_slow = left_slow or absf(near.top_speed(true) - full * 0.5) < 0.01
+		if k == 61:
+			late_t = late.chill_t
+		for o in [near, late]:
+			if caught.has(o.id) and o.chill_t <= 0.0 and not ended.has(o.id):
+				ended[o.id] = k
+	ok(caught == {3: 1, 4: 1} and mate.chill_t == 0.0 and far.chill_t == 0.0 and goalies_free
+			and int(m.stats["storms"][0]) == 1 and int(m.stats["chills"][0]) == 2,
+			"#476: the blizzard slows the opponents it touches, once each, not a teammate, one out of it or a goalie (%s)" % str(caught))
+	ok(slowed_at > 5 and slowed_at < 40 and left_slow,
+			"#476: a sprinter in it is braked to half speed in %.2f s, and stays slowed out of it" % (slowed_at / 60.0))
+	ok(absf(late_t - (Bulwark.STORM_TIME - 61.0 / 60.0)) < 0.05 and ended.size() == 2 and int(ended[3]) == int(ended[4])
+			and absi(int(ended[3]) - int(Bulwark.STORM_TIME * 60.0)) <= 2 and is_equal_approx(near.top_speed(true), full),
+			"#476: one who comes in late is slowed for what is left; it ends for all after %.0f s (%s)" % [Bulwark.STORM_TIME, str(ended)])
+	ok(absf(b.ability_cd - (Bulwark.STORM_COOLDOWN - (Bulwark.STORM_TIME * 60.0 + 19.0) / 60.0)) < 0.05, "#476: its wait starts as he calls it")
+	# Floored, he loses it and everyone is free; in holy light nobody is slowed.
+	var mf := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
+	var bf := mf.skaters[0]
+	bf.pos = Vector3.ZERO
+	mf.give_puck(bf)
+	mf.skaters[3].pos = Vector3(3.0, 0.0, 0.0)
+	mf.skaters[4].pos = Vector3(-3.0, 0.0, 0.0)
+	mf.skaters[4].holy_t = 0.0
+	press_y(mf, 0, 5)
+	var held := [mf.skaters[3].chill_t > 0.0, mf.skaters[4].chill_t > 0.0, "storm" in mf.concentration(bf)]
+	mf._floor(bf, Vector3(0.0, 0.0, 1.0), 1.0, 3)
+	ok(held == [true, false, true] and bf.storm_t == 0.0 and mf.skaters[3].chill_t == 0.0,
+			"#476: holy light keeps the cold off; floored, he loses the blizzard and whom it slowed is free (%s)" % str(held))
+	# Without the puck Y is the ward still.
+	var mw := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
+	press_y(mw, 0, 2)
+	ok(mw.skaters[0].storm_t == 0.0 and mw.skaters[0].ward_t > 0.0, "#476: without the puck Y raises the ward, no blizzard")
+	# A client's own slowed skater, from one snapshot on, goes as the host's.
+	var mo := kit_match(["rogue", "light", "medium"], ["bulwark", "medium", "heavy"])
+	var s := mo.skaters[0]
+	s.pos = Vector3(6.0, 0.0, -10.0)
+	s.vel = Vector3(0.0, 0.0, 12.0)
+	s.chill_t = 1.0
+	s.chill_by = 3
+	var own := OwnSkater.new()
+	own.begin(mo, [0])
+	NetSnap.write_skater(own._sim.skaters[0], NetSnap.grab(mo)[2])
+	own._sim.phase = Match.Phase.PLAY
+	var off := 0.0
+	for k in 80:
+		var its := intents(mo)
+		(its[0] as Intent).move = Vector3(0.0, 0.0, 1.0) if k < 20 or k > 40 else Vector3.ZERO
+		mo.step(its)
+		own._tick_one(own._sim.skaters[0], its[0])
+		off = maxf(off, own._sim.skaters[0].pos.distance_to(s.pos))
+	ok(s.chill_t == 0.0 and off < 0.001, "#476: a client's own slowed skater goes as the host's (off %.4f m)" % off)
+	# A bot with the puck and an opponent on him calls it; with nobody near he doesn't.
+	var called := []
+	for close: bool in [true, false]:
+		var mb := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
+		var bb := mb.skaters[0]
+		bb.pos = Vector3.ZERO
+		mb.give_puck(bb)
+		for i in 3:
+			mb.skaters[3 + i].pos = Vector3(2.5, 0.0, 1.0 + i) if close else Vector3(-12.0, 0.0, -20.0 + i)
+		var n := 0
+		for k in 200:
+			var it := Intent.new()
+			Bulwark.bot_carry(mb, bb, it)
+			n += int(it.ability)
+		called.append(n > 0)
+	ok(called == [true, false], "#476: a bot calls it with opponents on him, not alone (%s)" % str(called))
 
 
 # --- the Riftweaver (#389) -------------------------------------------------------------------------------------------

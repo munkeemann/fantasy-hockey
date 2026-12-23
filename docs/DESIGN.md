@@ -2433,6 +2433,7 @@ holds up ends that tick, each with its own usual ending; the cooldown stays spen
 | the Sorcerer's mirrors | the ones left vanish (`mirrors_end`, why "conc") |
 | the Druid's roots on those he holds | they're free, the vines sink from now |
 | the Cleric's shield on a teammate | the bubble pops (`holy_end`); it goes by HER fall (the teammate can't fall in it) |
+| the Bulwark's blizzard (ticket 476) | the storm is gone and everyone it slowed skates freely |
 | the armed next shot: the Ranger's rocket, the Cleric's guided shot, the Barbarian's blast | the charge is lost, a wind-up held with it too (`charge_lost`, `blast_lost`) |
 
 Not concentration (Claude's list: the owner can overrule any of it): everything that's over at once (the swing, the
@@ -2443,7 +2444,7 @@ a kill breaks it: a stumble, a knock-back, a bump, a pin, thorns, silence or los
 cast still in its wind-up when its caster is floored (the roots' stamp) never comes, as before.
 
 One path: `Match.concentration(s)` lists what `s` holds up now ("freeze", "roots", "shield", "mirrors", "blast",
-"rocket", "guided") and `Match._conc_broken(s, by)` ends it all. Every place a skater goes DOWN calls it (the body
+"rocket", "guided", "storm") and `Match._conc_broken(s, by)` ends it all. Every place a skater goes DOWN calls it (the body
 check, the arrow, the smite, the blast), and `_take_out` for every kill (an exploding check, the arrow's and the blast's
 burst, the swing's and the smite's head-off). A new way to floor someone must call it too: sim_tests' `_concentration`
 plays bots and fails when a skater who is down still holds anything up. A new lasting ability adds its name to the one

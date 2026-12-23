@@ -159,7 +159,7 @@ func _part_loose() -> void:
 ## - holy_light, mirrors, blast: m from c to the defender coming / ahead / in his lane (blast, far: beside the lane);
 ## - rocket, guided, penguin, burst: m from c to the net (burst, far: a defender ahead);
 ## - sneak (the wrap-around, #283): m across the rink from c to the post he wraps it round, behind the net;
-## - fire_puck: m from c to the net; ward_pass, blink: m from c to the defender coming (blink, far: with nobody near yet);
+## - fire_puck: m from c to the net; storm, blink: m from c to the defender coming (blink, far: with nobody near yet);
 ## - chord: m from c to the mate who carries (past his plain song's reach; far, past the chord's too);
 ## - blink_loose: m from c to the loose puck (the opponent is 60 to 95% as far).
 ## "hit" is the ability doing its work: for one that only starts something (the burst, the penguin, the blink) that it did,
@@ -197,7 +197,7 @@ const BANDS := {
 	"breath": ["dragon", "stop", DragonKnight.BREATH_HIT, [0.5, DragonKnight.BREATH_LEN], [DragonKnight.BREATH_LEN, 5.5]],
 	"fire_puck": ["dragon", "carry", 0.0, [6.0, 16.0], [16.0, 26.0]],
 	"ward": ["bulwark", "stop", 0.0, [1.5, 12.0], [6.0, 16.0]],
-	"ward_pass": ["bulwark", "carry", 0.0, [1.5, 6.0], [6.0, 12.0]],
+	"storm": ["bulwark", "carry", 0.0, [1.5, 5.0], [Bulwark.STORM_R + 1.0, 12.0]],
 	"blink": ["riftweaver", "carry", 0.0, [1.5, 3.5], [5.0, 9.0]],
 	"blink_loose": ["riftweaver", "loose", 0.0, [2.5, 5.0], [5.0, 8.0]],
 	"chord": ["bard", "help", 0.0, [Bard.INSPIRE_R, Bard.INSPIRE_R + Bard.CHORD_R], [Bard.INSPIRE_R + Bard.CHORD_R, 14.0]],
@@ -345,8 +345,8 @@ func _worked(ab: String, m: Match) -> bool:
 	match ab:
 		"fire_puck":
 			return int(m.stats["fire_shots"][0]) > 0
-		"ward_pass":
-			return int(m.stats["ward_passes"][0]) > 0
+		"storm":
+			return int(m.stats["chills"][0]) > 0
 		"chord":
 			return m.skaters[1].inspire > Bard.INSPIRE_K + 0.001
 	return false
@@ -466,7 +466,7 @@ func _stage(m: Match, ab: String, b: Array, far: bool, foe_is: String) -> Intent
 	var sd := 1.0 if c0.pos.x < 0.0 else -1.0       # (toward the middle)
 	if across.x * sd < 0.0:
 		across = -across
-	if ab in ["blast", "holy_light", "mirrors", "shield", "ward_pass", "blink"]:
+	if ab in ["blast", "holy_light", "mirrors", "shield", "storm", "blink"]:
 		var d := rr.randf_range(lo, hi)
 		var beside := rr.randf_range(1.2, 3.0) if ab == "blast" and far else rr.randf_range(-0.6, 0.6)
 		foe.pos = c0.pos + way * d + across * beside

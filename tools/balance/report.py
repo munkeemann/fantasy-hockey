@@ -15,9 +15,9 @@ RANKED = NINE + NEW
 ABILITIES = {"swing": "barbarian", "smite": "paladin", "flurry": "monk", "freeze": "sorcerer", "arrow": "ranger",
              "roots": "druid", "smoke": "rogue", "shield": "cleric", "blast": "barbarian", "holy_light": "paladin",
              "burst": "monk", "rocket": "ranger", "penguin": "druid", "mirrors": "sorcerer", "sneak": "rogue",
-             "guided": "cleric", "breath": "dragon", "fire_puck": "dragon", "ward": "bulwark", "ward_pass": "bulwark",
+             "guided": "cleric", "breath": "dragon", "fire_puck": "dragon", "ward": "bulwark", "storm": "bulwark",
              "blink": "riftweaver", "blink_loose": "riftweaver", "chord": "bard"}
-PUCK = ["blast", "holy_light", "burst", "rocket", "penguin", "mirrors", "sneak", "guided", "fire_puck", "ward_pass", "blink"]
+PUCK = ["blast", "holy_light", "burst", "rocket", "penguin", "mirrors", "sneak", "guided", "fire_puck", "storm", "blink"]
 MOVE = ("moving", "cross")
 QUICK_SHOTS = ("snap", "wrist")
 # tools/balance/shooting.gd's spots: CLOSE (MOVING_SPOTS, the only ones at "cross"), the rest of SPOTS, and PLACES (#377,

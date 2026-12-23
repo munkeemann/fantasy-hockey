@@ -75,7 +75,8 @@ var _sparks: Array[MeshInstance3D] = []
 var _wall: MeshInstance3D
 var _rim: MeshInstance3D
 var _ribs: Array[MeshInstance3D] = []
-var _glow: MeshInstance3D
+var _storm: BlizzardFx          # his blizzard (#476: scripts/view/blizzard_fx.gd) ...
+var _chill: BlizzardFx          # ... and the frost on whoever it slowed
 var _soak: MeshInstance3D
 var _warp: MeshInstance3D
 # The ring at his well's edge, and two running in as a puck slings round him (#460).
@@ -93,7 +94,7 @@ static var _mats := {}
 
 ## Whether a ClassFx has anything to draw for `s` now.
 static func showing(s: Skater) -> bool:
-	return DragonKnight.is_dragon(s) or s.scorch_t > 0.0 or s.stagger_t > 0.0 or Bulwark.is_bulwark(s) \
+	return DragonKnight.is_dragon(s) or s.scorch_t > 0.0 or s.chill_t > 0.0 or s.stagger_t > 0.0 or Bulwark.is_bulwark(s) \
 			or Riftweaver.is_riftweaver(s) or Bard.is_bard(s) or s.inspire > 0.0
 
 
@@ -132,6 +133,7 @@ func update(s: Skater, dt: float) -> void:
 	_scorched(s, dt)
 	_stagger(s)
 	_bulwark(s)
+	_blizzard(s)
 	_rift(s, dt)
 	_bard(s)
 
@@ -258,8 +260,7 @@ func _lens(s: Skater, dt: float) -> void:
 
 ## The Bulwark (#387): his ward, a wall of pale blue light WARD_HALF either side, WARD_OUT in front of him along
 ## ward_dir, with a brighter rim over the top and down both ends and fainter ribs between (#470), cut short where it
-## meets the boards; his blade's glow while the ward pass is armed, a ring of light round the puck while
-## it flies; a flash at his feet when a puck dies on him (absorb_t).
+## meets the boards; a flash at his feet when a puck dies on him (absorb_t).
 func _bulwark(s: Skater) -> void:
 	if not Bulwark.is_bulwark(s):
 		return
@@ -275,10 +276,6 @@ func _bulwark(s: Skater) -> void:
 			var rib := BoxMesh.new()
 			rib.size = Vector3(0.06, WALL_H, 0.07) if end else Vector3(0.03, WALL_H, 0.05)
 			_ribs.append(_mesh(rib, mat(WARD_CORE, 0.8 if end else 0.22)))
-		var sm := SphereMesh.new()
-		sm.radius = 0.16
-		sm.height = 0.32
-		_glow = _mesh(sm, mat(WARD_CORE, 0.55))
 		var t := TorusMesh.new()
 		t.inner_radius = 0.55
 		t.outer_radius = 0.8
@@ -305,15 +302,44 @@ func _bulwark(s: Skater) -> void:
 		for i in _ribs.size():
 			_ribs[i].global_transform = Transform3D(rise, c + x * lerpf(from, to, float(i) / float(_ribs.size() - 1))
 					+ Vector3(0.0, WALL_H * 0.5 * k, 0.0))
-	var glow := s.ward_armed or s.ward_out
-	_glow.visible = glow
-	if glow:
-		var at := SkaterView.puck_at if (s.ward_out or s.has_puck) else s.pos + s.blade()
-		_glow.global_transform = Transform3D(Basis().scaled(Vector3.ONE * (1.0 + 0.15 * sin(_t * 12.0))), at + Vector3(0.0, 0.05, 0.0))
 	_soak.visible = s.absorb_t > 0.0
 	if _soak.visible:
 		var a := 1.0 - s.absorb_t / 0.35
 		_soak.global_transform = Transform3D(Basis().scaled(Vector3(0.6 + a * 0.6, 0.2, 0.6 + a * 0.6)), Vector3(s.pos.x, 0.06, s.pos.z))
+
+
+## The Bulwark's blizzard round him, and the frost on a skater it slowed (#476).
+func _blizzard(s: Skater) -> void:
+	var blows := s.storm_t > 0.0
+	if blows and _storm == null:
+		_storm = BlizzardFx.new()
+		_storm.build(s.id)
+		add_child(_storm)
+	elif not blows and _storm != null:
+		_storm.queue_free()
+		_storm = null
+	if blows:
+		_storm.update(s.pos, s.storm_t, UiTheme.team_3d(s.team))
+	var cold := s.chill_t > 0.0 and not s.out_of_play()
+	if cold and _chill == null:
+		_chill = BlizzardFx.new()
+		_chill.build(s.id, true)
+		add_child(_chill)
+	elif not cold and _chill != null:
+		_chill.queue_free()
+		_chill = null
+	if cold:
+		_chill.update(s.pos, s.chill_t)
+
+
+## The blizzard's and the frost's snow as plain quads for a GLB picture (BlizzardFx.bake).
+func bake_snow(s: Skater, cam: Vector3) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if _storm != null:
+		out.append(_storm.bake(cam, s.storm_t))
+	if _chill != null:
+		out.append(_chill.bake(cam, s.chill_t))
+	return out
 
 
 ## How far the ward is drawn from its middle `c` along `way`, m: WARD_HALF, or less where the boards cut it (#470: 4 m wide,

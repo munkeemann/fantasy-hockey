@@ -266,7 +266,8 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 		"conc_end":
 			# #301: floored or killed, the caster's spell ended
 			var what := String({"freeze": "the freeze", "roots": "the roots", "shield": "the shield", "mirrors": "the mirrors",
-					"blast": "the charged shot", "rocket": "the rocket", "guided": "the guided shot"}.get(String(e.get("what", "")), "the spell"))
+					"blast": "the charged shot", "rocket": "the rocket", "guided": "the guided shot",
+					"storm": "the blizzard"}.get(String(e.get("what", "")), "the spell"))
 			if mine:
 				return "Concentration broken by %s: %s ended" % [_name(names, m, int(e.get("by", -1))), what]
 			if int(e.get("by", -1)) == me:

@@ -3143,6 +3143,13 @@ func _on_event(e: Dictionary) -> void:
 			# across a Dragon-Knight's burning trail, and slowed (#456): the flames are the view's; a word for the one in them
 			if _mine(int(e.get("who", -1))):
 				hud.toast("SCORCHED", UiTheme.EMBER, 0.7, [int(e.get("who", -1))])
+		"storm":
+			# the Bulwark's blizzard (#476): the snow is the view's; a word for him, and one for whoever it catches
+			if _mine(int(e.get("who", -1))):
+				hud.toast("BLIZZARD!", UiTheme.FROST, 0.8, [int(e.get("who", -1))])
+		"chilled":
+			if _mine(int(e.get("who", -1))):
+				hud.toast("SLOWED", UiTheme.FROST, 0.8, [int(e.get("who", -1))])
 		"flurry_hit":
 			# the Monk's flurry knocks a puck loose (#173): the blade trail is the view's; a word for whoever was in it
 			if _mine(int(e.get("who", -1))) or _mine(int(e.get("from", -1))):

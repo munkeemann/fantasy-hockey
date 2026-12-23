@@ -70,6 +70,7 @@ const SOUNDS := {
 	"smite": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},       # #123: the Paladin's smite (tools/synth_smite.py)
 	"roots": {"db": 0.0, "max": 2, "pv": 0.05, "dv": 1.0},       # #141: the Druid's roots (tools/synth_roots.py)
 	"sizzle": {"db": 0.0, "max": 3, "pv": 0.06, "dv": 1.0},      # #456: skates on the scorched ice (tools/synth_sizzle.py)
+	"blizzard": {"db": 0.0, "max": 2, "pv": 0.03, "dv": 1.0},    # #476: the Bulwark's (tools/synth_blizzard.py)
 	"check": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"knockdown": {"db": -2.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"steal": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},
@@ -111,7 +112,8 @@ const HOOKS := {
 	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"], "whiff": ["deke"],
 	"breath_fire": ["smite", "stop"], "breath_hit": ["knockdown"], "fire_arm": ["magic_pull"], "fire_save": ["boards", "ooh"],
 	"scorched": ["sizzle"],   # #386: the Dragon-Knight (sounds the game has, and #456 his trail's sizzle)
-	"ward": ["smite", "magic_pull"], "ward_hit": ["post"], "ward_arm": ["magic_pull"], "absorb": ["boards", "receive"],   # #387
+	"ward": ["smite", "magic_pull"], "ward_hit": ["post"], "absorb": ["boards", "receive"],   # #387
+	"storm": ["blizzard"], "chilled": ["ice_rise"],   # #476
 	"blink": ["magic_pull", "ice_shatter"],   # #389
 	"warp": ["magic_pull"], "sling": ["bowstring", "magic_pull"],   # #460
 	"chord": ["bowstring"],   # #388
@@ -571,10 +573,23 @@ func _process(dt: float) -> void:
 	if music != null:
 		music.volume_db = move_toward(music.volume_db, float(MUSIC_DB.get(mode, -6.0)), 12.0 * dt)
 	_crowd(mode, dt)
+	_hush_storm(dt)
 	if voices != null:
 		voices.step(dt)
 	if announcer != null:
 		announcer.step(dt)
+
+
+## The blizzard's howl stops with the storm (#476): he was floored, or the whistle went.
+func _hush_storm(dt: float) -> void:
+	for i in _voices.size():
+		if _voice_name[i] != "blizzard" or not _voices[i].playing or _clock - _voice_t[i] < 0.3:
+			continue                       # (online, the event can come before the skater's news)
+		if game != null and game.m != null and game.m.skaters.any(func(s: Skater) -> bool: return s.storm_t > 0.0):
+			return
+		_voices[i].volume_db -= 80.0 * dt
+		if _voices[i].volume_db < -40.0:
+			_voices[i].stop()
 
 
 ## The crowd loop: under every match on screen (quieter paused, swelling after a goal), never in the menus.
@@ -969,7 +984,7 @@ func event(e: Dictionary) -> void:
 			if who != null:
 				play_at("sizzle", who.pos, 0.0)
 		# The Bulwark (#387), sounds the game has: the ward going up (the smite's bell, high and soft, and the pull's hum),
-		# a puck off it (the post's ring, high); the ward pass armed (the pull, low); a puck dying on his big body (the
+		# a puck off it (the post's ring, high); a puck dying on his big body (the
 		# owner: "a sound effect when the puck hits him that shows it he absorbed the impact": a deep, soft thud, the
 		# boards' boom pitched right down, and the receive's tap muffled under it).
 		"ward":
@@ -978,9 +993,13 @@ func event(e: Dictionary) -> void:
 				play_at("magic_pull", who.pos, -6.0, 1.1)
 		"ward_hit":
 			play_at("post", at, -2.0, 1.45)
-		"ward_arm":
+		# His blizzard (#476): a howl of wind for as long as it blows; a skater caught in it: ice creeping over the skates.
+		"storm":
 			if who != null:
-				play_at("magic_pull", who.pos, -4.0, 0.75)
+				play_at("blizzard", who.pos, 0.0)
+		"chilled":
+			if who != null:
+				play_at("ice_rise", who.pos, -9.0, 1.5)
 		"absorb":
 			play_at("boards", at, -1.0, 0.45)
 			play_at("receive", at, -6.0, 0.6)

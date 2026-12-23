@@ -15,7 +15,7 @@ const CLASSES := ["dragon", "bulwark", "riftweaver", "bard"]
 
 ## Every count these classes add to Match.stats (per team, as the others).
 const STATS := ["breaths", "breath_bursts", "breath_downs", "fire_arms", "fire_shots", "fire_saves", "fire_goals",
-		"scorches", "wards", "ward_deflects", "ward_shots", "ward_passes", "ward_saved", "absorbs", "blinks", "blink_puck", "warps",
+		"scorches", "wards", "ward_deflects", "ward_shots", "storms", "chills", "absorbs", "blinks", "blink_puck", "warps",
 		"chords", "inspired"]
 
 
@@ -26,8 +26,8 @@ static func y(m: Match, s: Skater, it: Intent) -> bool:
 		match s.puck_ability():
 			"fire_puck":
 				return DragonKnight.arm(m, s)
-			"ward_pass":
-				return Bulwark.arm(m, s)
+			"storm":
+				return Bulwark.storm(m, s)
 			"blink":
 				return Riftweaver.blink(m, s, it)
 		return false
@@ -64,12 +64,11 @@ static func on_save(m: Match, g: Skater, hit: Dictionary) -> bool:
 ## A shot or a pass has just left `s`'s stick (Match._let_go, the puck's fields set).
 static func let_go(m: Match, s: Skater, is_shot: bool) -> void:
 	DragonKnight.let_go(m, s, is_shot)
-	Bulwark.let_go(m, s, is_shot)
 	Bard.let_go(m, s, is_shot)
 	Riftweaver.let_go(m, s, is_shot)   # (last: it bends the way the puck really leaves)
 
 
-## Whether skater `s` may not take or touch the loose puck now (an opponent of a warded pass).
+## Whether skater `s` may not take or touch the loose puck now (a Bulwark's own shield is about to turn it).
 static func cant_take(m: Match, s: Skater) -> bool:
 	return Bulwark.cant_take(m, s)
 
@@ -77,13 +76,15 @@ static func cant_take(m: Match, s: Skater) -> bool:
 ## An ability's wait, s (0: not one of these).
 static func cooldown(ability: String) -> float:
 	return float({"breath": DragonKnight.BREATH_COOLDOWN, "fire_puck": DragonKnight.FIRE_COOLDOWN,
-			"ward": Bulwark.WARD_COOLDOWN, "ward_pass": Bulwark.WARD_PASS_COOLDOWN, "blink": Riftweaver.BLINK_COOLDOWN,
+			"ward": Bulwark.WARD_COOLDOWN, "storm": Bulwark.STORM_COOLDOWN, "blink": Riftweaver.BLINK_COOLDOWN,
 			"chord": Bard.CHORD_COOLDOWN}.get(ability, 0.0))
 
 
-## How much faster or slower `s` skates now, times its top speed (1: as usual). (A scorched one loses speed too: DragonKnight.bite.)
+## How much faster or slower `s` skates now, times its top speed (1: as usual). (A scorched one loses speed too: DragonKnight.bite; one in a
+## blizzard is braked down to it: Bulwark.chilled.)
 static func speed_k(s: Skater) -> float:
-	return (1.0 - DragonKnight.SCORCH_SLOW) if s.scorch_t > 0.0 else 1.0
+	var k := (1.0 - DragonKnight.SCORCH_SLOW) if s.scorch_t > 0.0 else 1.0
+	return k * (1.0 - Bulwark.CHILL_SLOW) if s.chill_t > 0.0 else k
 
 
 ## Bot, with the puck (Bot._think, after the other classes' with-the-puck moves).

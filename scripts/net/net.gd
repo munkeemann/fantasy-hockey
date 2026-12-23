@@ -207,7 +207,8 @@ extends Node
 ## #442, #446: so do the push's own rhythm (Skater.beat; stride is only the drawn skates' now) and the shot he let go (shot_kind).
 ## 64 (#485): the final horn is followed by a few seconds on the ice; STATUS says when the host goes on to the score
 ## ("done"), and everyone goes with it.
-const PROTO := 64
+## 65 (#476): the Bulwark's blizzard: Skater.storm_t, chill_t and chill_by in the snapshots, his ward pass's fields gone.
+const PROTO := 65
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
