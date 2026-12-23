@@ -44,13 +44,13 @@ the hand on top. his off hand is near the top of the shaft, beneath the stick").
 
 Numbers in `scripts/sim/dragon_knight.gd`.
 
-- He breathes toward the crosshair (a bot: its target), flat on the ice: a cone 22.5 degrees wide (45 before ticket 475, the owner: "significantly narrow the cone of his fire and increase cooldown"; `BREATH_HALF` 11.25 either
+- He breathes toward the crosshair (a bot: its target), flat on the ice: a cone 45 degrees wide (22.5 for a day, ticket 475; the owner after that day's balance run: "revert the changes to dragon-knight", ticket 495; `BREATH_HALF` 22.5 either
   side) reaching `BREATH_LEN` 3.5 m from his middle (4 m at first). He turns to face it, and drags a little (`BREATH_DRAG`) while he breathes.
 - The fire reaches out over `BREATH_HIT` 0.18 s; then every opponent skater in the cone (not goalies, not teammates) is hit:
   a light or medium **bursts** (the body check's explode, back in `Match.BURST_TIME`); a heavy is **knocked down**
   (`BREATH_DOWN` 1 s) and loses the puck.
 - A Paladin in holy light or anyone in a Cleric's holy shield shrugs it off (`Match.untouchable`).
-- **Cooldown:** 20 s (`BREATH_COOLDOWN`; 15 before ticket 475). One wait for both: the fire shot after it waits too.
+- **Cooldown:** 15 s (`BREATH_COOLDOWN`; 20 for a day, ticket 475). One wait for both: the fire shot after it waits too.
 
 ## With the puck (Y): Fire shot
 

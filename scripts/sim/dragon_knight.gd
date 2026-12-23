@@ -19,10 +19,10 @@ extends RefCounted
 ##   Cleric's shield shrug it off (Match.untouchable), and put it out.
 ## Claude's numbers, first guesses: tuned lightly with selfplay.
 
-const BREATH_COOLDOWN := 20.0   # (#475; 9 first, then 12, then 15)
+const BREATH_COOLDOWN := 15.0   # (9 first, then 12; 20 for a day, #475, and back: #495)
 const FIRE_COOLDOWN := 9.0
 const BREATH_LEN := 3.5         # m (4 first)
-const BREATH_HALF := PI / 16.0  # 11.25 degrees either side: a 22.5 degree cone (#475; 45 before)
+const BREATH_HALF := PI / 8.0   # 22.5 degrees either side: a 45 degree cone (half that for a day, #475, and back: #495)
 const BREATH_HIT := 0.18        # s after the press the flames reach out
 const BREATH_FX := 0.7          # s the flames show (Skater.breath_t)
 const BREATH_DOWN := 1.0        # s a heavy stays down
