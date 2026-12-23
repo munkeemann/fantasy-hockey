@@ -25,7 +25,7 @@ P.skirt([(1.8, .146, .116), (.8, .172, .142), (-.9, .196, .164)], lambda r, c: (
 P.belt(1.7, .150, .120, DARK, GOLD)
 P.pouch(1.1, .130, .100)
 P.mantle(.200, .160, .150, points=.045, top=5.15, low=3.7, C=10)        # the neckerchief, the team's
-P.arms(GREEN, up=.052, mid=.056, elbow=.046, low=.050, to=.98)
+P.arms(GREEN, up=.044, mid=.047, elbow=.042, low=.050, to=.98)
 for side in ("Left", "Right"):                                      # torn short sleeves
     sh, el = P.al[side][:2]
     P.tube(P.limb(sh, el, [(-.34, .052), (.05, .072), (.50, .084), (.46, .058)]), [SHIRT, SHIRT2, SHIRT2], P.arm(side), 7)
