@@ -190,7 +190,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 		_shapes[alt] = load(DIR + alt + ".glb")
 	team = p_team
 	color = p_color
-	_goalie = asked.ends_with("goalie")
+	_goalie = asked.contains("goalie")
 	_skel = null
 	_head_bone = -1
 	_free_head()
@@ -1364,7 +1364,7 @@ func _tint(root: Node) -> void:
 			var m := mi.mesh.surface_get_material(i)
 			if m == null:
 				continue
-			if m.resource_name == "fb_team":
+			if m.resource_name.begins_with("fb_team"):     # (fb_team.001: a low-poly stick's own, #503)
 				mi.set_surface_override_material(i, mat)
 			elif side >= 0 and m is BaseMaterial3D and (m as BaseMaterial3D).albedo_texture != null \
 					and not m.resource_name.begins_with("fb_"):

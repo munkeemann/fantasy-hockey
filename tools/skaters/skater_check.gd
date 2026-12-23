@@ -658,7 +658,7 @@ func _check_tail(root: Node3D) -> void:
 					if skel.get_bone_name(b).begins_with("fb_tail"):
 						on += w
 					binds.append([mi.skin.get_bind_pose(j) * pv[i], b, w])
-				if pv[i].z < -0.2 and pv[i].y < 1.3 and on < 0.5:
+				if pv[i].z < -0.26 and pv[i].y < 1.3 and on < 0.5:      # (a cape hangs up to 0.25 behind)
 					strays += 1
 				if on >= 0.5:
 					if pv[i].z < tip_z:
@@ -698,7 +698,7 @@ func _check_tail(root: Node3D) -> void:
 			print("TAIL  %-18s side %+d: its lowest point %.3f m up, its tip %.2f m or more behind his hips" % [look, int(side), low, -near])
 			_expect(low > -0.01, "%s side %+d: the tail stays out of the ice (%.3f m)" % [look, int(side), low])
 			_expect(near < -0.3, "%s side %+d: skating, the tail trails behind him (%.2f m)" % [look, int(side), -near])
-		if look == "realm_dragon":
+		if look.begins_with("realm_dragon"):
 			_check_cape(v, skel)
 		v.queue_free()
 
@@ -718,6 +718,12 @@ func _check_cape(v: SkaterView, skel: Skeleton3D) -> void:
 	var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var up := PackedInt32Array(range(pv.size()))       # the model's pieces: the two tall ones behind him are the cape
+	var low := v.look.ends_with("_lowpoly")     # (#503: its facets share no points, so points in one place are joined first)
+	var first := {}
+	if low:
+		for i in pv.size():
+			var spot := Vector3i((pv[i] * 10000.0).round())
+			up[i] = first.get_or_add(spot, i)
 	for i in idx.size():
 		var p := idx[i]
 		var q := idx[i - i % 3]
@@ -740,7 +746,7 @@ func _check_cape(v: SkaterView, skel: Skeleton3D) -> void:
 		var b: AABB = box[up[idx[i]]]
 		if b.size.y > 1.2 and b.size.x > 0.35 and b.end.z < 0.12 and minf(pv[idx[i]].y, pv[idx[i + 1]].y) < 0.9:
 			tris.append_array([idx[i], idx[i + 1], idx[i + 2]])
-	_expect(tris.size() > 300, "realm_dragon: his cape is found")
+	_expect(tris.size() > (60 if low else 300), "%s: his cape is found (%d)" % [v.look, tris.size() / 3])
 	var worst := 0
 	var at := ""
 	for step in [["standing", Skater.State.SKATE, {"vel": Vector3.ZERO, "push": 0.0}], ["striding", Skater.State.SKATE, {"vel": Vector3(0, 0, 8), "push": 1.0}],
@@ -783,8 +789,8 @@ func _check_cape(v: SkaterView, skel: Skeleton3D) -> void:
 		if through > worst:
 			worst = through
 			at = step[0]
-	print("TAIL  realm_dragon       at most %d points of its skin out through the cape %s" % [worst, at])
-	_expect(worst <= 6, "realm_dragon: his tail stays under the cape (%d points through it, %s)" % [worst, at])
+	print("TAIL  %-18s at most %d points of its skin out through the cape %s" % [v.look, worst, at])
+	_expect(worst <= 6, "%s: his tail stays under the cape (%d points through it, %s)" % [v.look, worst, at])
 
 
 ## A mesh's points as the skeleton's pose bends them, in the world.
@@ -932,11 +938,18 @@ func _check_look(root: Node3D, look: String) -> void:
 	_expect(not v.fallback, look + " loads (not the fallback)")
 	if v.fallback:
 		return
+	for n in v._model.find_children("*", "MeshInstance3D", true, false):   # the stick's tape and grip in the team's colour (#503)
+		var mi := n as MeshInstance3D
+		for i in (mi.mesh.get_surface_count() if mi.mesh != null else 0):
+			var m := mi.mesh.surface_get_material(i)
+			if m != null and m.resource_name.begins_with("fb_team"):
+				_expect(mi.get_surface_override_material(i) == SkaterView.team_material(col), "%s: %s of its %s is the team's colour" % [
+						look, m.resource_name, mi.name])
 	var want: Array = SKATER_CLIPS.duplicate()
 	if goalie:
 		want += GOALIE_CLIPS
-	var ability := String(Skater.ABILITIES.get(look, ""))
-	if look == "realm_monk":   # real skating and shots of their own (#442, #446); the others at their next rebuild
+	var ability := String(Skater.ABILITIES.get(look.trim_suffix("_lowpoly"), ""))
+	if look.begins_with("realm_monk"):   # real skating and shots of their own (#442, #446); the others at their next rebuild
 		want += ["skate_start", "skate_back", "wrist_windup", "wrist_release", "snap_release", "pass_windup", "pass_release"]
 	if ability == "swing":
 		want.append("swing")   # the barbarian's bat swing (#63); other looks get the clip at their next rebuild
