@@ -295,6 +295,7 @@ def build(look):
     cmd = [BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "build_skater.py"), "--", src, out,
            "--height", str(h)] + (["--goalie", "--goalie-style", look.split("_")[0]] if goalie else []) + (["--recolor", rule] if rule else []) + \
         (["--stick-model", os.path.join(ROOT, "assets", "sticks", STICK_MODELS[look])] if look in STICK_MODELS else []) + \
+        (["--like", os.path.join(OUT, look[:-len(LOW)] + ".json")] if look.endswith(LOW) else []) + \
         (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \
         (["--carry", CARRY[look]] if look in CARRY else []) + \
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \

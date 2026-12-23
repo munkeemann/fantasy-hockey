@@ -3,7 +3,7 @@ in its own hands, and every skating clip of skate_poses.py solved on its own ske
 
 blender -b --factory-startup --python tools/skaters/build_skater.py -- <in.glb> <out.glb> --height 1.95
         [--rig meshy|kaykit] [--goalie] [--tex 1024] [--recolor green>skin] [--frames <dir> --clips a,b --at 0.25]
-        [--stick-model <glb>] [--bow] [--cloak] [--cloak-cloth earth] [--no-quiver] [--tail cape|own]
+        [--like <look>.json] [--stick-model <glb>] [--bow] [--cloak] [--cloak-cloth earth] [--no-quiver] [--tail cape|own]
 
 <in.glb>: the character's <name>_anims.glb (assets/characters, copied from Spoken Realms assets/meshy) or KayKit's
 Rig_Medium_General.glb (--rig kaykit: the mannequin the clips were authored on). Its old clips are dropped.
@@ -182,6 +182,9 @@ def mesh_bounds():
 
 lo, hi = mesh_bounds()
 k = HEIGHT / (hi.z - lo.z)
+if opt("--like"):            # as big as another built skater on the same skeleton (its .json), whatever hat or antlers this one wears (#503)
+    _h = lambda n: rig.matrix_world @ rig.data.bones[BONES[n] if isinstance(BONES[n], str) else BONES[n][0]].head_local
+    k = json.load(open(opt("--like")))["L"] / ((_h("th_l") - _h("sh_l")).length + (_h("sh_l") - _h("ft_l")).length)
 tops = [o for o in bpy.data.objects if o.parent is None]
 for o in tops:
     o.matrix_world = Matrix.Scale(k, 4) @ o.matrix_world
