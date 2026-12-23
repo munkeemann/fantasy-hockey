@@ -164,10 +164,10 @@ with a timeout (a parse error hangs instead of exiting).
 |---|---|---|
 | sim | `python tools/run_sim_tests.py` (four Godots side by side, about 3 min; the same in one process, 6 to 8 min: `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check`) | `1349 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
-| skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
+| skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` (`--part=1/6` for a sixth, all six at once: about a minute) | `CHECK ok (0 failures)` |
 | a look in motion (real skating: the Monk) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --look=realm_monk` | `MOTION realm_monk ok` |
-| every look keeps its shape (after changes to the layers over the clips) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --sizes` (under a minute; `--part=1/3` for a third) | `SIZES 34 looks ok` |
-| both hands on the stick, every look (after changes to the clips or the layers over them) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --hands` (`--part=1/3` for a third) | `HANDS 32 looks ok` |
+| every look keeps its shape (after changes to the layers over the clips) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --sizes` (`--part=1/3` for a third) | `SIZES 66 looks ok` (the parts add up) |
+| both hands on the stick, every look (after changes to the clips or the layers over them) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --hands` (`--part=1/3` for a third) | `HANDS 62 looks ok` (the parts add up) |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |

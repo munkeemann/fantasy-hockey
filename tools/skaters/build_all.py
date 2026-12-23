@@ -32,9 +32,6 @@ LOOKS = {
     # the Ranger (#115, the owner: "I want the Ranger to be an elf with a cloak"): the D&D game's wood elf ranger, hooded
     # cloak and quiver her own; her green cloak and leathers the Realm's blue
     "realm_ranger": ("hero_ranger", 1.92, False, "green>blue"),
-    # #501, Sean's try-out: the same elf low poly, modelled in code (make_realm_ranger_lowpoly.py) on hero_ranger's own
-    # skeleton at her size; picked in the Developer settings (Settings.MODELS)
-    "realm_ranger_lowpoly": ("realm_ranger_lowpoly", 1.92, False, ""),
     # its Greenskins counterpart: the lean orc huntress in a leather jerkin (not the bare-chested Sniper, hidden since #242, mon_orc, nor
     # the goblin Dangler), with a hooded cloak and a quiver modelled onto her (CLOAK)
     "greenskins_ranger": ("body_orc_f", 1.95, False, ""),
@@ -118,7 +115,6 @@ STICK_MODELS = {
     # #122: the owner's hunter's-yew bow-sticks, the stick itself the bow, strung under it (Meshy; fitted by
     # tools/skaters/prep_stick.py; docs/concept/ranger_bow_realm.jpg, ranger_bow_greenskins.jpg)
     "realm_ranger": "elf_bow_stick.glb",
-    "realm_ranger_lowpoly": "realm_ranger_lowpoly_stick.glb",      # #501: modelled with her
     "greenskins_ranger": "orc_bow_stick.glb",
     # #126: the owner's staff-sticks, an ice blade on each (Meshy; fitted by tools/skaters/prep_stick.py;
     # docs/concept/sorcerer_stick_realm.jpg, sorcerer_stick_greenskins.jpg)
@@ -164,7 +160,7 @@ STICK_MODELS = {
     "greenskins_bard": "greenskins_bard_stick.glb",        # a patched lute hung with jester's bells
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
-BOW = {"realm_ranger", "realm_ranger_lowpoly", "greenskins_ranger"}
+BOW = {"realm_ranger", "greenskins_ranger"}
 # looks given a hooded cloak and a quiver by the build (#115: the orc huntress has neither)
 CLOAK = {"greenskins_ranger", "realm_druid"}
 # look -> the cloak's cloth when not the uniform (#141): "earth", the body's own brown leather, so team_shade leaves it
@@ -230,7 +226,6 @@ ARM_SCALE = {
     "realm_paladin": 1.10,
     "realm_penguin": 1.25,
     "realm_ranger": 1.15,
-    "realm_ranger_lowpoly": 1.15,
     "realm_riftweaver": 1.40,
     "realm_rogue": 1.35,
     "realm_sorcerer": 1.40,
@@ -243,7 +238,7 @@ TAIL = {"realm_dragon": "cape", "greenskins_dragon": "own"}
 # m further out from the puck than a thin blade a fat one stands, or its near face is in the puck (#463; stick_hands.gd
 # `wide`; the skater check's "goes over the puck, not through it" says when a look needs one)
 BLADE_WIDE = {
-    "realm_heavy": 0.025, "greenskins_heavy": 0.035, "realm_ranger": 0.015, "realm_ranger_lowpoly": 0.015, "greenskins_ranger": 0.02,
+    "realm_heavy": 0.025, "greenskins_heavy": 0.035, "realm_ranger": 0.015, "greenskins_ranger": 0.02,
     "realm_paladin": 0.02, "greenskins_paladin": 0.065, "greenskins_sorcerer": 0.03, "realm_druid": 0.025,
     "greenskins_druid": 0.03, "greenskins_rogue": 0.01, "greenskins_rogue_lass": 0.015, "greenskins_monk": 0.07,
     "realm_dragon": 0.01, "greenskins_dragon": 0.01, "realm_bulwark": 0.025, "greenskins_bulwark": 0.02,
@@ -258,6 +253,41 @@ HOLD_OUT = {"realm_bulwark": (0.08, 0.15), "greenskins_bulwark": (0.05, 0.11), "
 BEND_LEAST = {"greenskins_druid": -8}
 
 
+# The low-poly models (#501, #503, Sean: "Start doing the same thing for all of the characters"; all drawn at once with the Developer
+# page's "Character models"): <look>_lowpoly, a body modelled in code on the original's own skeleton (make_<look>_lowpoly.py), built
+# just as the original is but for what the model brings itself (its cloak and quiver, its colours). Its stick is
+# assets/sticks/<look>_lowpoly_stick.glb, one two looks share by LOW_STICK, or the original's.
+LOW = "_lowpoly"
+LOW_STICK = {"realm_penguin": "realm_druid_lowpoly_stick.glb"}
+LOW_SET = {}                 # look -> {a table above: its own value}, where the low-poly body needs another than the original
+
+
+def _low_poly():
+    for look, (_, h, goalie, _) in list(LOOKS.items()):
+        low = look + LOW
+        if not os.path.exists(os.path.join(SR, low + "_anims.glb")):
+            continue
+        LOOKS[low] = (low, h, goalie, "")
+        stick = LOW_STICK.get(look, low + "_stick.glb")
+        if os.path.exists(os.path.join(ROOT, "assets", "sticks", stick)):
+            STICK_MODELS[low] = stick
+        elif look in STICK_MODELS:
+            STICK_MODELS[low] = STICK_MODELS[look]
+        for t in (BOW, REAL, GRIP_UNDER):
+            t |= {low} if look in t else set()
+        for t in (UPRIGHT, CARRY, ARM_SCALE, TAIL, BLADE_WIDE, HOLD_OUT, BEND_LEAST):
+            if look in t:
+                t[low] = t[look]
+        for name, v in LOW_SET.get(look, {}).items():
+            if v is None:
+                globals()[name].pop(low, None)
+            else:
+                globals()[name][low] = v
+
+
+_low_poly()
+
+
 def build(look):
     name, h, goalie, rule = LOOKS[look]
     src = os.path.join(SR, name + "_anims.glb")
@@ -265,6 +295,7 @@ def build(look):
     cmd = [BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "build_skater.py"), "--", src, out,
            "--height", str(h)] + (["--goalie", "--goalie-style", look.split("_")[0]] if goalie else []) + (["--recolor", rule] if rule else []) + \
         (["--stick-model", os.path.join(ROOT, "assets", "sticks", STICK_MODELS[look])] if look in STICK_MODELS else []) + \
+        (["--like", os.path.join(OUT, look[:-len(LOW)] + ".json")] if look.endswith(LOW) else []) + \
         (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \
         (["--carry", CARRY[look]] if look in CARRY else []) + \
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \

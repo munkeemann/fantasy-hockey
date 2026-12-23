@@ -338,13 +338,18 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `headfront` starts out at the face, not in the neck, or the ragdoll can't tell which way he looks and his neck twists
   round (put a new body in `FALL_LOOKS` of `skater_check.gd`); a modelled stick on a short body may lie as flat bent
   backwards, its toe then short of the puck: `BEND_LEAST`, then `BLADE_WIDE`.
-- **Low-poly models** (#501, a try-out; Sean: "a fantasy, a bit cartoony, and low poly", "Keep her the same size and using
-  the same skeleton"): `tools/skaters/make_realm_ranger_lowpoly.py` on `tools/skaters/lowpoly_kit.py` (`Low`: lofts, tubes,
-  cloth and gems of flat facets, one colour a facet) writes the body (3,775 triangles) onto the original's own armature and
-  her bow-stick: `$BLENDER -b --factory-startup --python tools/skaters/make_realm_ranger_lowpoly.py`, then `build_all.py
-  realm_ranger_lowpoly`. Same height, `ARM_SCALE` and `BLADE_WIDE` as the original. Another model for a character: build
-  its look, then its line in `Settings.MODELS`, a `model_<look>` in `SPEC` and a row in `DEVELOPER`. In a `scene_shot`
-  picture give falls a sheet of their own: a cell far from the middle is outside the boards, and the ragdoll leaves it.
+- **Low-poly models** (#501, #503; Sean: "a fantasy, a bit cartoony, and low poly", "Keep her the same size and using the same
+  skeleton", "Start doing the same thing for all of the characters"): `<look>_lowpoly`, one for every look, drawn for everybody at
+  once by the Developer page's Character models (`Settings.MODELS`, `model_of`; the originals stay the default). A script each,
+  `tools/skaters/make_<look>_lowpoly.py`, body and stick, from the parts in `lowpoly_people.py` (`Person`: legs, boots, arms,
+  hands, face, hair, hood, cape, skirt, plate, fitted to any skeleton; `Stick`) on `lowpoly_kit.py` (`Low`: flat facets, one
+  colour a facet). The body goes on the original's own armature, 2,500 to 6,000 triangles. `$BLENDER -b --factory-startup --python
+  tools/skaters/make_<look>_lowpoly.py`; `lowpoly_look.py -- <look> <out.jpg> [--stick]` beside the original; `build_all.py
+  <look>_lowpoly` (it takes its original's height, arm scale and so on; `LOW_SET` for exceptions, `LOW_STICK` for a shared stick);
+  `lowpoly_pose.py -- <look> <out.jpg>` in its clips and both team colours. The uniform is modelled BLUE for both factions and
+  nothing else is (`team_shade.py` LOW); a stick's team colour is `TEAM`. A new class: its low-poly model too, or `flow_check`
+  says it is missing. In a `scene_shot` picture give falls a sheet of their own: a cell far from the middle is outside the
+  boards, and the ragdoll leaves it.
 - **The Dragon-Knights' tails** (#457): `TAIL` in `build_all.py`, `tools/skaters/dragon_tail.py`. The build gives the tail
   three bones (`fb_tail1` to `fb_tail3`, under the hips), models the Realm's new one and bakes the swing into every clip;
   read its `TAILFIT` line (how deep, cm, the tail still is in the ice, the legs or the cape, clip by clip); the

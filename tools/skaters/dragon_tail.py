@@ -49,6 +49,10 @@ class Tail:
         self.V = np.array([mw @ v.co for v in me.vertices])
         self.gname = {g.index: g.name for g in body.vertex_groups}
         self.isl = self._islands(me)
+        # a low-poly body (#503): every facet's corners are its own, so its pieces are found by where the corners meet
+        self.low = len(np.unique(self.isl)) > len(me.polygons) * 0.5
+        if self.low:
+            self.isl = self._islands(me, self.V)
         if kind == "cape":
             self._find_cape(me)
             self.rad = ((0.0, 0.045), (0.33, 0.058), (0.6, 0.05), (0.85, 0.027), (1.0, 0.006))
@@ -79,8 +83,11 @@ class Tail:
 
     # ------------------------------------------------------------ measuring the body
     @staticmethod
-    def _islands(me):
+    def _islands(me, at=None):
         par = list(range(len(me.vertices)))
+        if at is not None:                 # corners in one place are one
+            first = {}
+            par = [first.setdefault(tuple(np.round(p, 4)), i) for i, p in enumerate(at)]
 
         def f(x):
             while par[x] != x:
@@ -100,8 +107,8 @@ class Tail:
             lo, hi = q.min(0), q.max(0)
             if hi[2] - lo[2] > 1.2 and hi[0] - lo[0] > 0.35 and lo[1] > -0.12:
                 cape.append(k)
-        if len(cape) != 2:
-            raise SystemExit("TAIL found %d pieces of cape, not 2" % len(cape))
+        if len(cape) != (1 if self.low else 2):          # (a low-poly cape is one closed piece, both its sides)
+            raise SystemExit("TAIL found %d pieces of cape, not %d" % (len(cape), 1 if self.low else 2))
         on = np.isin(self.isl, cape)
         self.cape_v = on
         P, N, W = [], [], []
@@ -464,6 +471,9 @@ class Tail:
 
     def _new_tail(self, skins):
         me = self.body.data
+        if self.low:                       # modelled without a tail: nothing to take off or mend
+            skins.append(self._model())
+            return "cape tail on a low-poly body"
         gone = []
         for k in np.unique(self.isl):
             q = self.V[self.isl == k]
@@ -562,7 +572,7 @@ class Tail:
     def _model(self):
         """The new tail: a tube along a smooth line through the joints, a ridge of low plates on its back."""
         at = self._at
-        RINGS, SIDES = 30, 12
+        RINGS, SIDES = (12, 6) if self.low else (30, 12)
         verts, uvs, along, faces = [], [], [], []
         for i in range(RINGS + 1):
             u = i / RINGS
@@ -609,7 +619,7 @@ class Tail:
         bm.free()
         ul = m.uv_layers.new(name="UVMap").data
         for p in m.polygons:
-            p.use_smooth = len(p.vertices) == 4
+            p.use_smooth = len(p.vertices) == 4 and not self.low
             for li in p.loop_indices:
                 ul[li].uv = uvs[m.loops[li].vertex_index]
         mt = bpy.data.materials.new("fb_tail")
@@ -618,7 +628,7 @@ class Tail:
         bsdf.inputs["Roughness"].default_value = 0.7
         bsdf.inputs["Metallic"].default_value = 0.0
         tx = mt.node_tree.nodes.new("ShaderNodeTexImage")
-        tx.image = scales()
+        tx.image = facets(RINGS, SIDES) if self.low else scales()
         mt.node_tree.links.new(tx.outputs["Color"], bsdf.inputs["Base Color"])
         m.materials.append(mt)
         ob = bpy.data.objects.new("Tail", m)
@@ -632,6 +642,24 @@ class Tail:
                     groups[b].add([i], x, "REPLACE")
         ob.modifiers.new("Armature", "ARMATURE").object = self.rig
         return ob
+
+
+def facets(rings, sides, px=16):
+    """The low-poly tail's colours (#503): one a facet, the teal of make_realm_dragon_lowpoly.py's scales, a gold belly (the first
+    and last of its sides), a dark strip at the bottom for the ridge."""
+    rng = np.random.default_rng(3)
+    w, h = sides * px, rings * px * 2
+    A = np.ones((h, w, 4), dtype=np.float32)
+    for i in range(rings):
+        for s in range(sides):
+            c = np.array((0.86, 0.66, 0.31) if s in (0, sides - 1) else (0.18, 0.61, 0.55) if (i + s) % 2 else (0.23, 0.66, 0.59))
+            A[i * px * 2:(i + 1) * px * 2, s * px:(s + 1) * px, :3] = c * rng.uniform(0.94, 1.05)
+    A[:int(h * 0.05) + 1, w // 2 - px // 2:w // 2 + px // 2, :3] = (0.12, 0.44, 0.40)
+    img = bpy.data.images.new("fb_tail", w, h)
+    img.pixels.foreach_set(A.ravel())
+    img.update()
+    img.pack()
+    return img
 
 
 def scales(w=256, h=512):

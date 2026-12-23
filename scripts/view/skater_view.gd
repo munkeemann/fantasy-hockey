@@ -178,9 +178,6 @@ var _puffs: Array = []                 # [node, which way it goes (local), its s
 ## Builds the model, stick, skates and team colour for look ("realm_heavy", "greenskins_goalie" ...).
 func setup(p_look: String, p_team: int, p_color: Color) -> void:
 	base_look = p_look
-	var alt := String(Skater.PENGUIN_LOOKS.get(p_look, ""))
-	if alt != "" and not _shapes.has(alt) and ResourceLoader.exists(DIR + alt + ".glb"):
-		_shapes[alt] = load(DIR + alt + ".glb")
 	_build_look(p_look, p_team, p_color)
 
 
@@ -188,9 +185,12 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	asked = p_look
 	look = Settings.model_of(p_look)
+	var alt := Settings.model_of(String(Skater.PENGUIN_LOOKS.get(base_look, "")))
+	if alt != "" and not _shapes.has(alt) and ResourceLoader.exists(DIR + alt + ".glb"):
+		_shapes[alt] = load(DIR + alt + ".glb")
 	team = p_team
 	color = p_color
-	_goalie = look.ends_with("goalie")
+	_goalie = asked.contains("goalie")
 	_skel = null
 	_head_bone = -1
 	_free_head()
@@ -1083,7 +1083,7 @@ func _rogue(s: Skater) -> void:
 ## as that look (its clips, team colours and stick come with it). A look with no model keeps the one it has.
 func _shape(s: Skater) -> void:
 	var want := s.drawn_look()
-	if (want == asked and look == Settings.model_of(want)) or base_look == "" or not (want == base_look or _shapes.has(want)):
+	if (want == asked and look == Settings.model_of(want)) or base_look == "" or not (want == base_look or Skins.exists(Settings.model_of(want))):
 		return
 	_build_look(want, team, color)
 
@@ -1294,7 +1294,7 @@ func _mirrors(s: Skater, dt: float) -> void:
 	if s.mirror_t >= 0.0 and _mirror_view == null:
 		_mirror_view = MirrorView.new()
 		add_child(_mirror_view)
-		_mirror_view.build(look, team, color)
+		_mirror_view.build(asked, team, color)
 	if _mirror_view != null:
 		_mirror_view.place(s, dt, puck_at)
 
@@ -1364,7 +1364,7 @@ func _tint(root: Node) -> void:
 			var m := mi.mesh.surface_get_material(i)
 			if m == null:
 				continue
-			if m.resource_name == "fb_team":
+			if m.resource_name.begins_with("fb_team"):     # (fb_team.001: a low-poly stick's own, #503)
 				mi.set_surface_override_material(i, mat)
 			elif side >= 0 and m is BaseMaterial3D and (m as BaseMaterial3D).albedo_texture != null \
 					and not m.resource_name.begins_with("fb_"):
@@ -1511,7 +1511,7 @@ func _build_fallback() -> void:
 	var body := MeshInstance3D.new()
 	body.name = "Fallback"
 	var cap := CapsuleMesh.new()
-	var goalie := look.ends_with("goalie")
+	var goalie := asked.ends_with("goalie")
 	cap.radius = 0.45 if goalie else 0.3
 	cap.height = 2.0 if goalie else 1.8
 	body.mesh = cap
