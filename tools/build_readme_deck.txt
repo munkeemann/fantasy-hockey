@@ -19,7 +19,11 @@ PUTTING IT ON THE DECK (once, about 10 minutes)
      Game. Click Browse, go to the Frostbreak folder, pick Frostbreak.x86_64 and click Open. Make
      sure its box is ticked, then click Add Selected Programs.
      (If Browse shows no file, set the file type at the bottom to All Files.)
-     Nicer name: in the Steam library, right-click Frostbreak.x86_64 > Properties and type Frostbreak.
+     Its name and pictures: open the Deck's web browser at
+         https://munkeemann.github.io/fantasy-hockey/play/
+     and, near the bottom, press "Its pictures and name for Steam". Double-click the downloaded file and
+     pick Execute (or Continue). Steam closes and comes back with Frostbreak dressed up. If the buttons then act
+     differently, pick the Gamepad layout again (below).
   6. Double-click Return to Gaming Mode on the desktop.
 
 SETTING UP THE CONTROLS (once)
