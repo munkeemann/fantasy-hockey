@@ -69,6 +69,8 @@ UNIFORM = {
     "greenskins_goalie": {"bands": [(338, 34, 0.14, 0.10, 0.72)], "strength": 0.9, "edge": 3.0},
     # the Ranger (#115): the elf's hooded cloak and leathers (recoloured blue by recolor.py; her brown leather left)
     "realm_ranger": {"bands": [(192, 245, 0.30, 0.05, 1.0)], "strength": 0.85, "edge": 10.0},
+    # #501, her low-poly model: flat blues, bright already (nothing else on her is blue)
+    "realm_ranger_lowpoly": {"lit": False, "bands": [(195, 245, 0.35, 0.05, 1.0)], "strength": 0.95, "edge": 10.0},
     # the orc huntress's leather jerkin, and the cloak and hood the build cuts from the same painted leather (her
     # boots and belts are the same hue, darker: value keeps them out)
     "greenskins_ranger": {"bands": [(14, 40, 0.35, 0.40, 0.85)], "strength": 0.85, "edge": 6.0},

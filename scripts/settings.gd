@@ -15,6 +15,14 @@ const DISPLAY_NAMES := {"windowed": "Window", "borderless": "Full screen"}
 ## default), stay up, or are off. The HUD reads it.
 const PRACTICE_KEYS := ["fade", "stay", "off"]
 const PRACTICE_KEYS_NAMES := {"fade": "Fade away", "stay": "Stay", "off": "Off"}
+## Characters with more than one model to try (#501, Sean: "add a button in the developer settings to be able to switch
+## between different models on a character"): a look -> its models (assets/skaters/<model>.glb) and the names the Developer
+## page shows, the first the one everybody gets. A row each in SPEC ("model_<look>") and DEVELOPER. It is how this PC draws
+## that look, everywhere and on everyone who wears it; nothing of it reaches the sim or another PC. (A person's own choice
+## of clothes is a skin, Skins.TABLE.)
+const MODELS := {
+	"realm_ranger": {"realm_ranger": "Original", "realm_ranger_lowpoly": "Low poly"},
+}
 ## The five soundtrack options, "music" 1-5 (scripts/audio.gd MUSIC, tools/make_music.py TRACKS, in that order).
 ## 1 is the owner's theme, the default (#250: "add this as the default option for the game music"); the others moved one
 ## on, so a file from before it is read through _theme_first.
@@ -105,6 +113,7 @@ const SPEC := {
 	# the players skates), a shooting arc, and a small console showing logs relevant to the players experience". Off by
 	# default; on, each person's own view gets them (scripts/view/dev_overlay.gd, dev_console.gd).
 	"dev_overlays": {"section": "developer", "def": false},
+	"model_realm_ranger": {"section": "developer", "def": "realm_ranger", "of": ["realm_ranger", "realm_ranger_lowpoly"]},   # MODELS (#501)
 	# #212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your LS input,
 	# adjusting for their trajectory". On, this PC's people's passes on A (Match.easy_aim). On by default since #392 (the
 	# owner's onboarding defaults: "Easy passing on"; off before, and a saved Off is kept).
@@ -132,7 +141,8 @@ const PAGES := [["GAME", ["display", "arena", "ice", "difficulty"]],
 const PAGE_ROWS := 7
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
 const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim {speed (LT held)|(gamepad)}"], ["icing", "Icing"],
-		["offside", "Offside"], ["easy_pass", "Easy passing"], ["dev_overlays", "Developer overlays"]]
+		["offside", "Offside"], ["easy_pass", "Easy passing"], ["dev_overlays", "Developer overlays"],
+		["model_realm_ranger", "Realm Ranger model"]]
 ## What the Developer page says under its rows about icing and offside (#107), as set.
 const RULES_TEXT := "Icing and offside: the real rules, simplified for 3v3 (never in practice; online, the host's)."
 ## ... and about the Developer overlays (#169).
@@ -362,6 +372,8 @@ static func toggle_fullscreen() -> String:
 
 static func text_of(key: String) -> String:
 	var v: Variant = val(key)
+	if key.begins_with("model_"):
+		return String((MODELS[key.trim_prefix("model_")] as Dictionary).get(v, str(v)))
 	match key:
 		"display":
 			return DISPLAY_NAMES.get(v, str(v))
@@ -394,6 +406,14 @@ static func text_of(key: String) -> String:
 		"net_port":
 			return str(int(v))
 	return "On" if v else "Off"
+
+
+## The model this PC draws a look (or a skin) with: the Developer page's pick (MODELS) when this build has it, else its own.
+static func model_of(look: String) -> String:
+	if not MODELS.has(look):
+		return look
+	var pick := String(val("model_" + look))
+	return pick if Skins.exists(pick) else look
 
 
 ## The next value up or down (choices wrap, numbers stop at their ends).
