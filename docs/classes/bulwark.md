@@ -13,7 +13,8 @@ practice. All numbers are Claude's first guesses.
 > "I like bulwark too. maybe a sound effect when the puck hits him that shows it he absorbed the impact lol." "Bulwark:
 > 1 for both."
 
-Y with the puck and the passive were left open; both are Claude's (below), to be overruled.
+Y with the puck and the passive were left open; the passive is Claude's (below), to be overruled; Y with the puck came with
+ticket 476.
 
 ## Weight
 
@@ -50,7 +51,7 @@ Numbers in `scripts/sim/bulwark.gd`.
 - A wall of pale blue light `WARD_OUT` 0.75 m in front of him, 4 m wide (`WARD_HALF` 2 m either side; 2 m wide before
   ticket 470, the owner: "widen his shield significantly, about twice the width for now"), for `WARD_TIME` 2 s. It turns toward the crosshair (a bot's: toward the puck) at up to `WARD_TURN` 7 rad/s while he skates on.
 - A loose puck that reaches it from in front, under `WARD_HIGH` 1.9 m, bounces off as off a mirror, keeping `WARD_KEEP` 70%
-  of its speed: shots, passes, rebounds, either side's (not a ward pass of his own side's). A shot from the other side
+  of its speed: shots, passes, rebounds, either side's. A shot from the other side
   counts as a block. Pucks from behind it pass through it.
 - Never puts a puck down through the boards or past the net's front, where the wide wall reaches into them.
 - Down early if he is knocked down or out.
@@ -74,13 +75,22 @@ goes on net."
   goalie reads it anew, a save counts), a goal is his and the shooter gets the assist. Off the ward and not on net it is
   nobody's new shot. An opponent's shot off the ward or his big body is a block on the scoreboard too.
 
-## With the puck (Y): Ward pass (Claude's)
+## With the puck (Y): Blizzard (ticket 476)
 
-- Y arms his next pass (the blade glows blue); a shot or losing the puck loses it.
-- For `WARD_PASS_TIME` 1.5 s after it leaves, no opponent can take it, poke it, flurry it, block it or have it bounce off
-  them: it goes through the other side (`Kits.cant_take` in `Match`'s `_pickups`, `_sticks`, `_flurries`,
-  `_kneel_blocks`, `_body_hits`). Goalies play it as any puck.
-- **Cooldown:** 8 s (`WARD_PASS_COOLDOWN`).
+> "let's have him slow everyone in a wide area around him when he has the puck. make it a blizzard animation, and reduce
+> enemy speed by 50% for 3S if they're in the area"
+
+It took the place of the ward pass (Claude's stopgap: a pass no opponent could touch).
+
+- A storm `STORM_R` 7 m round him (14 m across; the rink is 29 wide) for `STORM_TIME` 3 s. It goes where he goes, and blows
+  on if he passes, shoots or loses the puck.
+- Every opponent it touches skates at half speed (`CHILL_SLOW` 50% of the top speed, sprinting and gliding too; one going faster is
+  braked to it in about 0.3 s, `CHILL_BRAKE`) until the storm ends, out of it or not. One who comes in late is slowed for what is
+  left of it, so nobody for more than 3 s. Not goalies, not his own side. Holy light keeps it off.
+- Floored or killed, he loses it and everyone is free at once (concentration, ticket 301).
+- **Cooldown:** 12 s (`STORM_COOLDOWN`), the ward's wait too, as every class's one wait.
+- The owner's: the slow, its time, the blizzard. Claude's, to be overruled: the 7 m, the 12 s, that it is called with Y, that it follows
+  him, that the slow lasts out of the storm, that a knockdown ends it.
 
 ## Passive: Big body (Claude's)
 
@@ -98,12 +108,13 @@ goes on net."
 - **Ward on offence** (ticket 470): within 11 m of their net, a teammate's shot going wide that will meet the ward within
   0.6 s: once he has seen it (his reaction time) he raises the ward turned to send it on net, and holds still. Never for
   a shot that is on net already.
-- **Ward pass:** with an opponent within 6 m, now and then (3% a tick), then the pass as usual.
+- **Blizzard:** carrying, with an opponent within 4 m or two within 5.5 m (6% a tick, so within about a quarter of a second).
 - Habit (`BotMind.HABITS`): stays home like the Paladin, a little less. Tournament job: front.
 
 ## The view
 
 `scripts/view/class_fx.gd`: the ward (a pale blue wall with a bright rim over the top and down both ends, fainter ribs every
-metre, rising and falling; drawn only as far as the boards), the blue glow on his
-blade and round the puck of a ward pass, the ring at his feet when a puck dies on him. Icons: an arc with a puck off it,
-and an arrow in a ring. Sounds are the game's own.
+metre, rising and falling; drawn only as far as the boards), the ring at his feet when a puck dies on him. Icons: an arc with a puck off it,
+and a snowflake in a whirl of wind. The blizzard is `scripts/view/blizzard_fx.gd`: snow and gusts of mist whirling round him,
+ribbons of wind, frost on the ice under it and a ring in his side's colour at its edge; on whoever it slowed, flakes round the legs and frost at the
+skates. Its howl is synthesised for free (`tools/synth_blizzard.py`); the other sounds are the game's own.

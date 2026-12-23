@@ -24,7 +24,7 @@ const PUCK_COOLDOWNS := {
 	"burst": Match.MONK_BURST_COOLDOWN,
 	"sneak": Match.SMOKE_COOLDOWN,
 	"fire_puck": DragonKnight.FIRE_COOLDOWN,   # #386
-	"ward_pass": Bulwark.WARD_PASS_COOLDOWN,   # #387
+	"storm": Bulwark.STORM_COOLDOWN,           # #476
 	"blink": Riftweaver.BLINK_COOLDOWN,        # #389 (the same blink with the puck)
 }
 
@@ -245,15 +245,15 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"good": ["Crowds in front of the net", "Rebounds: the fire shot sends them back into the slot", "Defenders chasing him from behind"],
 				"watch": ["His short reach: stay out of the cone", "Holy light, which shrugs the fire off", "Wide turns: he is a heavy"]}
 		"bulwark":
-			return {"line": "A big fat mage, built like a door. Shots stop on him, and his passes can't be stolen.",
+			return {"line": "A big fat mage, built like a door. Shots stop on him, and his blizzard slows everyone near him.",
 				"moves": [
 					move("WARD", "ward", "Raises a wall of magic in front of him that turns with your crosshair. Pucks that hit it bounce away: shots, passes, either side's. Angled right, it sends a teammate's shot on net.",
 						["Lasts " + secs(Bulwark.WARD_TIME), feet(Bulwark.WARD_HALF * 2.0) + " wide"]),
-					move("WARD PASS", "ward_pass", "Wards his next pass. For a moment no opponent can take it, poke it or block it. Lost if he shoots or loses the puck.",
-						["Warded " + secs(Bulwark.WARD_PASS_TIME)]),
+					move("BLIZZARD", "storm", "With the puck, he calls a blizzard round him that moves with him. Opponents it touches skate at half speed until it ends, even if they get out. Not the goalie.",
+						["Lasts " + secs(Bulwark.STORM_TIME), feet(Bulwark.STORM_R * 2.0) + " wide", "%s slower" % pct(Bulwark.CHILL_SLOW)]),
 					move("BIG BODY", "", "Standing still or gliding slowly, he soaks up any puck that hits him: it drops dead at his feet. He covers more of the net than anyone.",
 						["Slower than " + Units.mph(Bulwark.BIG_STILL)])],
-				"good": ["Shots from the point", "Passing through a crowd", "Standing in front of his own net"],
+				"good": ["Shots from the point", "Skating the puck through a crowd", "Standing in front of his own net"],
 				"watch": ["Skaters who go round him: he is slow", "Shots while he is moving", "The ward's back: it only faces one way"]}
 		"riftweaver":
 			return {"line": "A mage who steps through space. Now he is in front of you, now he is behind you.",
@@ -378,7 +378,7 @@ static func topic(id: String, pad: bool) -> Array:
 			return [[UiText.ABILITY_ROW, "Every class has one ability without the puck and another with it. They are on its page under Classes."],
 				["", "The icon beside your crosshair shows what it does right now, and counts down until it is ready again."],
 				["", "Each class also has a passive, which is always on."],
-				["", "CONCENTRATION: a frozen puck, mirrors, roots, a shield or a charged shot lasts only while its caster stays up. Knock the caster down and it ends at once."],
+				["", "CONCENTRATION: a frozen puck, mirrors, roots, a shield, a blizzard or a charged shot lasts only while its caster stays up. Knock the caster down and it ends at once."],
 				["", "Goalies and your own teammates are never hurt by an ability."]]
 		"goalie":
 			return [["", "To play in goal, pick the goal spot on the join screen. Nobody there? The computer plays it."],

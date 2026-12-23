@@ -202,7 +202,7 @@ func _eager(m: Match, s: Skater, it: Intent) -> void:
 					if s.fire_armed:
 						return
 					DragonKnight.bot_carry(m, s, it)
-				"ward_pass":
+				"storm":
 					Bulwark.bot_carry(m, s, it)
 				"mirrors":
 					var near := Bot._nearest_opponent(m, s)

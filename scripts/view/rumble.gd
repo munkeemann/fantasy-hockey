@@ -31,6 +31,7 @@ const PATTERNS := {
 	"frozen": {"weak": 0.3, "strong": 0.5, "secs": 0.3, "rank": 3},            # rooted, or your puck frozen off you
 	"puck_lost": {"weak": 0.3, "strong": 0.2, "secs": 0.12, "rank": 2},        # stolen, knocked loose
 	"scorched": {"weak": 0.45, "strong": 0.15, "secs": 0.2, "rank": 2},        # your skates on a Dragon-Knight's fire (#456)
+	"chilled": {"weak": 0.35, "strong": 0.1, "secs": 0.3, "rank": 2},          # caught in a Bulwark's blizzard (#476)
 }
 ## Sim event kind -> the patterns it can start (sound_check: each is a real event, each pattern is on one).
 const EVENTS := {
@@ -42,7 +43,7 @@ const EVENTS := {
 	"shot": ["shot", "perfect", "one_timer"], "tip": ["one_timer"], "receive": ["receive"],
 	"goal": ["goal", "goal_team"], "save": ["saved", "save_made"],
 	"roots": ["frozen"], "freeze": ["frozen"], "steal": ["puck_lost"],
-	"scorched": ["scorched"],
+	"scorched": ["scorched"], "chilled": ["chilled"],
 }
 const RUMBLE_NAMES := ["Off", "Light", "Full"]   # Settings "rumble" 1-3
 const LEVELS := [0.0, 0.5, 1.0]
@@ -201,6 +202,8 @@ func event(e: Dictionary) -> void:
 			buzz(int(e.get("from", -1)), "puck_lost")
 		"scorched":
 			buzz(who, "scorched")
+		"chilled":
+			buzz(who, "chilled")
 
 
 ## Settings' Rumble row stepped: the "hit_taken" pulse at the new strength on that device, if it is a pad.

@@ -465,15 +465,17 @@ static func symbol(what: String) -> Array:
 				arc.append(Vector2(sin(a) * 0.5, 0.12 - cos(a) * 0.5 + 0.5))
 			out.append({"pts": arc})
 			out.append({"pts": [Vector2(-0.55, 0.72), Vector2(-0.1, 0.32), Vector2(0.5, 0.7)], "w": 0.07})
-		"ward_pass":   # the Bulwark's ward pass (#387): an arrow inside a ring of light
-			var ring := []
-			for i in 20:
-				var a := TAU * i / 20.0
-				ring.append(Vector2(cos(a) * 0.7, sin(a) * 0.7))
-			ring.append(ring[0])
-			out.append({"pts": ring, "w": 0.08})
-			out.append({"pts": [Vector2(-0.45, 0.06), Vector2(0.15, 0.06), Vector2(0.15, 0.22), Vector2(0.5, 0.0),
-					Vector2(0.15, -0.22), Vector2(0.15, -0.06), Vector2(-0.45, -0.06)]})
+		"storm":   # the Bulwark's blizzard (#476): a snowflake in a whirl of wind
+			for i in 6:
+				var w := Vector2.from_angle(TAU * i / 6.0 + PI / 6.0)
+				var n := Vector2(-w.y, w.x)
+				out.append({"pts": [Vector2.ZERO, w * 0.5], "w": 0.08})
+				out.append({"pts": [w * 0.44 + n * 0.13, w * 0.28, w * 0.44 - n * 0.13], "w": 0.06})
+			for k in 2:
+				var arc := []
+				for i in 11:
+					arc.append(Vector2.from_angle(PI * k + 0.25 + i * 0.22) * (0.62 + 0.016 * i))
+				out.append({"pts": arc, "w": 0.09})
 		"blink":   # the Riftweaver's blink (#389): a dotted line from a small ring to a big one, he is gone and there
 			var r0 := []
 			var r1 := []

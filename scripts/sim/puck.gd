@@ -55,8 +55,6 @@ var through := -1                                 # the skater a blast shot just
                                                   # (#338: Match._body_hits), till a stick has it again
 var fire := -1                                    # VIEW: a Dragon-Knight's fire shot (#386: DragonKnight): its shooter,
                                                   # till anything touches it; -1: not burning
-var ward := -1                                    # VIEW: a Bulwark's ward pass (#387: Bulwark): its passer, -1: none
-var ward_t := 0.0                                 # s left of it
 var rift_turn := 0.0                              # VIEW: radians a Riftweaver's well has turned it so far on this way past him
                                                   # (#460: Riftweaver.bend), 0 out of every well
 var wells := PackedVector3Array()                 # the wells bending it this tick (x, z the middle, y how much faster it

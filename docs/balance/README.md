@@ -477,7 +477,7 @@ new ones too; and their 3v3 matches are added beside the old 948, none of which 
 - **The ranking:** the eight are fitted first, from their own 580 matches as ever, then the new ones in a second go against the
   same average of the eight. So 50% still means "as good as an average one of the first eight". A saved run without the new
   classes gives the same ranking as before; set against one, a new class's numbers are printed as they stand.
-- **What Y is worth** (the one-press test): the fire breath, the fire puck, the ward, the ward pass, the blink past a
+- **What Y is worth** (the one-press test): the fire breath, the fire puck, the ward, the blizzard, the blink past a
   defender (`blink`), the blink to a loose puck (`blink_loose`: a stage of its own, a loose puck with an opponent nearer) and
   the power chord. Two abilities of one class can have different waits here, so "a minute of cooldown" uses each one's own.
 - **Checks:** the Riftweaver also meets them with his blink; since a blink's work is that the check never comes, tables.md has

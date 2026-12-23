@@ -164,8 +164,8 @@ const PUCK_ABILITIES := {
 	"greenskins_monk": "burst",
 	"realm_dragon": "fire_puck",     # the Dragon-Knight (#386): his next shot burns; a goalie who stops it is staggered
 	"greenskins_dragon": "fire_puck",
-	"realm_bulwark": "ward_pass",    # the Bulwark (#387): his next pass is warded, no opponent can take or touch it
-	"greenskins_bulwark": "ward_pass",
+	"realm_bulwark": "storm",        # the Bulwark (#476): a blizzard round him, opponents in it at half speed
+	"greenskins_bulwark": "storm",
 	"realm_riftweaver": "blink",      # the Riftweaver (#389): the same blink, the puck kept
 	"greenskins_riftweaver": "blink",
 }
@@ -359,8 +359,9 @@ var trail_t := PackedFloat32Array()  # ... and when each was laid (Match._time)
 # The Bulwark (#387; Bulwark).
 var ward_t := 0.0              # VIEW: s left of his shield, 0: down
 var ward_dir := Vector3.ZERO   # VIEW: the way it faces (unit, on the ice)
-var ward_armed := false        # VIEW: his next pass is warded (Y with the puck)
-var ward_out := false          # VIEW: his ward pass is on its way (Puck.ward is his)
+var storm_t := 0.0             # VIEW: s left of his blizzard (#476, Y with the puck), 0: none
+var chill_t := 0.0             # VIEW: s left at half speed from a Bulwark's blizzard, frost at the skates (anyone)
+var chill_by := -1             # whose blizzard that is
 var absorb_t := 0.0            # VIEW: s left of the flash of a puck dying on his big body
 # The Riftweaver (#389; Riftweaver).
 var blink_t := -1.0            # VIEW: s since his blink, -1: none (Riftweaver.BLINK_FX)
@@ -594,6 +595,9 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 		vel = heading * v
 		if DragonKnight.biting(self):
 			top = minf(top, maxf(v, 1.0))   # (no push while it bites, or skating would win the speed straight back)
+	if chill_t > 0.0:      # #476: caught in a Bulwark's blizzard: braked to half its top speed, gliding too
+		v = Bulwark.chilled(self, v, back_top() if backward else top if amount > 0.0 else top_speed(true), dt)
+		vel = heading * v
 	push = 0.0
 	crossover = false
 	var turn_rate := float(st["turn"]) / 2.8

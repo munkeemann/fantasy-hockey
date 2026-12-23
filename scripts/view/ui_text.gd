@@ -169,7 +169,7 @@ const ABILITY_NAMES := {
 	"shield": "Holy shield",   # the Cleric's (#175; with the puck, the guided shot)
 	"flurry": "Flurry",     # the Monk's (#173)
 	"breath": "Fire breath",   # the Dragon-Knight's (#386; with the puck his fire shot)
-	"ward": "Ward",            # the Bulwark's (#387; with the puck his ward pass)
+	"ward": "Ward",            # the Bulwark's (#387; with the puck his blizzard)
 	"blink": "Blink",          # the Riftweaver's (#389; the same with the puck)
 	"chord": "Power chord",    # the Bard's (#388; nothing with the puck)
 }

@@ -2159,7 +2159,7 @@ func y_none(s: Skater, it: Intent) -> String:
 		what = s.puck_ability()
 		if what == "":
 			return "" if s.ability() in ["", "smite"] else "puck"
-		if s.blast or s.rocket_armed or s.guide_armed or s.fire_armed or s.ward_armed:
+		if s.blast or s.rocket_armed or s.guide_armed or s.fire_armed:
 			return "armed"     # his next one is charged already
 	match what:
 		"freeze":
@@ -3577,7 +3577,7 @@ func _take_out(o: Skater, state: Skater.State, by: int) -> void:
 
 ## What skater `s` is holding up now that ends when it's floored or killed (#301, concentration): "freeze" (the puck she
 ## froze), "roots" (skaters his vines hold), "shield" (hers on a teammate), "mirrors", and an armed next shot: "blast",
-## "rocket", "guided". Not here, so they go on without their caster: the Rogue's smoke, a shot already in flight, the
+## "rocket", "guided"; and "storm" (the Bulwark's blizzard, #476). Not here, so they go on without their caster: the Rogue's smoke, a shot already in flight, the
 ## Monk's burst; the Druid's penguin ends in _penguin_tick as before. A new ability that lasts adds itself here and its
 ## ending to _conc_broken.
 func concentration(s: Skater) -> Array[String]:
@@ -3596,6 +3596,8 @@ func concentration(s: Skater) -> Array[String]:
 		out.append("rocket")
 	if s.guide_armed:
 		out.append("guided")
+	if s.storm_t > 0.0:
+		out.append("storm")
 	return out
 
 
@@ -3619,6 +3621,8 @@ func _conc_broken(s: Skater, by: int) -> void:
 						_holy_over(o)
 			"mirrors":
 				Mirrors.end(self, s, "conc")
+			"storm":
+				Bulwark.calm(self, s)
 			_:
 				_charge_lost(s)
 		s.conc_t = 0.0
@@ -4609,7 +4613,7 @@ func _pickups() -> bool:
 	var best: Skater = null
 	var best_d := INF
 	for s in skaters:
-		if s.is_goalie() or s.no_pick > 0.0 or Kits.cant_take(self, s):   # (#387: a ward pass)
+		if s.is_goalie() or s.no_pick > 0.0 or Kits.cant_take(self, s):
 			continue
 		if not (s.can_act() or s.state == Skater.State.CHECK or s.swing_t >= 0.0):
 			continue                                  # (swinging at it, #348; down on a knee, #154: _kneel_blocks is its reach)

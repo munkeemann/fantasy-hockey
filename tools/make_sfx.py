@@ -171,6 +171,11 @@ SOUNDS = {
                "lk": -15, "inf": 0.7, "kind": "long", "atk": 60, "ring": 0.8, "br": (1500, 9000),
                "text": "Hot iron plunged into snow: a sudden soft whoof of flame, then a sharp crackling sizzle and hiss "
                        "of steam dying away." + FX},
+    # #476: the Bulwark's blizzard. Free: tools/synth_blizzard.py writes its takes.
+    "blizzard": {"when": "the Bulwark calls his blizzard: it blows for three seconds", "s": 3.2, "max": 3.1, "lk": -15,
+                 "inf": 0.7, "kind": "long", "atk": 120, "ring": 1.0, "br": (150, 5000),
+                 "text": "A sudden blizzard: a howling gust of icy wind rising fast, whistling and swirling with driven "
+                         "snow, then dying away." + FX},
     # ------------------------------------------------------------ bodies
     "check": {"when": "a body check landing (louder the harder)", "s": 0.7, "max": 0.6, "lk": -11, "inf": 0.65, "kind": "boom",
               "br": (200, 4000), "low": (0.05, 1.0), "core": True,

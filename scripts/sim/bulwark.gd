@@ -6,16 +6,18 @@ extends RefCounted
 ##   point WARD_OUT in front of him, turning toward the crosshair (a bot's: toward the puck) at WARD_TURN; a loose puck
 ##   coming at it from in front (a shot, a pass, either side's, below WARD_HIGH) bounces off it (WARD_KEEP of its speed).
 ##   He skates on (Skater.ward_t, ward_dir).
-## - Y with the puck, the ward pass (Claude's, the owner left it open): Y arms his next pass (Skater.ward_armed; lost with
-##   the puck or a shot): for WARD_PASS_TIME it glows and no opponent can take it, poke it, block it or
-##   be hit by it (Puck.ward; Kits.cant_take in Match's _pickups, _sticks, _flurries, _kneel_blocks, _body_hits).
+## - Y with the puck, the blizzard (#476, the owner: "let's have him slow everyone in a wide area around him when he has the
+##   puck. make it a blizzard animation, and reduce enemy speed by 50% for 3S if they're in the area"): for STORM_TIME a
+##   storm STORM_R round him goes where he goes (Skater.storm_t), the puck his or not. An opponent it touches, not a
+##   goalie, skates at CHILL_SLOW less till it is over, out of it or not (Skater.chill_t; Kits.speed_k, chilled).
+##   Floored or killed, he loses it, and everyone it slowed is free (Match.concentration, "storm").
 ## - Passive, big body (Claude's; the owner: "maybe a sound effect when the puck hits him that shows it he absorbed the
 ##   impact"): standing still or gliding slowly (under BIG_STILL), a loose puck that hits him within BIG_R of his middle
 ##   (wider than any skater's body) dies at his feet: it keeps none of its own speed, only his. The "absorb" event.
 ## Claude's numbers, first guesses: tuned lightly with selfplay.
 
 const WARD_COOLDOWN := 9.0
-const WARD_PASS_COOLDOWN := 8.0
+const STORM_COOLDOWN := 12.0
 const WARD_TIME := 2.0          # s the shield stands, the owner's
 const WARD_OUT := 0.75          # m in front of his middle
 const WARD_HALF := 2.0          # m either side: 4 m wide (#470, the owner: "about twice the width for now"; 1.0 before)
@@ -25,7 +27,10 @@ const WARD_KEEP := 0.7          # of its speed a puck keeps off the shield
 const WARD_MIN := 2.0           # m/s: slower pucks just stop against it
 const WARD_TURN := 7.0          # rad/s the shield turns toward the crosshair
 const WARD_NO_PICK := 0.2       # s his own stick leaves a teammate's puck that came off it (#470)
-const WARD_PASS_TIME := 1.5     # s a ward pass can't be taken by an opponent
+const STORM_TIME := 3.0         # s the blizzard blows, and the longest it slows anyone: the owner's
+const STORM_R := 7.0            # m round him (the rink is 29 across)
+const CHILL_SLOW := 0.5         # of an opponent's top speed gone, the owner's
+const CHILL_BRAKE := 20.0       # m/s/s: how hard one going faster than that is slowed (from a sprint in about 0.3 s)
 const BIG_STILL := 2.0          # m/s: slower than this, his big body absorbs pucks
 const BIG_R := 0.75             # m: his body's reach for a puck when absorbing (a skater's is Rink.SKATER_R + PUCK_R)
 const BIG_MIN := 3.0            # m/s: a puck slower than this at him is just a loose puck at his feet
@@ -47,14 +52,66 @@ static func ward(m: Match, s: Skater, it: Intent) -> bool:
 	return true
 
 
-## Y with the puck: arms the ward pass.
-static func arm(m: Match, s: Skater) -> bool:
-	if s.ward_armed:
+## Y with the puck: the blizzard.
+static func storm(m: Match, s: Skater) -> bool:
+	if s.storm_t > 0.0:
 		return false
-	s.ward_armed = true
-	s.ability_cd = WARD_PASS_COOLDOWN
-	m.events.append({"kind": "ward_arm", "who": s.id})
+	s.storm_t = STORM_TIME
+	s.ability_cd = STORM_COOLDOWN
+	m.stats["storms"][s.team] += 1
+	m.events.append({"kind": "storm", "who": s.id, "pos": s.pos})
+	for o in m.team_skaters(1 - s.team):
+		if Match.untouchable(o) and in_storm(s, o):
+			m._shrug(o, s, "storm", o.pos)
 	return true
+
+
+## Whether opponent `o` stands in the blizzard of `s`.
+static func in_storm(s: Skater, o: Skater) -> bool:
+	return not o.is_goalie() and not o.out_of_play() and Vector2(o.pos.x - s.pos.x, o.pos.z - s.pos.z).length() <= STORM_R
+
+
+## The blizzard of `s` is over before its time: whoever it slowed is free.
+static func calm(m: Match, s: Skater) -> void:
+	s.storm_t = 0.0
+	for o in m.skaters:
+		if o.chill_by == s.id:
+			o.chill_t = 0.0
+
+
+## A tick of the blizzards: every one's clock, then whom each touches: slowed till that storm ends.
+static func _storms(m: Match, dt: float) -> void:
+	for s in m.skaters:
+		thaw(s, dt)
+		if s.storm_t > 0.0:
+			s.storm_t = maxf(s.storm_t - dt, 0.0)
+			if m.phase != Match.Phase.PLAY:
+				calm(m, s)
+	for s in m.skaters:
+		if s.storm_t <= 0.0:
+			continue
+		for o in m.skaters:
+			if o.team == s.team or o.chill_t >= s.storm_t or not in_storm(s, o) or Match.untouchable(o):
+				continue
+			if o.chill_t <= 0.0:
+				m.stats["chills"][s.team] += 1
+				m.events.append({"kind": "chilled", "who": o.id, "by": s.id, "pos": o.pos})
+			o.chill_t = s.storm_t
+			o.chill_by = s.id
+
+
+## The slow's clock, a tick (also a client's own skater worked out ahead, OwnSkater): holy light ends it.
+static func thaw(s: Skater, dt: float) -> void:
+	s.chill_t = 0.0 if Match.untouchable(s) else maxf(s.chill_t - dt, 0.0)
+
+
+## The blizzard's slow (Skater.skate): the speed `v` of `s` after this tick, braked down to `top`, its halved top speed,
+## skating or gliding. Not one who isn't skating (as the scorch, DragonKnight.bite).
+static func chilled(s: Skater, v: float, top: float, dt: float) -> float:
+	if s.chill_t <= 0.0 or v <= top or s.tied_up() or s.out_of_play() or s.state == Skater.State.WRAP \
+			or s.state == Skater.State.CELEBRATE:
+		return v
+	return maxf(v - CHILL_BRAKE * dt, top)
 
 
 ## Where the shield wants to face: a person's crosshair on the ice; a bot's, the way that turns a mate's wide shot on
@@ -71,23 +128,13 @@ static func _aim(m: Match, s: Skater, it: Intent) -> Vector3:
 	return s.forward()
 
 
-## Every tick: the shield turns with the crosshair and comes down; the ward pass's clock; an armed pass lost.
+## Every tick: the shield turns with the crosshair and comes down; the blizzards.
 static func tick(m: Match, dt: float) -> void:
-	var pk := m.puck
-	if pk.ward >= 0:
-		pk.ward_t -= dt
-		if pk.ward_t <= 0.0 or pk.holder >= 0 or m.phase != Match.Phase.PLAY:
-			pk.ward = -1
-			pk.ward_t = 0.0
+	_storms(m, dt)
 	for s in m.skaters:
 		if not is_bulwark(s):
 			continue
 		s.absorb_t = maxf(s.absorb_t - dt, 0.0)
-		s.ward_out = pk.ward == s.id
-		if s.ward_armed and not s.has_puck and pk.ward != s.id:
-			s.ward_armed = false
-			m.events.append({"kind": "charge_lost", "who": s.id, "what": "ward"})
-			m.stats["charge_lost"][s.team] += 1
 		if s.ward_t > 0.0:
 			if s.out_of_play() or s.state == Skater.State.DOWN or m.phase != Match.Phase.PLAY:
 				s.ward_t = 0.0
@@ -99,21 +146,9 @@ static func tick(m: Match, dt: float) -> void:
 			s.ward_dir = s.ward_dir.rotated(Vector3.UP, clampf(a, -WARD_TURN * dt, WARD_TURN * dt)).normalized()
 
 
-## A pass leaves: an armed one is warded.
-static func let_go(m: Match, s: Skater, is_shot: bool) -> void:
-	m.puck.ward = -1
-	m.puck.ward_t = 0.0
-	if not is_shot and s.ward_armed:
-		m.puck.ward = s.id
-		m.puck.ward_t = WARD_PASS_TIME
-		s.ward_armed = false
-		m.stats["ward_passes"][s.team] += 1
-
-
-## Whether `s` may not touch the puck now: a ward pass of the other side's, or a mate's shot his own shield is about to
-## turn.
+## Whether `s` may not touch the puck now: a mate's shot his own shield is about to turn.
 static func cant_take(m: Match, s: Skater) -> bool:
-	return (m.puck.ward >= 0 and m.puck.ward_t > 0.0 and m.skaters[m.puck.ward].team != s.team) or _leaves_to_ward(m, s)
+	return _leaves_to_ward(m, s)
 
 
 ## A teammate's shot coming at the front of his shield is the shield's (#470: "have him deflect shots on goal"), not his
@@ -152,7 +187,7 @@ static func puck_sub(m: Match) -> bool:
 
 static func _shield(m: Match, s: Skater) -> bool:
 	var pk := m.puck
-	if pk.pos.y > WARD_HIGH or (pk.ward >= 0 and m.skaters[pk.ward].team != s.team):
+	if pk.pos.y > WARD_HIGH:
 		return false
 	if pk.last_touch == s.id and pk.flight_t < 0.15:
 		return false                       # (his own pass or shot leaving through it)
@@ -235,8 +270,6 @@ static func _absorb(m: Match, s: Skater) -> bool:
 	var pk := m.puck
 	if Vector2(s.vel.x, s.vel.z).length() >= BIG_STILL or pk.blast >= 0 or pk.through == s.id:
 		return false
-	if pk.ward >= 0 and m.skaters[pk.ward].team != s.team:
-		return false
 	if pk.pos.y > Match.puck_body_h(s) or (pk.last_touch == s.id and pk.flight_t < Match.BODY_OWN):
 		return false
 	var d := Vector3(pk.pos.x - s.pos.x, 0.0, pk.pos.z - s.pos.z)
@@ -270,18 +303,22 @@ static func _absorb(m: Match, s: Skater) -> bool:
 const BOT_NET_T := 0.6          # s: a mate's wide shot meets the shield within this (#470)
 const BOT_NET_SPEED := 10.0     # m/s: ... going at least this fast ...
 const BOT_NET_NEAR := 11.0      # m: ... with him this near their net
-const BOT_WARD_PASS_CHANCE := 0.03   # a tick, with the puck and a mate to pass to
+const BOT_STORM_IN := 1.5       # m inside the blizzard's edge an opponent must be to count (#476) ...
+const BOT_STORM_NEAR := 4.0     # m: ... one this near is enough, else two
+const BOT_STORM_CHANCE := 0.06  # a tick, once they are
 
 
-## With the puck: arm the ward pass now and then when opponents are near.
+## With the puck: the blizzard, with an opponent close or two in it.
 static func bot_carry(m: Match, s: Skater, it: Intent) -> void:
-	if s.puck_ability() != "ward_pass" or s.ward_armed or s.ability_cd > 0.0 or not s.can_act() or it.shoot:
+	if s.puck_ability() != "storm" or s.ability_cd > 0.0 or not s.can_act() or it.shoot:
 		return
 	var near := 0
 	for o in m.team_skaters(1 - s.team):
-		if not o.is_goalie() and not o.out_of_play() and o.pos.distance_to(s.pos) < 6.0:
-			near += 1
-	if near >= 1 and m.rng.randf() < BOT_WARD_PASS_CHANCE:
+		if o.is_goalie() or o.out_of_play() or Match.untouchable(o):
+			continue
+		var d := o.pos.distance_to(s.pos)
+		near += 2 if d < BOT_STORM_NEAR else 1 if d < STORM_R - BOT_STORM_IN else 0
+	if near >= 2 and m.rng.randf() < BOT_STORM_CHANCE:
 		it.ability = true
 
 
