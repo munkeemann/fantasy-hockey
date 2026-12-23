@@ -258,7 +258,7 @@ BEND_LEAST = {"greenskins_druid": -8}
 # just as the original is but for what the model brings itself (its cloak and quiver, its colours). Its stick is
 # assets/sticks/<look>_lowpoly_stick.glb, one two looks share by LOW_STICK, or the original's.
 LOW = "_lowpoly"
-LOW_STICK = {}
+LOW_STICK = {"realm_penguin": "realm_druid_lowpoly_stick.glb"}
 LOW_SET = {}                 # look -> {a table above: its own value}, where the low-poly body needs another than the original
 
 
