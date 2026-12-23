@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Frostbreak on Steam: name and pictures
+Comment=Gives Frostbreak its name and pictures in Steam
+Exec=bash -c "curl -fsSL https://munkeemann.github.io/fantasy-hockey/play/deck/on-steam.sh | bash"
+Icon=steam
+Terminal=true
