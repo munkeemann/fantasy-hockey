@@ -283,7 +283,7 @@ func _run() -> void:
 	match sheet:
 		"poses":
 			var list: Array = SKATING.duplicate()
-			if look.ends_with("goalie"):
+			if look.contains("goalie"):
 				list += ["g_stance", "g_butterfly", "g_glove", "g_blocker", "g_pad_l", "g_pad_r", "g_five"]
 			if _flag("cells", "") != "":
 				list = Array(_flag("cells", "").split(","))
@@ -295,7 +295,7 @@ func _run() -> void:
 			var dirs := {"three": Vector3(0.5, 0.32, 0.8), "front": Vector3(0, 0.2, 1), "side": Vector3(1, 0.15, 0),
 					"back": Vector3(-0.3, 0.4, -1), "top": Vector3(0, 1, 0.2),
 					"mate": Vector3(-0.2, 0.22, -1)}   # (as the player camera sees a teammate ahead, #486)
-			cam = {"dir": dirs.get(view, dirs.three), "h": 0.95, "ortho": 3.8 if look.ends_with("goalie") else 3.0,
+			cam = {"dir": dirs.get(view, dirs.three), "h": 0.95, "ortho": 3.8 if look.contains("goalie") else 3.0,
 					"cols": 6, "res": [400, 420]}
 			if _flag("res", "") != "":
 				cam.res = [int(_flag("res", "").get_slice(",", 0)), int(_flag("res", "").get_slice(",", 1))]

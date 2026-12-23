@@ -146,7 +146,7 @@ func set_spots(list: Array) -> void:
 		s.hand = float(d.get("hand", 1.0))
 		s.light = float(d.get("light", 0.0))
 		if now:
-			_read(DIR + s.look + ".glb", true)
+			_read(DIR + Settings.model_of(s.look) + ".glb", true)
 			_show(i)
 
 
@@ -232,6 +232,7 @@ func _team(i: int) -> int:
 func _ready_to_show(look: String, team: int) -> bool:
 	if now:
 		return true
+	look = Settings.model_of(look)   # (the low-poly one with the Developer page's Character models, #503)
 	_read(DIR + look + ".glb", false)
 	var key := "%s|%d" % [look, team]
 	if not SkaterView.has_uniform(look, team):

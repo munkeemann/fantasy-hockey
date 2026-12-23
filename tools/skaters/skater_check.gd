@@ -13,7 +13,6 @@ extends SceneTree
 const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"greenskins_heavy", "greenskins_medium", "greenskins_light", "greenskins_goalie",
 		"realm_ranger", "greenskins_ranger",   # the Ranger (#115)
-		"realm_ranger_lowpoly",   # her low-poly model, a try-out (#501)
 		"realm_paladin", "greenskins_paladin",   # the Paladin (#123)
 		"realm_sorcerer", "greenskins_sorcerer",   # the Sorcerer (#126)
 		"realm_druid", "greenskins_druid",   # the Druid (#141)
@@ -25,6 +24,7 @@ const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 ## Looks whose model and clips are checked (#439: the Dragon-Knight's breath clip) but not the stickhandling: his
 ## two-handed battle-axe hold (#438) has the bottom hand under the shaft, not the photo's carry _check_carry holds to.
 const CLIP_ONLY_LOOKS := ["realm_dragon", "greenskins_dragon"]
+const LOW := "_lowpoly"     # the low-poly models (#503) are checked as their originals are, those that are built
 const ROLE_OF := {"penguin": "druid"}    # a look's class when its name doesn't say it (ticket 164: the Druid's penguin)
 const SKATER_CLIPS := ["idle", "skate_stride", "skate_glide", "crossover", "crossover_r", "hockey_stop", "shoot_windup",
 		"shoot_release", "one_timer_ready", "check", "deke", "deke_l", "spin", "spin_r", "poke", "fall", "getup",
@@ -53,7 +53,7 @@ func _run() -> void:
 		print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
 		quit(0 if fails == 0 else 1)
 		return
-	for look in LOOKS + CLIP_ONLY_LOOKS:
+	for look in _looks(LOOKS + CLIP_ONLY_LOOKS):
 		_check_look(root, look)
 	# a look that does not exist: the capsule, and sync still runs
 	var v := SkaterView.new()
@@ -74,6 +74,23 @@ func _run() -> void:
 	quit(0 if fails == 0 else 1)
 
 
+## The looks to check, each with its low-poly model: all of them, or with --part=2/4 every fourth from the second on (the parts side by
+## side are the whole check), or with --look=lowpoly those with that in their names.
+func _looks(all: Array) -> Array:
+	var out := []
+	for look in all:
+		out.append(look)
+		if ResourceLoader.exists("res://assets/skaters/%s.glb" % (look + LOW)):
+			out.append(look + LOW)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--part="):
+			var p := a.trim_prefix("--part=").split("/")
+			out = range(int(p[0]) - 1, out.size(), int(p[1])).map(func(i): return out[i])
+		elif a.begins_with("--look="):
+			out = out.filter(func(l): return String(l).contains(a.trim_prefix("--look=")))
+	return out
+
+
 ## Stickhandling (ticket 245: scripts/view/stick_hands.gd), for every look built with the hip carry, both stick sides:
 ## standing, gliding and striding with the puck, the puck is drawn within StickHands.SWING of the sim's (well inside a
 ## stick check's reach, Match.STICK_R), the blade's middle is beside the drawn puck, its heel on the ice but for the hop
@@ -81,7 +98,7 @@ func _run() -> void:
 ## shot, a deke, a dangle and a check and back no hand jumps (its fastest frame, in the skater's own frame: the shot's own swing moves a hand some 0.16 m
 ## a frame, a hand popping off the shaft and back 0.2 m and more).
 func _check_carry(root: Node3D) -> void:
-	for look in LOOKS:
+	for look in _looks(LOOKS):
 		var v := SkaterView.new()
 		root.add_child(v)
 		v.setup(look, 0, Color(0.2, 0.55, 1.0))
@@ -244,8 +261,8 @@ func _blade_in_puck(xf: Transform3D, pts: PackedVector3Array, pk: Vector3) -> fl
 ## clips by themselves move (`alone`: the same fall without the layer, which is quick). And a knock-back:
 ## the head goes the way of the hit, both hands stay on the stick (each as the clip has it), no jump.
 func _check_hits(root: Node3D) -> void:
-	for look in LOOKS + CLIP_ONLY_LOOKS:
-		if look.ends_with("goalie"):
+	for look in _looks(LOOKS + CLIP_ONLY_LOOKS):
+		if look.contains("goalie"):
 			continue
 		var alone := 0.0
 		var v := SkaterView.new()
@@ -387,7 +404,7 @@ func _check_hits(root: Node3D) -> void:
 ## hands and knees at 30 m/s; cut short by a goal he went at 100 before). "Odd" (`is_odd`): a point
 ## faster than 20 m/s, still moving as he gets up, over 0.6 m from the spot on the way or 0.35 at the end (longer than the sim's
 ## body, he lies further off along the boards), not flat, or a length, the neck or the back far past its limit: under 1 in 100.
-const FALL_LOOKS := ["realm_ranger_lowpoly", "greenskins_rogue", "greenskins_rogue_lass", "realm_heavy", "greenskins_heavy", "realm_dragon", "realm_monk",
+const FALL_LOOKS := ["realm_ranger", "greenskins_rogue", "greenskins_rogue_lass", "realm_heavy", "greenskins_heavy", "realm_dragon", "realm_monk",
 		"greenskins_druid", "realm_paladin", "realm_penguin", "realm_bulwark", "greenskins_bulwark"]
 const FALLS := 150
 
@@ -467,7 +484,7 @@ func _check_falls(root: Node3D) -> void:
 	var talk := "--falls" in OS.get_cmdline_user_args()
 	var odds := 0
 	var looks := 0
-	for look in FALL_LOOKS:
+	for look in _looks(FALL_LOOKS):
 		if talk and not OS.get_cmdline_user_args()[-1].contains(look) and OS.get_cmdline_user_args()[-1] != "--falls":
 			continue
 		var v := SkaterView.new()
@@ -605,7 +622,7 @@ func _check_drawn_falls(v: SkaterView, look: String, size: float) -> void:
 ## hangs on the tail's own bones (it was tied to his left leg, and came through the Realm's cape), and skating, stopping,
 ## checking and cheering, on both stick sides, no point of it goes into the ice and its tip stays behind him.
 func _check_tail(root: Node3D) -> void:
-	for look in ["realm_dragon", "greenskins_dragon"]:
+	for look in _looks(CLIP_ONLY_LOOKS):
 		var v := SkaterView.new()
 		root.add_child(v)
 		v.setup(look, 0, Color(0.2, 0.55, 1.0))

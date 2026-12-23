@@ -413,7 +413,7 @@ func _both_hands(one: String, part: String, verbose: bool) -> void:
 	var n := 0
 	var looks := _looks(one, part)
 	for look in looks:
-		if look.ends_with("goalie"):        # (his other hand is the catching glove: never on the stick)
+		if look.contains("goalie"):        # (his other hand is the catching glove: never on the stick)
 			continue
 		n += 1
 		for side in [1.0, -1.0]:

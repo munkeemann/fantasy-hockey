@@ -578,31 +578,54 @@ func _rules_checks(menus: Menus, hud: Hud) -> void:
 			and not game.rules_wanted()["offside"], menus.screen)
 
 
-## The Developer page's model rows (#501, Sean: "add a button in the developer settings to be able to switch between
-## different models on a character"): each look of Settings.MODELS has its row, on its own model at first; stepped, every
-## skater of that look is drawn with the other at once, a match on or not (the sim's look and skin stay), and back again.
+## The Developer page's Character models (#503, Sean: "Make one option in the developer menu that switches out all of the skins at one
+## time, instead of one button per character"): one row, Original at first; every look a skater can wear has its low-poly model in
+## the build, with both sides' uniforms; stepped mid-practice, everyone on the ice is drawn with theirs at once (the sim's looks and
+## skins stay), a Druid's penguin and the join screen's stage too, and back again.
 func _model_checks(menus: Menus) -> void:
-	game.start_practice("kb1", "ranger")
+	var short := []
+	for f in ["realm", "greenskins"]:
+		for role in UiText.classes() + ["medium", "light", "goalie", "penguin"]:
+			for skin in Skins.listed("%s_%s" % [f, role]):
+				var low := String(skin) + "_lowpoly"
+				if not Skins.exists(low) or not FileAccess.file_exists("res://assets/skaters/%s.json" % low) \
+						or SkaterView.uniform_path(low, 0) == "" or SkaterView.uniform_path(low, 1) == "":
+					short.append(low)
+	_ok("models: every look has its low-poly model, its .json and both sides' uniforms (#503)", short.is_empty(), str(short))
+	var row := menus._setting_rows.get("models") as UiOption
+	_ok("models: one row for everybody, Original unless changed (#503)", row != null and Settings.SPEC["models"]["def"] == "original"
+			and Settings.text_of("models") == "Original" and Settings.DEVELOPER.filter(func(r): return String(r[0]).contains("model")).size() == 1)
+	game.start_practice("kb1", "druid")
 	_run(0.3)
-	var me: int = game.humans.keys()[0]
-	var s: Skater = game.m.skaters[me]
-	var view: SkaterView = game.skater_views[me]
-	for look in Settings.MODELS:
-		var key := "model_" + String(look)
-		var row := menus._setting_rows.get(key) as UiOption
-		var names: Array = (Settings.MODELS[look] as Dictionary).values()
-		_ok("models: %s has a row, every model of it in the build (#501)" % look, row != null and Settings.SPEC[key]["def"] == look
-				and Settings.SPEC[key]["of"] == (Settings.MODELS[look] as Dictionary).keys()
-				and (Settings.MODELS[look] as Dictionary).keys().all(func(k): return Skins.exists(String(k))), str(names))
+	var worn: Array = game.m.skaters.map(func(s): return [s.look, s.drawn_skin()])
 	var seen := []
 	for i in 3:
-		seen.append([view.look, view.fallback, s.look, s.drawn_skin()])
-		(menus._setting_rows["model_realm_ranger"] as UiOption).stepped.emit(1)
+		var wrong := []
+		for id in game.skater_views.size():
+			var v: SkaterView = game.skater_views[id]
+			var s: Skater = game.m.skaters[id]
+			if v.fallback or v.asked != s.drawn_look() or v.look != v.asked + ("_lowpoly" if i == 1 else "") or v._goalie != s.is_goalie():
+				wrong.append([v.asked, v.look, v.fallback])
+		seen.append(wrong)
+		row.stepped.emit(1)
 		_run(0.1)
-	_ok("models: stepping the Ranger's row mid-practice draws her other model, and back; the sim's look stays", seen
-			== [["realm_ranger", false, "realm_ranger", "realm_ranger"], ["realm_ranger_lowpoly", false, "realm_ranger", "realm_ranger"],
-			["realm_ranger", false, "realm_ranger", "realm_ranger"]], str(seen))
-	Settings.put("model_realm_ranger", "realm_ranger")
+	_ok("models: one step mid-practice draws everyone low poly, the next everyone as before; the sim's looks stay", seen == [[], [], []]
+			and worn == game.m.skaters.map(func(s): return [s.look, s.drawn_skin()]), str(seen))
+	Settings.put("models", "lowpoly")
+	var me: int = game.humans.keys()[0]
+	var view: SkaterView = game.skater_views[me]
+	var pen := Skater.new()
+	pen.role = "druid"
+	pen.look = view.base_look
+	pen.pos = game.m.skaters[me].pos
+	pen.penguin_t = 1.0
+	view.sync(pen, 1.0 / 60.0)
+	var shifted := view.look
+	pen.penguin_t = 0.0
+	view.sync(pen, 1.0 / 60.0)
+	_ok("models: low poly, the Druid's penguin is the low-poly penguin, and he is himself again after", shifted.ends_with("_penguin_lowpoly")
+			and view.look == view.base_look + "_lowpoly", "%s, then %s" % [shifted, view.look])
+	Settings.put("models", "original")
 	game.pause()
 	menus.press("leave")
 
@@ -1100,7 +1123,7 @@ func _pass_checks(menus: Menus) -> void:
 	for it in Settings.DEVELOPER:
 		dev_keys.append(String(it[0]))
 	_ok("Developer page: no Directional passing row any more (#86)", not rows.has("dir_pass")
-			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside", "easy_pass", "dev_overlays", "model_realm_ranger"], str(dev_keys))
+			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside", "easy_pass", "dev_overlays", "models"], str(dev_keys))
 	menus.back()
 	menus.back()
 	menus.press("practice")
