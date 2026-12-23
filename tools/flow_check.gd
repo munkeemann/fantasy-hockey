@@ -578,6 +578,35 @@ func _rules_checks(menus: Menus, hud: Hud) -> void:
 			and not game.rules_wanted()["offside"], menus.screen)
 
 
+## The Developer page's model rows (#501, Sean: "add a button in the developer settings to be able to switch between
+## different models on a character"): each look of Settings.MODELS has its row, on its own model at first; stepped, every
+## skater of that look is drawn with the other at once, a match on or not (the sim's look and skin stay), and back again.
+func _model_checks(menus: Menus) -> void:
+	game.start_practice("kb1", "ranger")
+	_run(0.3)
+	var me: int = game.humans.keys()[0]
+	var s: Skater = game.m.skaters[me]
+	var view: SkaterView = game.skater_views[me]
+	for look in Settings.MODELS:
+		var key := "model_" + String(look)
+		var row := menus._setting_rows.get(key) as UiOption
+		var names: Array = (Settings.MODELS[look] as Dictionary).values()
+		_ok("models: %s has a row, every model of it in the build (#501)" % look, row != null and Settings.SPEC[key]["def"] == look
+				and Settings.SPEC[key]["of"] == (Settings.MODELS[look] as Dictionary).keys()
+				and (Settings.MODELS[look] as Dictionary).keys().all(func(k): return Skins.exists(String(k))), str(names))
+	var seen := []
+	for i in 3:
+		seen.append([view.look, view.fallback, s.look, s.drawn_skin()])
+		(menus._setting_rows["model_realm_ranger"] as UiOption).stepped.emit(1)
+		_run(0.1)
+	_ok("models: stepping the Ranger's row mid-practice draws her other model, and back; the sim's look stays", seen
+			== [["realm_ranger", false, "realm_ranger", "realm_ranger"], ["realm_ranger_lowpoly", false, "realm_ranger", "realm_ranger"],
+			["realm_ranger", false, "realm_ranger", "realm_ranger"]], str(seen))
+	Settings.put("model_realm_ranger", "realm_ranger")
+	game.pause()
+	menus.press("leave")
+
+
 ## Settings' Developer overlays (#169, the owner: "make a developer mode toggle that turns on indicators for passing
 ## direction (an arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to the
 ## players experience"): a row on the Developer page, Off; Off, practice has none of them; stepped On, practice's
@@ -585,6 +614,7 @@ func _rules_checks(menus: Menus, hud: Hud) -> void:
 ## go; Q held draws the shot's arc, let go a shot line; split screen: each camera sees only its own person's overlay;
 ## turned Off mid-match (the pause menu's settings) they're gone at once.
 func _dev_overlay_checks(menus: Menus) -> void:
+	_model_checks(menus)
 	menus.press("settings")
 	menus.press("settings_dev")
 	var rows: Dictionary = menus._setting_rows
@@ -1070,7 +1100,7 @@ func _pass_checks(menus: Menus) -> void:
 	for it in Settings.DEVELOPER:
 		dev_keys.append(String(it[0]))
 	_ok("Developer page: no Directional passing row any more (#86)", not rows.has("dir_pass")
-			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside", "easy_pass", "dev_overlays"], str(dev_keys))
+			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside", "easy_pass", "dev_overlays", "model_realm_ranger"], str(dev_keys))
 	menus.back()
 	menus.back()
 	menus.press("practice")

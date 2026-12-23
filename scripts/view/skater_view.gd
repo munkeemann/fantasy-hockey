@@ -97,6 +97,7 @@ const ARROW_R := 0.016                 # m: the shaft, thicker than a real one f
 const STREAK_LEN := 4.0                # m of faint streak behind it in flight (about a tick and a half at 45 m/s x 3)
 
 var look := ""                         # the model drawn now (the Druid's penguin while shifted, ticket 164)
+var asked := ""                        # the look drawn now by its own name; `look` is the model it is drawn with (Settings.model_of, #501)
 var base_look := ""                    # the skater's own look, as setup() was given it
 var team := 0
 var color := Color.WHITE
@@ -185,7 +186,8 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 
 ## Builds the model, stick, skates and team colour for the look drawn now (the skater's own, or the Druid's penguin).
 func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
-	look = p_look
+	asked = p_look
+	look = Settings.model_of(p_look)
 	team = p_team
 	color = p_color
 	_goalie = look.ends_with("goalie")
@@ -1081,7 +1083,7 @@ func _rogue(s: Skater) -> void:
 ## as that look (its clips, team colours and stick come with it). A look with no model keeps the one it has.
 func _shape(s: Skater) -> void:
 	var want := s.drawn_look()
-	if want == look or base_look == "" or not (want == base_look or _shapes.has(want)):
+	if (want == asked and look == Settings.model_of(want)) or base_look == "" or not (want == base_look or _shapes.has(want)):
 		return
 	_build_look(want, team, color)
 

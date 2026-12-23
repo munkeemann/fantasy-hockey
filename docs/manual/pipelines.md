@@ -338,6 +338,13 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `headfront` starts out at the face, not in the neck, or the ragdoll can't tell which way he looks and his neck twists
   round (put a new body in `FALL_LOOKS` of `skater_check.gd`); a modelled stick on a short body may lie as flat bent
   backwards, its toe then short of the puck: `BEND_LEAST`, then `BLADE_WIDE`.
+- **Low-poly models** (#501, a try-out; Sean: "a fantasy, a bit cartoony, and low poly", "Keep her the same size and using
+  the same skeleton"): `tools/skaters/make_realm_ranger_lowpoly.py` on `tools/skaters/lowpoly_kit.py` (`Low`: lofts, tubes,
+  cloth and gems of flat facets, one colour a facet) writes the body (3,775 triangles) onto the original's own armature and
+  her bow-stick: `$BLENDER -b --factory-startup --python tools/skaters/make_realm_ranger_lowpoly.py`, then `build_all.py
+  realm_ranger_lowpoly`. Same height, `ARM_SCALE` and `BLADE_WIDE` as the original. Another model for a character: build
+  its look, then its line in `Settings.MODELS`, a `model_<look>` in `SPEC` and a row in `DEVELOPER`. In a `scene_shot`
+  picture give falls a sheet of their own: a cell far from the middle is outside the boards, and the ragdoll leaves it.
 - **The Dragon-Knights' tails** (#457): `TAIL` in `build_all.py`, `tools/skaters/dragon_tail.py`. The build gives the tail
   three bones (`fb_tail1` to `fb_tail3`, under the hips), models the Realm's new one and bakes the swing into every clip;
   read its `TAILFIT` line (how deep, cm, the tail still is in the ice, the legs or the cape, clip by clip); the

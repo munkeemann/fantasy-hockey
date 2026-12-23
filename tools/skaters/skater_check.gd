@@ -13,6 +13,7 @@ extends SceneTree
 const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"greenskins_heavy", "greenskins_medium", "greenskins_light", "greenskins_goalie",
 		"realm_ranger", "greenskins_ranger",   # the Ranger (#115)
+		"realm_ranger_lowpoly",   # her low-poly model, a try-out (#501)
 		"realm_paladin", "greenskins_paladin",   # the Paladin (#123)
 		"realm_sorcerer", "greenskins_sorcerer",   # the Sorcerer (#126)
 		"realm_druid", "greenskins_druid",   # the Druid (#141)
@@ -386,7 +387,7 @@ func _check_hits(root: Node3D) -> void:
 ## hands and knees at 30 m/s; cut short by a goal he went at 100 before). "Odd" (`is_odd`): a point
 ## faster than 20 m/s, still moving as he gets up, over 0.6 m from the spot on the way or 0.35 at the end (longer than the sim's
 ## body, he lies further off along the boards), not flat, or a length, the neck or the back far past its limit: under 1 in 100.
-const FALL_LOOKS := ["greenskins_rogue", "greenskins_rogue_lass", "realm_heavy", "greenskins_heavy", "realm_dragon", "realm_monk",
+const FALL_LOOKS := ["realm_ranger_lowpoly", "greenskins_rogue", "greenskins_rogue_lass", "realm_heavy", "greenskins_heavy", "realm_dragon", "realm_monk",
 		"greenskins_druid", "realm_paladin", "realm_penguin", "realm_bulwark", "greenskins_bulwark"]
 const FALLS := 150
 
@@ -585,6 +586,8 @@ func _check_drawn_falls(v: SkaterView, look: String, size: float) -> void:
 						w.cut = maxf(w.cut, by)
 				last[name] = p
 			for k in skel.get_bone_count():
+				if skel.get_bone_name(k) == "fb_arrow":
+					continue      # (a bow's arrow is hidden by its size: the Rangers, #501)
 				w.size = maxf(w.size, (skel.get_bone_pose_scale(k) - skel.get_bone_rest(k).basis.get_scale()).length())
 			if s.state == Skater.State.DOWN and s.state_t > 0.2:
 				var pts := v._hit._rag.points()

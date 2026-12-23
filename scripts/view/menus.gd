@@ -1551,7 +1551,7 @@ func _setting_row(inner: Control, it: Array) -> UiOption:
 ## Easy passing (#212): Off / On, off by default (Intent.easy_pass, Match.easy_aim).
 func _build_developer() -> void:
 	var v := _screen("developer", 0.7)
-	var inner := UiTheme.vbox(8)
+	var inner := UiTheme.vbox(5)   # (close, so the seven rows and their words fit 720 px: #501)
 	inner.custom_minimum_size.x = SETTING_ROW.x + 28.0   # (the rows clear of the painted frame)
 	inner.add_child(_title("DEVELOPER"))
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 460))
