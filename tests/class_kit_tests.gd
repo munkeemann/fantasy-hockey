@@ -419,7 +419,7 @@ func _bulwark() -> void:
 ## #476, the owner: "let's have him slow everyone in a wide area around him when he has the puck ... reduce enemy speed by
 ## 50% for 3S if they're in the area".
 func _blizzard() -> void:
-	# Three opponents: one skating in the storm, one outside it who comes in late, one who stays out; a teammate in it.
+	# Three opponents: one skating through the storm and out, one outside it who comes in late, one who stays out; a teammate in it.
 	var m := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
 	var b := m.skaters[0]
 	b.pos = Vector3.ZERO
@@ -437,7 +437,10 @@ func _blizzard() -> void:
 	var full := near.top_speed(true)
 	var goalies_free := true
 	var slowed_at := -1
-	var left_slow := false
+	var out_at := -1               # the tick the sprinter was free again, and how far from him
+	var out_d := 0.0
+	var fast := 0.0
+	var usual := b.top_speed(true)
 	var late_t := -1.0
 	var caught := {}
 	var ended := {}
@@ -457,8 +460,11 @@ func _blizzard() -> void:
 			goalies_free = goalies_free and (not g.is_goalie() or g.chill_t == 0.0)
 		if slowed_at < 0 and near.vel.length() <= full * (1.0 - Bulwark.CHILL_SLOW) + 0.05:
 			slowed_at = k
-		if near.chill_t > 0.0 and near.pos.distance_to(b.pos) > Bulwark.STORM_R:
-			left_slow = left_slow or absf(near.top_speed(true) - full * 0.5) < 0.01
+		if k == 60:
+			fast = b.top_speed(true)
+		if caught.has(3) and near.chill_t <= 0.0 and out_at < 0:
+			out_at = k
+			out_d = near.pos.distance_to(b.pos)
 		if k == 61:
 			late_t = late.chill_t
 		for o in [near, late]:
@@ -467,11 +473,15 @@ func _blizzard() -> void:
 	ok(caught == {3: 1, 4: 1} and mate.chill_t == 0.0 and far.chill_t == 0.0 and goalies_free
 			and int(m.stats["storms"][0]) == 1 and int(m.stats["chills"][0]) == 2,
 			"#476: the blizzard slows the opponents it touches, once each, not a teammate, one out of it or a goalie (%s)" % str(caught))
-	ok(slowed_at > 5 and slowed_at < 40 and left_slow,
-			"#476: a sprinter in it is braked to half speed in %.2f s, and stays slowed out of it" % (slowed_at / 60.0))
-	ok(absf(late_t - (Bulwark.STORM_TIME - 61.0 / 60.0)) < 0.05 and ended.size() == 2 and int(ended[3]) == int(ended[4])
-			and absi(int(ended[3]) - int(Bulwark.STORM_TIME * 60.0)) <= 2 and is_equal_approx(near.top_speed(true), full),
-			"#476: one who comes in late is slowed for what is left; it ends for all after %.0f s (%s)" % [Bulwark.STORM_TIME, str(ended)])
+	ok(slowed_at > 5 and slowed_at < 40 and out_at < int(Bulwark.STORM_TIME * 60.0) - 10
+			and out_d > Bulwark.STORM_R + Bulwark.CHILL_OUT and out_d < Bulwark.STORM_R + Bulwark.CHILL_OUT + 0.3,
+			"#476, #499: a sprinter in it is braked to half speed in %.2f s, and free once out of it (%.2f s, %.1f m off)" % [
+			slowed_at / 60.0, out_at / 60.0, out_d])
+	ok(absf(fast - usual * Bulwark.STORM_SPEED) < 0.01 and is_equal_approx(b.top_speed(true), usual),
+			"#499: he skates faster while it blows, as usual after it (%.1f, %.1f m/s)" % [fast, usual])
+	ok(absf(late_t - (Bulwark.STORM_TIME - 61.0 / 60.0)) < 0.05 and ended.size() == 2
+			and absi(int(ended[4]) - int(Bulwark.STORM_TIME * 60.0)) <= 2 and is_equal_approx(near.top_speed(true), full),
+			"#476: one who comes in late is slowed for what is left; it ends after %.0f s (%s)" % [Bulwark.STORM_TIME, str(ended)])
 	ok(absf(b.ability_cd - (Bulwark.STORM_COOLDOWN - (Bulwark.STORM_TIME * 60.0 + 19.0) / 60.0)) < 0.05, "#476: its wait starts as he calls it")
 	# Floored, he loses it and everyone is free; in holy light nobody is slowed.
 	var mf := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
@@ -497,6 +507,7 @@ func _blizzard() -> void:
 	s.vel = Vector3(0.0, 0.0, 12.0)
 	s.chill_t = 1.0
 	s.chill_by = 3
+	mo.skaters[3].storm_t = 1.0
 	var own := OwnSkater.new()
 	own.begin(mo, [0])
 	NetSnap.write_skater(own._sim.skaters[0], NetSnap.grab(mo)[2])
@@ -505,10 +516,29 @@ func _blizzard() -> void:
 	for k in 80:
 		var its := intents(mo)
 		(its[0] as Intent).move = Vector3(0.0, 0.0, 1.0) if k < 20 or k > 40 else Vector3.ZERO
+		mo.skaters[3].pos = s.pos + Vector3(4.0, 0.0, 0.0)      # (his storm stays over it)
 		mo.step(its)
 		own._tick_one(own._sim.skaters[0], its[0])
 		off = maxf(off, own._sim.skaters[0].pos.distance_to(s.pos))
 	ok(s.chill_t == 0.0 and off < 0.001, "#476: a client's own slowed skater goes as the host's (off %.4f m)" % off)
+	# ... and a client's own Bulwark, faster in his storm.
+	var mg := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
+	var g := mg.skaters[0]
+	g.pos = Vector3(6.0, 0.0, -20.0)
+	g.storm_t = 1.0
+	var og := OwnSkater.new()
+	og.begin(mg, [0])
+	NetSnap.write_skater(og._sim.skaters[0], NetSnap.grab(mg)[2])
+	og._sim.phase = Match.Phase.PLAY
+	var off_g := 0.0
+	for k in 100:
+		var its := intents(mg)
+		(its[0] as Intent).move = Vector3(0.0, 0.0, 1.0)
+		(its[0] as Intent).sprint = true
+		mg.step(its)
+		og._tick_one(og._sim.skaters[0], its[0])
+		off_g = maxf(off_g, og._sim.skaters[0].pos.distance_to(g.pos))
+	ok(g.storm_t == 0.0 and off_g < 0.001, "#499: a client's own Bulwark in his storm goes as the host's (off %.4f m)" % off_g)
 	# A bot with the puck and an opponent on him calls it; with nobody near he doesn't.
 	var called := []
 	for close: bool in [true, false]:

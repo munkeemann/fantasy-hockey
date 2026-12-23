@@ -9,7 +9,8 @@ extends RefCounted
 ## - Y with the puck, the blizzard (#476, the owner: "let's have him slow everyone in a wide area around him when he has the
 ##   puck. make it a blizzard animation, and reduce enemy speed by 50% for 3S if they're in the area"): for STORM_TIME a
 ##   storm STORM_R round him goes where he goes (Skater.storm_t), the puck his or not. An opponent it touches, not a
-##   goalie, skates at CHILL_SLOW less till it is over, out of it or not (Skater.chill_t; Kits.speed_k, chilled).
+##   goalie, skates at CHILL_SLOW less while in it (Skater.chill_t; Kits.speed_k, chilled); he himself skates STORM_SPEED times
+##   as fast while it blows (#499, the owner: "Buff it now").
 ##   Floored or killed, he loses it, and everyone it slowed is free (Match.concentration, "storm").
 ## - Passive, big body (Claude's; the owner: "maybe a sound effect when the puck hits him that shows it he absorbed the
 ##   impact"): standing still or gliding slowly (under BIG_STILL), a loose puck that hits him within BIG_R of his middle
@@ -29,6 +30,8 @@ const WARD_TURN := 7.0          # rad/s the shield turns toward the crosshair
 const WARD_NO_PICK := 0.2       # s his own stick leaves a teammate's puck that came off it (#470)
 const STORM_TIME := 3.0         # s the blizzard blows, and the longest it slows anyone: the owner's
 const STORM_R := 7.0            # m round him (the rink is 29 across)
+const STORM_SPEED := 1.25       # times his own top speed while it blows (#499)
+const CHILL_OUT := 0.5          # m past its edge an opponent is out of it, and free (so nobody flickers on the edge)
 const CHILL_SLOW := 0.5         # of an opponent's top speed gone, the owner's
 const CHILL_BRAKE := 20.0       # m/s/s: how hard one going faster than that is slowed (from a sprint in about 0.3 s)
 const BIG_STILL := 2.0          # m/s: slower than this, his big body absorbs pucks
@@ -79,14 +82,18 @@ static func calm(m: Match, s: Skater) -> void:
 			o.chill_t = 0.0
 
 
-## A tick of the blizzards: every one's clock, then whom each touches: slowed till that storm ends.
+## A tick of the blizzards: every one's clock, who got out of one, then whom each touches: slowed
+## till it ends or they are out of it.
 static func _storms(m: Match, dt: float) -> void:
 	for s in m.skaters:
 		thaw(s, dt)
-		if s.storm_t > 0.0:
-			s.storm_t = maxf(s.storm_t - dt, 0.0)
-			if m.phase != Match.Phase.PLAY:
-				calm(m, s)
+		if s.storm_t > 0.0 and m.phase != Match.Phase.PLAY:
+			calm(m, s)
+	for o in m.skaters:
+		if o.chill_t > 0.0:
+			var by: Skater = m.skaters[o.chill_by]
+			if Vector2(o.pos.x - by.pos.x, o.pos.z - by.pos.z).length() > STORM_R + CHILL_OUT:
+				o.chill_t = 0.0
 	for s in m.skaters:
 		if s.storm_t <= 0.0:
 			continue
@@ -100,8 +107,9 @@ static func _storms(m: Match, dt: float) -> void:
 			o.chill_by = s.id
 
 
-## The slow's clock, a tick (also a client's own skater worked out ahead, OwnSkater): holy light ends it.
+## The storm's clock and the slow's, a tick (also a client's own skater worked out ahead, OwnSkater): holy light ends it.
 static func thaw(s: Skater, dt: float) -> void:
+	s.storm_t = maxf(s.storm_t - dt, 0.0)
 	s.chill_t = 0.0 if Match.untouchable(s) else maxf(s.chill_t - dt, 0.0)
 
 

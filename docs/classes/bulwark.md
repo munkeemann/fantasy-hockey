@@ -84,13 +84,15 @@ It took the place of the ward pass (Claude's stopgap: a pass no opponent could t
 
 - A storm `STORM_R` 7 m round him (14 m across; the rink is 29 wide) for `STORM_TIME` 3 s. It goes where he goes, and blows
   on if he passes, shoots or loses the puck.
-- Every opponent it touches skates at half speed (`CHILL_SLOW` 50% of the top speed, sprinting and gliding too; one going faster is
-  braked to it in about 0.3 s, `CHILL_BRAKE`) until the storm ends, out of it or not. One who comes in late is slowed for what is
-  left of it, so nobody for more than 3 s. Not goalies, not his own side. Holy light keeps it off.
+- Every opponent in it skates at half speed (`CHILL_SLOW` 50% of the top speed, sprinting and gliding too; one going faster is
+  braked to it in about 0.3 s, `CHILL_BRAKE`), until it ends or they get out (`CHILL_OUT` 0.5 m past its edge). Nobody for more than 3 s. Not
+  goalies, not his own side. Holy light keeps it off.
+- He skates 25% faster while it blows (`STORM_SPEED`; ticket 499). The balance run after ticket 476 left him last, 42% of his matches
+  won, and the owner: "Buff it now". Till then the slow lasted out of the storm too; slowed defenders stayed in his passing lanes.
 - Floored or killed, he loses it and everyone is free at once (concentration, ticket 301).
 - **Cooldown:** 12 s (`STORM_COOLDOWN`), the ward's wait too, as every class's one wait.
 - The owner's: the slow, its time, the blizzard. Claude's, to be overruled: the 7 m, the 12 s, that it is called with Y, that it follows
-  him, that the slow lasts out of the storm, that a knockdown ends it.
+  him, his 25%, that a knockdown ends it.
 
 ## Passive: Big body (Claude's)
 

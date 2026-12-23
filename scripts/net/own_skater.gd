@@ -310,7 +310,7 @@ func _tick_one(s: Skater, it: Intent) -> void:
 	s.skate(it, Match.DT, _sim.events, _sim.puck_shown())
 	_sim._timers(s)
 	DragonKnight.cool(s, Match.DT)       # (#456: the scorch ends in the same tick as on the host)
-	Bulwark.thaw(s, Match.DT)            # (#476: and a blizzard's slow)
+	Bulwark.thaw(s, Match.DT)            # (#476: and a blizzard's slow, and his own storm)
 	var all := _sim.skaters
 	_sim.skaters = [s]
 	_sim._move_bodies(Match.DT)          # the boards and the nets
