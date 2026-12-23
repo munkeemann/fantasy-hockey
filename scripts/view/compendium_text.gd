@@ -249,8 +249,8 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"moves": [
 					move("WARD", "ward", "Raises a wall of magic in front of him that turns with your crosshair. Pucks that hit it bounce away: shots, passes, either side's. Angled right, it sends a teammate's shot on net.",
 						["Lasts " + secs(Bulwark.WARD_TIME), feet(Bulwark.WARD_HALF * 2.0) + " wide"]),
-					move("BLIZZARD", "storm", "With the puck, he calls a blizzard round him that moves with him. Opponents it touches skate at half speed until it ends, even if they get out. Not the goalie.",
-						["Lasts " + secs(Bulwark.STORM_TIME), feet(Bulwark.STORM_R * 2.0) + " wide", "%s slower" % pct(Bulwark.CHILL_SLOW)]),
+					move("BLIZZARD", "storm", "With the puck, he calls a blizzard round him that moves with him. Opponents in it skate at half speed, and he skates faster. Not the goalie.",
+						["Lasts " + secs(Bulwark.STORM_TIME), feet(Bulwark.STORM_R * 2.0) + " wide", "%s slower" % pct(Bulwark.CHILL_SLOW), "He's %s faster" % pct(Bulwark.STORM_SPEED - 1.0)]),
 					move("BIG BODY", "", "Standing still or gliding slowly, he soaks up any puck that hits him: it drops dead at his feet. He covers more of the net than anyone.",
 						["Slower than " + Units.mph(Bulwark.BIG_STILL)])],
 				"good": ["Shots from the point", "Skating the puck through a crowd", "Standing in front of his own net"],

@@ -81,9 +81,11 @@ static func cooldown(ability: String) -> float:
 
 
 ## How much faster or slower `s` skates now, times its top speed (1: as usual). (A scorched one loses speed too: DragonKnight.bite; one in a
-## blizzard is braked down to it: Bulwark.chilled.)
+## blizzard is braked down to it: Bulwark.chilled. A Bulwark in his own storm is faster.)
 static func speed_k(s: Skater) -> float:
 	var k := (1.0 - DragonKnight.SCORCH_SLOW) if s.scorch_t > 0.0 else 1.0
+	if s.storm_t > 0.0:
+		k *= Bulwark.STORM_SPEED
 	return k * (1.0 - Bulwark.CHILL_SLOW) if s.chill_t > 0.0 else k
 
 
