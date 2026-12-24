@@ -178,7 +178,7 @@ func _cell(what: String) -> Array:
 		var wk := clampf(wt / Wraparound.REACH_T, 0.0, 1.0)
 		return ["%s %.2f s" % ["wrap" if fore else "wrap, backhand", wt], Skater.State.WRAP, {"state_t": wt, "wrap_fore": fore,
 				"has_puck": wt <= Wraparound.REACH_T, "hand_f": lerpf(Skater.HAND_F, 0.78 if fore else -0.78, wk * wk),
-				"hand_z": lerpf(Skater.HAND_Z, 1.07, wk)}]
+				"hand_z": lerpf(Skater.CARRY_Z["light"], 1.07, wk)}]
 	# any moment of a deke with the puck (#390): deke@0.18 with deke_dir -1 (as the "deke" cell), dekel@0.18 with +1
 	if what.begins_with("deke@") or what.begins_with("dekel@"):
 		var dt2 := float(what.get_slice("@", 1))
@@ -232,35 +232,35 @@ func _pose(v: SkaterView, s: Skater, state: int, fields: Dictionary) -> void:
 ## opponent near, on `side`).
 func _dangle_at(s: Skater, kind: int, t: float, side: float) -> void:
 	s.hand_f = Skater.HAND_F
-	s.hand_z = Skater.HAND_Z
+	s.hand_z = s.carry_z()
 	s.dangle = 0 if t < 0.0 else kind
 	s.dangle_t = t if t >= 0.0 else -1.0
 	if t < 0.0:
 		return
 	var r := Match.dangle_reach(s)
-	var to := Vector2(Skater.HAND_F, Skater.HAND_Z)
+	var to := Vector2(Skater.HAND_F, s.carry_z())
 	var move_t := Match.TOE_TIME
 	var keep := Match.TOE_KEEP
 	match kind:
 		Skater.DANGLE_TOE:
-			to = Vector2(Match.TOE_F, Skater.HAND_Z - Match.TOE_BACK * r)
+			to = Vector2(Match.TOE_F, Match.toe_z(s))
 		Skater.DANGLE_ACROSS:
-			to = Vector2(-(Match.BACKHAND + Match.BACKHAND_REACH * r), Match.BACKHAND_Z)
+			to = Vector2(-(Match.BACKHAND + Match.BACKHAND_REACH * r), Match.backhand_z(s))
 			move_t = Match.ACROSS_TIME
 			keep = Match.BACKHAND_KEEP
 		Skater.DANGLE_SHIELD:
-			to = Vector2(side * (Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH * r), Match.PUCK_SHIELD_Z)
-			var at := Vector2(Skater.HAND_F, Skater.HAND_Z).move_toward(to, Match.PUCK_SHIELD_RATE * t)
+			to = Vector2(side * (Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH * r), Match.shield_z(s))
+			var at := Vector2(Skater.HAND_F, s.carry_z()).move_toward(to, Match.PUCK_SHIELD_RATE * t)
 			s.hand_f = at.x
 			s.hand_z = at.y
 			return
 	var p := to
 	if t < move_t:
 		var u := t / move_t
-		p = Vector2(Skater.HAND_F, Skater.HAND_Z).lerp(to, u * u * (3.0 - 2.0 * u))
+		p = Vector2(Skater.HAND_F, s.carry_z()).lerp(to, u * u * (3.0 - 2.0 * u))
 	elif t >= keep:
 		var b := clampf((t - keep) / Match.DANGLE_BACK, 0.0, 1.0)
-		p = to.lerp(Vector2(Skater.HAND_F, Skater.HAND_Z), b * b * (3.0 - 2.0 * b))
+		p = to.lerp(Vector2(Skater.HAND_F, s.carry_z()), b * b * (3.0 - 2.0 * b))
 		if b >= 1.0:
 			s.dangle = 0
 			s.dangle_t = -1.0
@@ -341,7 +341,7 @@ func _run() -> void:
 		var col := Color(0.2, 0.55, 1.0) if team == 0 else Color(1.0, 0.45, 0.1)
 		v.setup(lk, team, col)
 		var s := Skater.new()
-		s.role = lk.get_slice("_", 1)
+		s.role = {"penguin": "druid"}.get(lk.get_slice("_", 1), lk.get_slice("_", 1))
 		s.team = team
 		s.stick_side = side
 		s.pos = Vector3(c[2], 0.0, c[3])

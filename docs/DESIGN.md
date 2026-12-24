@@ -1685,11 +1685,12 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   the other side. **Held** past 0.2 s it is the **shield**, for as long as it's held. A new tap can start once the last
   dangle's move is done.
 - **Where the puck rides** (`Skater.hand_f`, `hand_z`; `Skater.blade()` puts it there): normally 0.35 m to the
-  forehand, 0.85 m ahead (the numbers it always had). Each class's dangles reach as its stick does (`DANGLE_REACH`: a
+  forehand and by his size ahead (`Skater.CARRY_Z`, #511: a light 0.80 m, a medium 1.05, a heavy 1.15; 0.85 for all
+  before), so a big body's stick goes down in front of it and not through it. A puck further out is easier to poke from
+  in front and harder from behind. Each class's dangles reach as its stick does (`DANGLE_REACH`: a
   light x 1.0, a medium x 0.85, a heavy x 0.7), so the light classes take it furthest: different in style, not
   strength.
-- **Toe drag** (stick back): in 0.12 s the puck comes in close, 0.5 m nearer the skates (x reach: a light skater's at
-  0.35 m ahead, a heavy's 0.5) and over to 0.1 m past the middle; it stays 0.45 s, then goes back out over 0.25 s.
+- **Toe drag** (stick back): in 0.12 s the puck comes in close, 0.5 m nearer the skates than he carries it (x reach) and over to 0.1 m past the middle; it stays 0.45 s, then goes back out over 0.25 s.
 - **Puck across** (stick to a side): in 0.15 s (the deke: 0.38 s and a skating step) the puck goes in front of the
   skates to the backhand, 0.1 m past the middle plus 0.08 x reach (as far as these short-armed skaters' sticks go, the
   deke's 0.15 m), 0.75 m ahead; it stays there until dangled back (the stick to the forehand side) or for 1.5 s, then

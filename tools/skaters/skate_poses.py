@@ -26,7 +26,8 @@ much higher than a person this body carries its stick's top, so its shorter arms
 """
 import math
 
-PUCK = (0.35, 0.85)        # Skater.blade(): 0.35 m to the stick side, 0.85 m ahead
+PUCK = (0.35, 0.85)        # Skater.blade(): 0.35 m to the stick side, and ahead what build_skater --carry-z says (#511:
+                           # by size, Skater.CARRY_Z)
 BLADE_HALF = 0.14          # the puck sits this far along the blade from its heel
 
 

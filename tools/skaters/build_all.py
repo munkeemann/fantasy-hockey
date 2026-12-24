@@ -5,7 +5,7 @@ three at a time), then the KayKit mannequin the clips are authored on.
 
 Writes assets/skaters/<look>.glb (+ .json: height, stick length, clips). Run Godot --import afterwards.
 """
-import os, shutil, subprocess, sys
+import os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -299,12 +299,22 @@ def _low_poly():
 _low_poly()
 
 
+def carry_z(look):
+    """How far ahead the sim has this look's puck: Skater.CARRY_Z by its class's size, read from skater.gd."""
+    src = open(os.path.join(ROOT, "scripts", "sim", "skater.gd"), encoding="utf-8").read()
+    z = dict(re.findall(r'"(\w+)": ([\d.]+)', re.search(r"const CARRY_Z := \{(.*?)\}", src).group(1)))
+    role = look.split("_")[1]
+    role = {"penguin": "druid"}.get(role, role)           # (the Druid's other shape)
+    size = re.search(r'\n\s*"%s":\s*\{.*?"size": (\d)' % role, src[src.index("const ROLES"):], re.S)
+    return float(z[["light", "medium", "heavy", "goalie"][int(size.group(1))]])
+
+
 def build(look):
     name, h, goalie, rule = LOOKS[look]
     src = os.path.join(SR, name + "_anims.glb")
     out = os.path.join(OUT, look + ".glb")
     cmd = [BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "build_skater.py"), "--", src, out,
-           "--height", str(h)] + (["--goalie", "--goalie-style", look.split("_")[0]] if goalie else []) + (["--recolor", rule] if rule else []) + \
+           "--height", str(h), "--carry-z", str(carry_z(look))] + (["--goalie", "--goalie-style", look.split("_")[0]] if goalie else []) + (["--recolor", rule] if rule else []) + \
         (["--stick-model", os.path.join(ROOT, "assets", "sticks", STICK_MODELS[look])] if look in STICK_MODELS else []) + \
         (["--like", os.path.join(OUT, look[:-len(LOW)] + ".json")] if look.endswith(LOW) else []) + \
         (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \

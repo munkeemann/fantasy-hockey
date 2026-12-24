@@ -139,6 +139,8 @@ var _last_state := -1
 var _last_action := ""
 var _back_legs := false       # #344: the stride clip is running in reverse now
 
+var _clear: StickClear                  # the stick round his body, not through it (#511: scripts/view/stick_clear.gd), null for goalies
+static var no_clear := false            # the checks' knob, as no_two
 static var no_two := false             # the checks' and the picture tools' knob (motion_check, scene_shot --clips=1): the clips' own hands
 static var _team_mats := {}
 static var _uniform_mats := {}
@@ -233,6 +235,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_cross = null
 	_legs = null
 	_two = null
+	_clear = null
 	puck_shift = Vector3.ZERO
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
@@ -270,6 +273,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_real = _len.has("skate_start") and _len.has("skate_back")
 	_legs = SkateLegs.make(_deke_hands) if _real else null
 	_two = TwoHands.make(look, _deke_hands, _player.get_animation(&"skate_glide"), _model) if not _real and not _goalie and _len.has("skate_glide") else null
+	_clear = StickClear.make(look, _deke_hands, _model) if not _goalie else null
 	lit_by_fill(self)
 
 
@@ -352,6 +356,8 @@ func sync(s: Skater, dt: float) -> void:
 		puck_shift = _hands.apply(s, dt, (1.0 - _w.act) * (1.0 - dh))
 	if _legs != null and _w.act > 0.001:
 		_legs.onto_stick(_slot_clip[_slot])
+	if _clear != null and not no_clear:
+		_clear.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt, _cross.weight if _cross != null else 0.0)      # (CrossCheck holds the stick out itself) #511: round his body, not through it
 	if _two != null and not no_two:
 		_two.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt)
 	if _cross != null:
@@ -509,7 +515,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 				action = "one_timer_ready"
 				at = fmod(loop_t, _clip_len("one_timer_ready"))
 			elif s.has_puck and s.dangle == Skater.DANGLE_LEGS \
-					and (absf(s.hand_f - Skater.HAND_F) > 0.02 or absf(s.hand_z - Skater.HAND_Z) > 0.02):
+					and (absf(s.hand_f - Skater.HAND_F) > 0.02 or absf(s.hand_z - s.carry_z()) > 0.02):
 				# between the legs (#218): the deke's clip held where its blade is as far over (Skater.deke_out's way out:
 				# the stick follows the puck to the arms' reach; the puck is drawn where it is). The other dangles (#414)
 				# skate on underneath and DekeHands moves the body for them.

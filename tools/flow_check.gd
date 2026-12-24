@@ -2507,14 +2507,15 @@ func _tutorial_checks(menus: Menus, hud: Hud) -> void:
 						shots += 1
 			Tutorial.Lesson.CHECKING:
 				var d: Skater = m.skaters[tut._dummy]
-				var to := d.pos - me.pos
+				# (the stick check: at where the puck on his blade will be, #511)
+				var to := (d.pos if tut.stage != 1 else m.puck.pos + d.vel * 0.1) - me.pos
 				to.y = 0.0
 				if tut.stage == 2:
 					want = up
 					if to.length() < 2.6 and me.has_puck and k % 20 == 0:
 						tap = JOY_BUTTON_X
 				else:
-					want = to.normalized()
+					want = (to if tut.stage != 1 or to.length() < 1.9 else to + d.forward() * 1.2).normalized()      # (from in front of him)
 					if tut.stage == 0 and to.length() < 2.2 and k % 30 == 0:
 						tap = JOY_BUTTON_LEFT_SHOULDER
 					elif tut.stage == 1 and to.length() < 1.9 and k % 30 == 0:
@@ -2528,9 +2529,9 @@ func _tutorial_checks(menus: Menus, hud: Hud) -> void:
 					1:
 						press[JOY_BUTTON_A] = true
 					_:
-						var to := m.puck.pos - me.pos   # (at the puck on his blade)
+						var to := m.puck.pos + d.vel * 0.1 - me.pos   # (at where the puck on his blade will be)
 						to.y = 0.0
-						want = to.normalized()
+						want = (to if to.length() < 1.9 else to + d.forward() * 1.2).normalized()
 						if d.has_puck and to.length() < 1.9 and k % 30 == 0:
 							tap = JOY_BUTTON_X
 			Tutorial.Lesson.FACEOFFS:
@@ -4346,13 +4347,23 @@ func _tour_end_match(score: Array) -> void:
 
 ## A short bots' match with a goal in it, recorded: [the bytes, per tick [the puck, the score, the clock, the events' kinds], the goal's tick].
 func _recording(secs: float) -> Array:
-	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["greenskins", "realm"], {}, 5)
+	for with in [5, 6, 7, 8, 9, 10]:      # (one that ends at the horn, not on an overtime goal: that goes straight to the score)
+		var got := _recorded(secs, with)
+		if int(got[3]) != Match.Phase.GOAL:
+			return got
+	return _recorded(secs, 5)
+
+
+func _recorded(secs: float, with: int) -> Array:
+	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["greenskins", "realm"], {}, with)
 	m.clock = secs
+	var was := m.phase
 	var f := MatchFile.new()
 	f.begin(m, {"title": "a test"})
 	var seen: Array = []
 	var goal := -1
 	while m.phase != Match.Phase.OVER and seen.size() < 60 * 300:    # (#360: an overtime may run long)
+		was = m.phase
 		if goal < 0 and m.phase == Match.Phase.PLAY and m.phase_t > 6.0:
 			_slide_in(m)
 		var its: Array = []
@@ -4367,7 +4378,7 @@ func _recording(secs: float) -> Array:
 				goal = seen.size() if goal < 0 else goal
 		f.add(m)
 		seen.append([m.puck.pos, m.score.duplicate(), m.clock, kinds])
-	return [f.bytes(true), seen, goal]
+	return [f.bytes(true), seen, goal, was]
 
 
 ## A recorded match (#349) on a real gamepad and the keyboard: found from the front menu, the game's own recording opens; then

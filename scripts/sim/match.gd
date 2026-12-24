@@ -276,6 +276,7 @@ const PIN_MAX := 2.5
 const PIN_PUSH := 4.0          # m/s it's carried into the boards
 const PIN_DRAG := 10.0         # m/s/s: how fast that stops (Skater.skate)
 const PIN_SQUIRT := 6.0        # m/s the puck squirts along the boards
+const PIN_HANDS := 0.3         # s the checker can't take it himself (#511: a heavy's blade, further out now, was already on it)
 # The stick check (#77, the owner: "X becomes stick check ... making contact with the puck will knock it loose."): X /
 # right mouse without the puck (with it, the deke). Since #294 the left stick aims it, the owner: "the direction of stick
 # check, similar to body check, should be determined by LS instead of RS": the way it points on the ice, straight ahead
@@ -337,19 +338,20 @@ const DANGLE_TAP := 0.2        # s: RB let go sooner is a tap (by the stick); he
 const DANGLE_FIRM := 0.5       # the left stick pushed this far says a way (else centred)
 const DANGLE_REACH := {"light": 1.0, "medium": 0.85, "heavy": 0.7}   # x how far a dangle takes the puck, by weight
 const TOE_TIME := 0.12         # s: the toe drag pulls the puck in this fast ...
-const TOE_BACK := 0.5          # ... this much closer to the skates (x reach: a light skater's from 0.85 to 0.35 m) ...
+const TOE_BACK := 0.5          # ... this much closer to the skates (x reach: a light skater's from 0.80 to 0.30 m) ...
 const TOE_F := -0.1            # ... and over to here across the body (m, forehand +: just past the middle, every
                                # class: across the line of a check from in front, so one aimed where it was misses)
 const TOE_KEEP := 0.45         # s from the tap it stays in close, then back out over DANGLE_BACK
 const ACROSS_TIME := 0.15      # s: the puck across (the deke takes 0.38 s and a skating step)
 const BACKHAND := 0.1          # m past the middle the backhand is (the arms; the deke's DEKE_BACK goes further), plus ...
 const BACKHAND_REACH := 0.08   # ... this x reach (a light skater's 0.18 m past the middle, a heavy's 0.16)
-const BACKHAND_Z := 0.75       # m in front on the backhand
+const BACKHAND_BACK := 0.1     # m nearer the skates on the backhand than the forehand (backhand_z)
 const BACKHAND_KEEP := 1.5     # s on the backhand before it drifts back to the forehand (unless dangled back sooner)
 const DANGLE_BACK := 0.25      # s to come back to the forehand
 const PUCK_SHIELD_OUT := 0.55       # m beside the middle the shield holds it (past the body's 0.45), plus ...
 const PUCK_SHIELD_REACH := 0.15     # ... this x reach
-const PUCK_SHIELD_Z := 0.3          # m in front: beside the skates
+const PUCK_SHIELD_Z := {"light": 0.3, "medium": 0.45, "heavy": 0.55}   # m in front, by size: beside the skates (#511: 0.3 for all
+                               # before, and the big ones' sticks went through their bellies)
 const PUCK_SHIELD_RATE := 3.5       # m/s the puck moves round to the shield's side (and back after): 0.4 s side to side
 const PUCK_SHIELD_LOOK := 6.0       # m: the shield keeps the body between the puck and the nearest opponent this close
 const PUCK_SHIELD_COVER := 0.45     # m out on its side the puck must be for the body to cover it ...
@@ -369,6 +371,7 @@ const FAKE_ERR := 0.1          # ... with this much more error (as the Rogue's s
 # The stick check's (X, #77) reach and cooldown (poke_reach, poke_cooldown), by weight since #294: a light's shortest and
 # soonest back, a heavy's the longest and the longest wait (before: a light 1.9 m and 0.9 s, the others 1.5 m and 1.3 s).
 const POKE_REACH := {"light": 1.4, "medium": 1.6, "heavy": 1.9}      # m from the skater's middle
+const POKE_FROM := 0.85        # m ahead of the skates the blade starts from at most (#511: a longer carry's own blade is already past a puck this near)
 const POKE_COOLDOWN := {"light": 0.8, "medium": 1.2, "heavy": 1.6}   # s
 # The barbarian's class ability (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
 # baseball bat. if it makes contact with an opponent, it removes their head and they respawn at center ice after one
@@ -1731,7 +1734,7 @@ static func poke_cooldown(s: Skater) -> float:
 func _stick_check(s: Skater, way: Vector3) -> void:
 	_dodged.erase(s.id)
 	s.stick_dir = way
-	s.sweep_from = s.blade() - s.pos
+	s.sweep_from = s.blade() - s.pos - s.forward() * maxf(s.hand_z - POKE_FROM, 0.0)
 	s.sweep_from.y = 0.0
 	s.sweep_f = 0.0
 	s.hit_any = false
@@ -1782,6 +1785,19 @@ static func stick_r(by: Skater, c: Skater, at: Vector3) -> float:
 ## How far `s`'s dangles take the puck (DANGLE_REACH by its weight; the stick's reach: the light classes widest).
 static func dangle_reach(s: Skater) -> float:
 	return float(DANGLE_REACH.get(Skater.weight_of(s.role), 0.85))
+
+
+## How far ahead of the skates `s` holds the puck in a toe drag, on the backhand and shielding it (#511: by his size).
+static func toe_z(s: Skater) -> float:
+	return s.carry_z() - TOE_BACK * dangle_reach(s)
+
+
+static func backhand_z(s: Skater) -> float:
+	return s.carry_z() - BACKHAND_BACK
+
+
+static func shield_z(s: Skater) -> float:
+	return float(PUCK_SHIELD_Z.get(Skater.weight_of(s.role), 0.3))
 
 
 ## x top speed while a skater of `role` shields the puck (PUCK_SHIELD_SLOW by weight).
@@ -1851,7 +1867,7 @@ func _dangle_input(s: Skater, it: Intent, free: bool, dt: float) -> void:
 		s.sold_t = s.sold_t + dt if s.sold_t + dt < FAKE_SHOT else -1.0
 	if not s.has_puck or s.is_goalie():
 		s.rb_t = -1.0
-		if s.dangle != 0 or s.hand_f != Skater.HAND_F or s.hand_z != Skater.HAND_Z:
+		if s.dangle != 0 or s.hand_f != Skater.HAND_F or s.hand_z != s.carry_z():
 			_dangle_clear(s)
 		return
 	var play := phase == Phase.PLAY
@@ -1894,7 +1910,7 @@ func _dangle_clear(s: Skater) -> void:
 	s.dangle = 0
 	s.dangle_t = -1.0
 	s.hand_f = Skater.HAND_F
-	s.hand_z = Skater.HAND_Z
+	s.hand_z = s.carry_z()
 
 
 ## Starts dangle `kind` on `s` (side: across's way, ACROSS only) from where the puck is now. A "dangle" event: who,
@@ -1908,20 +1924,20 @@ func _start_dangle(s: Skater, kind: int, side: float) -> void:
 	match kind:
 		Skater.DANGLE_TOE:
 			s.dangle_f1 = TOE_F
-			s.dangle_z1 = Skater.HAND_Z - TOE_BACK * r
+			s.dangle_z1 = toe_z(s)
 		Skater.DANGLE_ACROSS:
 			if side > 0.0:
 				s.dangle_f1 = Skater.HAND_F
-				s.dangle_z1 = Skater.HAND_Z
+				s.dangle_z1 = s.carry_z()
 			else:
 				s.dangle_f1 = -(BACKHAND + BACKHAND_REACH * r)
-				s.dangle_z1 = BACKHAND_Z
+				s.dangle_z1 = backhand_z(s)
 		Skater.DANGLE_LEGS:
 			s.dangle_f1 = -(BACKHAND + BACKHAND_REACH * r)
-			s.dangle_z1 = BACKHAND_Z
+			s.dangle_z1 = backhand_z(s)
 		Skater.DANGLE_SHIELD:
 			s.dangle_f1 = _shield_side(s, 1.0 if s.hand_f > 0.0 else -1.0) * (PUCK_SHIELD_OUT + PUCK_SHIELD_REACH * r)
-			s.dangle_z1 = PUCK_SHIELD_Z
+			s.dangle_z1 = shield_z(s)
 	var dname: String = Skater.DANGLE_NAMES[kind]
 	stats["dangles"][s.team] += 1
 	stats["dangle_" + dname][s.team] += 1
@@ -1962,7 +1978,7 @@ func _dangle_tick(s: Skater, dt: float) -> void:
 	s.dangle_t += dt
 	var t := s.dangle_t
 	if s.dangle == Skater.DANGLE_SHIELD:
-		var to := Vector2(Skater.HAND_F, Skater.HAND_Z)
+		var to := Vector2(Skater.HAND_F, s.carry_z())
 		if s.rb_t >= 0.0:
 			var r := dangle_reach(s)
 			s.dangle_f1 = _shield_side(s, signf(s.dangle_f1)) * (PUCK_SHIELD_OUT + PUCK_SHIELD_REACH * r)
@@ -1995,7 +2011,7 @@ func _dangle_tick(s: Skater, dt: float) -> void:
 		var b := clampf((t - keep) / DANGLE_BACK, 0.0, 1.0)
 		var eb := b * b * (3.0 - 2.0 * b)
 		f = lerpf(s.dangle_f1, Skater.HAND_F, eb)
-		z = lerpf(s.dangle_z1, Skater.HAND_Z, eb)
+		z = lerpf(s.dangle_z1, s.carry_z(), eb)
 		if b >= 1.0:
 			_dangle_clear(s)
 			return
@@ -2072,10 +2088,10 @@ func _legs_loose() -> void:
 		stats["legs_lost"][c.team] += 1
 		return
 
-## Whether a blade path p0..p1 would have met `c`'s puck where it rode before any dangle (HAND_F, HAND_Z): a check
+## Whether a blade path p0..p1 would have met `c`'s puck where it rode before any dangle (HAND_F, carry_z()): a check
 ## aimed where the puck was (#218: selfplay's and the play log's dodges).
 func _would_hit(c: Skater, p0: Vector3, p1: Vector3, r: float) -> bool:
-	var old := c.pos + c.forward() * Skater.HAND_Z + c.right() * Skater.HAND_F * c.stick_side
+	var old := c.pos + c.forward() * c.carry_z() + c.right() * Skater.HAND_F * c.stick_side
 	var q := Vector2(old.x, old.z)
 	return q.distance_to(Geometry2D.get_closest_point_to_segment(q, Vector2(p0.x, p0.z), Vector2(p1.x, p1.z))) <= r
 
@@ -4432,6 +4448,7 @@ func _pin(h: Skater, t: Skater, n: Vector3, secs: float, ev: Dictionary) -> void
 	if had:
 		_knock_loose(t, along * PIN_SQUIRT + inward * 0.6)
 		t.no_pick = secs + 0.2
+		h.no_pick = maxf(h.no_pick, PIN_HANDS)
 		ev["loose"] = true
 		stats["jarred"][h.team] += 1
 	h.vel = h.vel * 0.35 + inward * 1.0
@@ -5157,6 +5174,7 @@ func _line_up(spot := Vector3.ZERO) -> void:
 			if s != c:
 				k += 1
 			s.pos = p
+			s.pos.z -= (s.carry_z() - 0.85) * sg      # (#511: a longer carry stands him back: his blade is where it was)
 			s.vel = Vector3.ZERO
 			s.facing = 0.0 if sg > 0.0 else PI
 			s.has_puck = false

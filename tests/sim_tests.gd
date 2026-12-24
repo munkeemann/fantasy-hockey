@@ -1399,7 +1399,7 @@ func _drill() -> void:
 	var top := 0.0
 	for p in d.arc:
 		top = maxf(top, p.y)
-	ok(d.result == "goal" and d.goals == 1 and d.arc.size() > 4 and d.arc[0].z < spot.z + 1.0
+	ok(d.result == "goal" and d.goals == 1 and d.arc.size() > 4 and d.arc[0].z < spot.z + 0.15 + s.carry_z()
 			and d.arc[d.arc.size() - 1].z > Rink.GOAL_Z - 0.6 and top > 0.3,
 			"drill: a lifted goal's arc runs from the blade into the net (%s, %d points, %.2f m high)" % [d.result,
 			d.arc.size(), top])
@@ -1687,7 +1687,7 @@ func _save_moves() -> void:
 		g2.pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.8)
 		g2.facing = PI
 		var sh := m2.skaters[1]
-		sh.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+		sh.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0 - _further(sh))
 		sh.facing = 0.0
 		m2.give_puck(sh)
 		var spot := Vector3(0.0, 1.3, Rink.GOAL_Z) - g2.right() * 1.0     # high on the goalie's left, inside the post
@@ -1987,7 +1987,7 @@ func _stick_deke() -> void:
 			c.vel = Vector3.ZERO
 			c.state_t = Match.DEKE_TIME * 0.3
 		# the checker out on the carrier's stick side, his blade passing 0.45 m past where the puck is
-		s.pos = c.pos + c.right() * side * 2.2 + c.forward() * 0.85
+		s.pos = c.pos + c.right() * side * 2.2 + c.forward() * c.carry_z()
 		s.vel = Vector3.ZERO
 		s.facing = atan2(-c.right().x * side, -c.right().z * side)
 		var at := m.blade_spot(c)
@@ -2011,7 +2011,7 @@ func _stick_deke() -> void:
 		m.step(_intents(m))
 		c.pos = Vector3.ZERO
 		c.vel = c.forward() * 3.0
-		s.pos = c.forward() * 1.6 + c.right() * 1.5
+		s.pos = c.forward() * (1.6 + _further(c)) + c.right() * 1.5
 		s.vel = Vector3.ZERO
 		s.facing = PI
 		var its := _intents(m)
@@ -2781,7 +2781,7 @@ func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 
 	if seed_value != 0:
 		m.rng.seed = seed_value
 	var s := m.skaters[1]
-	s.pos = Vector3(from.x, 0.0, Rink.GOAL_Z - from.y)
+	s.pos = Vector3(from.x, 0.0, Rink.GOAL_Z - from.y - _further(s))
 	m.give_puck(s)
 	var g := m.goalie(1)
 	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
@@ -2804,6 +2804,12 @@ func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 
 ## width, #102: 1.05 m was just inside the post of the 2.35 m net, share 0.89).
 func _post(share: float) -> float:
 	return Rink.NET_W * 0.5 * share
+
+
+## How much further out than 0.85 m, where every size had it before #511, `s` carries the puck: for the tests whose shot
+## or puck has to be at one exact place.
+func _further(s: Skater) -> float:
+	return s.carry_z() - 0.85
 
 
 func _goalie_gap() -> void:
@@ -3369,7 +3375,7 @@ func _check_end_faceoff(m: Match, dot: Vector3, what: String) -> void:
 	ok(is_equal_approx(m.clock, clock), "%s: the clock stops for the whistle" % what)
 	var c0 := m.centre(0)
 	var c1 := m.centre(1)
-	ok(c0.pos.is_equal_approx(dot + Vector3(0.0, 0.0, -1.45)) and c1.pos.is_equal_approx(dot + Vector3(0.0, 0.0, 1.45)),
+	ok(c0.pos.is_equal_approx(dot + Vector3(0.0, 0.0, -1.45 - _further(c0))) and c1.pos.is_equal_approx(dot + Vector3(0.0, 0.0, 1.45 + _further(c1))),
 			"%s: the centres take the draw at the dot (%s, %s)" % [what, c0.pos, c1.pos])
 	var inside := true
 	for s in m.skaters:
@@ -3433,8 +3439,8 @@ func _goal_faceoff() -> void:
 	m.release(s, Vector3(0.3, 0.4, Rink.GOAL_Z), 30.0, true)
 	_run_to(m, Match.Phase.GOAL, 90)
 	_run_to(m, Match.Phase.FACEOFF, 400)
-	ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos == Vector3.ZERO and m.centre(0).pos.is_equal_approx(Vector3(0.0, 0.0, -1.45))
-			and m.centre(1).pos.is_equal_approx(Vector3(0.0, 0.0, 1.45)), "after a goal the faceoff is at centre ice")
+	ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos == Vector3.ZERO and m.centre(0).pos.is_equal_approx(Vector3(0.0, 0.0, -1.45 - _further(m.centre(0))))
+			and m.centre(1).pos.is_equal_approx(Vector3(0.0, 0.0, 1.45 + _further(m.centre(1)))), "after a goal the faceoff is at centre ice")
 	var evs := _run_to(m, Match.Phase.PLAY, 300)   # (#167: the draw, nobody tapping: the old rule after DRAW_WAIT s)
 	var fo := _find(evs, "faceoff")
 	ok(not fo.is_empty() and fo["pos"] == Vector3.ZERO and absf(m.puck.pos.x) < 0.05 and absf(m.puck.pos.z) < 0.05,
@@ -4082,12 +4088,12 @@ func _blast_path() -> void:
 func _blast_person(who: int, gap: float, moving := false, holy := false, aim_y := 0.5) -> Dictionary:
 	var m := _empty_match()
 	var b := m.skaters[0]
-	b.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 14.0)
+	b.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 14.0 - _further(b))
 	b.facing = 0.0
 	m.give_puck(b)
 	var o := m.skaters[who]
 	if gap > 0.0:
-		o.pos = b.pos + Vector3(0.0, 0.0, gap)
+		o.pos = b.pos + Vector3(0.0, 0.0, gap + _further(b))
 	o.facing = PI
 	if moving:
 		o.vel = Vector3(0.0, 0.0, -3.0)
@@ -5056,6 +5062,7 @@ func _post_hug() -> void:
 				s.pos = Vector3(side * at.x, 0.0, Rink.GOAL_Z - at.y)
 				s.vel = Vector3.ZERO
 				s.facing = atan2(-side * at.x, at.y)
+				s.pos -= s.forward() * _further(s)      # (the puck where it was)
 				m.step(_intents(m))
 			wide = maxf(wide, absf(g.pos.x) - Rink.NET_W * 0.5)
 			down += int(g.state != Skater.State.GOALIE)
@@ -5097,6 +5104,7 @@ func _post_hug() -> void:
 				s.pos = Vector3(side * at.x, 0.0, Rink.GOAL_Z - at.y)
 				s.vel = Vector3.ZERO
 				s.facing = atan2(-side * at.x, at.y)
+				s.pos -= s.forward() * _further(s)      # (the puck where it was)
 				m.step(_intents(m))
 			var deg := rad_to_deg(atan2(Rink.GOAL_Z - m.puck.pos.z, absf(m.puck.pos.x)))
 			if deg < 23.0 or deg > 36.0:
@@ -8172,7 +8180,7 @@ func _draw() -> void:
 	var go := _find(evs, "draw_go")
 	var fall := m.phase_t - t0
 	ok(not go.is_empty() and m.phase == Match.Phase.FACEOFF and fall > 0.3 and fall < 0.5 and m.puck.holder < 0
-			and Vector2(m.puck.pos.x, m.puck.pos.z).length() < 0.01 and c0.pos.is_equal_approx(Vector3(0, 0, -1.45)),
+			and Vector2(m.puck.pos.x, m.puck.pos.z).length() < 0.01 and c0.pos.is_equal_approx(Vector3(0, 0, -1.45 - _further(c0))),
 			"draw: the puck lands on the dot %.2f s after the drop (draw_go), nobody has it, the centres in place" % fall)
 	# The first tap after the landing wins: the puck on that centre's stick, play on.
 	_draw_run(m, func(_x): return false, 5)
@@ -9730,7 +9738,7 @@ func _monk_bots() -> void:
 	# He goes for a carrier with it: from 6 m off, turned well away from him, he gets him in front and frees the puck.
 	var got := 0
 	for side: float in [-1.0, 1.0]:
-		for off: float in [3.0, 6.0]:
+		for off: float in [2.0, 3.0, 4.0, 5.0, 6.0]:
 			var m := _monk_match()
 			var c := m.skaters[4]
 			m.skaters[1].pos = Vector3(side * off, 0.0, -10.0 * sg)
@@ -9753,7 +9761,8 @@ func _monk_bots() -> void:
 				if by != "":
 					got += 1 if by == "flurry" else 0
 					break
-	ok(got >= 3, "#302: ready, he skates at a carrier and frees the puck with the flurry (%d of 4)" % got)
+	# (#511: 7 of these 10 with the puck further out in front of its carrier, 9 before)
+	ok(got >= 6, "#302: ready, he skates at a carrier and frees the puck with the flurry (%d of 10)" % got)
 	# The burst: a lane past a defender level with him or coming across too late; not into one square ahead, nor a wall.
 	var press := {}
 	for case in ["beside", "ahead", "wall"]:
@@ -11320,7 +11329,7 @@ func _dangles() -> void:
 			"dangles: after a toe drag a stick check aimed where the puck was misses (dodges %d)" % m.stats["dangle_dodges"][c.team])
 	for k in 10:
 		m.step(_intents(m))
-	ok(c.dangle == 0 and absf(c.hand_f - Skater.HAND_F) < 0.01 and absf(c.hand_z - Skater.HAND_Z) < 0.01,
+	ok(c.dangle == 0 and absf(c.hand_f - Skater.HAND_F) < 0.01 and absf(c.hand_z - c.carry_z()) < 0.01,
 			"dangles: the toe-dragged puck goes back out to the forehand (%.2f, %.2f)" % [c.hand_f, c.hand_z])
 	# The puck across: the stick to the backhand side, it goes across in front of the skates, quicker than a deke.
 	a = _dg_setup()
@@ -11434,7 +11443,7 @@ func _dangles() -> void:
 		if Match.in_legs(c) and not stolen:
 			var at := m.blade_spot(c)
 			o.facing = 0.0
-			o.pos = Vector3(at.x, 0.0, at.z) - o.forward() * Skater.HAND_Z - o.right() * Skater.HAND_F * o.stick_side
+			o.pos = Vector3(at.x, 0.0, at.z) - o.forward() * o.carry_z() - o.right() * Skater.HAND_F * o.stick_side
 			o.vel = Vector3.ZERO
 		m.step(_intents(m))
 		for e in m.events:
@@ -13285,7 +13294,8 @@ func _tutorial_398() -> void:
 		if tut.done:
 			break
 		var d := m.skaters[tut._dummy]
-		var to := d.pos - p.pos
+		# (the stick check: at where the puck on his blade will be, #511)
+		var to := (d.pos if tut.stage != 1 else m.puck.pos + d.vel * 0.15) - p.pos
 		to.y = 0.0
 		var it := Intent.new()
 		if tut.stage == 2:
@@ -13324,7 +13334,7 @@ func _tutorial_398() -> void:
 		if tut.done:
 			break
 		var d := m.skaters[tut._dummy]
-		var to := m.puck.pos - p.pos   # (at the puck on his blade: the stick check knocks it loose)
+		var to := m.puck.pos + d.vel * 0.1 - p.pos   # (at where the puck on his blade will be: the stick check knocks it loose)
 		to.y = 0.0
 		var it := Intent.new()
 		it.move = to.normalized()

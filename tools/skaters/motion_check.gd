@@ -38,6 +38,7 @@ func _process(_d: float) -> bool:
 	var hands := false
 	var part := "1/1"
 	var one := ""
+	SkaterView.no_clear = "--noclear" in OS.get_cmdline_user_args()      # (without StickClear, to compare: #511)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look="):
 			look = a.get_slice("=", 1)
@@ -332,11 +333,11 @@ func _size_off(root: Node3D, look: String, side: float) -> Array:
 				s.slap_t = u - 0.5
 			s.dangle_t = u if s.dangle != 0 else -1.0
 			var to_f := Skater.HAND_F
-			var to_z := Skater.HAND_Z
+			var to_z := s.carry_z()
 			match what:
-				"toe": to_z = Skater.HAND_Z - Match.TOE_BACK
+				"toe": to_z = Match.toe_z(s)
 				"across": to_f = -(Match.BACKHAND + Match.BACKHAND_REACH)
-				"shield": to_z = Match.PUCK_SHIELD_Z
+				"shield": to_z = Match.shield_z(s)
 			s.hand_f = move_toward(s.hand_f, to_f, dt * 5.0)
 			s.hand_z = move_toward(s.hand_z, to_z, dt * 5.0)
 			ev.clear()
@@ -465,8 +466,8 @@ func _hands_off(root: Node3D, look: String, side: float, puck: bool) -> Dictiona
 		s.has_puck = puck and not what in ["shoot", "one"]
 		s.one_timer = what == "one"
 		s.dangle = {"toe": Skater.DANGLE_TOE, "across": Skater.DANGLE_ACROSS, "shield": Skater.DANGLE_SHIELD}.get(what, 0) if puck else 0
-		var to := {"toe": Vector2(Skater.HAND_F, Skater.HAND_Z - Match.TOE_BACK), "across": Vector2(-Match.BACKHAND - Match.BACKHAND_REACH, Skater.HAND_Z),
-				"shield": Vector2(Skater.HAND_F, Match.PUCK_SHIELD_Z)}.get(what if puck else "", Vector2(Skater.HAND_F, Skater.HAND_Z)) as Vector2
+		var to := {"toe": Vector2(Skater.HAND_F, Match.toe_z(s)), "across": Vector2(-Match.BACKHAND - Match.BACKHAND_REACH, s.carry_z()),
+				"shield": Vector2(Skater.HAND_F, Match.shield_z(s))}.get(what if puck else "", Vector2(Skater.HAND_F, s.carry_z())) as Vector2
 		var it := Intent.new()
 		it.move = step[2]
 		for f in int(step[1]):

@@ -16,6 +16,9 @@ const DT := 1.0 / 60.0
 var _done := false
 
 
+var _who := Skater.new()         # whose carry the script is for
+
+
 func _process(_delta: float) -> bool:
 	if _done:
 		return true
@@ -49,7 +52,7 @@ func _script_at(mode: String, t: float) -> Array:
 			# glide 0.5 s, wind-up 0.5 s, shot 0.3 s, (puck back) glide 0.5 s, deke 0.45 s, glide 0.4 s, dangle across held
 			# 0.5 s, back 0.4 s, check 0.4 s, glide 0.3 s, block 0.5 s, up 0.25 s, glide
 			var g := {"vel": Vector3(0, 0, 7), "push": 0.0, "has_puck": true, "charge": -1.0, "hand_f": Skater.HAND_F,
-					"hand_z": Skater.HAND_Z}
+					"hand_z": _who.carry_z()}
 			if t < 0.5:
 				return ["glide", g]
 			if t < 1.0:
@@ -72,12 +75,12 @@ func _script_at(mode: String, t: float) -> Array:
 			if t < 3.15:
 				var u := clampf((t - 2.65) / 0.15, 0.0, 1.0)
 				g.hand_f = lerpf(Skater.HAND_F, -(Match.BACKHAND + Match.BACKHAND_REACH), u)
-				g.hand_z = lerpf(Skater.HAND_Z, Match.BACKHAND_Z, u)
+				g.hand_z = lerpf(_who.carry_z(), Match.backhand_z(_who), u)
 				return ["dangle: across", g]
 			if t < 3.3:
 				var u2 := clampf((t - 3.15) / 0.15, 0.0, 1.0)
 				g.hand_f = lerpf(-(Match.BACKHAND + Match.BACKHAND_REACH), Skater.HAND_F, u2)
-				g.hand_z = lerpf(Match.BACKHAND_Z, Skater.HAND_Z, u2)
+				g.hand_z = lerpf(Match.backhand_z(_who), _who.carry_z(), u2)
 				return ["dangle: back", g]
 			if t < 3.6:
 				return ["glide", g]
@@ -181,6 +184,7 @@ func _run() -> void:
 		v.setup(look, 0, Color(0.2, 0.55, 1.0))
 		var s := Skater.new()
 		s.role = role
+		_who = s
 		s.look = look
 		s.team = 0
 		s.stick_side = side

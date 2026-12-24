@@ -128,8 +128,8 @@ func _check_carry(root: Node3D) -> void:
 				["glide", 30, {"state": Skater.State.SKATE}],
 				["deke", 27, {"state": Skater.State.DEKE, "deke_dir": 1.0}],
 				["glide", 30, {"state": Skater.State.SKATE}],
-				["across", 30, {"hand_f": -(Match.BACKHAND + Match.BACKHAND_REACH), "hand_z": Match.BACKHAND_Z}],
-				["glide", 30, {"hand_f": Skater.HAND_F, "hand_z": Skater.HAND_Z}],
+				["across", 30, {"hand_f": -(Match.BACKHAND + Match.BACKHAND_REACH), "hand_z": Match.backhand_z(s)}],
+				["glide", 30, {"hand_f": Skater.HAND_F, "hand_z": s.carry_z()}],
 				["check", 30, {"state": Skater.State.CHECK}],
 				["glide", 30, {"state": Skater.State.SKATE}],
 			]
@@ -1083,11 +1083,11 @@ func _check_look(root: Node3D, look: String) -> void:
 			["deke-", Skater.State.DEKE, {"deke_dir": -1.0, "has_puck": true}],
 			# a dangle's puck across to the backhand (#218: a light skater's spot, Match.BACKHAND*), held
 			["across", Skater.State.SKATE, {"has_puck": true, "hand_f": -(Match.BACKHAND + Match.BACKHAND_REACH),
-					"hand_z": Match.BACKHAND_Z}],
+					"hand_z": Match.backhand_z(s)}],
 			# #414: the toe drag pulled in close and the shield beside the skates, held (DekeHands moves the body for them)
-			["toe", Skater.State.SKATE, {"has_puck": true, "hand_f": Match.TOE_F, "hand_z": Skater.HAND_Z - Match.TOE_BACK}],
+			["toe", Skater.State.SKATE, {"has_puck": true, "hand_f": Match.TOE_F, "hand_z": Match.toe_z(s)}],
 			["shield", Skater.State.SKATE, {"has_puck": true, "hand_f": -(Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH),
-					"hand_z": Match.PUCK_SHIELD_Z}],
+					"hand_z": Match.shield_z(s)}],
 			["stick", Skater.State.STICK, {}],
 			["down", Skater.State.DOWN, {"down_dir": Vector3(1, 0, 0)}],
 			["getup", Skater.State.GETUP, {}],
@@ -1144,7 +1144,7 @@ func _check_look(root: Node3D, look: String) -> void:
 			s.one_timer = false
 			s.has_puck = false
 			s.hand_f = Skater.HAND_F
-			s.hand_z = Skater.HAND_Z
+			s.hand_z = s.carry_z()
 			s.wrap_side = 0.0
 			s.wrap_t = -1.0
 			s.breath_t = -1.0
@@ -1163,7 +1163,7 @@ func _check_look(root: Node3D, look: String) -> void:
 					s.wrap_t = minf(s.state_t, Wraparound.TIME - 0.001)
 					var wk := clampf(s.wrap_t / Wraparound.REACH_T, 0.0, 1.0)
 					s.hand_f = lerpf(Skater.HAND_F, 0.78 if Wraparound.forehand(s) else -0.78, wk * wk)
-					s.hand_z = lerpf(Skater.HAND_Z, 1.07, wk)
+					s.hand_z = lerpf(s.carry_z(), 1.07, wk)
 				if run[0] == "breath":
 					s.breath_t = i * DT if i * DT < DragonKnight.BREATH_FX else -1.0
 				v.sync(s, DT)

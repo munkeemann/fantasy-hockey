@@ -40,6 +40,8 @@ sys.path.insert(0, HERE)
 import importlib
 import skate_poses as SP
 importlib.reload(SP)
+if "--carry-z" in sys.argv:          # where the sim has this one's puck (Skater.CARRY_Z, #511)
+    SP.PUCK = (SP.PUCK[0], float(sys.argv[sys.argv.index("--carry-z") + 1]))
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 

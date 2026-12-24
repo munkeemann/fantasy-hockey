@@ -352,7 +352,7 @@ func _across_shot(how: String, dist: float, hand: float, way: float, speed: floa
 			legs.skate(li, Match.DT, [])
 			legs.pos += legs.vel * Match.DT
 		from = end_x - legs.pos.x
-	sh.pos = Vector3(from, 0.0, GZ - dist - Skater.HAND_Z + jr.randf_range(-0.2, 0.2))   # the puck `dist` out
+	sh.pos = Vector3(from, 0.0, GZ - dist - sh.carry_z() + jr.randf_range(-0.2, 0.2))   # the puck `dist` out
 	sh.facing = f0
 	m.give_puck(sh)
 	var g := m.goalie(1)
