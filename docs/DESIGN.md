@@ -3458,12 +3458,12 @@ if that will be too strong). That should affect heavies less also."
 The owner: "Let's add some animations for the direction and force of impact for checks. Like if it barely doesnt kill you it
 sends you flying. It would be fun to see barbarian yeet someone". Numbers are Claude's.
 
-- **One place floors a skater**: `Match._floor(o, n, secs, by, force)`, for the body check, the arrow, the smite, the blast
-  and the dragon's breath: DOWN for `secs`, `down_dir` the way of the hit, `hit_force` how hard, whatever he was winding up
+- **One place floors a skater**: `Match._floor(o, n, secs, by, force)`, for the body check, the arrow, the smite and
+  the blast (the dragon's breath too until #508: it staggers now): DOWN for `secs`, `down_dir` the way of the hit, `hit_force` how hard, whatever he was winding up
   stopped.
 - **How hard** (`Skater.hit_force`, 0..1): a check's is how near its score was to a kill (`Match.near_kill`: 0 at
   `KNOCKDOWN` 11, 1 at `EXPLODE_AT` 20), the Barbarian's 1.5 times that (`YEET`, at most 1). An arrow 0.3, a smite 1 at
-  the edge of its killing circle down to 0 at its rim, a blast 0.8, the breath 0.6.
+  the edge of its killing circle down to 0 at its rim, a blast 0.8.
 - **The flight** (`Skater.air_time`, `air_h`, `flying`): from `FLY_FROM` 0.25 on he leaves the ice, 0.3 to 0.75 s and 0.15
   to 1.7 m up by the force, never more than 62% of his time down. It is inside the DOWN he already had: the time out of
   play, the push along the ice, the boards and that nobody can hit him are as before, so the balance is too.

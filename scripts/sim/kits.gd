@@ -14,7 +14,7 @@ extends RefCounted
 const CLASSES := ["dragon", "bulwark", "riftweaver", "bard"]
 
 ## Every count these classes add to Match.stats (per team, as the others).
-const STATS := ["breaths", "breath_bursts", "breath_downs", "fire_arms", "fire_shots", "fire_saves", "fire_goals",
+const STATS := ["breaths", "breath_hits", "fire_arms", "fire_shots", "fire_saves", "fire_goals",
 		"scorches", "wards", "ward_deflects", "ward_shots", "storms", "chills", "absorbs", "blinks", "blink_puck", "warps",
 		"chords", "inspired"]
 
@@ -83,7 +83,7 @@ static func cooldown(ability: String) -> float:
 ## How much faster or slower `s` skates now, times its top speed (1: as usual). (A scorched one loses speed too: DragonKnight.bite; one in a
 ## blizzard is braked down to it: Bulwark.chilled. A Bulwark in his own storm is faster.)
 static func speed_k(s: Skater) -> float:
-	var k := (1.0 - DragonKnight.SCORCH_SLOW) if s.scorch_t > 0.0 else 1.0
+	var k := 1.0 - DragonKnight.slowed(s)
 	if s.storm_t > 0.0:
 		k *= Bulwark.STORM_SPEED
 	return k * (1.0 - Bulwark.CHILL_SLOW) if s.chill_t > 0.0 else k
