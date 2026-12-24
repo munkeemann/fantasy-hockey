@@ -1217,7 +1217,9 @@ func _check_look(root: Node3D, look: String) -> void:
 					if y < low and skel.get_bone_name(b) != "fb_stick":
 						low = y
 						low_name = skel.get_bone_name(b)
-				print("BLOCK %-18s side %+d: blade heel %.2f m up; lowest bone %s %.2f m" % [look, int(side), heel_k.y, low_name, low])
+				var top_k := (gtk * skel.get_bone_global_pose(v._head_bone) * Vector3.ZERO).y if v._head_bone >= 0 else -1.0
+				print("BLOCK %-18s side %+d: blade heel %.2f m up; lowest bone %s %.2f m; the head's bone %.2f m up (size %d)" % [
+						look, int(side), heel_k.y, low_name, low, top_k, s.size()])
 				_expect(absf(heel_k.y) < 0.08 and low > -0.04, "%s side %+d: on one knee, the blade on the ice (%.2f m) and nothing through it (%s %.2f m)" % [
 						look, int(side), heel_k.y, low_name, low])
 			if run[0] == "headless" and not goalie:

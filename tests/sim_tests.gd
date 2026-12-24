@@ -120,6 +120,7 @@ func _init() -> void:
 	_dangles()
 	_block()
 	_block_backwards()
+	_side_on_block()
 	_bodies()
 	_bots_one_time()
 	_timed_one_timers()
@@ -280,6 +281,58 @@ func _celebrations_433() -> void:
 ## #154 with #216: RB (backwards, no puck) held while A drops it to one knee. The kneel wins: no backwards skating while
 ## down (it glides to a stop the way it was going, still facing ahead), and up again with RB still held it skates
 ## backwards once more.
+## Kneeling to block, side-on and high (#507, the owner: "it looks like it just went right through me as a barbarian").
+## His play log: down on a knee side-on to the shot, a puck 0.2 m off his middle went in. Low shots at every facing are
+## stopped; a high one meets his body up to BLOCK_BODY_H and goes over above it.
+func _side_on_block() -> void:
+	# [what, who, height at him, m off his middle, stopped]
+	for c in [["low", 0, 0.05, 0.0, true], ["low", 0, 0.05, 0.3, true], ["low", 0, 0.05, -0.3, true], ["low, a light", 2, 0.05, 0.2, true],
+			["chest", 0, 0.8, 0.0, true], ["head", 0, 1.25, 0.0, true], ["over his head", 0, 1.5, 0.0, false],
+			["over a light's head", 2, 1.2, 0.0, false], ["wide of him", 0, 1.25, 0.7, false]]:
+		var wrong := []
+		for deg in range(0, 360, 15):
+			var m := _empty_match()
+			var o := m.skaters[int(c[1])]
+			o.pos = Vector3.ZERO
+			o.facing = deg_to_rad(deg)
+			o.set_state(Skater.State.BLOCK)
+			o.state_t = 1.0
+			var its := _intents(m)
+			(its[o.id] as Intent).pass_held = true
+			m.puck.pos = Vector3(float(c[3]), float(c[2]), -3.0)
+			m.puck.vel = Vector3(0.0, 0.49 if float(c[2]) > 0.5 else 0.0, 30.0)   # (as high at him as it left)
+			m.puck.shot_by = 3
+			m.puck.last_touch = 3
+			m.puck.last_team = 1
+			m.puck.flight_t = 0.1
+			var hit := false
+			for k in 12:
+				m.step(its)
+				hit = hit or m.events.any(func(e): return e["kind"] == "block" and int(e["who"]) == o.id)
+			if hit != bool(c[4]) or (hit and (m.puck.vel.z > 14.0 or int(m.stats["blocks"][0]) != 1)):
+				wrong.append(deg)
+		ok(wrong.is_empty(), "#507: down on a knee, a shot %s (%.2f m up, %.1f m off his middle) %s whichever way he faces (wrong at %s)" % [
+				c[0], float(c[2]), float(c[3]), "is stopped" if c[4] else "flies on", str(wrong)])
+	# The shot of his log (match 2, 197.6 s): kneeling across the net, facing +x, let go half a metre from him.
+	var g := _empty_match()
+	var s := g.skaters[0]
+	s.pos = Vector3(-1.811, 0.0, -27.464)
+	s.facing = PI * 0.5
+	s.set_state(Skater.State.BLOCK)
+	s.state_t = 0.5
+	var itg := _intents(g)
+	(itg[0] as Intent).pass_held = true
+	g.puck.pos = Vector3(-1.73, 0.07, -26.95)
+	g.puck.vel = Vector3(0.42, 0.22, -2.3).normalized() * 29.17
+	g.puck.shot_by = 5
+	g.puck.last_touch = 5
+	g.puck.last_team = 1
+	for k in 10:
+		g.step(itg)
+	ok(g.score[1] == 0 and int(g.stats["kneel_blocks"][0]) == 1 and g.puck.vel.z > -1.0,
+			"#507: the owner's shot, kneeling side-on across the net: blocked (goals %d, blocks %d)" % [g.score[1], int(g.stats["kneel_blocks"][0])])
+
+
 ## The puck and bodies (#338, the owner: "make it so the puck hitting a skaters hitbox deflects off of them").
 ## Bots' one-timers (#343): only a puck he has watched come, and faced to the net; the Monk needs less; a person's is as it was.
 func _bots_one_time() -> void:
@@ -518,8 +571,8 @@ func _block() -> void:
 		seen = seen or s.state == Skater.State.BLOCK
 	ok(not seen and s.has_puck and s.pass_charge > 0.0, "#154: with the puck A charges a pass, no block")
 	# Shots at it: low 0.8 m to the side (past it standing, stopped kneeling), low at its middle (bounces back off it),
-	# high at its middle (over it, kneeling).
-	for case in [["low side", false], ["low side", true], ["low middle", true], ["high middle", true]]:
+	# high at its middle (over its head, kneeling; one into its body glances off: _side_on_block).
+	for case in [["low side", false], ["low side", true], ["low middle", true], ["top middle", true]]:
 		var mb := _empty_match()
 		var sh := mb.skaters[3]     # the shooter (team 1)
 		var bl := mb.skaters[0]     # the blocker (team 0)
@@ -537,8 +590,8 @@ func _block() -> void:
 		ib.pass_held = bool(case[1])
 		for k in 15:
 			mb.step(itb)
-		var high := String(case[0]).begins_with("high")
-		var at := Vector3(from.x, 1.3 if high else 0.0, 8.0) if high else Vector3(from.x, 0.0, 20.0)
+		var high := String(case[0]).begins_with("top")
+		var at := Vector3(from.x, 1.52 if high else 0.0, 8.0) if high else Vector3(from.x, 0.0, 20.0)
 		mb.release(sh, at, 30.0, true)
 		var touched := false
 		var past := false
