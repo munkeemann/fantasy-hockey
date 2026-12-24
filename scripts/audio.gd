@@ -110,7 +110,7 @@ const HOOKS := {
 	"rebuff": ["check"], "blast_arm": ["magic_pull"], "blast_hit": ["check", "boards", "knockdown"],
 	"penguin": ["roots"], "penguin_end": ["roots"],
 	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"], "whiff": ["deke"],
-	"breath_fire": ["smite", "stop"], "breath_hit": ["knockdown"], "fire_arm": ["magic_pull"], "fire_save": ["boards", "ooh"],
+	"breath_fire": ["smite", "stop"], "breath_hit": ["sizzle"], "fire_arm": ["magic_pull"], "fire_save": ["boards", "ooh"],
 	"scorched": ["sizzle"],   # #386: the Dragon-Knight (sounds the game has, and #456 his trail's sizzle)
 	"ward": ["smite", "magic_pull"], "ward_hit": ["post"], "absorb": ["boards", "receive"],   # #387
 	"storm": ["blizzard"], "chilled": ["ice_rise"],   # #476
@@ -964,7 +964,7 @@ func event(e: Dictionary) -> void:
 			play_at("receive", at, 0.0, 1.6)
 			_ooh()
 		# The Dragon-Knight (#386), sounds the game has: the breath's roar (the smite's boom, low, and the stop's spray as
-		# a hiss), a floored heavy's thud (a burst brings its own); the fire shot armed (the pull's shimmer, very low), the
+		# a hiss), the sizzle of each one caught in it (#508); the fire shot armed (the pull's shimmer, very low), the
 		# fire puck off a goalie (the boards' boom, high, and a gasp); a skater crossing his scorched ice (#456: a
 		# sizzle, the whoof of the flames catching and the steam).
 		"breath_fire":
@@ -972,8 +972,7 @@ func event(e: Dictionary) -> void:
 				play_at("smite", who.pos, -4.0, 0.6)
 				play_at("stop", who.pos, -2.0, 0.7)
 		"breath_hit":
-			if String(e.get("tier", "")) == "down":
-				play_at("knockdown", at, 0.0, 0.9)
+			play_at("sizzle", at, 0.0)
 		"fire_arm":
 			if who != null:
 				play_at("magic_pull", who.pos, -3.0, 0.5)

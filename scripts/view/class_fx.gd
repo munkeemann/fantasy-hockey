@@ -94,7 +94,7 @@ static var _mats := {}
 
 ## Whether a ClassFx has anything to draw for `s` now.
 static func showing(s: Skater) -> bool:
-	return DragonKnight.is_dragon(s) or s.scorch_t > 0.0 or s.chill_t > 0.0 or s.stagger_t > 0.0 or Bulwark.is_bulwark(s) \
+	return DragonKnight.is_dragon(s) or s.scorch_t > 0.0 or s.singe_t > 0.0 or s.chill_t > 0.0 or s.stagger_t > 0.0 or Bulwark.is_bulwark(s) \
 			or Riftweaver.is_riftweaver(s) or Bard.is_bard(s) or s.inspire > 0.0
 
 
@@ -388,7 +388,7 @@ func bake_fire(cam: Vector3) -> MeshInstance3D:
 
 
 func _scorched(s: Skater, dt: float) -> void:
-	var on := s.scorch_t > 0.0 and not s.out_of_play()
+	var on := (s.scorch_t > 0.0 or s.singe_t > 0.0) and not s.out_of_play()
 	if on and _burn == null:
 		_burn = DragonFire.new()
 		_burn.build(s.id, true)

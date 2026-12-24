@@ -43,7 +43,7 @@ const EVENTS := {
 	"shot": ["shot", "perfect", "one_timer"], "tip": ["one_timer"], "receive": ["receive"],
 	"goal": ["goal", "goal_team"], "save": ["saved", "save_made"],
 	"roots": ["frozen"], "freeze": ["frozen"], "steal": ["puck_lost"],
-	"scorched": ["scorched"], "chilled": ["chilled"],
+	"scorched": ["scorched"], "breath_hit": ["hit_taken"], "chilled": ["chilled"],
 }
 const RUMBLE_NAMES := ["Off", "Light", "Full"]   # Settings "rumble" 1-3
 const LEVELS := [0.0, 0.5, 1.0]
@@ -202,6 +202,8 @@ func event(e: Dictionary) -> void:
 			buzz(int(e.get("from", -1)), "puck_lost")
 		"scorched":
 			buzz(who, "scorched")
+		"breath_hit":
+			buzz(int(e.get("target", -1)), "hit_taken")   # (#508: staggered, as by a light check)
 		"chilled":
 			buzz(who, "chilled")
 

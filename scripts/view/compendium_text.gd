@@ -236,8 +236,9 @@ static func page(role: String, pad: bool) -> Dictionary:
 		"dragon":
 			return {"line": "A knight with a dragon's fire. He burns a path to the net and leaves the goalie reeling.",
 				"moves": [
-					move("FIRE BREATH", "breath", "Breathes fire in a cone toward your crosshair. Light and medium opponents in it burst and sit out %s; a heavy is knocked down and loses the puck." % secs(Match.BURST_TIME),
-						["Reach " + feet(DragonKnight.BREATH_LEN), "%d degrees wide" % roundi(rad_to_deg(DragonKnight.BREATH_HALF * 2.0))]),
+					move("FIRE BREATH", "breath", "Breathes fire in a cone toward your crosshair. Everyone in it is staggered: for %s they can only skate (heavies %s). Then they burn, and skate slower." % [secs(Match.REEL["light"]), secs(Match.REEL["heavy"])],
+						["Reach " + feet(DragonKnight.BREATH_LEN), "%d degrees wide" % roundi(rad_to_deg(DragonKnight.BREATH_HALF * 2.0)),
+							"%s slower for %s" % [pct(DragonKnight.BREATH_SLOW), secs(DragonKnight.BREATH_SLOW_TIME)]]),
 					move("FIRE SHOT", "fire_puck", "Sets his next shot on fire. A goalie who stops it can't hold it: it comes off him hot and wild, and he is slow to read the next shot. Lost if he passes or loses the puck.",
 						["Stagger " + secs(DragonKnight.STAGGER_TIME)]),
 					move("SCORCHED ICE", "", "Skating fast, he leaves a short trail of fire on the ice. Opponents who cross it catch fire at the skates and slow down hard, even if they stop pushing.",

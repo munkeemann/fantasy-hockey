@@ -11,7 +11,7 @@ extends Node3D
 ## textured quads for the GLB pictures (tools/match_shot.gd).
 ## - The breath (DragonKnight: BREATH_LEN, BREATH_HALF, BREATH_HIT, BREATH_FX): a bright jet at his mouth
 ##   (SkaterView.mouth_at) and a gout of puffs spread across the 45 degree cone toward where he aims, reaching about its
-##   end (3.5 m) by BREATH_HIT (aimed from where his skating takes him), sloping down to the ice and licking along it,
+##   end (6 m) by BREATH_HIT (aimed from where his skating takes him), sloping down to the ice and licking along it,
 ##   growing as they go, the flame giving way to smoke; embers thrown out; a flickering orange light. The puffs stop
 ##   leaving his mouth BREATH_STOP before BREATH_FX and burn out by it (the smoke drifts a moment on).
 ## - The fire shot: flames shed by the puck while it is armed on his blade or burning in flight, keeping some of its
@@ -30,12 +30,12 @@ const SCORCH_TEX := "res://assets/fx/scorch.png"
 const GRID := 8                 # the flipbooks' frames a side (tools/make_fire_flipbook.py GRID)
 const FILL := 0.55              # of a flipbook cell's width the puff's fire fills: a puff of radius r is a quad r / FILL wide
 const FIRE_PHASE := 0.36        # of the flipbook the flame lasts (make_fire_flipbook.py: about 23 of its 64 frames)
-const MAX_FIRE := 320
+const MAX_FIRE := 520
 const MAX_EMBERS := 90
 const MAX_SCORCH := 40
 const SCORCH_LIFE := 3.0        # s a scorch mark stays on the ice (fading over its last second)
 const ICE_Y := 0.22             # m: a breath puff's middle comes no lower than this (it licks along the ice instead)
-const BREATH_RATE := 260.0      # puffs a second while the breath pours out
+const BREATH_RATE := 480.0      # puffs a second while the breath pours out
 const BREATH_DRAG := 14.0       # 1/s: a breath puff slows this fast (it reaches about all its way by BREATH_HIT)
 const BREATH_LEAD := 0.15      # s ahead of his skating a breath puff is aimed (about its flight to its end)
 const BREATH_OVER := 1.12      # of the way to its end a breath puff travels in all
@@ -241,7 +241,7 @@ func _cone_way(way: Vector3, share: float) -> Vector3:
 
 func _breath_puff(s: Skater, mouth: Vector3) -> void:
 	var way := _cone_way(s.breath_dir, 1.0)
-	var length := DragonKnight.BREATH_LEN * _rng.randf_range(0.62, 0.92)
+	var length := DragonKnight.BREATH_LEN * sqrt(_rng.randf_range(0.05, 0.85))   # (the whole cone, as thick near him as far off)
 	var start := mouth + s.breath_dir * 0.15 + Vector3(_rng.randf_range(-0.05, 0.05), _rng.randf_range(-0.05, 0.05), 0.0)
 	# (aimed from where he will be when it gets there: he skates on while he breathes, and the sim's cone is his)
 	var end := s.pos + Vector3(s.vel.x, 0.0, s.vel.z) * BREATH_LEAD + way * length
@@ -250,8 +250,8 @@ func _breath_puff(s: Skater, mouth: Vector3) -> void:
 	# farthest puffs' flames reaching BREATH_LEN), then licks along the ice
 	var v0 := (end - start) * BREATH_DRAG * BREATH_OVER
 	var life := _rng.randf_range(0.42, 0.56)
-	# about half the cone's width there: many of them side by side fill it
-	var r1 := (0.14 + length * tan(DragonKnight.BREATH_HALF) * 0.3) * _rng.randf_range(0.75, 1.1)
+	# about a third of the cone's width there: many of them side by side fill it
+	var r1 := (0.14 + length * tan(DragonKnight.BREATH_HALF) * 0.19) * _rng.randf_range(0.75, 1.1)
 	_add_puff([start, v0, 0.0, life, 0.1, r1, _rng.randf() * TAU, _rng.randf_range(-3.0, 3.0), BREATH_DRAG,
 			_rng.randf_range(1.5, 3.0), _rng.randf_range(0.8, 1.0), 0])
 
@@ -331,10 +331,11 @@ func burn(s: Skater, dt: float, legs: Array) -> void:
 	global_transform = Transform3D.IDENTITY
 	var vel := Vector3(s.vel.x, 0.0, s.vel.z)
 	var back := -vel.normalized() if vel.length() > 0.5 else -s.forward()
-	if s.scorch_t > _was_breath + 0.1 and s.scorch_t > DragonKnight.SCORCH_TIME - 0.15:   # (just caught; not a replay cut to later)
+	var left := maxf(s.scorch_t, s.singe_t)   # (his trail, or his breath: #508)
+	if left > _was_breath + 0.1 and (s.scorch_t > DragonKnight.SCORCH_TIME - 0.15 or s.singe_t > DragonKnight.BREATH_SLOW_TIME - 0.15):   # (just caught; not a replay cut to later)
 		_flare(Vector3(s.pos.x, 0.0, s.pos.z))
-	_was_breath = s.scorch_t
-	var k := clampf(s.scorch_t / BURN_FADE, 0.0, 1.0)
+	_was_breath = left
+	var k := clampf(left / BURN_FADE, 0.0, 1.0)
 	_fade = k
 	_spawn.x += BURN_RATE * dt * (0.3 + 0.7 * k)
 	while _spawn.x >= 1.0:

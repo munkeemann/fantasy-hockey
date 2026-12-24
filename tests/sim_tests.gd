@@ -2277,17 +2277,17 @@ func _control_budget() -> void:
 
 ## #445, the owner: "Let's add some animations for the direction and force of impact for checks. Like if it barely doesnt
 ## kill you it sends you flying. It would be fun to see barbarian yeet someone". One function floors a skater whatever
-## did it (the check, the arrow, the smite, the blast, the breath): down along the hit, whatever he was winding up
+## did it (the check, the arrow, the smite, the blast): down along the hit, whatever he was winding up
 ## stopped, how hard it was. The body goes the way of the hit as he stood; a check just short of a kill throws him through
 ## the air (a Barbarian's more than another's of the same score) and he is down exactly as long as before, inside the
 ## boards, untouchable as before. The view's pose, the ice's marks and the sim agree.
 func _floored() -> void:
 	var fwd := Vector3(0.0, 0.0, 1.0)
-	for how in ["check", "arrow", "smite", "blast", "breath"]:
+	for how in ["check", "arrow", "smite", "blast"]:
 		var m := _empty_match()
 		var h := m.skaters[0]
 		var t := m.skaters[3]
-		h.role = {"arrow": "ranger", "smite": "paladin", "breath": "dragon"}.get(how, "heavy")
+		h.role = {"arrow": "ranger", "smite": "paladin"}.get(how, "heavy")
 		t.role = {"check": "light", "smite": "light", "arrow": "medium"}.get(how, "heavy")
 		h.pos = Vector3.ZERO
 		h.facing = 0.0
@@ -2321,11 +2321,6 @@ func _floored() -> void:
 				m._blast_through(t)
 				secs = Match.BLAST_DOWN
 				force = Match.BLAST_FORCE
-			"breath":
-				h.breath_dir = fwd
-				DragonKnight._breath_lands(m, h)
-				secs = DragonKnight.BREATH_DOWN
-				force = DragonKnight.BREATH_FORCE
 		ok(t.state == Skater.State.DOWN and absf(t.hold_t - secs) < 0.001 and t.down_dir.dot(fwd) > 0.999
 				and absf(t.hit_force - force) < 0.001 and t.charge < 0.0 and t.charge_t < 0.0 and not t.one_timer
 				and t.pass_t < 0.0 and t.wobble == 0.0,

@@ -79,52 +79,79 @@ func _dragon() -> void:
 			and Match.ability_cooldown("fire_puck") == DragonKnight.FIRE_COOLDOWN
 			and Tournament.JOBS.has("dragon") and BotMind.HABITS.has("dragon") and not CompendiumText.page("dragon", false).is_empty(),
 			"#386 the Dragon-Knight: a heavy, the breath on Y and the fire shot with the puck on both sides, a job, a habit, a page")
-	# The breath: a light, a medium and a heavy in the cone ahead, a medium off to the side, a teammate in the cone.
+	# The breath (#508, Sean: "significantly larger, but instead of just killing people I want it to have the light hit
+	# stagger and slow them by 30%"): a light, a medium and a heavy in the cone ahead, a teammate in the cone.
 	var m := kit_match(["dragon", "light", "medium"], ["light", "medium", "heavy"])
 	var d := m.skaters[0]
 	d.pos = Vector3(0.0, 0.0, 0.0)
 	d.facing = 0.0
 	m.skaters[3].pos = Vector3(0.3, 0.0, 2.0)     # light, in
-	m.skaters[4].pos = Vector3(-0.6, 0.0, 3.4)    # medium, in (14 degrees off)
+	m.skaters[4].pos = Vector3(-2.4, 0.0, 4.4)    # medium, in (29 degrees off, 5 m)
 	m.skaters[5].pos = Vector3(0.0, 0.0, 3.0)     # heavy, in
 	m.skaters[1].pos = Vector3(0.5, 0.0, 1.5)     # teammate in the cone
 	m.skaters[2].pos = Vector3(-30.0, 0.0, 0.0)
 	var side := kit_match(["dragon", "light", "medium"], ["light", "medium", "heavy"])
-	var evs := press_y(m, 0, 30, Vector3(0.0, 0.0, 3.0))
-	ok(m.skaters[3].state == Skater.State.EXPLODED and m.skaters[4].state == Skater.State.EXPLODED
-			and m.skaters[5].state in [Skater.State.DOWN, Skater.State.GETUP] and m.skaters[1].state == Skater.State.SKATE
+	m.give_puck(m.skaters[3])
+	var evs := press_y(m, 0, 15, Vector3(0.0, 0.0, 3.0))
+	var caught := [m.skaters[3], m.skaters[4], m.skaters[5]]
+	var free_top := func(o: Skater) -> float:     # (its top speed without the slow: the puck slows a carrier too)
+		var t := o.singe_t
+		o.singe_t = 0.0
+		var v := o.top_speed(false)
+		o.singe_t = t
+		return v
+	var as_told := 0
+	for o: Skater in caught:
+		if o.state == Skater.State.SKATE and o.reel > 0.0 and o.singe_t > 0.0 \
+				and absf(o.top_speed(false) / float(free_top.call(o)) - 0.7) < 0.001:
+			as_told += 1
+	ok(as_told == 3
+			and m.skaters[5].reel < m.skaters[3].reel and m.skaters[3].has_puck
+			and m.skaters[1].reel == 0.0 and m.skaters[1].singe_t == 0.0 and int(m.stats["breath_hits"][0]) == 3
 			and kinds(evs, "breath").size() == 1 and kinds(evs, "breath_hit").size() == 3
-			and absf(d.ability_cd - (DragonKnight.BREATH_COOLDOWN - 29.0 / 60.0)) < 0.02,
-			"#386: the breath bursts a light and a medium in the cone, floors a heavy, spares a teammate, and starts its wait (%s %s %s, cd %.2f)"
-			% [m.skaters[3].state, m.skaters[4].state, m.skaters[5].state, d.ability_cd])
+			and absf(d.ability_cd - (DragonKnight.BREATH_COOLDOWN - 14.0 / 60.0)) < 0.02,
+			"#508: the breath staggers everyone in the cone (%.2f %.2f, a heavy %.2f s) and slows them 30%%, kills nobody, leaves the puck, spares a teammate, and starts its wait (cd %.2f)"
+			% [m.skaters[3].reel, m.skaters[4].reel, m.skaters[5].reel, d.ability_cd])
+	for k in roundi(DragonKnight.BREATH_SLOW_TIME * 60.0):
+		m.step(intents(m))
+	var over := 0
+	for o: Skater in caught:
+		if o.singe_t == 0.0 and o.reel == 0.0 and DragonKnight.slowed(o) == 0.0:
+			over += 1
+	ok(over == 3,
+			"#508: %.1f s later they skate as fast as ever" % DragonKnight.BREATH_SLOW_TIME)
+	# at full speed he loses 30% of what he has, at once
+	var mv := kit_match(["dragon", "light", "medium"], ["light", "medium", "heavy"])
+	var fast := mv.skaters[4]
+	fast.pos = Vector3(-3.0, 0.0, 3.0)
+	fast.vel = Vector3(9.0, 0.0, 0.0)
+	fast.facing = PI * 0.5
+	fast.singe_t = DragonKnight.BREATH_SLOW_TIME
+	for k in 16:
+		var its := intents(mv)
+		(its[4] as Intent).move = Vector3(1.0, 0.0, 0.0)
+		mv.step(its)
+	ok(fast.vel.length() < 6.6 and fast.vel.length() > 5.6, "#508: at 9 m/s he drops to %.1f m/s" % fast.vel.length())
 	# Out of the cone: wide of it, behind him, past its reach; and one in holy light shrugs it off.
 	var ds := side.skaters[0]
 	ds.pos = Vector3.ZERO
 	ds.facing = 0.0
-	side.skaters[3].pos = Vector3(2.4, 0.0, 2.0)    # 50 degrees off
+	side.skaters[3].pos = Vector3(3.6, 0.0, 2.0)    # 61 degrees off
 	side.skaters[4].pos = Vector3(0.0, 0.0, -2.0)   # behind
-	side.skaters[5].pos = Vector3(0.0, 0.0, 5.2)    # too far
+	side.skaters[5].pos = Vector3(0.0, 0.0, 7.0)    # too far
 	side.skaters[1].pos = Vector3(-30.0, 0.0, 0.0)
 	side.skaters[2].pos = Vector3(-30.0, 0.0, 5.0)
 	press_y(side, 0, 30, Vector3(0.0, 0.0, 3.0))
-	ok(side.skaters[3].state == Skater.State.SKATE and side.skaters[4].state == Skater.State.SKATE
-			and side.skaters[5].state == Skater.State.SKATE,
-			"#386: the breath misses a skater 50 degrees off, one behind and one past %.1f m" % DragonKnight.BREATH_LEN)
+	ok(side.skaters[3].singe_t == 0.0 and side.skaters[4].singe_t == 0.0 and side.skaters[5].singe_t == 0.0
+			and int(side.stats["breaths"][0]) == 1,
+			"#386: the breath misses a skater 61 degrees off, one behind and one past %.1f m" % DragonKnight.BREATH_LEN)
 	var mh := kit_match(["dragon", "light", "medium"], ["light", "medium", "paladin"])
 	mh.skaters[0].pos = Vector3.ZERO
 	mh.skaters[5].pos = Vector3(0.0, 0.0, 2.5)
 	mh.skaters[5].holy_t = 0.0
 	var hev := press_y(mh, 0, 20, Vector3(0.0, 0.0, 3.0))
-	ok(mh.skaters[5].state == Skater.State.SKATE and kinds(hev, "holy_block").size() == 1,
+	ok(mh.skaters[5].singe_t == 0.0 and mh.skaters[5].reel == 0.0 and kinds(hev, "holy_block").size() == 1,
 			"#386: a Paladin in holy light shrugs the breath off")
-	# A heavy floored by it with the puck loses it.
-	var mp := kit_match(["dragon", "light", "medium"], ["light", "medium", "heavy"])
-	mp.skaters[0].pos = Vector3.ZERO
-	mp.skaters[5].pos = Vector3(0.0, 0.0, 2.5)
-	mp.give_puck(mp.skaters[5])
-	press_y(mp, 0, 20, Vector3(0.0, 0.0, 3.0))
-	ok(not mp.skaters[5].has_puck and mp.skaters[5].state in [Skater.State.DOWN, Skater.State.GETUP],
-			"#386: a heavy floored by the breath loses the puck")
 	# The fire shot: Y with the puck arms it (the wait starts), a pass loses it, a shot burns.
 	var mf := kit_match(["dragon", "light", "medium"], ["light", "medium", "heavy"])
 	var df := mf.skaters[0]
@@ -204,7 +231,7 @@ func _dragon() -> void:
 			"#386: an opponent on his trail is slowed to %d%% (%.2f), not him or a teammate" % [roundi((1.0 - DragonKnight.SCORCH_SLOW) * 100.0), slowed])
 	# Online: his fields and the puck's fire go in the snapshots.
 	var f := NetSnap.fields()
-	ok("breath_t" in f.skater and "fire_armed" in f.skater and "fire_out" in f.skater and "scorch_t" in f.skater
+	ok("breath_t" in f.skater and "fire_armed" in f.skater and "fire_out" in f.skater and "scorch_t" in f.skater and "singe_t" in f.skater
 			and "stagger_t" in f.skater and "breath_dir" in f.skater and "fire" in f.puck and not "trail" in f.skater,
 			"#386: the breath, the fire shot, the scorch and the stagger go online")
 	# Bots: a Dragon-Knight bot breathes on a carrier in reach.

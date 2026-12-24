@@ -194,7 +194,7 @@ const BANDS := {
 	"mirrors": ["sorcerer", "carry", 0.0, [2.0, 5.0], [5.0, 9.0]],
 	"sneak": ["rogue", "carry", 0.0, [2.0, 6.0], [0.5, 2.0]],
 	"guided": ["cleric", "carry", 0.0, [7.0, 20.0], [20.0, 28.0]],
-	"breath": ["dragon", "stop", DragonKnight.BREATH_HIT, [0.5, DragonKnight.BREATH_LEN], [DragonKnight.BREATH_LEN, 5.5]],
+	"breath": ["dragon", "stop", DragonKnight.BREATH_HIT, [0.5, DragonKnight.BREATH_LEN], [DragonKnight.BREATH_LEN, DragonKnight.BREATH_LEN + 2.0]],
 	"fire_puck": ["dragon", "carry", 0.0, [6.0, 16.0], [16.0, 26.0]],
 	"ward": ["bulwark", "stop", 0.0, [1.5, 12.0], [6.0, 16.0]],
 	"storm": ["bulwark", "carry", 0.0, [1.5, 5.0], [Bulwark.STORM_R + 1.0, 12.0]],
