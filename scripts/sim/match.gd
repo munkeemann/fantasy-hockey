@@ -182,7 +182,9 @@ const BLOCK_HALF := 0.9        # m either side of its middle the body and the st
                                # the body PICK_BODY round its middle, the blade PICK_BLADE round Skater.blade())
 const BLOCK_FRONT := 0.8       # m in front of its middle (the stick on the ice) ...
 const BLOCK_BACK := 0.3        # ... and behind it (the knee and the skate under it)
-const BLOCK_HIGH := 0.95       # m: a puck higher than this goes over its shoulders (standing: PICK_HIGH)
+const BLOCK_HIGH := 0.95       # m: a puck higher than this goes over the stick and the pads (standing: PICK_HIGH) ...
+const BLOCK_BODY_H := [1.0, 1.25, 1.4]   # ... and up to this (light, medium, heavy: his helmet as drawn on one knee) it
+                               # meets his body and glances off it, as off anyone standing (_body_hits, #507)
 const BLOCK_KEEP := 12.0       # m/s: a puck it stops slower than this is its own (it gets up with it); faster, it bounces
                                # off the pads and stick ...
 const BLOCK_DEAD := 0.25       # ... turned back out the way it came with this much of its speed ...
@@ -4602,8 +4604,9 @@ func _saves() -> bool:
 
 ## A skater down on one knee (#154, BLOCK, from BLOCK_DOWN s in) stops a loose puck that comes into the span its body
 ## and the stick laid across the ice cover: BLOCK_HALF either side of its middle, BLOCK_FRONT ahead to BLOCK_BACK behind,
-## up to BLOCK_HIGH (a higher puck goes over). Slower than BLOCK_KEEP it's taken (and the blocker gets up with it);
-## faster it bounces off out in front, BLOCK_DEAD of its speed, and the blocker can't take it for BLOCK_NO_PICK. A shot
+## and his body itself all round (#507), up to BLOCK_HIGH (a higher puck: _body_hits). Slower than BLOCK_KEEP it's taken (and the blocker gets up with it);
+## faster it bounces off the face it came in on (his front, his back, or his side when he's side-on to it, #507),
+## BLOCK_DEAD of its speed, and the blocker can't take it for BLOCK_NO_PICK. A shot
 ## of the other team counts as blocked (stats blocks, kneel_blocks; the shot's end "block"). This span is all a kneeling
 ## skater reaches (_pickups leaves it out); standing, its blade and body reach in _pickups are. A blast shot (#160) of
 ## the other team bursts or floors the blocker instead and flies on (#400: it bounced off him as a plain shot).
@@ -4616,7 +4619,8 @@ func _kneel_blocks() -> bool:
 		var d := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z)
 		var f := s.forward()
 		var along := d.dot(f)
-		if along > BLOCK_FRONT or along < -BLOCK_BACK or absf(d.dot(s.right())) > BLOCK_HALF:
+		if (along > BLOCK_FRONT or along < -BLOCK_BACK or absf(d.dot(s.right())) > BLOCK_HALF) \
+				and d.length() > Rink.SKATER_R + Rink.PUCK_R:   # (his body itself, whichever way he faces: #507)
 			continue
 		if _blast_meets(s):
 			return false                              # #400: a blast shot bursts a kneeling blocker too, and flies on
@@ -4633,7 +4637,10 @@ func _kneel_blocks() -> bool:
 			events.append({"kind": "receive", "who": s.id})
 			return true
 		if into >= 0.0:
-			continue                                  # going away already (its own rebound)
+			if rel.x * d.x + rel.z * d.z >= 0.0:
+				continue                              # going away already (its own rebound)
+			# #507: coming at him from his side (he's side-on to the shot; it went straight through him): off that side.
+			n = s.right() * signf(d.dot(s.right()))
 		var flat := Vector3(puck.vel.x, 0.0, puck.vel.z)
 		var out := (flat - n * flat.dot(n) * 2.0) * BLOCK_DEAD    # turned back off the face it hit, deadened
 		puck.vel = Vector3(out.x, minf(puck.vel.y, 0.0) * 0.3, out.z)
@@ -4716,7 +4723,8 @@ func _pickups() -> bool:
 	return true
 
 
-## How tall skater `s` stands in the puck's way now (#338): 0 down on a knee, _kneel_blocks has it, or out of play.
+## How tall skater `s` stands in the puck's way now (#338): 0 down on a knee (_kneel_blocks has it, and over that
+## _body_hits looks at BLOCK_BODY_H), or out of play.
 static func puck_body_h(s: Skater) -> float:
 	if s.is_goalie() or s.out_of_play() or (s.state == Skater.State.BLOCK and s.state_t >= BLOCK_DOWN - 0.0001):
 		return 0.0
@@ -4728,7 +4736,8 @@ static func puck_body_h(s: Skater) -> float:
 
 
 ## A loose puck meets the body of a skater who can't take it (#338): one over PICK_HIGH (below it, on their feet, _pickups
-## has it), or a fast low one at a skater down, stumbling, pinned or barred from it. It glances off, either team's: BODY_BOUNCE
+## has it; on one knee, one over BLOCK_HIGH up to BLOCK_BODY_H, #507), or a fast low one at a skater down, stumbling, pinned
+## or barred from it. It glances off, either team's: BODY_BOUNCE
 ## of the speed into the body back, BODY_SLIDE of the rest. Anyone's loose puck then; whoever shot it still gets a goal
 ## off a body. A blast shot (#160) has burst or floored the first opponent before this (_blast_high), or bursts or floors
 ## this one (#400: a skater going down to block, stumbling or down met it as a plain shot). Never ends the tick.
@@ -4737,6 +4746,8 @@ func _body_hits() -> bool:
 		return false
 	for s in skaters:
 		var h := puck_body_h(s)
+		if s.state == Skater.State.BLOCK and s.state_t >= BLOCK_DOWN - 0.0001 and puck.pos.y > BLOCK_HIGH:
+			h = BLOCK_BODY_H[clampi(s.size(), 0, 2)]
 		if puck.pos.y > h or (puck.last_touch == s.id and puck.flight_t < BODY_OWN) or Kits.cant_take(self, s):
 			continue
 		var n := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z)
