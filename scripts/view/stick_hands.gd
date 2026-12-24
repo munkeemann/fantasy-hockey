@@ -28,6 +28,10 @@ const GLIDE_SWING := 0.6       # of it while gliding ...
 const GLIDE_RATE := 1.0        # ... at this many times over and back a second
 const PHASE := 0.5             # of a stride cycle: where in the stride the puck is furthest out on the forehand (0.5: as
                                # the off-side skate starts its push; the puck goes against the hips' sway)
+const CATCH := 0.5             # swings a second: the swing comes back into the stride's step this much faster or slower than the
+                               # stride itself (#513: it raced there at three a second as a turn began or ended: the stick
+                               # flicked across)
+const RATE_EASE := 0.12        # s: ... and its speed follows over this long
 const FACE := 0.15              # m: the blade's middle sits this far outside the puck's middle (the puck is drawn big: 9 cm
                                # round, 6 cm high), so the blade, cupped, stands beside it and not in it
 # The hop (ticket 261, the owner: "make sure the stick goes over the puck instead of through it"), by how far out the
@@ -93,6 +97,8 @@ var _amp := 0.0                # 0..1: how wide it swings now
 var _hop := 0.0                # 0..1: how much the blade changes sides (1 moving, 0 standing: it rests outside)
 var _fresh := true             # nothing drawn yet since it took over: the elbows start where the clip has them
 var _ride := 0.0               # m from the blade's heel to the top hand, eased over the hop
+var _rate := 0.0               # ... and how fast it goes, cycles a second
+var _stride := 0.0             # the stride the frame before
 var _phase := 0.0              # the swing's cycle, 0..1 (0: the puck furthest out on the forehand)
 var _stick_rest := Basis.IDENTITY
 var _ms := Basis.IDENTITY      # model space (x its left, y up, z ahead) -> the skeleton's own space, directions
@@ -199,12 +205,19 @@ func apply(s: Skater, dt: float, free: float) -> Vector3:
 	weight = _carry * clampf(free, 0.0, 1.0)
 	# the swing's clock: the stride's while it strides, its own while it glides
 	var speed := Vector2(s.vel.x, s.vel.z).length()
-	if s.push > 0.05:
-		var to := fposmod(s.stride * (-1.0 if s.backward else 1.0) + try_phase, 1.0)
-		var gap := fposmod(to - _phase + 0.5, 1.0) - 0.5
-		_phase = fposmod(_phase + clampf(gap, -dt * 3.0, dt * 3.0), 1.0)
-	else:
-		_phase = fposmod(_phase + dt * GLIDE_RATE, 1.0)
+	var way := -1.0 if s.backward else 1.0
+	if dt > 0.0:
+		var rate := GLIDE_RATE
+		if s.push > 0.05:
+			var step := (fposmod(s.stride - _stride + 0.5, 1.0) - 0.5) * way
+			var gap := fposmod(s.stride * way + try_phase - _phase - step + 0.5, 1.0) - 0.5
+			if _carry <= dt / FADE:           # (only now picking the puck up: in step from the start)
+				_phase += gap
+				gap = 0.0
+			rate = (step if absf(step) < 0.1 else 0.0) / dt + clampf(gap / RATE_EASE, -CATCH, CATCH)
+		_rate = lerpf(_rate, rate, 1.0 - exp(-dt / RATE_EASE)) if _carry > dt / FADE else rate
+		_phase = fposmod(_phase + dt * _rate, 1.0)
+	_stride = s.stride
 	var amp_to := 0.0
 	if speed > 0.8:
 		amp_to = 1.0 if s.push > 0.05 else GLIDE_SWING

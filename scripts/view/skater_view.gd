@@ -38,6 +38,8 @@ extends Node3D
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
+const CROSS_OUT := 6.0                 # ... a turn's crossover out of the way of the other one's (#513; the real skating's 10: his lean less) ...
+const CROSS_IN := 4.0                  # ... and in (and out into straight skating)
 const FADE := 9.0                      # blend weights move this fast (per second)
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
 const ACT_OUT := 0.30                  # ... and out of the last one into skating (#509: 0.15; the top hand has further to go, back beside the hip)
@@ -359,7 +361,7 @@ func sync(s: Skater, dt: float) -> void:
 	if _clear != null and not no_clear:
 		_clear.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt, _cross.weight if _cross != null else 0.0)      # (CrossCheck holds the stick out itself) #511: round his body, not through it
 	if _two != null and not no_two:
-		_two.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt)
+		_two.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt, _w.act <= 0.001 and (_deke_hands == null or _deke_hands.weight <= 0.001))
 	if _cross != null:
 		_cross.apply(s, dt, self)   # #505: the body check's cross-check, both hands on the stick
 	if s.has_puck:
@@ -560,9 +562,11 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	_w.stride = move_toward(_w.stride, stride_to, dt * FADE * 0.6)
 	var want_cross := s.crossover and s.state == Skater.State.SKATE
 	var c := "crossover" if lean_x * _mirror > 0.0 else "crossover_r"
-	# (real skating: a turn that goes straight into the other one comes out of the first before it starts the next)
-	var other: bool = _real and want_cross and c != _cross_clip and _w.cross > 0.02 and not _flipped
-	_w.cross = move_toward(_w.cross, 1.0 if want_cross and not other else 0.0, dt * (10.0 if other else 5.0))
+	# a turn that goes straight into the other one comes out of the first before it starts the next (the real skating's from
+	# the start; #513: every look's, Sean: "use the realm Monk as an example"; the clip was swapped in one frame, the head
+	# jumping up to 35 cm)
+	var other: bool = want_cross and c != _cross_clip and _w.cross > 0.02 and not _flipped
+	_w.cross = move_toward(_w.cross, 1.0 if want_cross and not other else 0.0, dt * ((10.0 if _real else CROSS_OUT) if other else (5.0 if _real else CROSS_IN)))
 	if want_cross and not other:
 		if c != _cross_clip and _len.has(c):
 			_cross_clip = c

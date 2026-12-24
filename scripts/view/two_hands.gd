@@ -37,6 +37,8 @@ const HEAD_EASE := 0.05        # m too near: from here on all of that
 const ROUNDS_TIGHT := 3
 const ROUNDS := 3
 const SWING := 4.0             # m/s (a 1.8 m body): the fastest an elbow swings round between the shoulder and the hand
+const SLIDE := 2.4             # m/s (a 1.8 m body): the fastest a hand slides along the shaft, where its arm reaches (#513: it skipped 15 cm in a frame)
+const SLIDE_LOOSE := 0.03       # m (a 1.8 m body): ... holding this much looser at most while it does, its arm at full stretch
 const SWING_LEAST := 0.1      # ... of it, however far the hand itself has taken it that frame
 
 static var _refs := {}         # look -> its grip in the glide
@@ -44,6 +46,7 @@ static var _refs := {}         # look -> its grip in the glide
 var _rig: DekeHands
 var _hung := {}                # "r" / "l": how far its grip is the glide's now
 var _bent := {}                # "r" / "l": where its elbow was from its shoulder, the frame before
+var _grip := {}                # "r" / "l": how far along the shaft it held, the frame before, m
 var _ref := {}                 # "r" / "l": {at (along the shaft, share of it), off (from the shaft, in the stick's turn), hand, up, lo, tip}
 
 
@@ -92,14 +95,43 @@ func _measure(glide: Animation) -> Dictionary:
 	return out
 
 
-## Every frame, last of the layers. `w`: held().
-func apply(w: float, dt: float) -> void:
+## Every frame, last of the layers. `w`: held(). `skating`: nothing but skating shows (no action, no deke or dangle).
+func apply(w: float, dt: float, skating := false) -> void:
 	if w <= 0.001:
 		_hung = {}
 		_bent = {}
+		_grip = {}
 		return
 	_hold(w, dt)
+	if skating:                 # (an action's own slide along the stick is its clip's)
+		_grips(w, dt)
+	else:
+		_grip = {}
 	_elbows(w, dt)
+
+
+## No hand along the shaft faster than SLIDE: it slides there, it doesn't skip. Only as far as its arm reaches,
+## give or take SLIDE_LOOSE: a hand stays on.
+func _grips(w: float, dt: float) -> void:
+	var sk := _rig._skel
+	var m := sk.global_transform.basis.y.length()
+	var bp := sk.get_bone_global_pose(_rig._stick)
+	var d := bp.basis.y.normalized()
+	for h in ["r", "l"]:
+		var c: Dictionary = _rig._arm[h]
+		var hp := sk.get_bone_global_pose(c.hand)
+		var at := (hp.origin - bp.origin).dot(d)
+		if _grip.has(h):
+			var to := move_toward(float(_grip[h]) / m, at, SLIDE * _rig._size * dt / (m * w))
+			if absf(to - at) * m > 1e-3:
+				var from := hp.origin - d * at - sk.get_bone_global_pose(c.up).origin      # (the shoulder to its place at the top end)
+				var near := -from.dot(d)
+				var r := (float(c.a) + float(c.b)) * REACH + SLIDE_LOOSE * _rig._size / m
+				var span := sqrt(maxf(r * r - (from + d * near).length_squared(), 0.0))
+				to = clampf(to, minf(near - span, at), maxf(near + span, at))
+				_rig._limb_to(c, hp.origin + d * (to - at), hp.basis)
+				at = to
+		_grip[h] = at * m
 
 
 ## No elbow round its arm faster than SWING.

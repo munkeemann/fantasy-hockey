@@ -51,6 +51,7 @@ var _practice_dev: Label
 var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shooting (#35) or Checking (#87)
 var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#44)
 var _spot_row: UiOption         # the practice screen's Spot, under Drill on the Shooting drill only (#378)
+var _side_row: UiOption         # the practice screen's Side: the faction you skate for (#514)
 var _skin_row: UiOption         # the practice screen's Look: the skin of the class card in focus (#361)
 var _controls_grid: GridContainer = null   # the pause card's controls (#103: a skater's or a goalie's)
 var _controls_goalie := false
@@ -337,7 +338,7 @@ func state() -> Dictionary:
 	for d in (_lobby_devices.get_children() if _lobby_devices != null else []):
 		devices.append(" ".join(PackedStringArray(_texts(d))))
 	return {"screen": screen, "compendium": _compendium.state(), "focus": focus, "from": _from, "slots": slots, "marks": marks, "cells": _cells.duplicate(true), "devices": devices,
-			"practice_hand": _hand_row.value_text(), "practice_spot": _spot_row.value_text() if _spot_row.visible else "", "practice_skin": _skin_row.value_text(), "practice_text": _practice_text.text,
+			"practice_hand": _hand_row.value_text(), "practice_spot": _spot_row.value_text() if _spot_row.visible else "", "practice_side": _side_row.value_text(), "practice_skin": _skin_row.value_text(), "practice_text": _practice_text.text,
 			"factions": [_faction_heads[0].text, _faction_heads[1].text], "over": _over_title.text,
 			"over_score": _over_score.text, "online": _online.duplicate(),
 			"online_line": _lobby_online.text if _lobby_net.visible else "", "join_status": _join_status.text,
@@ -661,11 +662,21 @@ func _build_practice() -> void:
 	_spot_row.focus_entered.connect(func() -> void: _say_practice(_spot_line()))
 	drill_col.add_child(_spot_row)
 	# #44: the side this person shoots from (as on the join screen; X / H switch it from anywhere here).
-	_hand_row = UiOption.new("Shoots", "hand", 595)
+	_hand_row = UiOption.new("Shoots", "hand", 270, 70)
 	_hand_row.set_meta("id", "set_hand")
 	_hand_row.stepped.connect(func(_dir: int) -> void: switch_practice_hand())
 	_hand_row.focus_entered.connect(func() -> void: _say_practice(_hand_line()))
-	skater_col.add_child(_hand_row)
+	# (side by side with the Side row: a third row pushed BACK off a 1600 x 900 screen)
+	var pair := UiTheme.hbox(10)
+	skater_col.add_child(pair)
+	pair.add_child(_hand_row)
+	# #514, Sean: "I can't select the Greenskin version of a character in the practice mode": the side's faction, as the join
+	# screen's picker has it (it is the same pick).
+	_side_row = UiOption.new("Side", "side", 315)
+	_side_row.set_meta("id", "set_side")
+	_side_row.stepped.connect(func(dir: int) -> void: step_practice_side(dir))
+	_side_row.focus_entered.connect(func() -> void: _say_practice(_side_line()))
+	pair.add_child(_side_row)
 	# #361: the skin of the class card in focus, in the practice side's faction (L / Y step it from anywhere here).
 	_skin_row = UiOption.new("Look", "skin", 595)
 	_skin_row.set_meta("id", "set_skin")
@@ -705,10 +716,12 @@ func _build_practice() -> void:
 	v.add_child(_panel(inner))
 	_first["practice"] = _buttons["practice_ranger"]
 	_show_spot_row()
-	_hand_row.focus_neighbor_bottom = _hand_row.get_path_to(_skin_row)
-	_skin_row.focus_neighbor_top = _skin_row.get_path_to(_hand_row)
+	_hand_row.focus_neighbor_bottom = _hand_row.get_path_to(_side_row)      # (left and right step a row: down goes through them all)
+	_side_row.focus_neighbor_top = _side_row.get_path_to(_hand_row)
+	_side_row.focus_neighbor_bottom = _side_row.get_path_to(_skin_row)
+	_skin_row.focus_neighbor_top = _skin_row.get_path_to(_side_row)
 	_skin_row.focus_neighbor_bottom = _skin_row.get_path_to(_buttons["practice_ranger"])
-	for r in [_drill_row, _spot_row, _hand_row, _skin_row]:
+	for r in [_drill_row, _spot_row, _hand_row, _side_row, _skin_row]:
 		(r as UiOption).custom_minimum_size.y = 46   # (54 elsewhere; #378: room for the Spot row)
 	_footer("practice", [["Move", "A D", "D-pad"], ["Skate out", "Enter", "A"], ["Left / right hand", "H", "X"],
 			["Look", "L", "Y"], ["Back", "Esc", "B"]])
@@ -811,9 +824,23 @@ func _practice_skin() -> String:
 
 
 func _show_practice_skin() -> void:
+	if _side_row != null:
+		_side_row.show_value(UiText.faction_name(_practice_look().get_slice("_", 0)).capitalize(), -1.0)
 	if _skin_row != null:
 		var name := Skins.name_of(_practice_skin())
 		_skin_row.show_value(name if name != "" else UiText.look_name(_practice_look().get_slice("_", 0), _practice_role), -1.0)
+
+
+func _side_line() -> String:
+	return "You skate for the %s: every class has its own look there." % UiText.faction_name(_practice_look().get_slice("_", 0)).capitalize()
+
+
+## The Side row (#514): the practice side's faction steps on, and the Look row goes with it.
+func step_practice_side(dir: int = 1) -> void:
+	Audio.ui("move")
+	game.step_faction(0, dir)
+	_show_practice_skin()
+	_say_practice(_side_line())
 
 
 func _skin_line() -> String:

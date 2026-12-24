@@ -3470,6 +3470,24 @@ func _skin_checks(menus: Menus) -> void:
 			"Orc warlord"] and picked_l == {"greenskins_rogue": "greenskins_rogue_lass"}
 			and heavy_left == {"greenskins_rogue": "greenskins_rogue_lass"}, "%s; picks after L %s, after the Barbarian's L %s"
 			% [row, picked_l, heavy_left])
+	# #514 (Sean: "I can't select the Greenskin version of a character in the practice mode"): the Side row
+	(menus._buttons["practice_heavy"] as Button).grab_focus()
+	var sides := [menus.state().practice_side, menus.state().practice_skin]
+	(menus._side_row as UiOption).stepped.emit(1)
+	sides.append_array([menus.state().practice_side, menus.state().practice_skin])
+	menus.press("practice_heavy")
+	sides.append(game.m.skaters[game.humans.keys()[0]].drawn_skin())
+	game.enter_menu()
+	menus.press("practice")
+	(menus._buttons["practice_heavy"] as Button).grab_focus()
+	(menus._side_row as UiOption).stepped.emit(-1)
+	menus.press("practice_heavy")
+	sides.append(game.m.skaters[game.humans.keys()[0]].drawn_skin())
+	_ok("practice: the Side row picks the Realm or the Greenskins, the Look row goes with it, and you skate out as that side's "
+			+ "Barbarian (#514)", sides.slice(0, 1) == ["Greenskins"] and sides[1] == "Orc warlord" and sides[2] == "Realm"
+			and sides[3] != "Orc warlord" and String(sides[4]).begins_with("realm_heavy") and String(sides[5]).begins_with("greenskins_heavy"), str(sides))
+	game.enter_menu()
+	menus.press("practice")
 	(menus._buttons["practice_rogue"] as Button).grab_focus()
 	(menus._skin_row as UiOption).stepped.emit(1)   # back to the cutpurse
 	menus.press("practice_rogue")

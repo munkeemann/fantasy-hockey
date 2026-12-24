@@ -1518,7 +1518,9 @@ drawn through `drawn_skin()` / `drawn_look()`).
 - **Picking**: on the join screen L (keyboard) or Y (a gamepad) steps the person's class to its next skin, at any step,
   as X / H switches the hand; their panel shows the skin's name, its button and "Look 1/2" when the class has more than
   one; the footer lists it. Practice has a Look row under Shoots for the class card in focus, on the practice side's
-  faction (L / Y anywhere on the screen too). Y was free on the join screen: factions moved to the up step in #114.
+  faction (L / Y anywhere on the screen too). The Side row beside Shoots picks that faction (#514, Sean: "I can't select the
+  Greenskin version of a character in the practice mode"; `Menus.step_practice_side`): it is the join screen's own pick for
+  that side, so the two always say the same. Y was free on the join screen: factions moved to the up step in #114.
 - **Kept** per device and per look in the settings file's `[skins]` section (`Settings.skin_picks`, `set_skin`; one key
   `<device>/<look>` each; runs with user args never write it). Bots, the compendium and the class stage wear the default.
 - **Online** (version 56): a client's device joins with its skins (PRESS "skins", cleaned by `Skins.clean`), the host
@@ -1684,6 +1686,11 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   **side** the puck across to that side (forehand or backhand); **centred**, or ahead for any other class, across to
   the other side. **Held** past 0.2 s it is the **shield**, for as long as it's held. A new tap can start once the last
   dangle's move is done.
+- **From one turn into the other** (#513, Sean: "add some kind of transition between moving left and moving right ... Use the
+  realm Monk as an example"; view only): every look comes out of the one crossover before it starts the other
+  (`SkaterView.CROSS_OUT`, `CROSS_IN`: about a third of a second for all of it), where all but the Monk had the clip swapped
+  in one frame (the head up to 35 cm). The puck's swing comes back into the stride's step gently (`StickHands.CATCH`), and
+  skating, a hand slides along the shaft (`TwoHands.SLIDE`). `motion_check.gd -- --turns` holds every look to it.
 - **Where the puck rides** (`Skater.hand_f`, `hand_z`; `Skater.blade()` puts it there): normally 0.35 m to the
   forehand and by his size ahead (`Skater.CARRY_Z`, #511: a light 0.80 m, a medium 1.05, a heavy 1.15; 0.85 for all
   before), so a big body's stick goes down in front of it and not through it. A puck further out is easier to poke from

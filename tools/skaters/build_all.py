@@ -250,10 +250,10 @@ HOLD_OUT = {"realm_bulwark": (0.08, 0.15), "greenskins_bulwark": (0.05, 0.11), "
 
 # degrees a modelled stick's blade is bent at least (else -25): the root blade lies as flat bent back by 22, its toe then short
 # of the puck
-BEND_LEAST = {"greenskins_druid": -8}
+BEND_LEAST = {"greenskins_druid": -8, "greenskins_ranger": -18}
 # ... and at most (else 40): #512, Sean: "a stick that is curled up at the end ... make their blade flat on the ice". A short blade with a
 # rounded bottom also counts as flat folded up on its heel like a hook, which is what happened to these
-BEND_MOST = {}
+BEND_MOST = {"greenskins_ranger": -14}      # (and to hers as the puck went further out, #511: the bow's foot stood on end)
 
 # the stick's length, a share of the chart's (#509), at most: with a longer one the fat ones' hands pass so close by their
 # shoulders in a deke and after a shot that the elbow has to snap round
@@ -278,6 +278,7 @@ LOW_SET["realm_heavy"] = {"ARM_SCALE": 1.36}
 LOW_SET["greenskins_druid"] = {"HOLD_OUT": (0.03, 0.10)}
 LOW_SET["realm_penguin"] = {"HOLD_OUT": (0.10, 0.06)}
 LOW_SET["greenskins_bulwark"]["BLADE_WIDE"] = 0.05     # (#512: his own flat blade is this much fatter)
+LOW_SET["greenskins_ranger"] = {"BEND_MOST": None, "BEND_LEAST": None}
 LOW_SET["realm_bard"] = {"BLADE_WIDE": 0.02}           # (and his)
 for _look in ("realm_bulwark", "realm_bard", "greenskins_bulwark", "greenskins_riftweaver", "greenskins_cleric", "greenskins_sorcerer"):
     LOW_SET.setdefault(_look, {}).update(BEND_LEAST=-6, BEND_MOST=6)      # (#512: modelled flat already)
