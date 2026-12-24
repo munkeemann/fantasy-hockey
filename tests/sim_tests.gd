@@ -44,6 +44,7 @@ func _init() -> void:
 	_pins()
 	_control_budget()
 	_floored()
+	_reeled()
 	_open_net()
 	_save_moves()
 	_goalie_196()
@@ -2487,6 +2488,76 @@ func _body_hit(hr: String, tr: String, run: float, tvel: float, puck: bool, holy
 	r["kept"] = t.has_puck
 	r["loose"] = m.puck.holder < 0 or m.puck.holder != t.id
 	return r
+
+
+## #505: a body check that leaves him on his feet staggers him: for Match.REEL s (a heavy half of it) he can't shoot, pass,
+## check or use his ability, what he was winding up is lost, and he slides facing the one who hit him; a button held all
+## the while works as soon as he is over it. The checker is left with little of his speed.
+func _reeled() -> void:
+	for pair in [["light", "medium"], ["ranger", "ranger"], ["medium", "heavy"]]:
+		for what in ["check", "shot", "pass", "ability"]:
+			var m := Match.new([[pair[0], "medium", "medium"], [pair[1], "medium", "medium"]], ["realm", "greenskins"], {}, 7)
+			m.phase = Match.Phase.PLAY
+			for s in m.skaters:
+				if not s.is_goalie():
+					s.pos = Vector3(-10.0, 0.0, -20.0 + 2.0 * s.id)
+			var h := m.skaters[0]
+			var t := m.skaters[3]
+			h.pos = Vector3.ZERO
+			h.facing = 0.0
+			h.vel = Vector3(0, 0, 4)
+			t.pos = Vector3(0.0, 0.0, 1.6)
+			t.facing = PI
+			var its := _intents(m)
+			(its[0] as Intent).body = true
+			(its[0] as Intent).move = Vector3(0, 0, 1)
+			var me: Intent = its[3]
+			me.aim = Vector3(0, 0, -1)
+			me.aim_from = t.pos + Vector3(0, 1.5, 0)
+			var hit := -1
+			var tier := ""
+			var turned := 0.0
+			var acted := -1
+			var gone := false
+			for k in 90:
+				if what in ["shot", "pass"] and hit < 0:
+					if not t.has_puck:
+						m.give_puck(t)
+					me.shoot = what == "shot"
+					me.pass_held = what == "pass"
+				elif what in ["shot", "pass"]:
+					if not t.has_puck and not gone:
+						m.give_puck(t)       # (jarred loose: back on his stick, to see what the hands do)
+					me.shoot = what == "shot" and k < hit + 3        # let go in the middle of it: no shot, no pass
+					me.pass_held = what == "pass" and k < hit + 3
+				else:
+					me.body = what == "check" and hit >= 0
+					me.ability = what == "ability" and hit >= 0
+				m.step(its)
+				(its[0] as Intent).clear()
+				for e in m.events:
+					if e.kind == "check" and int(e.who) == 0 and hit < 0:
+						hit = k
+						tier = String(e.tier)
+						if what == "check":
+							ok(h.vel.length() < 3.0 and t.reel > 0.0, "#505: %s on %s: %s, the checker left %.1f m/s" % [pair[0],
+									pair[1], tier, h.vel.length()])
+					if e.kind in ["shot", "pass"] and int(e.get("who", -1)) == 3:
+						gone = true
+				if hit >= 0 and k > hit:
+					if k - hit < int(float(Match.REEL[Skater.weight_of(t.role)]) * 60.0) - 1:
+						turned = maxf(turned, absf(angle_difference(t.facing, PI)))
+					if acted < 0 and (t.state != Skater.State.SKATE or gone):
+						acted = k - hit
+			var lock := roundi(float(Match.REEL[Skater.weight_of(t.role)]) * 60.0)
+			if what in ["shot", "pass"]:
+				ok(hit >= 0 and not gone, "#505: %s on %s: a %s let go while staggered (%s) doesn't go" % [pair[0], pair[1], what, tier])
+			elif what == "check" or t.ability() != "":
+				ok(tier in ["stumble", "back"] and absi(acted - lock) <= 2,
+						"#505: %s on %s: his %s held down works again %d ticks after the hit (%d)" % [pair[0], pair[1], what, acted, lock])
+			if what == "check":
+				ok(turned < 0.02, "#505: %s on %s: he slides facing the one who hit him (turned %.2f)" % [pair[0], pair[1], turned])
+	ok(Match.REEL.heavy < Match.REEL.medium and Match.REEL.medium <= 0.5, "#505: a heavy is over a hit sooner")
 
 
 ## #75: every tier through the real LB press, at closings worked out from the lunge (Match.CHECK_LUNGE on the run-up,

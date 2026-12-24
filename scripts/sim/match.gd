@@ -234,6 +234,17 @@ const STUMBLE_TIME := 0.6      # s slowed (Skater.stun) ...
 const STUMBLE_WOBBLE := 0.18   # ... wobbling this much (radians, the view)
 const KNOCKBACK_TIME := 0.8
 const KNOCKBACK_WOBBLE := 0.4
+# A body check that leaves him on his feet staggers him (#505, Sean: "It should also lock out actions for 0.5 seconds
+# (maybe less, I'm not sure if that will be too strong). That should affect heavies less also."): for REEL s, by the
+# weight of the one hit (Skater.reel), no shot, pass, check, deke, dangle, block or ability, and what he was winding up is
+# lost; he can still skate, sluggishly, and is drawn staggering a little longer (REEL_OVER). The stumble and the
+# knock-back only: a check that bounces off just jolts him (JOLT, drawn, no more). The heavy's numbers are Claude's.
+const REEL := {"heavy": 0.25, "medium": 0.5, "light": 0.5}
+const SPENT := 0.3             # of the checker's speed left once he has shoved him off (half, before: they slid on together)
+const REEL_OVER := 0.15        # s he is still coming upright once he can act again
+const REEL_HEAVY := 0.6        # of the wobble a heavy is drawn with
+const JOLT := 0.3              # s, a check that bounces off: drawn ...
+const JOLT_WOBBLE := 0.03      # ... this much
 # How hard he goes down (#445, the owner: "if it barely doesnt kill you it sends you flying. It would be fun to see
 # barbarian yeet someone"): Skater.hit_force, 0 a knockdown that only just floors him, 1 one that all but killed him
 # (near_kill, between KNOCKDOWN and EXPLODE_AT). From FLY_FROM up he is thrown off the ice: in the air longer and higher
@@ -1136,6 +1147,14 @@ func _slap_tick(s: Skater, it: Intent, free: bool, dt: float) -> void:
 
 func _actions(s: Skater, it: Intent, dt: float) -> void:
 	var person := it.aim != Vector3.ZERO
+	if s.reel > 0.0:               # staggered (#505): every button is up, so one still held counts from when he's over it
+		var up := Intent.new()
+		up.move = it.move
+		up.stick = it.stick
+		up.aim = it.aim
+		up.aim_from = it.aim_from
+		up.lag = it.lag
+		it = up
 	if s.state == Skater.State.BOW and person and s.state_t < BOW_LOOSE:
 		s.bow_at = bow_aim(s, it)      # a person keeps aiming through the draw (#115)
 	if person:
@@ -3559,6 +3578,7 @@ func _floor(o: Skater, n: Vector3, secs: float, by: int, force := 0.0) -> void:
 	o.one_timer = false
 	o.pass_t = -1.0
 	o.wobble = 0.0
+	o.reel = 0.0
 	_conc_broken(o, by)
 
 
@@ -3572,6 +3592,7 @@ func _take_out(o: Skater, state: Skater.State, by: int) -> void:
 	o.pass_t = -1.0
 	o.stun = 0.0
 	o.wobble = 0.0
+	o.reel = 0.0
 	_conc_broken(o, by)
 
 
@@ -4287,8 +4308,8 @@ static func hit_tier(h: Skater, t: Skater, score: float) -> int:
 
 
 ## A check lands (#75): `h` hits `t` along `n` (from h to t), closing at `closing` m/s (hit_closing). By hit_tier: it
-## bounces off; the target stumbles (slowed, a wobble, keeps the puck); is knocked back (pushed away, the puck jarred
-## loose); is knocked down (the puck jarred loose); or explodes (_explode). Into the boards a stumble, knock-back or
+## bounces off; the target stumbles (slowed, staggered, keeps the puck); is knocked back (pushed away, staggered, the
+## puck jarred loose); is knocked down (the puck jarred loose); or explodes (_explode). Into the boards a stumble, knock-back or
 ## knockdown pins instead (#76, _pin).
 func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 	h.hit_any = true
@@ -4320,17 +4341,18 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 			# It bounces off: the checker comes away, the target hardly moves.
 			h.vel = h.vel * 0.3 - n * minf(closing * 0.2, 2.0)
 			t.vel += n * score * 0.1
+			if t.wobble < JOLT:
+				t.rock(n, JOLT, JOLT_WOBBLE)
 		Hit.STUMBLE:
-			h.vel *= 0.5
+			h.vel *= SPENT
 			t.vel += n * score * 0.3
 			t.stun = maxf(t.stun, STUMBLE_TIME)
-			t.rock(n, STUMBLE_TIME, STUMBLE_WOBBLE)
+			_reel(t, n, STUMBLE_WOBBLE)
 		Hit.BACK:
-			h.vel *= 0.55
+			h.vel *= SPENT
 			t.vel = t.vel * 0.4 + n * minf(score * 0.5, 9.0)
 			t.stun = maxf(t.stun, KNOCKBACK_TIME)
-			t.rock(n, KNOCKBACK_TIME, KNOCKBACK_WOBBLE)
-			t.pass_t = -1.0
+			_reel(t, n, KNOCKBACK_WOBBLE)
 			if had:
 				_knock_loose(t, t.vel * 0.5 + n * 3.0)
 				ev["loose"] = true          # jarred loose (#54): the puck is anyone's
@@ -4353,6 +4375,29 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 				ev["loose"] = true
 				stats["jarred"][h.team] += 1
 			_explode(h, t, n)
+
+
+## `t` is staggered along `n` by a body check, on its feet (#505): nothing but skating for REEL s, what it was winding up
+## lost, and a shot's follow-through, a deke or a stick check cut short.
+func _reel(t: Skater, n: Vector3, amp: float) -> void:
+	var weight := Skater.weight_of(t.role)
+	t.reel = float(REEL[weight])
+	t.rock(n, t.reel + REEL_OVER, amp * (REEL_HEAVY if weight == "heavy" else 1.0))
+	t.charge_t = -1.0
+	t.charge = -1.0
+	t.faked = false
+	t.slap_t = -1.0
+	t.slap_go = false
+	t.pass_t = -1.0
+	t.pass_charge = -1.0
+	t.one_timer = false
+	t.wind_t = -1.0
+	t.swing_t = -1.0
+	t.whiff = 0.0
+	t.catch_t = -1.0
+	t.rb_t = -1.0
+	if t.state in [Skater.State.SHOOT, Skater.State.DEKE, Skater.State.STICK]:
+		t.set_state(Skater.State.SKATE)
 
 
 ## Whether a check on `t` along `n` drives it into the boards (#76): its middle within PIN_NEAR of them and `n` within
@@ -4397,6 +4442,7 @@ func _pin(h: Skater, t: Skater, n: Vector3, secs: float, ev: Dictionary) -> void
 	t.one_timer = false
 	t.pass_t = -1.0
 	t.wobble = 0.0
+	t.reel = 0.0
 	t.down_dir = -inward
 	events.append({"kind": "pin", "who": h.id, "target": t.id, "pos": t.pos, "normal": inward, "time": secs,
 			"puck": had})

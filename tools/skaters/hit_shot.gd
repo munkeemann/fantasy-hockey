@@ -8,6 +8,8 @@ extends SceneTree
 ## degrees from the front, clockwise. --follow=1: the camera stays on him (else on where he was hit, --ahead m further on).
 ## --hold=1: he keeps skating the way he faced (a stagger: else he drifts, and turns the way he drifts). The hit goes to
 ## the right of the side view.
+## --press=1: the times count from the press of the button (the cross-check's own start, #505), not from the hit.
+## --gap=2.4: m between the two as he starts (9: he meets nobody). --who=0: the camera on the checker.
 ## Prints each hit's tier, force and throw.
 
 const DT := 1.0 / 60.0
@@ -53,7 +55,7 @@ func _play(cell: String, vh: SkaterView, vt: SkaterView) -> Array:
 	h.pos = Vector3(0.0, 0.0, -5.0)
 	h.facing = 0.0
 	h.vel = Vector3(0.0, 0.0, run)
-	t.pos = h.pos + Vector3(0.0, 0.0, 1.45)
+	t.pos = h.pos + Vector3(0.0, 0.0, float(_flag("gap", "1.45")))
 	t.facing = wrapf(PI + deg_to_rad(deg), -PI, PI)
 	var face := t.facing
 	var its: Array = []
@@ -71,12 +73,15 @@ func _play(cell: String, vh: SkaterView, vt: SkaterView) -> Array:
 	for k in 600:
 		m.step(its)
 		(its[0] as Intent).clear()
+		if k == 0 and _flag("press", "") != "":
+			landed = 0.0
 		if _flag("hold", "") != "":
 			(its[3] as Intent).move = Vector3(sin(face), 0.0, cos(face))
 		for e in m.events:
 			if e.kind == "check" and landed < 0.0:
-				landed = 0.0
-				where = t.pos
+				if _flag("press", "") == "":
+					landed = 0.0
+					where = t.pos
 				print("HIT %s: %s, score %.1f, force %.2f, in the air %.2f s, down %.2f s" % [cell, e.tier, e.force,
 						t.hit_force, t.air_time(), t.hold_t])
 		vh.sync(h, DT)
@@ -114,7 +119,7 @@ func _run() -> void:
 		group.add_child(vh)
 		group.add_child(vt)
 		var r := _play(cell, vh, vt)
-		var t: Skater = r[0].skaters[3]
+		var t: Skater = r[0].skaters[0 if _flag("who", "") == "0" else 3]
 		var c: Vector3 = t.pos if _flag("follow", "") != "" else r[1] + Vector3(0.0, 0.0, float(_flag("ahead", "0")))
 		labels.append({"text": "%s  %.2f s" % [cell.get_slice(":", 0), float(cell.get_slice("@", 1))], "pos": [c.x, 0.0, c.z]})
 	for n in world.find_children("*", "MeshInstance3D", true, false):

@@ -64,6 +64,8 @@ const HEAD_GONE := 0.12                # s before the respawn it shrinks away
 # where it stood and bits of its kit (the stick in two, the gloves, the skates, a scrap of its uniform) fly off along
 # the hit, tumbling, bounce and lie on the ice; all of it shrinks away just before the respawn.
 const WOBBLE_HZ := 17.0                # rad/s of the wobble after a stumble or a knock-back
+const CHECK_IN := 1.8                  # the check clip's start this much faster, ...
+const CHECK_AT := 0.24                 # ... held here: low, the skates driving
 const PIN_POSE := 0.55                 # PINNED (#76): the check clip held this far through, shaking ...
 const PIN_SHAKE := 0.07                # ... this much (radians), at
 const PIN_HZ := 26.0                   # rad/s
@@ -124,6 +126,7 @@ var _goalie := false                   # a goalie look: its goalie clips hold th
 var _lean := 0.0
 var _hands: StickHands                 # the stickhandling layer (ticket 245: scripts/view/stick_hands.gd), null for a look without it
 var _hit: HitReact                     # how he takes a hit (#445: scripts/view/hit_react.gd), every look
+var _cross: CrossCheck          # the body check: the stick shoved out across the chest (#505)
 var _deke_hands: DekeHands             # the deke drawn on the real puck (#390: scripts/view/deke_hands.gd), every look
 var _shot := "pass"                    # what he winds up for, or just let go: a key of RELEASES
 var shot_back := Vector2.ZERO         # how far his wind-up has drawn the puck
@@ -226,6 +229,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_hands = null
 	_deke_hands = null
 	_hit = null
+	_cross = null
 	_legs = null
 	_two = null
 	puck_shift = Vector3.ZERO
@@ -261,6 +265,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_deke_hands = DekeHands.make(look, _model)
 	_hit = HitReact.make(_deke_hands, _player.get_animation(&"fall") if _len.has("fall") else null,
 			_player.get_animation(&"getup") if _len.has("getup") else null)
+	_cross = CrossCheck.make(_hit)
 	_real = _len.has("skate_start") and _len.has("skate_back")
 	_legs = SkateLegs.make(_deke_hands) if _real else null
 	_two = TwoHands.make(look, _deke_hands, _player.get_animation(&"skate_glide"), _model) if not _real and not _goalie and _len.has("skate_glide") else null
@@ -348,6 +353,8 @@ func sync(s: Skater, dt: float) -> void:
 		_legs.onto_stick(_slot_clip[_slot])
 	if _two != null and not no_two:
 		_two.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt)
+	if _cross != null:
+		_cross.apply(s, dt, self)   # #505: the body check's cross-check, both hands on the stick
 	if s.has_puck:
 		if shot_back != Vector2.ZERO:      # the wind-up's draw (ticket 446)
 			puck_shift += s.right() * (s.stick_side * shot_back.x) + s.forward() * shot_back.y
@@ -383,8 +390,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			elif s.whiff > 0.0:      # ... and, meeting nothing, goes on round slowly while he gets over it
 				at = RELEASE_HIT + s.state_t * (_clip_len(action) - RELEASE_HIT) / maxf(s.state_t + s.whiff, 0.05)
 		Skater.State.CHECK:
+			# (#505: down into the lunge and held there to its end, the legs under CrossCheck's shove)
 			action = "check"
-			at = _fit(action, s.state_t, Match.CHECK_TIME)
+			at = minf(s.state_t * CHECK_IN, CHECK_AT)
 		Skater.State.DEKE:
 			action = "deke_l" if s.deke_dir * sim_x * _mirror > 0.0 else "deke"
 			at = _fit(action, s.state_t, Match.DEKE_TIME)

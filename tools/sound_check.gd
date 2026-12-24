@@ -392,7 +392,7 @@ func _check_game() -> void:
 			and int(counts.get("net", 0)) == int(ev.get("goal_line", 0)) and int(counts.get("end_horn", 0)) == 1)
 	var hits := int(ev.get("check", 0)) + int(ev.get("head_off", 0))   # a head-off (#63) plays the check's crack too
 	hits += int(ev.get("rebuff", 0)) + int(ev.get("blast_hit", 0))   # the barbarian's rebuff (#168) and blast (#160) too
-	var passes := int(ev.get("pass", 0)) + int(ev.get("smoke_throw", 0))   # the Rogue's bomb (#174) leaves his hand with the pass's sound
+	var passes := int(ev.get("pass", 0)) + int(ev.get("bomb", 0))   # the Rogue's bomb (#174) leaves his hand with the pass's sound (floored first, it never does)
 	_report("every shot, pass, check and steal sounded (%d/%d shots, %d/%d passes, %d/%d checks and heads off, %d/%d steals)" % [
 			int(counts.get("shot", 0)), int(ev.get("shot", 0)), int(counts.get("pass", 0)), passes,
 			int(counts.get("check", 0)), hits, int(counts.get("steal", 0)), int(ev.get("steal", 0))],
