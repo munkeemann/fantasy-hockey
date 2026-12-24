@@ -64,6 +64,7 @@ ARM_SCALE = float(opt("--arm-scale", "1"))     # longer arms, for a body too sho
 HOLD_OUT = [float(v) for v in opt("--hold-out", "0,0").split(",")]
 BLADE_AHEAD = float(opt("--blade-ahead", "0"))  # m: a modelled stick's blade drawn out this far along the ice (build_all.BLADE_AHEAD)
 BEND_LEAST = float(opt("--bend-least", "-25"))   # degrees: the least a modelled stick's blade is bent to lie flat
+BEND_MOST = float(opt("--bend-most", "40"))      # ... and the most: + folds it up toward the shaft, - straightens it out (build_all.BEND_MOST)
 CARRY = opt("--carry")                  # "low": the top hand at the hip, the owner's photo (#38)
 STICK_MODEL = opt("--stick-model")     # a modelled stick (assets/sticks/*.glb) in place of the built one (#27)
 FRAMES = opt("--frames")
@@ -1286,7 +1287,7 @@ def fit_stick_model(path):
         lo_b = min(p.dot(up) for p, t in zip(ps, ts) if t >= t0 + (t1 - t0) * 0.5)
         return abs(lo_a - lo_b)
 
-    bend = min((math.radians(d * 0.5) for d in range(round(BEND_LEAST * 2), 81)), key=flatness)
+    bend = min((math.radians(d * 0.5) for d in range(round(BEND_LEAST * 2), round(BEND_MOST * 2) + 1)), key=flatness)
     P_all = [place(v, bend) for v in V]
     # sized for the hands (the crossguard about two fists wide), then the sword's straight middle lengthened or
     # shortened so its blade's bottom touches the ice where the built stick's heel does (#31: the stick is longer

@@ -453,7 +453,8 @@ func _fall(rag: Ragdoll, at: Transform3D, s: Skater, dt: float, out: Dictionary,
 			if not p[i].is_finite():
 				out.off = INF
 			var w := turned * p[i]
-			out.wall = maxf(out.wall, Rink.board_sd(w))
+			if i < Ragdoll.BODY or s.state_t > 0.1:      # (skating at the boards his stick may be through them: it comes in)
+				out.wall = maxf(out.wall, Rink.board_sd(w))
 			for g in [Rink.own_goal(0), Rink.own_goal(1)]:
 				if i < Ragdoll.BODY and s.state_t > 0.1 and Rink.in_net(w, g):      # (he may stand with a hand on it)
 					out.net = maxf(out.net, 1.0)
@@ -520,7 +521,7 @@ func _check_falls(root: Node3D) -> void:
 			o["end_far"] = rag.measure().far
 			o["end_up"] = (end[Ragdoll.LH].y + end[Ragdoll.RH].y) * 0.5
 			var is_odd: bool = o.speed > 20.0 or o.late > 1.0 or (open and o.far > 0.6) or o.end_far > (0.35 if open else 0.8) or o.end_up > 0.3 * size \
-					or o.neck > 120.0 or o.waist > 120.0 or o.off > 0.15 * size or o.low < -0.02 or o.wall > 0.1 or o.net > 0.0
+					or o.neck > 120.0 or o.waist > 120.0 or o.off > 0.15 * size or o.low < -0.025 or o.wall > 0.1 or o.net > 0.0
 			if is_odd:
 				odd += 1
 				if talk:

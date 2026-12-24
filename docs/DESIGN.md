@@ -200,10 +200,10 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   on the puck's side and drop, the legs are solved back onto the clip's skates (that knee deeper, the other leg long,
   the push), the lead shoulder dips, the head stays up reading the defender (it used to turn on with the chest), and to
   the backhand the top hand pushes across the chest and up. The sim is untouched: the view only draws it. The deke sells itself as a fake does (`Match._deke_beat`): every
-  opponent skater ahead within 3.2 m (`DEKE_BEAT_R`) and not over on the side the puck goes (`DEKE_SIDE` 0.4 m) can't
+  opponent skater ahead within 3.5 m (`DEKE_BEAT_R`, 3.2 m until #511) and not over on the side the puck goes (`DEKE_SIDE` 0.4 m) can't
   stick or body check for 0.7 s, is sluggish for 0.5 s and keeps 35% of his speed: a step behind. One the deke goes
   toward isn't (#294 stands: his stick reaches that puck all the more easily). The same for people and bots; bots
-  still bite now and then on top (`BotMind._bite`) and now deke a defender in front from 2.9 m (`Bot.DEKE_AT`; 2.3 m
+  still bite now and then on top (`BotMind._bite`) and now deke a defender in front from 3.2 m (`Bot.DEKE_AT`; 2.3 m
   before, when the defender's stick check usually came first). Why, in numbers (`tools/deke_drill.gd`: a carrier at a
   set bot defender 14 m out, 200 tries a level): before, a deke at 2.4-3.1 m got to the slot with the puck 50% of the
   time at Normal and 42% at Expert, the rest stick-checked; going wide got there every time (100%), 0.2 s later. After:

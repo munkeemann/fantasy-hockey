@@ -315,7 +315,8 @@ const DEKE_COOLDOWN := 0.8
 # for DEKE_BEAT, sluggish (Skater.stun) for DEKE_STUMBLE, his skating cut to DEKE_SOLD. One the deke goes toward is not
 # (#294: his stick gets a puck taken toward him all the more easily, stick_r). People and bots alike; a bot may also
 # bite on top (BotMind._bite). Claude's numbers.
-const DEKE_BEAT_R := 3.2       # m (a medium's stick check reaches 1.6 m and the puck rides 0.85 m ahead: deke first)
+const DEKE_BEAT_R := 3.5       # m (a medium's stick check has the puck of a medium in front from 2.9 m, a heavy's a heavy's from
+                               # 3.3: deke first; 3.2 until #511 carried the puck further out)
 const DEKE_SIDE := 0.4         # m: a defender further than this over on the deke's side sees it coming
 const DEKE_BEAT := 0.7         # s no check (about as long as he takes to get past) ...
 const DEKE_STUMBLE := 0.5      # s ... and sluggish this long ...

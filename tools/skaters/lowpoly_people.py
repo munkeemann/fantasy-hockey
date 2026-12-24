@@ -550,6 +550,34 @@ class Stick(Low):
         s = unit(np.cross(b - a, V(0, 1, 0))) * wide
         self.add([a - s, a + V(0, -thick, 0), a + s, a + V(0, thick, 0), b], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (0, 1, 2, 3)], col, NONE)
 
+    def lay(self, slab, lie=0, long=.175, tall=.074, at=(0, .02)):
+        """From here on the pieces go on a blade laid out flat along the ice (#512), drawn in the coordinates of `slab` (rows as blade()'s):
+        its bottom edge straight on the ice from the heel to the toe, for a shaft `lie` degrees off the ice. lay(None): the shaft again,
+        and end(z): the shaft no lower than z, inside the blade."""
+        self._lay = None if slab is None else ([np.array(c) for c in zip(*slab)], math.radians(lie), long, tall)
+        self._heel = at          # (x, z): where the shaft's line meets the ice
+
+    def _on_ice(self, p):
+        (x, lo, hi, _), lie, long, tall = self._lay
+        f = (p[0] - x[0]) / (x[-1] - x[0])
+        v = (p[2] - np.interp(p[0], x, lo)) / (np.interp(p[0], x, hi) - np.interp(p[0], x, lo))
+        s = -.060 + f * (long + .060)
+        rows = (-.060, -.025, .020, long * .62, long * .90, long)
+        low = np.interp(s, rows, (.018, .002, 0, 0, .002, .014))
+        top = np.interp(s, rows, (tall + .014, tall + .008, tall, tall * .92, tall * .84, tall * .62))
+        h = low + v * (top - low)
+        return V(self._heel[0] + s * math.sin(lie) + h * math.cos(lie), p[1], self._heel[1] - s * math.cos(lie) + h * math.sin(lie))
+
+    def end(self, z):
+        self._cut = z
+
+    def add(self, pts, *a, **k):
+        if getattr(self, "_lay", None):
+            pts = [self._on_ice(p) for p in pts]
+        elif getattr(self, "_cut", None) is not None:       # (the shaft ends inside the blade)
+            pts = [V(p[0], p[1], max(p[2], self._cut)) for p in pts]
+        return super().add(pts, *a, **k)
+
     def done(self):
         self.stick(self.look_name(), self.marks)
 

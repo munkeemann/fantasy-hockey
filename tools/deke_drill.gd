@@ -81,7 +81,7 @@ func _try(level: int, way: String, rng: RandomNumberGenerator) -> Array:
 	if force_side != 0.0:
 		side = (1.0 if rng.randf() < 0.5 else -1.0) if force_side > 1.0 else force_side
 	var away := c.right() * side         # (fixed at the start: c.right() turns as he does)
-	var deke_at := rng.randf_range(2.4, 3.1)   # body to body: just outside his stick's reach (Match.DEKE_BEAT_R 3.2)
+	var deke_at := rng.randf_range(2.7, 3.4)   # body to body: just outside his stick's reach (Match.DEKE_BEAT_R 3.5)
 	var turned := false
 	var how := "pickup"
 	var t := 0.0

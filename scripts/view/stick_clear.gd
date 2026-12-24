@@ -24,9 +24,10 @@ const ROUNDS := 4
 const MOST := 0.34             # m (a 1.8 m body): the stick's top is swung out this far at most
 const ICE_LOW := 0.12          # m: a blade lower than this is on the ice, the stick turns about it ...
 const ICE_HIGH := 0.4          # ... and higher than this it is up in the air, the stick goes out as it is
-const FOLD := 0.32             # of the arm: swinging it out brings the top hand no nearer its own shoulder than this; it goes out ahead instead
+const FOLD := 0.39               # of the arm: swinging it out brings the top hand no nearer its own shoulder than this; it goes out ahead instead
 const FOLD_FULL := 0.06        # m swung out by which that holds in full
-const EASE := 12.0              # a second: how fast what it is swung out by follows
+const FOLD_STEP := 5.0         # m/s (a 1.8 m body): ... as fast as this at most, or the elbow snaps over
+const EASE := 12.0             # a second: how fast what it is swung out by follows
 
 static var _shapes := {}       # look -> its _out
 
@@ -36,6 +37,7 @@ var _out: PackedFloat32Array
 var _neck := -1
 var _thigh := [-1, -1]
 var _fresh := true             # not drawn yet: straight to where it goes
+var _ahead := 0.0              # m the guard over the folded arm has it out ahead (FOLD)
 var _was := Vector3.ZERO       # the way out and how far, in the body's own frame, the frame before
 
 
@@ -199,14 +201,18 @@ func apply(w: float, dt: float, less := 0.0) -> void:
 	out = own * _was / m
 	push = out.length() * m
 	if push < 1e-3:
+		_ahead = 0.0
 		return
 	var arm: Dictionary = _rig._arm.r
 	var hand := sk.get_bone_global_pose(arm.hand).origin + out - sk.get_bone_global_pose(arm.up).origin
 	var least := (float(arm.a) + float(arm.b)) * FOLD * smoothstep(0.0, FOLD_FULL, push)
+	var ahead := (fr[1] as Vector3).normalized().cross(_right(fr, 1.0))
+	var more := 0.0
 	if hand.length() < least:
-		var ahead := (fr[1] as Vector3).normalized().cross(_right(fr, 1.0))
 		var f := hand.dot(ahead)
-		out += ahead * (sqrt(maxf(f * f + least * least - hand.length_squared(), 0.0)) - f)
+		more = sqrt(maxf(f * f + least * least - hand.length_squared(), 0.0)) - f
+	_ahead = move_toward(_ahead, more * m, FOLD_STEP * _rig._size * dt)
+	out += ahead * _ahead / m
 	var t2 := t + out
 	var heel := t + d * L + out * air
 	var d2 := (heel - t2).normalized()

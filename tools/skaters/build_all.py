@@ -246,15 +246,18 @@ BLADE_WIDE = {
 }
 
 # the fat ones (#468, #469): the top hand further out to the side and ahead (of a 1.8 m body), the stick round the belly
-HOLD_OUT = {"realm_bulwark": (0.08, 0.15), "greenskins_bulwark": (0.05, 0.11), "greenskins_druid": (0.06, 0.10)}
+HOLD_OUT = {"realm_bulwark": (0.08, 0.15), "greenskins_bulwark": (0.05, 0.11), "greenskins_druid": (-0.03, 0.10)}
 
 # degrees a modelled stick's blade is bent at least (else -25): the root blade lies as flat bent back by 22, its toe then short
 # of the puck
 BEND_LEAST = {"greenskins_druid": -8}
+# ... and at most (else 40): #512, Sean: "a stick that is curled up at the end ... make their blade flat on the ice". A short blade with a
+# rounded bottom also counts as flat folded up on its heel like a hook, which is what happened to these
+BEND_MOST = {}
 
 # the stick's length, a share of the chart's (#509), at most: with a longer one the fat ones' hands pass so close by their
 # shoulders in a deke and after a shot that the elbow has to snap round
-STICK_MOST = {"greenskins_bulwark": 0.87, "realm_bulwark": 0.90}
+STICK_MOST = {"greenskins_penguin": 0.925, "greenskins_bulwark": 0.87, "realm_bulwark": 0.90, "greenskins_druid": 0.88, "realm_light": 0.98}
 # ... and where the top hand should be instead of skate_poses.TOP_LIKE: out, ahead, up, m (a 1.8 m body)
 TOP_AT = {"greenskins_bulwark": "0.455,0.23,0.19"}
 
@@ -270,6 +273,14 @@ BLADE_AHEAD = {"realm_rogue": 0.22}
 LOW = "_lowpoly"
 LOW_STICK = {"realm_penguin": "realm_druid_lowpoly_stick.glb"}
 LOW_SET = {"greenskins_bulwark": {"STICK_MOST": 0.85}}      # (with 0.87 he came to rest on his stick, thrown, #509)
+# (#511: with the original's arms the Barbarian's top hand passes behind his shoulder in a deke)
+LOW_SET["realm_heavy"] = {"ARM_SCALE": 1.36}
+LOW_SET["greenskins_druid"] = {"HOLD_OUT": (0.03, 0.10)}
+LOW_SET["realm_penguin"] = {"HOLD_OUT": (0.10, 0.06)}
+LOW_SET["greenskins_bulwark"]["BLADE_WIDE"] = 0.05     # (#512: his own flat blade is this much fatter)
+LOW_SET["realm_bard"] = {"BLADE_WIDE": 0.02}           # (and his)
+for _look in ("realm_bulwark", "realm_bard", "greenskins_bulwark", "greenskins_riftweaver", "greenskins_cleric", "greenskins_sorcerer"):
+    LOW_SET.setdefault(_look, {}).update(BEND_LEAST=-6, BEND_MOST=6)      # (#512: modelled flat already)
 # look -> {a table above: its own value}, where the low-poly body needs another than the original
 
 
@@ -286,7 +297,7 @@ def _low_poly():
             STICK_MODELS[low] = STICK_MODELS[look]
         for t in (BOW, REAL, GRIP_UNDER):
             t |= {low} if look in t else set()
-        for t in (UPRIGHT, CARRY, ARM_SCALE, TAIL, BLADE_WIDE, HOLD_OUT, BEND_LEAST, BLADE_AHEAD, STICK_MOST, TOP_AT):
+        for t in (UPRIGHT, CARRY, ARM_SCALE, TAIL, BLADE_WIDE, HOLD_OUT, BEND_LEAST, BEND_MOST, BLADE_AHEAD, STICK_MOST, TOP_AT):
             if look in t:
                 t[low] = t[look]
         for name, v in LOW_SET.get(look, {}).items():
@@ -322,6 +333,7 @@ def build(look):
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \
         (["--blade-wide", str(BLADE_WIDE[look])] if look in BLADE_WIDE else []) + \
         (["--bend-least", str(BEND_LEAST[look])] if look in BEND_LEAST else []) + \
+        (["--bend-most", str(BEND_MOST[look])] if look in BEND_MOST else []) + \
         (["--top-at", TOP_AT[look]] if look in TOP_AT else []) + \
         (["--stick-most", str(STICK_MOST[look])] if look in STICK_MOST else []) + \
         (["--blade-ahead", str(BLADE_AHEAD[look])] if look in BLADE_AHEAD else []) + \
