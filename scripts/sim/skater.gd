@@ -382,6 +382,7 @@ var faked := false             # the meter ran out: no throw until the button is
 var no_pick := 0.0             # can't take the puck for this long (just released it, just lost it)
 var hit_any := false           # CHECK / STICK: landed on someone (no miss stumble)
 var stun := 0.0                # sluggish after a whiffed check or poke
+var reel := 0.0                # s left staggered by a body check, on his feet: he can skate, nothing else (#505: Match.REEL)
 var sprint_lock := false       # ran out of stamina: no sprint until it's back to SPRINT_BACK
 var hold_t := 0.0              # a goalie holding the puck: seconds so far (a skater DOWN: how long it stays down)
 var had_t := 0.0               # seconds this skater has had the puck (0 without it)
@@ -536,6 +537,7 @@ func skate(it: Intent, dt: float, events: Array, puck := Vector3.INF) -> void:
 	pick_cd = maxf(pick_cd - dt, 0.0)
 	no_pick = maxf(no_pick - dt, 0.0)
 	stun = maxf(stun - dt, 0.0)
+	reel = maxf(reel - dt, 0.0)
 	wobble = maxf(wobble - dt, 0.0)
 	# Held by roots (#156): knocked down or out of play, the vines let go (and #177: lit by holy light, a Paladin's or a
 	# Cleric's shield, he shrugs them off); else no skating this tick (below) and the vines stop it.
@@ -546,6 +548,9 @@ func skate(it: Intent, dt: float, events: Array, puck := Vector3.INF) -> void:
 	_skate(it, dt, events, held, puck)
 	if held:
 		vel = vel.move_toward(Vector3.ZERO, Match.ROOTS_STOP * dt)
+	if reel > 0.0:       # (staggered, he is catching his feet: no stride drawn, HitReact steps for him)
+		push = 0.0
+		crossover = false
 
 
 func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> void:
@@ -602,7 +607,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 	crossover = false
 	var turn_rate := float(st["turn"]) / 2.8
 	# The hockey stop.
-	if it.stop and state == State.SKATE and v > 2.0:
+	if it.stop and state == State.SKATE and v > 2.0 and reel <= 0.0:
 		set_state(State.STOP)
 		events.append({"kind": "stop", "who": id, "power": clampf(v / float(st["top"]), 0.0, 1.0)})
 	if state == State.STOP:
@@ -933,8 +938,10 @@ func _cheer(dt: float, st: Dictionary, heading: Vector3, v: float, events: Array
 		vel = heading * (v + SLIDE_LUNGE)
 
 
+## Not while a hit has hold of him (#505): thrown back he slides facing the one who hit him, and a checker coming off
+## his man keeps his shoulders to him. (Both used to spin round to the way they slid.)
 func _turn_body(to: Vector3, dt: float, rate := BODY_TURN) -> void:
-	if to.length_squared() < 0.01:
+	if to.length_squared() < 0.01 or thrown_back() or (state == State.CHECK and hit_any):
 		return
 	var want := atan2(to.x, to.z)
 	facing = rotate_toward(facing, want, rate * dt)
@@ -1020,6 +1027,11 @@ func tied_up() -> bool:
 ## (#63) or exploded by a body check (#75). No pickups, nothing bumps into it, bots count it out.
 func out_of_play() -> bool:
 	return state == State.HEADLESS or state == State.EXPLODED
+
+
+## Staggered by a body check, or still sliding the way another hit pushed him, on his feet (#505).
+func thrown_back() -> bool:
+	return reel > 0.0 or (wobble > 0.0 and down_dir != Vector3.ZERO and vel.dot(down_dir) > 1.0)
 
 
 ## Rocked by a hit, on its feet (#75): it wobbles for `secs`, `amp` radians, staggering along `n` (#445: the way the hit

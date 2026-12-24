@@ -83,8 +83,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     bounce and lie on the ice, all shrinking away before it respawns on an end-zone dot in its own zone 3 s later (#157; 1 s before)
     (`BURST_TIME`, `_respawn`, shared with the head-off; see "Where they come back", #131). The puck squirts on along the hit. The HUD says BOOM! in the checker's team
     colour with a camera kick; the sounds are the game's own (the check's crack and thud, a second deeper thud, the
-    crowd's gasp and a cheer). A knockdown still says BIG HIT!; a stumble or a knock-back rocks the body
-    (`Skater.wobble`, the view tilts it back and forth).
+    crowd's gasp and a cheer). A knockdown still says BIG HIT!; a stumble or a knock-back staggers him
+    ("The cross-check and the stagger").
   - Events: the `check` event carries `tier` (nothing / stumble / back / down / explode), `closing` and `by` ("body"
     or "hip"); an explode also sends `burst`. Stats: `bounces`, `stumbles`, `knockbacks`, `knockdowns`, `explodes`
     (and `checks`, all of them). Picture: `tools/match_shot.gd -- <out> --moment=burst` (`docs/match/burst_*.jpg`).
@@ -3428,6 +3428,31 @@ belly like a penguin. the other is dropping to one knee and pumping a fist. look
   with the fist punched high, held. The stick stays in the top hand in both.
 - Online version 61: `cheer` and `cheer_t` are skater fields, so they ride the snapshots and recorded matches.
 
+## The cross-check and the stagger (#505)
+
+Sean: "When a character uses a basic hit, I want an animation to play where they push forward while holding the stick and do
+a cross check. I also want an animation where when a player gets hit they are staggered slightly. [...] Right now they kind
+of just wobble back and forth and it looks strange. It should also lock out actions for 0.5 seconds (maybe less, I'm not sure
+if that will be too strong). That should affect heavies less also."
+
+- **The rule** (`Match._reel`, `Skater.reel`): a body check that ends in a stumble or a knock-back staggers him for
+  `REEL` 0.5 s, a heavy 0.25 s (Claude's number): no shot, pass, body or stick check, deke, dangle, block or ability, and
+  a shot, pass or slap he was winding up is lost. He can still skate, as sluggishly as before (`stun` as it was), and the puck
+  stays with him on a stumble. A button held all the while counts from the moment he is over it. A move of a class's own
+  already under way (a swing, a smite, a bow) finishes. A check that bounces off, a pin, a fall and a burst are as
+  before; so are the pushes that aren't body checks (the arrow, the smite, the thorns, the Barbarian's passive).
+- **Which way he faces** (`Skater.thrown_back`): while a hit has hold of him his body doesn't turn. It used to turn to the
+  way he slid, so one hit from the front had his back to the checker a third of a second later: most of the strange look.
+- **The checker** keeps `SPENT` 0.3 of his speed (half before), so the two come apart instead of sliding on together.
+- **The cross-check, drawn** (`scripts/view/cross_check.gd`, `CrossCheck`): over the "check" clip's legs, for every look: the
+  stick level across the chest, then shoved out as the check lands (`hit_any`), or 0.14 s in when it meets nobody.
+- **The stagger, drawn** (`HitReact._stagger`): thrown back once, one shoulder further than the other, a skate stepping out
+  and the other after it, and upright again; it no longer goes past upright and back. A heavy goes 0.6 as far; a check that
+  bounces off is a small jolt.
+- Online version 66: `reel` rides the snapshots.
+- Checks: sim_tests' `_reeled`, skater_check's `CROSS` lines. Pictures: `tools/skaters/hit_shot.gd` (`--press=1` for the
+  cross-check's own start).
+
 ## Hits: which way and how hard (#445)
 
 The owner: "Let's add some animations for the direction and force of impact for checks. Like if it barely doesnt kill you it
@@ -3459,7 +3484,7 @@ sends you flying. It would be fun to see barbarian yeet someone". Numbers are Cl
 - **Down when his side scores** (#455): a teammate of the scorer who is down finishes the fall, gets up and then cheers. The
   scorer himself cheers at once; if he was down the ragdoll lets go over 0.2 s.
 - **Staggered** (a stumble, a knock-back; `Skater.rock`): the back bends away from the hit, the head follows late, one
-  skate steps out to catch him and the stick goes with both hands. A whiffed one-timer, with no hit behind it, still wobbles.
+  skate steps out to catch him, then the other (#505), and the stick goes with both hands. A whiffed one-timer, with no hit behind it, still wobbles.
 - **On the ice** (`SkateTracks._slide`): three puffs of snow where a thrown skater lands and the wide smear of his slide.
 - **Heard and felt**: the check's crack is up to 3 dB louder and deeper by the force; a thrown skater's thud comes as he
   lands, with a scrape; the crowd gasps from 0.7. The pads: "Rumble and cues". The HUD says SENT FLYING! from 0.6, YEET!

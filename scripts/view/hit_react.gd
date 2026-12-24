@@ -30,9 +30,10 @@ const SPLAY := 18.0            # ... spread this many apart
 const HOP := 0.16              # m he bounces as he lands, at full force ...
 const HOP_TIME := 0.22         # s
 const ROLL_FROM := 0.15        # of his time on the ice: he starts to roll off his side
-const STAGGER_TIP := 12.0      # degrees the upper body tips from a stagger, and ...
-const STAGGER_AMP := 62.0      # ... this many more a radian of Skater.wobble_amp (a stumble 23, a knock-back 37)
+const STAGGER_TIP := 15.0      # degrees the upper body tips from a stagger, and ...
+const STAGGER_AMP := 62.0      # ... this many more a radian of Skater.wobble_amp (a stumble 26, a knock-back 40; a jolt far less)
 const STAGGER_BODY := 0.3      # of it the whole body leans, the rest bends the back
+const STAGGER_TWIST := 0.9     # of the tip: one shoulder is thrown back further than the other
 const STEP := 0.22             # m the skate steps out, at a stumble; a knock-back's goes 1.5 times as far
 const RISE := 3.0              # m/s at most he is lifted (or let down) getting up: a leg of that clip swings low for a frame
 const LEGS_DOWN := 0.25        # s his legs take to sink onto the ice, once he is down
@@ -486,15 +487,12 @@ func _off_boards(s: Skater, view: Node3D, lean: Node3D, size: float, k: float) -
 
 
 # ---------------------------------------------------------------- rocked
-## How far over a stagger is at `u` of its way (0..1): thrown over fast, held a moment, back a little past upright.
+## How far over a stagger is at `u` of its way (0..1): thrown over fast, held a moment, and back upright once, not past it
+## (#505, Sean: "Right now they kind of just wobble back and forth and it looks strange").
 static func sway(u: float) -> float:
-	if u < 0.16:
-		return smoothstep(0.0, 0.16, u)
-	if u < 0.34:
-		return 1.0
-	if u < 0.74:
-		return lerpf(1.0, -0.16, smoothstep(0.34, 0.74, u))
-	return lerpf(-0.16, 0.0, smoothstep(0.74, 1.0, u))
+	if u < 0.13:
+		return smoothstep(0.0, 0.13, u)
+	return 1.0 - smoothstep(0.3, 0.95, u)
 
 
 func _stagger(s: Skater, lean: Node3D) -> void:
@@ -503,7 +501,10 @@ func _stagger(s: Skater, lean: Node3D) -> void:
 	var u := clampf(1.0 - s.wobble / maxf(_rock, 0.01), 0.0, 1.0)
 	var k := sway(u)
 	var d := way(s)
-	var tip := deg_to_rad(STAGGER_TIP + STAGGER_AMP * s.wobble_amp)
+	var tip := deg_to_rad(STAGGER_TIP * minf(s.wobble_amp / 0.12, 1.0) + STAGGER_AMP * s.wobble_amp)
+	# (struck from behind he is already bent that way: shoved on by the hips, not folded double)
+	var behind := maxf(d.z, 0.0)
+	tip *= 1.0 - 0.4 * behind
 	_on = true
 	var to_view := view.global_transform.affine_inverse() * _skel.global_transform
 	var inv := to_view.affine_inverse()
@@ -520,23 +521,32 @@ func _stagger(s: Skater, lean: Node3D) -> void:
 	var hp := _skel.get_bone_global_pose(_ik._hips)
 	var lean_by := _tip(d, tip * STAGGER_BODY * k)
 	var hips := to_view * hp
-	hips.origin += (d * 0.10 * k + Vector3.DOWN * 0.07 * absf(k)) * size
+	hips.origin += (d * (0.10 + 0.08 * behind) * k + Vector3.DOWN * 0.07 * absf(k)) * size
 	hips.basis = lean_by * hips.basis
 	_place(_ik._hips, inv * hips)
 	for b in _back:
 		_turn(view, b, _tip(d, tip * (1.0 - STAGGER_BODY) * k / _back.size()))
-	var whip := -0.7 * sin(clampf(u / 0.2, 0.0, 1.0) * PI) + 0.45 * sway(clampf(u - 0.06, 0.0, 1.0))
-	_turn(view, _ik._head, _tip(d, tip * whip))
-	# one skate steps out the way he is going to catch him, off the ice on the way
+	# one skate steps out the way he is going to catch him, off the ice on the way, then the other comes after it
 	if _lead == "":
 		_lead = "l" if (feet["l"].origin - feet["r"].origin).dot(d) > 0.0 else "r"
+	# (the shoulder over that skate goes back with it)
+	var out := (feet[_lead] as Transform3D).origin - (feet["l" if _lead == "r" else "r"] as Transform3D).origin
+	var twist := tip * STAGGER_TWIST * k * (-signf(out.x) if d.z > 0.0 else signf(out.x)) * absf(d.z)
+	for b in _back:
+		_turn(view, b, Basis(Vector3.UP, twist / _back.size()))
+	var whip := -0.7 * sin(clampf(u / 0.2, 0.0, 1.0) * PI) + 0.45 * sway(clampf(u - 0.06, 0.0, 1.0))
+	_turn(view, _ik._head, _tip(d, tip * whip) * Basis(Vector3.UP, -twist * 0.8))
 	var far := STEP * size * (1.0 + clampf((s.wobble_amp - Match.STUMBLE_WOBBLE) / 0.22, -0.4, 1.0) * 0.5)
-	var step := smoothstep(0.04, 0.24, u) * (1.0 - smoothstep(0.55, 0.95, u))
-	var up := sin(clampf((u - 0.04) / 0.2, 0.0, 1.0) * PI) * 0.09 + sin(clampf((u - 0.55) / 0.4, 0.0, 1.0) * PI) * 0.05
+	var step := smoothstep(0.02, 0.2, u) * (1.0 - smoothstep(0.36, 0.7, u))
+	var up := sin(clampf((u - 0.02) / 0.18, 0.0, 1.0) * PI) * 0.09
+	var after := smoothstep(0.3, 0.5, u) * (1.0 - smoothstep(0.62, 0.98, u)) * 0.6
+	var up2 := sin(clampf((u - 0.3) / 0.2, 0.0, 1.0) * PI) * 0.06
 	for g in ["r", "l"]:
 		var ft: Transform3D = feet[g]
 		if g == _lead:
 			ft.origin += d * far * step + Vector3.UP * up * size
+		else:
+			ft.origin += d * far * after + Vector3.UP * up2 * size
 		var want := inv * ft
 		_limb(_ik._leg[g], want.origin, want.basis)
 	# the stick and both hands on it go with the chest, the blade never into the ice

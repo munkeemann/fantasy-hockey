@@ -68,6 +68,7 @@ func _run() -> void:
 	_check_shift(root)
 	_check_carry(root)
 	_check_hits(root)
+	_check_cross(root)
 	_check_falls(root)
 	_check_tail(root)
 	_check_snow(root)
@@ -883,6 +884,74 @@ func _check_snow(root: Node3D) -> void:
 	print("  snow: a heavy at 10 m/s %d pieces, a light at 4 m/s %d" % [thrown.heavy, thrown.light])
 
 
+## The body check as a cross-check (#505: scripts/view/cross_check.gd), every look, both stick sides, a hit that lands and
+## one that doesn't: the stick level across him and shoved well out ahead of the shoulders, clear of the ice, both hands on
+## it (no further off it than while he glides), no jump, and he carries it as before after.
+func _check_cross(root: Node3D) -> void:
+	for look in _looks(LOOKS + CLIP_ONLY_LOOKS):
+		if look.contains("goalie"):
+			continue
+		var v := SkaterView.new()
+		root.add_child(v)
+		v.setup(look, 0, Color(0.2, 0.55, 1.0))
+		var ik := v._deke_hands
+		var skel := ik._skel
+		var hands := {"r": ik._arm["r"].hand, "l": ik._arm["l"].hand}
+		var at := func(i: int) -> Vector3: return skel.global_transform * skel.get_bone_global_pose(i).origin
+		var stick := func() -> Transform3D: return skel.global_transform * skel.get_bone_global_pose(ik._stick)
+		var off := func(i: int) -> float:
+			var bp: Transform3D = stick.call()
+			var d := bp.basis.y.normalized()
+			var r: Vector3 = at.call(i) - bp.origin
+			return (r - d * r.dot(d)).length()
+		var size := ik._size
+		var worst := {"level": 0.0, "out": 99.0, "off": 0.0, "jump": 0.0, "apart": 99.0, "back": 0.0, "low": 99.0}
+		for side in [1.0, -1.0]:
+			for lands in [true, false]:
+				var s := _skater("light", 0)
+				s.stick_side = side
+				s.pos = Vector3.ZERO
+				s.facing = 0.0
+				s.vel = Vector3(0, 0, 6)
+				for i in 40:
+					v.sync(s, DT)
+				var grip := {"r": off.call(hands.r), "l": off.call(hands.l)}
+				var was: Vector3 = at.call(hands.r)
+				s.set_state(Skater.State.CHECK)
+				s.hit_any = false
+				var last := {}
+				for i in 70:
+					s.state_t += DT
+					if s.state == Skater.State.CHECK:
+						s.hit_any = lands and s.state_t > 0.06
+						if s.state_t >= Match.CHECK_TIME:
+							s.set_state(Skater.State.SKATE)
+					v.sync(s, DT)
+					for h in hands:
+						var p: Vector3 = at.call(hands[h])
+						if last.has(h):
+							worst.jump = maxf(worst.jump, (p - last[h]).length())
+						last[h] = p
+						worst.off = maxf(worst.off, float(off.call(hands[h])) - float(grip[h]))
+					if s.state == Skater.State.CHECK and s.state_t > 0.24:
+						var bp: Transform3D = stick.call()
+						worst.level = maxf(worst.level, absf(bp.basis.y.normalized().y))
+						worst.apart = minf(worst.apart, (last.r - last.l).length() / size)
+						worst.low = minf(worst.low, minf(last.r.y, last.l.y) / size)
+						for h in hands:
+							worst.out = minf(worst.out, (last[h].z - (at.call(ik._arm[h].up) as Vector3).z)
+									/ (float(ik._arm[h].a) + float(ik._arm[h].b)) / absf(skel.global_transform.basis.get_scale().x))
+				worst.back = maxf(worst.back, (was - (at.call(hands.r) as Vector3)).length())
+		print("CROSS %-26s arms out %.2f of their length, level within %.2f, hands %.2f m apart, %.2f m up, %.3f m off the stick, frame %.3f m, back within %.2f m"
+				% [look, worst.out, worst.level, worst.apart, worst.low, worst.off, worst.jump, worst.back])
+		_expect(worst.out > 0.6 and worst.level < 0.25 and worst.low > 0.5, "%s: a body check shoves the stick out level across him (%.2f, %.2f, %.2f m up)" % [
+				look, worst.out, worst.level, worst.low])
+		_expect(worst.off < 0.05 and worst.apart > 0.25, "%s: both hands on it, apart (%.3f m off it, %.2f m)" % [look, worst.off, worst.apart])
+		_expect(worst.jump < 0.3 and worst.back < 0.15, "%s: no jump in it (%.3f m a frame), and he carries it as before after (%.2f m)" % [
+				look, worst.jump, worst.back])
+		v.queue_free()
+
+
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		fails += 1
@@ -1003,6 +1072,7 @@ func _check_look(root: Node3D, look: String) -> void:
 			["shoot", Skater.State.SHOOT, {}],
 			["stop", Skater.State.STOP, {"vel": Vector3(0, 0, 6)}],
 			["check", Skater.State.CHECK, {}],
+			["home", Skater.State.SKATE, {"vel": Vector3(0, 0, 5)}],   # (no deke for 0.7 s after a check: one cooldown)
 			["deke+", Skater.State.DEKE, {"deke_dir": 1.0, "has_puck": true}],
 			["deke-", Skater.State.DEKE, {"deke_dir": -1.0, "has_puck": true}],
 			# a dangle's puck across to the backhand (#218: a light skater's spot, Match.BACKHAND*), held

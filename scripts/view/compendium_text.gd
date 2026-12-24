@@ -342,8 +342,9 @@ static func topic(id: String, pad: bool) -> Array:
 		"checks":
 			return [["Body check", "Lunge the way %s. Only without the puck." % points],
 				["", "Speed and size decide it: the other skater shrugs it off, stumbles, is knocked back, is knocked down, or bursts."],
-				["", "Someone knocked down falls the way you hit him. Just short of bursting him, you send him flying."],
+				["", "Just short of bursting him, you send him flying."],
 				["", "A knock-back or harder shakes the puck loose."],
+				["", "Staggered, he can only skate for %s (heavies %s)." % [secs(Match.REEL.medium), secs(Match.REEL.heavy)]],
 				["", "A heavy hits hardest. A smaller skater can never burst a bigger one."],
 				["", "Hit someone into the boards to pin them there, for up to %s." % secs(Match.PIN_MAX)],
 				["", "A miss leaves you off balance. You can check again after %s." % secs(Match.CHECK_COOLDOWN)]]

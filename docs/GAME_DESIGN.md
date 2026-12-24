@@ -427,6 +427,10 @@ A Developer setting, off by default, until ticket 86 made every pass go the left
   later, ticket 157, on an end-zone dot in its own zone, ticket 131). A smaller skater never explodes a bigger one, at
   most knocks it down. The owner: "give advantage to heavier characters, so for example a light can never explode a
   heavy, and a heavy knocks down a light for an average impact."
+- **In the game** (ticket 505): the body check is a cross-check, the stick shoved out in both hands. A lighter hit staggers
+  the one it lands on: for half a second (a heavy a quarter) he can skate but not shoot, pass, check or use an ability.
+  Sean: "It should also lock out actions for 0.5 seconds (maybe less, I'm not sure if that will be too strong). That should
+  affect heavies less also."
 - **In the game** (ticket 445): a hit shows which way it came from and how hard it was. A skater knocked down falls away
   from it: onto his back from the front, onto his front from behind, over his side from a side; one only rocked is thrown
   the same way and catches himself with a step. The nearer a knockdown was to exploding him, the further he's sent flying,
