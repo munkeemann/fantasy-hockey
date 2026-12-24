@@ -96,7 +96,7 @@ func _looks(all: Array) -> Array:
 ## Stickhandling (ticket 245: scripts/view/stick_hands.gd), for every look built with the hip carry, both stick sides:
 ## standing, gliding and striding with the puck, the puck is drawn within StickHands.SWING of the sim's (well inside a
 ## stick check's reach, Match.STICK_R), the blade's middle is beside the drawn puck, its heel on the ice but for the hop
-## over the puck, both hands are on the shaft (the bottom one about a third of the way down), and through a wind-up, a
+## over the puck, both hands are on the shaft (the bottom one about two fifths of the way down, #509), and through a wind-up, a
 ## shot, a deke, a dangle and a check and back no hand jumps (its fastest frame, in the skater's own frame: the shot's own swing moves a hand some 0.16 m
 ## a frame, a hand popping off the shaft and back 0.2 m and more).
 func _check_carry(root: Node3D) -> void:
@@ -117,7 +117,7 @@ func _check_carry(root: Node3D) -> void:
 			var s := _skater(String(ROLE_OF.get(look.get_slice("_", 1), look.get_slice("_", 1))), 0)
 			s.stick_side = side
 			s.has_puck = true
-			var worst := {"shift": 0.0, "blade": 0.0, "low": 0.0, "high": 0.0, "top": 0.0, "bottom": 0.0, "jump": 0.0, "through": 0.0, "over": -1.0, "under": 1.0}
+			var worst := {"shift": 0.0, "blade": 0.0, "low": 0.0, "high": 0.0, "top": 0.0, "bottom": 0.0, "jump": 0.0, "through": 0.0, "over": 1.0, "under": 1.0}
 			var grips := []
 			var plan := [
 				["stand", 60, {"vel": Vector3.ZERO, "push": 0.0}],
@@ -135,6 +135,7 @@ func _check_carry(root: Node3D) -> void:
 			]
 			var last := {}
 			for step in plan:
+				var hand0 := Vector2(s.hand_f, s.hand_z)
 				for k in step[2]:
 					if k == "state":
 						s.set_state(step[2][k])
@@ -146,6 +147,10 @@ func _check_carry(root: Node3D) -> void:
 						s.charge = minf(1.0, s.charge + DT * 1.5)
 					if s.push > 0.0:
 						s.stride = fposmod(s.stride + DT * 1.4, 1.0)
+					if step[2].has("hand_f"):         # the puck goes over there as fast as the game takes it (Match.ACROSS_TIME), not in one frame
+						var over := smoothstep(0.0, 1.0, minf(1.0, (i + 1) * DT / Match.ACROSS_TIME))
+						s.hand_f = lerpf(hand0.x, step[2].hand_f, over)
+						s.hand_z = lerpf(hand0.y, step[2].hand_z, over)
 					v.sync(s, DT)
 					var gt := skel.global_transform
 					var bp := skel.get_bone_global_pose(stick)
@@ -177,7 +182,8 @@ func _check_carry(root: Node3D) -> void:
 							var turn := (gt * skel.get_bone_global_pose(hb)).basis.orthonormalized() * (gt * skel.get_bone_global_rest(hb)).basis.orthonormalized().inverse()
 							var face := turn * Vector3.DOWN       # the rest pose's palms face down
 							if a[2] == "over":
-								worst.over = maxf(worst.over, face.y)
+								# the back of the hand outward, the wrist outside the shaft (#509's close-up): the palm looks in
+								worst.over = minf(worst.over, face.dot(gt.basis.x.normalized()))
 							else:
 								# across: toward the top hand's side of him, the back of the hand outside (ticket 263's photo)
 								worst.under = minf(worst.under, -face.dot(gt.basis.x.normalized()))
@@ -193,14 +199,14 @@ func _check_carry(root: Node3D) -> void:
 					look, int(side), worst.low, worst.high])
 			_expect(worst.top < 0.10 * size and worst.bottom < 0.10 * size, "%s side %+d: both hands on the shaft (%.2f / %.2f m off)" % [
 					look, int(side), worst.top, worst.bottom])
-			_expect(float(grips.min()) > 0.2 and float(grips.max()) < 0.45, "%s side %+d: the bottom hand about a third of the way down (%.2f..%.2f)" % [
+			_expect(float(grips.min()) > 0.27 and float(grips.max()) < 0.52, "%s side %+d: the bottom hand about two fifths of the way down (%.2f..%.2f)" % [
 					look, int(side), grips.min(), grips.max()])
 			_expect(blade.size() > 50 and worst.through < 0.01, "%s side %+d: the blade goes over the puck, not through it (%.1f cm in, %d points)" % [
 					look, int(side), worst.through * 100.0, blade.size()])
 			# (0.5: the shaft lies flatter across a small body, the Greenskins' Rogue lass 0.54)
-			_expect(worst.over < -0.3 and worst.under > 0.5, "%s side %+d: the top hand over the stick, palm down (%.2f), the bottom one on its outer side, palm across to the top hand's side (%.2f)" % [
+			_expect(worst.over > 0.3 and worst.under > 0.49, "%s side %+d: the top hand's back outward, its palm in (%.2f), the bottom one on its outer side, palm across to the top hand's side (%.2f)" % [
 					look, int(side), worst.over, worst.under])
-			print("CARRY %-16s side %+d: the blade %.1f cm into the drawn puck at most; the top palm's up %.2f at most, the bottom palm's across %.2f at least" % [
+			print("CARRY %-16s side %+d: the blade %.1f cm into the drawn puck at most; the top palm's in %.2f at least, the bottom palm's across %.2f at least" % [
 					look, int(side), worst.through * 100.0, worst.over, worst.under])
 			_expect(worst.jump < 0.20, "%s side %+d: no hand jumps through the moves (%.2f m in a frame)" % [look, int(side), worst.jump])
 		v.queue_free()

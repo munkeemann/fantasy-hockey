@@ -114,7 +114,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   sim, online and replays untouched), lays the stick from the drawn puck to the top hand, hops the blade over the
   puck and solves both arms onto the shaft each frame; it fades out under an action clip (`1 - _w.act`).
   The grip and stance are the owner's photo of a skater carrying the puck (ticket 263: "the bottom hand is too far under.
-  Use this as your gold standard"; not in the repo, it's someone else's): the top hand over the stick at the waist, its
+  Use this as your gold standard"; not in the repo, it's someone else's): the top hand at the waist (over the stick then; its wrist outside it since #509), its
   elbow out; the lower hand on the shaft's outer side, the back of the hand outside, the thumb toward the blade; the body
   tipped over the stick, knees deep, eyes down (`skate_poses.HIP_OUT_*`, the same as StickHands' `OUT_*`; `HIP_LEAN`,
   `HIP_CROUCH`, `HIP_LOOK`, `HIP_ELBOW`). Every skater that gets the hip carry is held to it. "Make sure the stick goes over the
@@ -132,6 +132,21 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   has it or `HEAD_CLEAR`: the hands go closer together, the chest turns up to `CHEST_TIGHT`, the top tilts away. An elbow swings round no faster than `SWING`. `FREE` lists the clips he may let go in (the poke, the
   celebrations, the abilities, the block on one knee, the wrap-around, falls): a new ability's clip goes in there.
   Check: `motion_check.gd -- --hands` (`--clips=1`: the clips alone, to compare); pictures: `scene_shot.gd ... --clips=1`.
+- **The stick's length and the elbows** (#509, Sean, with a sizing chart and photos: "Use this sizing chart for each player's
+  stick", "the elbows need to be up, not bent inwards"). `skate_poses.STICK_CHART` holds the chart (a body's height, the
+  shortest stick of its row, inches; beyond it the last row's line goes on). `build_skater.fit_hold` looks for the top
+  hand's place beside the hip, nearest `TOP_LIKE`, where the stick is that long, both arms keep some bend (`TOP_BEND`,
+  `LOW_BEND`) and the shaft goes in front of the body, not through it (`shaft_in_body`: the body skinned into the glide and
+  both strides). Failing that a stick 2.5% shorter, and again; `build_all.STICK_MOST` holds the two Bulwarks shorter. The
+  build prints it ("CARRY hip: the stick 1.46 m, 100% of the chart's 1.46; ... 0 cm in the body"). It is the short end of
+  each row because the puck rides 0.85 m ahead of every skater (`Skater.HAND_Z`, the sim's), nearer than a person's.
+  - **The hands** are 0.37 of the stick apart (0.33 where that is all that fits: `grip_gap` in the look's .json), wider with the
+    puck out on the stick side, closer across his front (`StickHands.GAP_SLIDE`). The top wrist is outside the shaft, the back
+    of the hand outward (`HIP_OUT_TOP`, the same as `OUT_TOP`). The Dragon-Knights keep their palm-up grip.
+  - **The elbows**: the top one out from the shoulder and level with it (`ELBOW_LEVEL`), the lower one out from the body
+    (`HIP_ELBOW`, `HIP_ELBOW_LOW`, the same as StickHands' `ELBOW_*`), held partly up through a move (`ELBOW_HELD`). The view
+    fades out of a move over `SkaterView.ACT_OUT` (0.3 s), for the top hand has further to go back. An elbow snapping in
+    `--hands` nearly always means that hand passes right by its shoulder: move the hand (`SHOULDER_CLEAR`).
 - **Moving a bone from the view** (`deke_hands.gd`, `skate_legs.gd`, `stick_hands.gd`, `two_hands.gd`, `hit_react.gd`): only through
   `DekeHands.face_to` (its turn) or, for the hips and the stick, `DekeHands.place` (its place and turn), never
   `set_bone_global_pose`: that writes a size too, the clips never set it back, and the rounding builds up frame by frame

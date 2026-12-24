@@ -54,6 +54,29 @@ def norm(v):
     return tuple(x / l for x in v) if l > 1e-9 else v
 
 
+# How long a stick is for a body's height, both in inches (#509, Sean's chart: the middle of each row's
+# heights and its shortest stick: the puck rides nearer the skates here than a person's, and a longer one puts the top
+# hand far behind the hip).
+STICK_CHART = [(41.0, 38.0), (49.0, 45.0), (57.0, 50.0), (63.5, 55.0), (71.0, 57.0)]
+# where the top hand holds it, of a 1.8 m body: (out from the middle, ahead of the hips, over them), and how far along the hip it may be
+TOP_LIKE = (0.46, 0.0, 0.05)
+TOP_FRONT, TOP_BACK = 0.36, -0.12
+TOP_BACK_FAT = 0.10      # ... and of the fat ones (build_all.HOLD_OUT): beside the belly, the arm not flung out behind it
+TOP_BEND = 0.08          # m (a 1.8 m body): the top hand's this much inside the arm's reach at least: its elbow is bent
+LOW_BEND = 0.03          # ... and the lower hand's: an arm at full stretch snaps its elbow about as he strides
+
+
+def stick_for(height):
+    """The stick's length, m, for a body `height` m tall: the chart's, on along its last rows' line for the giants."""
+    h = height / 0.0254
+    c = STICK_CHART
+    for i in range(1, len(c)):
+        if h <= c[i][0] or i == len(c) - 1:
+            (a, la), (b, lb) = c[i - 1], c[i]
+            inches = la + (lb - la) * (max(h, c[0][0]) - a) / (b - a)
+            return inches * 0.0254
+
+
 def heel(P, at=None, toe=None):
     """The blade's heel on the ice, for the puck at `at` (x, y), the blade's toe pointing along the shaft's line."""
     x, y = at if at is not None else PUCK
@@ -102,19 +125,28 @@ HIP_ROLL = 8
 HIP_CROUCH = 0.12
 HIP_LEAN = 12        # degrees the body tips over the stick from the hips, and the chest again (ticket 263: the photo)
 HIP_LOOK = 0.6       # of that lean the head takes back: the eyes a little down, toward the puck
-HIP_GAP = 0.33       # the bottom hand this share of the stick's length below the top one (a third of the way down)
+HIP_GAP = 0.37       # the bottom hand this share of the stick's length below the top one (#509, Sean's drawings over two photos:
+                     # 0.41 with the puck out on the forehand, 0.3 with it in front of him; StickHands slides between them)
 # The hip carry's grip (tickets 261 and 263, the owner, with a photo of a skater carrying the puck: "the bottom hand is too
 # far under. Use this as your gold standard"): both thumbs toward the blade, the top hand over the stick, the bottom one on
 # its outer side with the back of the hand outside; which way each hand's fingers point off the shaft (x its left, ahead,
 # up). StickHands has the same (OUT_TOP, OUT_BOTTOM).
-HIP_OUT_TOP = (-0.87, 0.38, -0.31)
+# The top hand (#509, Sean, a close-up: "Notice now the wrist also points outward"): the forearm comes straight down, the wrist
+# outside and above the shaft, the hand angled in from it, its back outward. (It lay over the stick, fingers out, before.)
+HIP_OUT_TOP = (-0.05, -0.75, -0.65)
 HIP_OUT_BOTTOM = (0.0, -0.78, -0.62)
 # The Dragon-Knights' (the owner, 21 Dec: "make sure his dominant hand is lower on the shaft, with the hand on top. his off
 # hand is near the top of the shaft, beneath the stick"): the lower hand rolled further over the shaft, the top hand's
 # palm up under it, the fingers coming round from outside. StickHands has the same (UNDER_TOP, UNDER_BOTTOM).
 UNDER_OUT_TOP = (0.87, -0.20, -0.40)
 UNDER_OUT_BOTTOM = (0.45, -0.62, -0.62)
-HIP_ELBOW = (-0.9, -0.7, 0.1)   # where the top arm's elbow points: back past the hip, a little out (build_skater.solve)
+# where the elbows point (#509, Sean: "the elbows need to be up, not bent inwards"): the top arm's up and out,
+# as in his drawing: the upper arm level, straight out from the shoulder, the forearm straight down from it to the hand at
+# the hip; the lower one's out from his side, the forearm coming across to the stick. StickHands has the same (ELBOW_TOP, ELBOW_BOTTOM).
+HIP_ELBOW = (-0.9, -0.15, 0.75)
+HIP_ELBOW_LOW = (0.9, -0.45, -0.1)
+ELBOW_HELD = 0.35        # of that the top elbow keeps in every other move with the hand on the stick
+ELBOW_LEVEL = 0.05       # m (a 1.8 m body): the top elbow no higher than this over its shoulder: turned down until it isn't
 LOW_CARRIES = ("low", "hip")
 
 

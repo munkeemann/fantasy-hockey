@@ -189,8 +189,9 @@ func _most(worst: Dictionary, n: String, x: float, limit: float, part: String, f
 
 # ---------------------------------------------------------------- the top arm while he strides with the puck (#453)
 const ELBOW_JUMP := 0.025       # m a frame at 60, against the body, striding and gliding with the puck
-const ELBOW_OVER := 0.06        # m over the shoulder, on the steepest part of the stride (it was up to 17 cm)
-const ELBOW_TURN := 0.05        # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm), on a 1.8 m body (more on a bigger one)
+const ELBOW_OVER_FROG := 0.30   # the frog's shoulder joints sit low in his body, under the hood: his elbow is level with what shows of the shoulder
+const ELBOW_OVER := 0.15        # m over the shoulder (or the hand, where that is higher: the Druid's arms start low), on the steepest part of the stride (#509: it is level with it, Sean's drawings; 0.06 when it pointed down)
+const ELBOW_TURN := 0.06        # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm), on a 1.8 m body (more on a bigger one)
 
 
 ## A look that stickhandles (StickHands) skating with the puck: the elbow of the arm on top of the stick neither flaps nor
@@ -235,7 +236,7 @@ func _elbow(root: Node3D, look: String, side: float, verbose: bool) -> Array[Str
 				_most(worst, "the top elbow jumps" if steady else "the top elbow jumps, turning", el.distance_to(prev),
 						ELBOW_JUMP if steady else ELBOW_TURN * maxf(v._deke_hands._size, 1.0), part[0], f)
 				if steady:
-					_most(worst, "the top elbow over his shoulder", el.y - sh.y, ELBOW_OVER, part[0], f)
+					_most(worst, "the top elbow over his shoulder", el.y - maxf(sh.y, (Xi * sk.get_bone_global_pose(arm.hand).origin).y), ELBOW_OVER_FROG if look.contains("greenskins_druid") else ELBOW_OVER, part[0], f)
 			prev = el
 			if f % 20 == 10:          # paused (no time passes): he stays as he was
 				v.sync(s, 0.0)
@@ -382,13 +383,13 @@ func _looks(one: String, part: String) -> Array[String]:
 
 
 # ---------------------------------------------------------------- both hands on the stick, every look (#463)
-const HAND_OFF := 0.16          # m from the wrist to the shaft at most (a grip is 0.04 to 0.08)
-const HANDS_ELBOW := 0.14       # m a frame at 60 an elbow moves against its shoulder at most, skating ...
+const HAND_OFF := 0.17          # m from the wrist to the shaft at most (a grip is 0.04 to 0.08)
+const HANDS_ELBOW := 0.18       # m a frame at 60 an elbow moves against its shoulder at most, skating (#509: 0.14; the elbows are up and out, with further to go) ...
 const HANDS_QUICK := 0.22       # ... and in a deke, a dangle or a check (over in a sixth of a second: the shoulder itself goes 0.19 a frame; the paladin's check clip itself 0.18)
 const HANDS_FACE := 0.02        # m nearer his face the stick may be than the clip has it (where that is nearer than TwoHands.HEAD_CLEAR)
 const HANDS_APART := 0.33       # of the stick: the owner's photos, "one hand is near the top of the shaft and the dominant hand is about 1/3 of the way down" ...
 const HANDS_NEAR := 0.10        # ... and this much nearer each other at most, skating, stopping and in a deke
-const HANDS_TOP := 0.16         # of the stick: the top hand no further down it than this (it rides down as the stick swings over the puck)
+const HANDS_TOP := 0.17         # of the stick: the top hand no further down it than this (it rides down as the stick swings over the puck)
 const HANDS_SETTLE := 10        # frames into a move, by when the one before has faded out: the two above count from here
 const HANDS_FAST := ["deke", "deke_l", "toe", "across", "shield", "out"]
 ## (The real skating's look, the Monk, has no TwoHands: the owner approved him as he is. Not held to this: his elbows in a

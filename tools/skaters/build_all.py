@@ -252,6 +252,16 @@ HOLD_OUT = {"realm_bulwark": (0.08, 0.15), "greenskins_bulwark": (0.05, 0.11), "
 # of the puck
 BEND_LEAST = {"greenskins_druid": -8}
 
+# the stick's length, a share of the chart's (#509), at most: with a longer one the fat ones' hands pass so close by their
+# shoulders in a deke and after a shot that the elbow has to snap round
+STICK_MOST = {"greenskins_bulwark": 0.87, "realm_bulwark": 0.90}
+# ... and where the top hand should be instead of skate_poses.TOP_LIKE: out, ahead, up, m (a 1.8 m body)
+TOP_AT = {"greenskins_bulwark": "0.455,0.23,0.19"}
+
+# m a modelled stick's blade is drawn out ahead along the ice (#509): the shovel is so wide that, held low, all of it lay behind
+# the stick's heel, short of the puck
+BLADE_AHEAD = {"realm_rogue": 0.22}
+
 
 # The low-poly models (#501, #503, Sean: "Start doing the same thing for all of the characters"; all drawn at once with the Developer
 # page's "Character models"): <look>_lowpoly, a body modelled in code on the original's own skeleton (make_<look>_lowpoly.py), built
@@ -259,7 +269,8 @@ BEND_LEAST = {"greenskins_druid": -8}
 # assets/sticks/<look>_lowpoly_stick.glb, one two looks share by LOW_STICK, or the original's.
 LOW = "_lowpoly"
 LOW_STICK = {"realm_penguin": "realm_druid_lowpoly_stick.glb"}
-LOW_SET = {}                 # look -> {a table above: its own value}, where the low-poly body needs another than the original
+LOW_SET = {"greenskins_bulwark": {"STICK_MOST": 0.85}}      # (with 0.87 he came to rest on his stick, thrown, #509)
+# look -> {a table above: its own value}, where the low-poly body needs another than the original
 
 
 def _low_poly():
@@ -275,7 +286,7 @@ def _low_poly():
             STICK_MODELS[low] = STICK_MODELS[look]
         for t in (BOW, REAL, GRIP_UNDER):
             t |= {low} if look in t else set()
-        for t in (UPRIGHT, CARRY, ARM_SCALE, TAIL, BLADE_WIDE, HOLD_OUT, BEND_LEAST):
+        for t in (UPRIGHT, CARRY, ARM_SCALE, TAIL, BLADE_WIDE, HOLD_OUT, BEND_LEAST, BLADE_AHEAD, STICK_MOST, TOP_AT):
             if look in t:
                 t[low] = t[look]
         for name, v in LOW_SET.get(look, {}).items():
@@ -301,6 +312,9 @@ def build(look):
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \
         (["--blade-wide", str(BLADE_WIDE[look])] if look in BLADE_WIDE else []) + \
         (["--bend-least", str(BEND_LEAST[look])] if look in BEND_LEAST else []) + \
+        (["--top-at", TOP_AT[look]] if look in TOP_AT else []) + \
+        (["--stick-most", str(STICK_MOST[look])] if look in STICK_MOST else []) + \
+        (["--blade-ahead", str(BLADE_AHEAD[look])] if look in BLADE_AHEAD else []) + \
         (["--hold-out", "%s,%s" % HOLD_OUT[look]] if look in HOLD_OUT else []) + \
         (["--grip-under"] if look in GRIP_UNDER else []) + (["--classic"] if look not in REAL and not goalie else []) + \
         (["--bow"] if look in BOW else []) + (["--cloak"] if look in CLOAK else []) + \
