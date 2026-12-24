@@ -88,8 +88,8 @@ func _process(_delta: float) -> bool:
 
 
 ## #386 on, the December classes' moments: --moment=<one> puts that class in team 0's middle place (`--after` s past Y).
-## breath: the Dragon-Knight breathes fire on three of team 1 in front of him (the Rogue bursts, the Ranger bursts, the
-## Barbarian is floored), his scorched ice behind him. Cameras <moment>.json from his left, <moment>_top.json from above.
+## breath: the Dragon-Knight breathes fire on three of team 1 in front of him (each staggered, his
+## legs aflame, #508), his scorched ice behind him. Cameras <moment>.json from his left, <moment>_top.json from above.
 ## --alone: the three of team 1 kept out of the way (the fire seen whole). #439: fireshot: the Dragon-Knight arms the
 ## fire puck and shoots it up the ice (--after s past Y; the shot leaves at FIRE_SHOOT), the camera fireshot.json beside
 ## the puck's flight; trail: he skates fast in a long curve, laying his scorched ice (--after s past the start).

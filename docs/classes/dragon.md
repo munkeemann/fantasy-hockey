@@ -44,11 +44,16 @@ the hand on top. his off hand is near the top of the shaft, beneath the stick").
 
 Numbers in `scripts/sim/dragon_knight.gd`.
 
-- He breathes toward the crosshair (a bot: its target), flat on the ice: a cone 45 degrees wide (22.5 for a day, ticket 475; the owner after that day's balance run: "revert the changes to dragon-knight", ticket 495; `BREATH_HALF` 22.5 either
-  side) reaching `BREATH_LEN` 3.5 m from his middle (4 m at first). He turns to face it, and drags a little (`BREATH_DRAG`) while he breathes.
-- The fire reaches out over `BREATH_HIT` 0.18 s; then every opponent skater in the cone (not goalies, not teammates) is hit:
-  a light or medium **bursts** (the body check's explode, back in `Match.BURST_TIME`); a heavy is **knocked down**
-  (`BREATH_DOWN` 1 s) and loses the puck.
+- He breathes toward the crosshair (a bot: its target), flat on the ice: a cone 60 degrees wide (`BREATH_HALF` 30 either
+  side) reaching `BREATH_LEN` 6 m from his middle, about four times the ice it covered before ticket 508 (45 degrees, 3.5 m).
+  He turns to face it, and drags a little (`BREATH_DRAG`) while he breathes.
+- The fire reaches out over `BREATH_HIT` 0.18 s; then every opponent skater in the cone (not goalies, not teammates) is
+  **staggered** as by a light body check (`Match.REEL`: 0.5 s, a heavy 0.25 s, with nothing but skating) and **slowed**: he
+  loses 30% (`BREATH_SLOW`) of the speed he has over 0.25 s, then his top speed stays 30% lower, `BREATH_SLOW_TIME` 2 s in
+  all, his legs aflame (`Skater.singe_t`). He keeps the puck. The scorched ice's slow doesn't add to it.
+  Ticket 508, Sean: "I want to change the Dragon Knight's breath attack to be significantly larger, but instead of just
+  killing people I want it to have the light hit stagger and slow them by 30%" (it burst lights and mediums and floored
+  heavies). The cone's size and the 2 s are Claude's.
 - A Paladin in holy light or anyone in a Cleric's holy shield shrugs it off (`Match.untouchable`).
 - **Cooldown:** 15 s (`BREATH_COOLDOWN`; 20 for a day, ticket 475). One wait for both: the fire shot after it waits too.
 
@@ -81,7 +86,8 @@ Numbers in `scripts/sim/dragon_knight.gd`.
 
 selfplay `--games=6 --seed=3 --lineup=frg,hrg` (a Dragon-Knight in the Barbarian's place on one side only): with a 9 s
 wait and a 4 m breath his side won 5 of 6 (21-9 goals; 7.5 skaters burst a game); 12 s, 6 of 6 (24-8); 15 s and 3.5 m,
-2 of 6 (20-20; 8 breaths, 5.3 bursts and 2.5 heavies floored a game), problems 0. Six games are few: a balance run
+2 of 6 (20-20; 8 breaths, 5.3 bursts and 2.5 heavies floored a game), problems 0. Since ticket 508 (the big breath that
+staggers): his side won 4, drew 1, lost 1 (28-16), 11 breaths and 16 opponents caught a game. Six games are few: a balance run
 when the owner asks.
 
 ## How bots use it

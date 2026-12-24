@@ -6,11 +6,13 @@ extends RefCounted
 ##   the Barbarian's blast; lost with the puck or a pass). Shot, the puck burns (Puck.fire) till anything touches it; a
 ##   goalie who stops it can't catch or smother it: it comes off him hot (FIRE_KEEP of its speed, a wide random way), and
 ##   for STAGGER_TIME he reads every shot STAGGER_LATE s later (Skater.stagger_t; Goalie._start_read).
-## - Y without the puck, the fire breath: "Fire breath in a 45 degree cone towards cursor. Explodes lights and mediums,
-##   knocks down heavies." A cone BREATH_LEN long, BREATH_HALF either side of the way he aims (Match.roots_way: the
-##   crosshair on the ice, a bot's target), lands BREATH_HIT s after the press: a light or medium opponent in it bursts
-##   (Match._explode: back on an own dot after BURST_TIME), a heavy is floored (BREATH_DOWN s) and loses the puck; one in
-##   holy light shrugs it off. Never a goalie or a teammate.
+## - Y without the puck, the fire breath. At first "a 45 degree cone towards cursor. Explodes lights and mediums, knocks
+##   down heavies."; since #508, Sean: "significantly larger, but instead of just killing people I want it to have the
+##   light hit stagger and slow them by 30%". A cone BREATH_LEN long, BREATH_HALF either side of the way he aims
+##   (Match.roots_way: the crosshair on the ice, a bot's target), lands BREATH_HIT s after the press: every opponent in
+##   it is staggered as by a light body check (Match._reel: nothing but skating for REEL s; he keeps the puck) and
+##   skates BREATH_SLOW slower for BREATH_SLOW_TIME, his legs aflame (Skater.singe_t); one in holy light shrugs it off.
+##   Never a goalie or a teammate.
 ## - Passive, scorched ice (the owner: "I like the scorched ice passive a lot!"): skating faster than TRAIL_SPEED he leaves
 ##   a trail of fire on the ice that burns TRAIL_LIFE s; an opponent who crosses it (within TRAIL_R of it) loses
 ##   SCORCH_SLOW of the speed he has over the first BITE_TIME, whatever it is, skating or gliding (bite, #456: "it seems
@@ -21,12 +23,12 @@ extends RefCounted
 
 const BREATH_COOLDOWN := 15.0   # (9 first, then 12; 20 for a day, #475, and back: #495)
 const FIRE_COOLDOWN := 9.0
-const BREATH_LEN := 3.5         # m (4 first)
-const BREATH_HALF := PI / 8.0   # 22.5 degrees either side: a 45 degree cone (half that for a day, #475, and back: #495)
+const BREATH_LEN := 6.0         # m (4 first, then 3.5; #508)
+const BREATH_HALF := PI / 6.0   # 30 degrees either side: a 60 degree cone (45 till #508): four times the ice it was
 const BREATH_HIT := 0.18        # s after the press the flames reach out
 const BREATH_FX := 0.7          # s the flames show (Skater.breath_t)
-const BREATH_DOWN := 1.0        # s a heavy stays down
-const BREATH_FORCE := 0.6       # how hard it throws him (Skater.hit_force, #445): it bursts anyone lighter
+const BREATH_SLOW := 0.3        # of his speed, and of his top speed, one caught in it loses (Sean's, #508) ...
+const BREATH_SLOW_TIME := 2.0   # ... for this long (s; Claude's, as are the cone's numbers)
 const BREATH_DRAG := 4.0        # m/s/s: he slows while he breathes fire ...
 const STAGGER_TIME := 1.0       # s a goalie who stopped the fire puck is staggered ...
 const STAGGER_LATE := 0.12      # ... reading every shot this much later
@@ -107,19 +109,10 @@ static func _breath_lands(m: Match, s: Skater) -> void:
 		var dir := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
 		dir = dir.normalized() if dir.length() > 0.05 else s.breath_dir
 		n += 1
-		if o.size() >= 2:
-			var had := o.has_puck
-			if had:
-				m._knock_loose(o, dir * 3.0 + o.vel * 0.3)
-			o.vel = o.vel * 0.3 + dir * 2.0
-			m._floor(o, dir, BREATH_DOWN, s.id, BREATH_FORCE)
-			m.stats["breath_downs"][s.team] += 1
-			m.events.append({"kind": "breath_hit", "who": s.id, "target": o.id, "tier": "down", "pos": o.pos, "puck": had})
-		else:
-			var had2 := o.has_puck
-			m._explode(s, o, dir)
-			m.stats["breath_bursts"][s.team] += 1
-			m.events.append({"kind": "breath_hit", "who": s.id, "target": o.id, "tier": "explode", "pos": o.pos, "puck": had2})
+		m._reel(o, dir, Match.STUMBLE_WOBBLE)
+		o.singe_t = BREATH_SLOW_TIME
+		m.stats["breath_hits"][s.team] += 1
+		m.events.append({"kind": "breath_hit", "who": s.id, "target": o.id, "tier": "stagger", "pos": o.pos, "puck": o.has_puck})
 	m.events.append({"kind": "breath_fire", "who": s.id, "pos": s.pos, "dir": s.breath_dir, "hits": n})
 
 
@@ -157,25 +150,35 @@ static func tick(m: Match, dt: float) -> void:
 		_trail(m, s)
 
 
-## The scorch's clock, a tick (also a client's own skater worked out ahead, OwnSkater): holy light puts it out.
+## The clocks of the scorch and the breath's slow, a tick (also a client's own skater worked out ahead, OwnSkater): holy
+## light puts them out.
 static func cool(s: Skater, dt: float) -> void:
 	s.scorch_t = 0.0 if Match.untouchable(s) else maxf(s.scorch_t - dt, 0.0)
+	s.singe_t = 0.0 if Match.untouchable(s) else maxf(s.singe_t - dt, 0.0)
 
 
-## Whether `s` was caught by the fire less than BITE_TIME ago (from scorch_t alone, so a client works out the same).
+## The share of his speed his fire takes off `s` now: the breath's (#508) or the scorched ice's, the larger, never both.
+static func slowed(s: Skater) -> float:
+	return BREATH_SLOW if s.singe_t > 0.0 else (SCORCH_SLOW if s.scorch_t > 0.0 else 0.0)
+
+
+## Whether `s` was caught by the fire less than BITE_TIME ago (from its clocks alone, so a client works out the same).
+## The breath bites once; his trail doesn't bite one the breath has slowed already.
 static func biting(s: Skater) -> bool:
+	if s.singe_t > 0.0:
+		return s.singe_t > BREATH_SLOW_TIME - BITE_TIME + 0.001
 	return s.scorch_t > SCORCH_TIME - BITE_TIME + 0.001
 
 
-## The scorched ice biting (#456; Skater._skate): the speed `v` of `s` after this tick. First a share of the speed it has,
+## The scorched ice, or the breath (#508), biting (#456; Skater._skate): the speed `v` of `s` after this tick. First a share of the speed it has,
 ## however slow (half of those caught are already below the lowered top speed); then the brake down to `top`, its lowered
 ## top speed. Not one who isn't skating: down, thrown, pinned, on the wrap-around's path or celebrating.
 static func bite(s: Skater, v: float, top: float, dt: float) -> float:
-	if s.scorch_t <= 0.0 or s.tied_up() or s.out_of_play() or s.state == Skater.State.WRAP \
+	if slowed(s) <= 0.0 or s.tied_up() or s.out_of_play() or s.state == Skater.State.WRAP \
 			or s.state == Skater.State.CELEBRATE:
 		return v
 	if biting(s):
-		return v * pow(1.0 - SCORCH_SLOW, dt / BITE_TIME)
+		return v * pow(1.0 - slowed(s), dt / BITE_TIME)
 	return maxf(v - SCORCH_BRAKE * dt, top) if v > top else v
 
 

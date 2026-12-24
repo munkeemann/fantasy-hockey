@@ -60,6 +60,7 @@ ARM_SCALE = float(opt("--arm-scale", "1"))     # longer arms, for a body too sho
 # a fat body (#469): the hip carry's top hand this much further out to the side and ahead (of a 1.8 m body), round the
 # belly: else the hands and the shaft sink into it
 HOLD_OUT = [float(v) for v in opt("--hold-out", "0,0").split(",")]
+BLADE_AHEAD = float(opt("--blade-ahead", "0"))  # m: a modelled stick's blade drawn out this far along the ice (build_all.BLADE_AHEAD)
 BEND_LEAST = float(opt("--bend-least", "-25"))   # degrees: the least a modelled stick's blade is bent to lie flat
 CARRY = opt("--carry")                  # "low": the top hand at the hip, the owner's photo (#38)
 STICK_MODEL = opt("--stick-model")     # a modelled stick (assets/sticks/*.glb) in place of the built one (#27)
@@ -292,6 +293,21 @@ def ik(Sv, W, a, b, pole):
     return E, Sv + dhat * dist, pp, dhat
 
 
+def level_elbow(Sv, W, a, b, pole, most):
+    """`pole` turned down by as little as keeps the elbow no more than `most` above the shoulder (StickHands has the same)."""
+    if ik(Sv, W, a, b, pole)[0].z - Sv.z <= most:
+        return pole
+    down = Vector((pole.x, pole.y, -1.0))
+    lo, hi = 0.0, 1.0
+    for _ in range(12):
+        mid = (lo + hi) * 0.5
+        if ik(Sv, W, a, b, pole.lerp(down, mid))[0].z - Sv.z > most:
+            lo = mid
+        else:
+            hi = mid
+    return pole.lerp(down, hi)
+
+
 # ---------------------------------------------------------------- the stick: length and lie from this body's glide
 def stick_ref():
     pose = SP.glide(0, P)
@@ -345,6 +361,7 @@ def resolve_stick(st):
 
 # ---------------------------------------------------------------- solve a pose
 REACH = {}     # filled by solve(): per arm (how far the wrist target is beyond the arm's reach, shoulder, target, on stick)
+SHOULDER_CLEAR = 0.30      # m (a 1.8 m body): see solve_in_reach()
 LET_GO = [False]   # set by solve_in_reach() when the bottom hand let go of a stick the pose holds in both hands (#38)
 
 
@@ -371,6 +388,17 @@ def solve_in_reach(pose, force_go=False):
         pose = dict(pose)
         _let_go(pose, bot, qs)
         sol, td = solve(pose)
+    bot = REACH.get("l")
+    if UNDER and held and bot and bot[3]:
+        # (#509) a Dragon-Knight's lower hand went by within 5 cm of his shoulder on the way up, and its elbow whipped round:
+        # the stick goes up far enough in front of him
+        v, fw = bot[2] - bot[1], qs @ c2b((0.0, 0.94, -0.34))
+        clear = SHOULDER_CLEAR * S
+        if v.length < clear:
+            along = v.dot(fw)
+            pose["stick"] = {"placed": (qs.inverted() @ (td[0] + fw * (math.sqrt(along * along - v.length_squared + clear * clear) - along)),
+                                        qs.inverted() @ td[1])}
+            sol, td = solve(pose)
     top_tries = 0
     for _ in range(18):
         T, d = td
@@ -564,10 +592,15 @@ def solve(pose):
                 pole = h.get("pole")
                 if pole is None:
                     pole = qs @ c2b((0.6 if s == "l" else -0.6, -0.3, -0.7))
-                    if CARRY == "hip" and s == "r":
-                        # the hip carry's top arm (ticket 245): the elbow back behind the hip, not winged out to the side
+                    if CARRY == "hip":
+                        # the hip carry's elbows up and out from the body (#509)
                         cw = pose.get("carry_w", SP.carry_weight(pose.get("stick", {})))
-                        pole = pole.lerp(qs @ c2b(SP.HIP_ELBOW), max(0.0, min(1.0, cw)))
+                        if s == "r" and h.get("on_stick"):
+                            cw = max(cw, SP.ELBOW_HELD)      # still up through a deke and a shot: it doesn't drop and come back
+                        if s == "r" or not UNDER:
+                            pole = pole.lerp(qs @ c2b(SP.HIP_ELBOW if s == "r" else SP.HIP_ELBOW_LOW), max(0.0, min(1.0, cw)))
+                        if s == "r" and cw > 0.0:
+                            pole = level_elbow(S0, W, c["a"], c["b"], pole, SP.ELBOW_LEVEL * S + (1.0 - min(1.0, cw)) * 0.5)
                 pole = pole.normalized()
                 Rend = frame_map(c["d0f"], c["palm0"], h["f"], h["p"])
             if ch.startswith("arm"):
@@ -614,24 +647,143 @@ def solve(pose):
 # length and lie are then measured from that glide, so its blade still lies flat.
 BLADE_PTS = {}
 P.lift = 0.0
+
+
+def hands_short():
+    """How far, m, the worse of the two hands is from its hold on the stick, gliding (0 or less: both reach)."""
+    global STICK_LEN, T_ref, B_ref
+    T_ref, B_ref = stick_ref()
+    STICK_LEN = (T_ref - B_ref).length
+    probe = dict(SP.glide(0, P))
+    probe["grip_gap"] = 0.22 * S / STICK_LEN           # two fists apart (a person holds it wider; these arms are short)
+    if CARRY == "hip":
+        probe["grip_gap"] = SP.HIP_GAP                 # a third of the way down the shaft, as a person holds it
+    solve(probe)
+    return max([r[0] for r in REACH.values() if r[3]] or [0.0])
+
+
+def hold_at(x, z, want):
+    """The top hand `x` out from the middle and `z` over the hips (of a 1.8 m body), as far back along the hip as makes the
+    stick `want` long. -> how far back that is, or None when it would be out of SP.TOP_FRONT .. SP.TOP_BACK."""
+    P.top_x, P.low_z = -x * S, z * S
+    k = SP.TOP_FRONT
+    while k >= (SP.TOP_BACK_FAT if HOLD_OUT[1] > 0 else SP.TOP_BACK):
+        P.top_y = k * S
+        T, B = stick_ref()
+        if (T - B).length >= want:
+            return k
+        k -= 0.01
+    return None
+
+
+TRIED = []
+BODY = []           # [pose, its shape: a BVH of the body as it stands in it, arms and legs left out]
+
+
+def body_shapes():
+    """The body, skinned by hand into the poses it carries the puck in: its belly, its robe and its apron as they are there."""
+    from mathutils.bvhtree import BVHTree
+    arm = {n for s in "lr" for limb in ("arm.", "leg.") for n in (CH[limb + s]["up"], CH[limb + s]["lo"], CH[limb + s]["end"])}
+    for b in order:             # (parents first) the fingers too
+        if b.parent and b.parent.name in arm:
+            arm.add(b.name)
+    parts = []
+    for ob in skins:
+        names = {g.index: g.name for g in ob.vertex_groups}
+        W = ob.matrix_world
+        lead = []
+        for v in ob.data.vertices:
+            g = max(v.groups, key=lambda e: e.weight, default=None)
+            lead.append(names.get(g.group) if g else None)
+        ob.data.calc_loop_triangles()
+        tris = [tuple(t.vertices) for t in ob.data.loop_triangles if not any(lead[i] is None or lead[i] in arm for i in t.vertices)]
+        parts.append(([W @ v.co for v in ob.data.vertices], lead, tris))
+    for fn in (lambda: SP.glide(0, P), lambda: SP.stride(0.0, P), lambda: SP.stride(0.5, P)):
+        sol, _ = solve(fn())
+        vs, ts = [], []
+        for co, lead, tris in parts:
+            n0 = len(vs)
+            for c, n in zip(co, lead):
+                vs.append(sol[n][0] + sol[n][1] @ (c - H0[n]) if n in sol else c)
+            ts += [tuple(i + n0 for i in t) for t in tris]
+        BODY.append((fn, BVHTree.FromPolygons(vs, ts)))
+
+
+def shaft_in_body():
+    """How deep, m, the shaft goes into the body, the worst of those poses, the puck and the top hand to either side as
+    StickHands swings them."""
+    deep = 0.0
+    ahead = c2b((0.0, 1.0, 0.0))
+    for fn, tree in BODY:
+        st = fn()["stick"]
+        T0, B0 = c2b(st["T"]), c2b(st["B"])
+        for sw in (-1.0, 0.0, 1.0):
+            B = B0 + c2b((0.11 * sw, 0.0, 0.0))
+            T = T0 - c2b((0.05 * S * sw, 0.0, 0.0))
+            for i in range(1, 15):
+                q = T.lerp(B, i / 18.0)
+                co, no, _, dist = tree.find_nearest(q, 0.35)
+                # (behind its nearest skin, and something of him in front of it: not just near the back of a cape)
+                if co is not None and (q - co).dot(no) < 0.0 and tree.ray_cast(q, ahead, 0.8)[0] is not None:
+                    deep = max(deep, dist)
+    return deep
+
+
+def fit_hold():
+    """The hip carry's top hand (#509): where the stick is as long as SP.stick_for says and both hands reach it, the nearest
+    to SP.TOP_LIKE (Sean's drawings: at the belt, out beside the hip), the shaft in front of the body and not through it, the
+    hand under its shoulder. No such place (the short-armed, the fat): a stick a little shorter, and again."""
+    full = SP.stick_for(HEIGHT)
+    at = [float(v) for v in opt("--top-at", "").split(",") if v]       # (build_all.TOP_AT)
+    first = round((1.0 - float(opt("--stick-most", "1"))) / 0.025)       # (build_all.STICK_MOST)
+    best = None
+    for cut in range(first, first + 12):
+        if best and 0.04 * (cut - first) >= best[0]:
+            break
+        for gap in (0.37, 0.33):           # the hands a little closer together where that lets the top one be further out
+            SP.HIP_GAP = gap
+            for i in range(108):
+                x, z = 0.28 + HOLD_OUT[0] + 0.025 * (i // 9), 0.04 + 0.025 * (i % 9)
+                y = hold_at(x, z, full * (1 - 0.025 * cut))
+                if y is None:
+                    continue
+                cost = sum(w * (v - t) ** 2 for v, t, w in zip((x - (0.0 if at else HOLD_OUT[0]), y, z), at or SP.TOP_LIKE, (8.0, 8.0, 8.0) if at else (1.0, 0.7, 1.5)))
+                cost += (0.015 if gap < 0.37 else 0.0) + 0.04 * (cut - first)
+                if best and cost >= best[0]:
+                    continue
+                if hands_short() > -SP.LOW_BEND * S or REACH["r"][0] > -SP.TOP_BEND * S:
+                    continue
+                cost += 1.5 * max(0.0, REACH["r"][2].z - REACH["r"][1].z + 0.12 * S) / S
+                if not BODY:
+                    body_shapes()
+                deep = shaft_in_body() if best is None or cost < best[0] else 0.0
+                cost += 1.5 * max(0.0, deep - 0.03 * S) / S          # (brushing the cloth is nothing)
+                TRIED.append((round(deep, 3), round(x, 3), round(y, 2), round(z, 3), gap, cut))
+                if best is None or cost < best[0]:
+                    best = (cost, x, z, y, gap, cut, deep)
+    if not best:
+        print("CARRY hip: no hold found")
+        return
+    print("CARRY hip: %d holds looked at against the body; the least deep:" % len(TRIED), *sorted(TRIED)[:3])
+    SP.HIP_GAP = best[4]
+    hold_at(best[1], best[2], full * (1 - 0.025 * best[5]))
+    hands_short()
+    print("CARRY hip: the stick %.2f m, %d%% of the chart's %.2f; the top hand %.2f out, %.2f ahead, %.2f up (of 1.8 m); gap %.2f; %.0f cm in the body" % (
+        STICK_LEN, round(STICK_LEN / full * 100), full, best[1], best[3], best[2], best[4], best[6] * 100))
+
+
 if not GOALIE:
     R0["fb_stick"] = Quaternion()
-    for i in range(36):
-        if CARRY == "low":       # the low carry rises from the belt only as far as the hands need (#38)
-            P.low_z = 0.10 * S + i * 0.02 * S
-        elif CARRY == "hip":     # the hip carry from the hip joints' height, at most to the belt (ticket 245)
-            P.low_z = 0.04 * S + min(i, 4) * 0.02 * S
-        else:
-            P.lift = i * 0.02 * S
-        T_ref, B_ref = stick_ref()
-        STICK_LEN = (T_ref - B_ref).length
-        probe = dict(SP.glide(0, P))
-        probe["grip_gap"] = 0.22 * S / STICK_LEN       # two fists apart (a person holds it wider; these arms are short)
-        if CARRY == "hip":
-            probe["grip_gap"] = SP.HIP_GAP             # a third of the way down the shaft, as a person holds it
-        solve(probe)
-        if all(r[0] <= 0.0 for r in REACH.values() if r[3]):
-            break
+    if CARRY == "hip":
+        fit_hold()
+    else:
+        for i in range(36):
+            if CARRY == "low":       # the low carry rises from the belt only as far as the hands need (#38)
+                P.low_z = 0.10 * S + i * 0.02 * S
+            else:
+                P.lift = i * 0.02 * S
+            if hands_short() <= 0.0:
+                break
     T_ref, B_ref = stick_ref()
     STICK_LEN = (T_ref - B_ref).length
     LIE = math.asin((T_ref.z - B_ref.z) / STICK_LEN)
@@ -1149,6 +1301,10 @@ def fit_stick_model(path):
     k_fix = STICK_LEN * math.sin(LIE) / -min(p.dot(up) for p in P_all)
     print("STICKMODEL sword middle %+.2f m longer; size %.3f (a hair's correction %.4f)" % (grow * k, k, k_fix / k))
     k = k_fix
+    if BLADE_AHEAD:            # eased in over the upper half of the blade, so the neck reaches out to it
+        for i, v in enumerate(V):
+            f = max(0.0, min(1.0, (z_b - v.z) / (0.5 * (z_b - zmin))))
+            P_all[i] = P_all[i] + toe * (BLADE_AHEAD / k * f * f * (3 - 2 * f))
     lows = [p * k for p in P_all if (p * k).dot(up) < -STICK_LEN * math.sin(LIE) + 0.01]
     print("STICKMODEL %s scale %.3f bend %+.1f deg, grip at %.2f of the hilt, bend from %.2f; blade on the ice %.2f..%.2f m"
           " along the toe from the heel; crossguard %.2f m wide" % (os.path.basename(path), k, math.degrees(bend),
@@ -1629,6 +1785,8 @@ info = {"height": HEIGHT, "stick_len": STICK_LEN, "lie_deg": math.degrees(LIE), 
 if CARRY:
     if opt("--blade-wide"):
         info["blade_wide"] = float(opt("--blade-wide"))     # stick_hands.gd: a fat blade stands further from the puck
+    if CARRY == "hip":
+        info["grip_gap"] = SP.HIP_GAP       # stick_hands.gd: how far apart this body's hands are, a share of the stick
     info["carry"] = CARRY       # skater_view.gd: a look with the hip carry gets the stickhandling layer (ticket 245)
     if UNDER:
         info["top_grip"] = "under"      # stick_hands.gd: the top hand beneath the stick

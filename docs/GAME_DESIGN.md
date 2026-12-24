@@ -1160,7 +1160,8 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] Its let-go ([PR 69], kept for A): the last push is remembered for 0.2 s; a push counts from half way; only
   pushes while A is held count.
 - [ ] The block on one knee (ticket 154; Claude's numbers): hold A without the puck; 0.15 s to get down, 0.25 s to get
-  up; down there it stops a puck 0.9 m either side of its middle up to 0.95 m high (a puck over that goes over); a slow
+  up; down there it stops a puck 0.9 m either side of its middle up to 0.95 m high, whichever way it faces (a puck over that glances off its body up to
+  1.0 / 1.25 / 1.4 m by weight, else goes over; ticket 507); a slow
   puck it keeps, a hard shot bounces back off it; it can't sprint, check or stick-check and turns slowly. Bots kneel in
   a shooter's lane 2.5-7 m from him. The call for a pass it replaced is gone.
 - [ ] Precision aim at 40% speed by default.

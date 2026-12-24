@@ -40,6 +40,7 @@ const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
 const FADE := 9.0                      # blend weights move this fast (per second)
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
+const ACT_OUT := 0.30                  # ... and out of the last one into skating (#509: 0.15; the top hand has further to go, back beside the hip)
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
 const MOUTH_AHEAD := 0.26              # m: a Dragon-Knight's mouth, ahead of his head bone (mouth_at, #439) ...
 const MOUTH_UP := 0.06                 # ... and above it
@@ -541,7 +542,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		_slot_t[_slot] = clampf(at, 0.0, _clip_len(action))
 	var fast := ACT_FADE * (0.5 if action == "shoot_release" else 1.0)
 	_w.slot = move_toward(_w.slot, float(_slot), dt / fast)
-	_w.act = move_toward(_w.act, 1.0 if action != "" else 0.0, dt / (ACT_FADE * 1.5))
+	_w.act = move_toward(_w.act, 1.0 if action != "" else 0.0, dt / (ACT_FADE * 1.5 if action != "" else ACT_OUT))
 	_last_action = action
 	# (eased: a wrist shot's draw that turns into a slap, a deke or a stop lets the puck slide back, as the clips fade)
 	shot_back = shot_back.move_toward(drawn * _w.act, dt * DRAW_BACK) if s.has_puck else Vector2.ZERO

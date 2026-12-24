@@ -14,7 +14,7 @@ extends RefCounted
 ##    its far side to catch it, cupped over it (rolled about the shaft) each time;
 ##  - the stick is laid from the blade to the top hand (which swings the other way a little: it drives the stick, the
 ##    bottom hand is the pivot), and both arms are solved onto the shaft: two-bone IK, the top hand by the butt, the
-##    bottom hand a third of the way down, slid to where that arm reaches;
+##    bottom hand two fifths of the way down, slid to where that arm reaches;
 ##  - the chest turns and tips with the puck, the head stays on the play.
 ## Everything is worked out from the skater's fields and this view's own clock, every frame, after the clips: nothing
 ## is kept in the sim, so online play and replays need nothing new, and the mirrored left shot is the same code (the
@@ -37,18 +37,21 @@ const HOP_OVER := 0.45         # ... is all the way up, and goes across
 const LIFT := 0.115            # m: how high the blade's heel goes: its bottom edge clears the drawn puck's top
 const CUP := 14.0              # degrees the blade rolls over the puck on each side
 const TOP_SWING := 0.05        # m: the top hand swings the other way (the lever about the bottom hand)
-const GAP := 0.33              # the bottom hand this share of the stick below the top (skate_poses.HIP_GAP)
-const GAP_LEAST := 0.28        # ... and never nearer it than this, however far down the top one rides (#463)
-const GAP_SLIDE := 0.025       # ... sliding this much up and down the shaft as the stick swings
+const GAP := 0.37              # the bottom hand this share of the stick below the top (skate_poses.HIP_GAP), or the .json's "grip_gap"
+const GAP_LEAST := 0.85        # ... and never nearer it than this much of that, however far down the top one rides (#463)
+const GAP_SLIDE := 0.045       # ... sliding this much up and down the shaft as the stick swings: apart out on the forehand, closer across
 const CHEST_YAW := 5.0         # degrees the chest turns with the puck
 const CHEST_ROLL := 2.5        # ... and tips
 const FADE := 0.15             # s to take over after picking the puck up
 const BLADE_HALF := 0.14       # skate_poses.BLADE_HALF: the puck sits this far along the blade from its heel
 const HAND_OFF := 0.065        # build_skater.HAND_OFF: the wrist to the middle of the hand, for a 1.8 m body
-# where the elbows point, model space (x its left, y up, z ahead). The top one out from the body and behind it, not up (#453:
-# pointed a little up, as the clips have it, and the arm folded tight, it flapped like a wing)
-const ELBOW_TOP := Vector3(-1.0, -0.6, -0.5)
-const ELBOW_BOTTOM := Vector3(0.6, -0.7, -0.3)   # build_skater.solve's default
+# where the elbows point, model space (x its left, y up, z ahead): skate_poses.HIP_ELBOW, HIP_ELBOW_LOW. The top one up and
+# out, the lower one out from his side (#509, Sean: "the elbows need to be up, not bent inwards"; with the short sticks
+# before it the top arm was folded so tight that up it flapped like a wing, #453)
+const ELBOW_TOP := Vector3(-0.9, 0.75, -0.15)
+const ELBOW_BOTTOM := Vector3(0.9, -0.1, -0.45)
+const UNDER_ELBOW := Vector3(0.6, -0.7, -0.3)    # ... a Dragon-Knight's lower one (build_skater.solve's default)
+const ELBOW_LEVEL := 0.05      # m (a 1.8 m body): the top one no higher than this over its shoulder (skate_poses.ELBOW_LEVEL)
 const ELBOW_EASE := 0.3        # s: an elbow comes round to there, it doesn't snap
 # the top hand under the hop (#453)
 const TOP_GRIP := 0.06         # m: it holds the stick this far down from the butt, room for the shaft to run through it
@@ -60,7 +63,9 @@ const TWIST_FROM := -1.5 * PI  # (see _twist)
 # which way each hand's fingers point off the shaft: skate_poses.HIP_OUT_*. Both thumbs toward the blade, as on a bat:
 # the top hand over the stick, its palm down; the bottom hand on the shaft's outer side, the back of the hand outside, its
 # palm across (ticket 263, the owner, with a photo: "the bottom hand is too far under. Use this as your gold standard")
-const OUT_TOP := Vector3(-0.87, -0.31, 0.38)
+# (#509, Sean, a close-up: "Notice now the wrist also points outward": the top hand is angled in and down from a wrist outside
+# and above the shaft, its back outward)
+const OUT_TOP := Vector3(-0.05, -0.65, -0.75)
 const OUT_BOTTOM := Vector3(0.0, -0.62, -0.78)
 # ... and the Dragon-Knights' (the look's .json says "top_grip": "under"): skate_poses.UNDER_OUT_*, the lower hand over
 # the shaft, the top hand beneath it, palm up
@@ -81,6 +86,7 @@ var _arm := {}                 # "r" (top) / "l" (bottom): {up, lo, hand, a, b, 
 var _under := false             # the top hand holds the stick from beneath
 var wide := 0.0                # m further out than FACE it stands: a fat blade (the .json's "blade_wide", #463)
 var _len := 1.0                # the stick's length, m
+var _gap := GAP                # the hands this far apart on it: closer for short arms (#509)
 var _size := 1.0               # the body against a 1.8 m person
 var _carry := 0.0              # 0..1: carrying, faded
 var _amp := 0.0                # 0..1: how wide it swings now
@@ -114,6 +120,7 @@ static func make(look: String, model: Node3D) -> StickHands:
 	h.wide = float(info.get("blade_wide", 0.0))
 	h._len = float(info.get("stick_len", 1.3))
 	h._size = float(info.get("height", 1.8)) / 1.8
+	h._gap = float(info.get("grip_gap", GAP))
 	var rel := Transform3D.IDENTITY     # the skeleton in the model's space (walking up to the model's root)
 	var n: Node = h._skel
 	while n != null and n != model:
@@ -264,9 +271,9 @@ func apply(s: Skater, dt: float, free: float) -> Vector3:
 	DekeHands.place(_skel, _stick, Transform3D(sb, t_f))
 	# the hands onto the shaft
 	var off := HAND_OFF * _size * k
-	var want_gap := maxf((GAP + GAP_SLIDE * out) * L, slip + GAP_LEAST * L)
+	var want_gap := maxf((_gap + GAP_SLIDE * out) * L, slip + GAP_LEAST * _gap * L)
 	_hand("r", t_f, d_f, slip, 0.0, 0.2 * L, _ms * (UNDER_TOP if _under else OUT_TOP), _ms * ELBOW_TOP, off, dt)
-	_hand("l", t_f, d_f, want_gap, 0.14 * L, 0.5 * L, _ms * (UNDER_BOTTOM if _under else OUT_BOTTOM), _ms * ELBOW_BOTTOM, off, dt)
+	_hand("l", t_f, d_f, want_gap, 0.14 * L, 0.5 * L, _ms * (UNDER_BOTTOM if _under else OUT_BOTTOM), _ms * (UNDER_ELBOW if _under else ELBOW_BOTTOM), off, dt)
 	_fresh = false
 	return puck_shift
 
@@ -339,6 +346,20 @@ func _hand(which: String, t: Vector3, d: Vector3, want: float, lo: float, hi: fl
 	var ring := sqrt(maxf(0.0, 1.0 - cos_a * cos_a)) * a
 	var clip_el := _skel.get_bone_global_pose(c.lo).origin
 	var el := mid + _across(elbow, dhat) * ring
+	if which == "r":           # level with the shoulder at most, as in Sean's drawings (#509): turned down by as little as that takes
+		var up := (_ms * Vector3.UP).normalized()
+		var most := ELBOW_LEVEL * off / HAND_OFF
+		if (el - sh).dot(up) > most:
+			var down := elbow - up * (elbow.dot(up) + 1.0)
+			var least := 0.0
+			var enough := 1.0
+			for i in 12:
+				var part := (least + enough) * 0.5
+				if (mid + _across(elbow.lerp(down, part), dhat) * ring - sh).dot(up) > most:
+					least = part
+				else:
+					enough = part
+			el = mid + _across(elbow.lerp(down, enough), dhat) * ring
 	if _fresh:                 # (a still picture, no time passing: there at once; a paused game: it stays where it is)
 		c["el"] = clip_el if dt > 0.0 else el
 	el = (c.el as Vector3).lerp(el, 1.0 - exp(-dt / ELBOW_EASE))

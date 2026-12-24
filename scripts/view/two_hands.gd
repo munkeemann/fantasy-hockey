@@ -36,7 +36,8 @@ const HEAD_CLEAR := 0.3        # m (a 1.8 m body): the stick comes no nearer his
 const HEAD_EASE := 0.05        # m too near: from here on all of that
 const ROUNDS_TIGHT := 3
 const ROUNDS := 3
-const SWING := 5.0             # m/s (a 1.8 m body): the fastest an elbow swings round between the shoulder and the hand
+const SWING := 4.0             # m/s (a 1.8 m body): the fastest an elbow swings round between the shoulder and the hand
+const SWING_LEAST := 0.1      # ... of it, however far the hand itself has taken it that frame
 
 static var _refs := {}         # look -> its grip in the glide
 
@@ -116,10 +117,13 @@ func _elbows(w: float, dt: float) -> void:
 			var was: Vector3 = _bent[h]
 			was -= ax * was.dot(ax)
 			var ring := now.length()
-			if ring > step and was.length() > 0.05 * ring:
+			if ring > step * SWING_LEAST and was.length() > 0.05 * ring:
 				var ang := was.signed_angle_to(now, ax)
-				if absf(ang) * ring > step:
-					_rig._limb_to(c, wr.origin, wr.basis, was.rotated(ax, signf(ang) * step / ring))
+				# what the hand's own way has moved it already comes off the step
+				var least := (ax * el.dot(ax) + was.normalized() * ring - (_bent[h] as Vector3)).length()
+				var left := maxf(step - least, step * SWING_LEAST)
+				if absf(ang) * ring > left:
+					_rig._limb_to(c, wr.origin, wr.basis, was.rotated(ax, signf(ang) * left / ring))
 					el = sk.get_bone_global_pose(c.lo).origin - sh
 		_bent[h] = el          # all of it: a hand passing his shoulder turns the arm's line right round, and what was along it counts
 

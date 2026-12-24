@@ -1264,7 +1264,10 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   Passing drill's return or the One-timers' feed, about 15 m/s) bounces it off like any puck over `BLOCK_KEEP`.
 - **What it stops** (`Match._kneel_blocks`): once down, its body and the stick laid flat across the ice stop a loose puck
   that comes within `BLOCK_HALF` 0.9 m either side of its middle, from `BLOCK_FRONT` 0.8 m in front to `BLOCK_BACK`
-  0.3 m behind, up to `BLOCK_HIGH` 0.95 m (about the chest); a higher puck goes over. Standing, a skater only stops a
+  0.3 m behind, up to `BLOCK_HIGH` 0.95 m (about the chest), whichever way it faces (#507: its body
+  itself, `Rink.SKATER_R`, counts all round; and a puck that came in from its side counted as going away already, and went through). A higher one meets its body and glances off as off anyone
+  standing (#338), up to `BLOCK_BODY_H`: 1.0 / 1.25 / 1.4 m for a light, medium and heavy, the helmet as drawn on one
+  knee; over that it goes over (the net is 1.55 m). Standing, a skater only stops a
   puck its blade (0.6 m round it) or body (0.7 m) reaches, under 0.55 m; above that the puck meets its body and glances
   off (#338, "Pucks and bodies", below). A puck slower than `BLOCK_KEEP` 12 m/s it takes
   (and gets up with it); a harder one bounces back off it the way it came with `BLOCK_DEAD` a quarter of its speed, and
@@ -3449,7 +3452,7 @@ if that will be too strong). That should affect heavies less also."
 - **The stagger, drawn** (`HitReact._stagger`): thrown back once, one shoulder further than the other, a skate stepping out
   and the other after it, and upright again; it no longer goes past upright and back. A heavy goes 0.6 as far; a check that
   bounces off is a small jolt.
-- Online version 66: `reel` rides the snapshots.
+- Online version 66: `reel` rides the snapshots. (67: the block's two fixes, #507.)
 - Checks: sim_tests' `_reeled`, skater_check's `CROSS` lines. Pictures: `tools/skaters/hit_shot.gd` (`--press=1` for the
   cross-check's own start).
 
@@ -3458,12 +3461,12 @@ if that will be too strong). That should affect heavies less also."
 The owner: "Let's add some animations for the direction and force of impact for checks. Like if it barely doesnt kill you it
 sends you flying. It would be fun to see barbarian yeet someone". Numbers are Claude's.
 
-- **One place floors a skater**: `Match._floor(o, n, secs, by, force)`, for the body check, the arrow, the smite, the blast
-  and the dragon's breath: DOWN for `secs`, `down_dir` the way of the hit, `hit_force` how hard, whatever he was winding up
+- **One place floors a skater**: `Match._floor(o, n, secs, by, force)`, for the body check, the arrow, the smite and
+  the blast (the dragon's breath too until #508: it staggers now): DOWN for `secs`, `down_dir` the way of the hit, `hit_force` how hard, whatever he was winding up
   stopped.
 - **How hard** (`Skater.hit_force`, 0..1): a check's is how near its score was to a kill (`Match.near_kill`: 0 at
   `KNOCKDOWN` 11, 1 at `EXPLODE_AT` 20), the Barbarian's 1.5 times that (`YEET`, at most 1). An arrow 0.3, a smite 1 at
-  the edge of its killing circle down to 0 at its rim, a blast 0.8, the breath 0.6.
+  the edge of its killing circle down to 0 at its rim, a blast 0.8.
 - **The flight** (`Skater.air_time`, `air_h`, `flying`): from `FLY_FROM` 0.25 on he leaves the ice, 0.3 to 0.75 s and 0.15
   to 1.7 m up by the force, never more than 62% of his time down. It is inside the DOWN he already had: the time out of
   play, the push along the ice, the boards and that nobody can hit him are as before, so the balance is too.

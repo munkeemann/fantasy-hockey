@@ -209,7 +209,9 @@ extends Node
 ## ("done"), and everyone goes with it.
 ## 65 (#476): the Bulwark's blizzard: Skater.storm_t, chill_t and chill_by in the snapshots, his ward pass's fields gone.
 ## 66 (#505): a light hit's stagger (Skater.reel in the snapshots): no shot, pass or check until he is over it.
-const PROTO := 66
+## 67 (#507): a kneeling skater stops a puck from any side, and a high one glances off his body.
+## 68 (#508): the Dragon-Knight's breath slows (Skater.singe_t in the snapshots) instead of killing.
+const PROTO := 68
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and

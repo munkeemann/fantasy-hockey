@@ -325,8 +325,7 @@ func _game(a: Array, b: Array, ma: Array, mb: Array, seed_value: int, set_name: 
 					per[w]["hits"] += 1
 					vict[int(e["target"])] = w
 				"breath_hit":
-					per[w]["hits"] += 1
-					per[w]["loose"] += 1 if e["puck"] else 0
+					per[w]["hits"] += 1      # (#508: he keeps the puck)
 					vict[int(e["target"])] = w
 				"ward_hit":
 					per[w]["hits"] += 1
