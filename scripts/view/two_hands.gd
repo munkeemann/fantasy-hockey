@@ -26,6 +26,8 @@ const HANG_FULL := 0.38        # ... its palm, its elbow and its wrist go over t
                                # a hand coming back in a clip is as far off as this for a few frames only)
 const EASE := 7.0              # ... and no faster than this a second: a clip can change in one frame (a turn into the other one)
 const REACH := 0.985           # of the arm, straight
+const STRETCH := 0.9995        # ... which a hand hardly off the shaft may still be (_limb_to's most): bent to REACH at once, the chest and
+                               # the elbow jumped there and back every other frame, a stretched arm at its limit (#513)
 const APART := 0.27            # of the stick's length: the hands stay at least this far apart (a third is the hold: skate_poses.HIP_GAP)
 const LOW := 0.5               # ... and the lower one goes no further down than this
 const NARROW := 0.05           # ... nearer by this much, the lower one is brought all the way down to there
@@ -37,15 +39,20 @@ const HEAD_EASE := 0.05        # m too near: from here on all of that
 const ROUNDS_TIGHT := 3
 const ROUNDS := 3
 const SWING := 4.0             # m/s (a 1.8 m body): the fastest an elbow swings round between the shoulder and the hand
+const CALM_EASE := 0.05        # s: skating, an elbow's way and the roll of an arm's halves follow over this long ...
+const CALM_SPIN := 5.0         # rad/s: ... and no faster than this
 const SLIDE := 2.4             # m/s (a 1.8 m body): the fastest a hand slides along the shaft, where its arm reaches (#513: it skipped 15 cm in a frame)
 const SLIDE_LOOSE := 0.03       # m (a 1.8 m body): ... holding this much looser at most while it does, its arm at full stretch
 const SWING_LEAST := 0.1      # ... of it, however far the hand itself has taken it that frame
+const SWING_NEAR := 0.17       # m (a 1.8 m body)
 
 static var _refs := {}         # look -> its grip in the glide
 
 var _rig: DekeHands
 var _hung := {}                # "r" / "l": how far its grip is the glide's now
 var _bent := {}                # "r" / "l": where its elbow was from its shoulder, the frame before
+var _arms := {}                # "r" / "l": which way its elbow pointed and how its two halves lay, the frame before (_calm)
+var _skated := false           # nothing but skating showed, the frame before
 var _grip := {}                # "r" / "l": how far along the shaft it held, the frame before, m
 var _ref := {}                 # "r" / "l": {at (along the shaft, share of it), off (from the shaft, in the stick's turn), hand, up, lo, tip}
 
@@ -101,13 +108,29 @@ func apply(w: float, dt: float, skating := false) -> void:
 		_hung = {}
 		_bent = {}
 		_grip = {}
+		_arms = {}
 		return
 	_hold(w, dt)
 	if skating:                 # (an action's own slide along the stick is its clip's)
 		_grips(w, dt)
+		_calm(dt)
 	else:
 		_grip = {}
-	_elbows(w, dt)
+		_elbows(w, dt, _skated)
+	_skated = skating
+	# how the arms lie now, for the frame after: skating or not, the one goes on from the other
+	var sk := _rig._skel
+	for h in ["r", "l"]:
+		var c: Dictionary = _rig._arm[h]
+		var sh := sk.get_bone_global_pose(c.up).origin
+		var el := sk.get_bone_global_pose(c.lo).origin
+		var hand := sk.get_bone_global_pose(c.hand).origin
+		var way := _square(el - sh, (hand - sh).normalized())
+		if way == Vector3.ZERO and _arms.has(h):
+			way = _arms[h].way
+		_bent[h] = el - sh     # all of it: a hand passing his shoulder turns the arm's line right round, and what was along it counts
+		_arms[h] = {"way": way, "up": DekeHands._quat(sk.get_bone_global_pose(c.up).basis), "lo": DekeHands._quat(sk.get_bone_global_pose(c.lo).basis),
+				"up along": (el - sh).normalized(), "lo along": (hand - el).normalized()}
 
 
 ## No hand along the shaft faster than SLIDE: it slides there, it doesn't skip. Only as far as its arm reaches,
@@ -134,8 +157,55 @@ func _grips(w: float, dt: float) -> void:
 		_grip[h] = at * m
 
 
-## No elbow round its arm faster than SWING.
-func _elbows(w: float, dt: float) -> void:
+## Skating, the arms are calm (#513, Sean: "the lower arms of some characters is spinning around a bit or twitching"): the hands
+## hold the stick where they hold it; which way an elbow points, and how each half of the arm is rolled about its own length, follow
+## smoothly (CALM_EASE) and no faster than CALM_SPIN.
+func _calm(dt: float) -> void:
+	var sk := _rig._skel
+	var share := 1.0 - exp(-dt / CALM_EASE)
+	var most := CALM_SPIN * dt
+	for h in ["r", "l"]:
+		var c: Dictionary = _rig._arm[h]
+		var sh := sk.get_bone_global_pose(c.up).origin
+		var hand := sk.get_bone_global_pose(c.hand)
+		var ax := (hand.origin - sh).normalized()
+		var way := _square(sk.get_bone_global_pose(c.lo).origin - sh, ax)
+		var was: Dictionary = _arms.get(h, {})
+		if not was.is_empty() and way != Vector3.ZERO:
+			# the whole arm round the line from the shoulder to the hand
+			var from := _square(was.way, ax)
+			if from != Vector3.ZERO:
+				var to := from.rotated(ax, clampf(from.signed_angle_to(way, ax) * share, -most, most))
+				var turn := Basis(ax, way.signed_angle_to(to, ax))
+				var lo := turn * sk.get_bone_global_pose(c.lo).basis
+				DekeHands.face_to(sk, c.up, turn * sk.get_bone_global_pose(c.up).basis)
+				DekeHands.face_to(sk, c.lo, lo)
+				way = to
+			# each half about its own length: from how it was, carried along as the arm moved
+			for b: String in ["up", "lo"]:
+				var bone: int = c[b]
+				var end := sk.get_bone_global_pose(c.lo if b == "up" else c.hand).origin
+				var along := (end - sk.get_bone_global_pose(bone).origin).normalized()
+				var now := sk.get_bone_global_pose(bone).basis
+				var q := DekeHands._quat(DekeHands._turn_from(was[b + " along"], along) * Basis(was[b] as Quaternion)).inverse()
+				q = (DekeHands._quat(now) * q).normalized()
+				var roll := wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(along), q.w), -PI, PI)
+				var keep := sk.get_bone_global_pose(c.lo).basis
+				DekeHands.face_to(sk, bone, Basis(along, clampf(roll * share, -most, most) - roll) * now)
+				if b == "up":
+					DekeHands.face_to(sk, c.lo, keep)
+			DekeHands.face_to(sk, c.hand, hand.basis)
+
+
+## The way `v` points square to `ax`, or zero.
+static func _square(v: Vector3, ax: Vector3) -> Vector3:
+	var p := v - ax * v.dot(ax)
+	return p.normalized() if p.length() > 1e-6 else Vector3.ZERO
+
+
+## No elbow round its arm faster than SWING. `first`: an action's first frame: an elbow this near its clip's (SWING_NEAR) starts there,
+## or a bend the skating had the other way swung round all through the action.
+func _elbows(w: float, dt: float, first: bool) -> void:
 	var sk := _rig._skel
 	var step := SWING * _rig._size * dt / (maxf(sk.global_transform.basis.y.length(), 1e-6) * w)
 	for h in ["r", "l"]:
@@ -149,6 +219,8 @@ func _elbows(w: float, dt: float) -> void:
 			var was: Vector3 = _bent[h]
 			was -= ax * was.dot(ax)
 			var ring := now.length()
+			if first and (el - (_bent[h] as Vector3)).length() < SWING_NEAR * step * w / (SWING * dt + 1e-9):
+				continue
 			if ring > step * SWING_LEAST and was.length() > 0.05 * ring:
 				var ang := was.signed_angle_to(now, ax)
 				# what the hand's own way has moved it already comes off the step
@@ -156,8 +228,6 @@ func _elbows(w: float, dt: float) -> void:
 				var left := maxf(step - least, step * SWING_LEAST)
 				if absf(ang) * ring > left:
 					_rig._limb_to(c, wr.origin, wr.basis, was.rotated(ax, signf(ang) * left / ring))
-					el = sk.get_bone_global_pose(c.lo).origin - sh
-		_bent[h] = el          # all of it: a hand passing his shoulder turns the arm's line right round, and what was along it counts
 
 
 ## The chest and the stick, till both arms reach: [the chest's turn, the stick's, the way the shaft goes]; how far along it each hand
@@ -302,7 +372,7 @@ func _hold(w: float, dt: float) -> void:
 		arm[h] = {"at": lerpf(along, float(ref.at) * L, u),
 				"off": off.normalized().lerp((ref.off as Vector3).normalized(), u).normalized() * far,
 				"hand": DekeHands._quat(b0.inverse() * Basis(DekeHands._quat(p.basis))).slerp(ref.hand, u),
-				"sh": sk.get_bone_global_pose(c.up).origin - cp.origin, "r": (float(c.a) + float(c.b)) * REACH}
+				"sh": sk.get_bone_global_pose(c.up).origin - cp.origin, "r": (float(c.a) + float(c.b)) * lerpf(STRETCH, REACH, minf(most, 1.0))}
 	# the stick's top no nearer his face than the clip has it (or than HEAD_CLEAR)
 	var hp := sk.get_bone_global_pose(_rig._head).origin
 	if _rig._face >= 0:

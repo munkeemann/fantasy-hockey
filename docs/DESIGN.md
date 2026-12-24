@@ -1690,7 +1690,9 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   realm Monk as an example"; view only): every look comes out of the one crossover before it starts the other
   (`SkaterView.CROSS_OUT`, `CROSS_IN`: about a third of a second for all of it), where all but the Monk had the clip swapped
   in one frame (the head up to 35 cm). The puck's swing comes back into the stride's step gently (`StickHands.CATCH`), and
-  skating, a hand slides along the shaft (`TwoHands.SLIDE`). `motion_check.gd -- --turns` holds every look to it.
+  skating, a hand slides along the shaft (`TwoHands.SLIDE`). Nor does an arm spin or twitch (Sean: "the lower arms of some
+  characters is spinning around a bit"): the elbow's way and the roll of both halves follow smoothly (`TwoHands._calm`,
+  `StickHands.ELBOW_SPIN`, `TWIST_MOST`). `motion_check.gd -- --turns` holds every look to it.
 - **Where the puck rides** (`Skater.hand_f`, `hand_z`; `Skater.blade()` puts it there): normally 0.35 m to the
   forehand and by his size ahead (`Skater.CARRY_Z`, #511: a light 0.80 m, a medium 1.05, a heavy 1.15; 0.85 for all
   before), so a big body's stick goes down in front of it and not through it. A puck further out is easier to poke from

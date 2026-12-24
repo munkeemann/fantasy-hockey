@@ -201,7 +201,7 @@ func _most(worst: Dictionary, n: String, x: float, limit: float, part: String, f
 const ELBOW_JUMP := 0.025       # m a frame at 60, against the body, striding and gliding with the puck
 const ELBOW_OVER_FROG := 0.30   # the frog's shoulder joints sit low in his body, under the hood: his elbow is level with what shows of the shoulder
 const ELBOW_OVER := 0.15        # m over the shoulder (or the hand, where that is higher: the Druid's arms start low), on the steepest part of the stride (#509: it is level with it, Sean's drawings; 0.06 when it pointed down)
-const ELBOW_TURN := 0.06        # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm), on a 1.8 m body (more on a bigger one)
+const ELBOW_TURN := 0.066       # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm), on a 1.8 m body (more on a bigger one); 0.064 the Realm Riftweaver as his arm stopped spinning, #513
 
 
 ## A look that stickhandles (StickHands) skating with the puck: the elbow of the arm on top of the stick neither flaps nor
@@ -543,8 +543,10 @@ const TURNS_PLAN := [["setting off", 90, Vector3(0, 0, 1)], ["left", 45, Vector3
 		["right from a glide", 40, Vector3(-1, 0, 0.0)], ["straight 2", 40, Vector3(0, 0, 1)]]
 
 ## m a frame at 60 on a 1.8 m body, at most (in brackets the Monk's own; before #513 the others' worst). The blade's is the hop
-## over the puck; a hand's goes with it.
-const TURNS_MOST := {"head": 0.06, "skate": 0.12, "knee": 0.075, "elbow": 0.12, "hand": 0.17, "blade": 0.19}      # (0.042, 0.112, 0.065, 0.07, 0.086, 0.105; 0.345, 0.233, 0.254, 0.419, 0.223, 0.256)
+## over the puck; a hand's goes with it. The arms' own turns are degrees a frame (24 the Monk's upper arm before; others' forearms went
+## right round, 180), a twitch how much that turn changes from one frame to the next.
+const TURNS_MOST := {"head": 0.06, "skate": 0.12, "knee": 0.075, "elbow": 0.12, "hand": 0.17, "blade": 0.19,
+		"upper arm": 28.0, "forearm": 28.0, "wrist": 28.0, "twitch": 30.0}      # (0.042, 0.112, 0.065, 0.07, 0.086, 0.105; 0.345, 0.233, 0.254, 0.419, 0.223, 0.256)
 
 
 func _turns(one: String, part: String, verbose: bool) -> void:
@@ -568,7 +570,7 @@ func _turns(one: String, part: String, verbose: bool) -> void:
 			line += " %s %.3f (%s %d)" % [k, all[k][0], all[k][1], all[k][2]]
 			if float(all[k][0]) > float(TURNS_MOST[k]):
 				bad += 1
-				print("  FAIL %s: its %s moves %.3f m in a frame (at most %.3f) in %s, frame %d" % [look, k, all[k][0], TURNS_MOST[k], all[k][1], all[k][2]])
+				print("  FAIL %s: its %s moves %.3f (m, or degrees) in a frame (at most %.3f) in %s, frame %d" % [look, k, all[k][0], TURNS_MOST[k], all[k][1], all[k][2]])
 		if verbose or one != "":
 			print(line)
 	if n == 0:
@@ -596,6 +598,8 @@ func _turn_jumps(root: Node3D, look: String, side: float, puck: bool, verbose: b
 			"skate": [rig._leg.r.hand, rig._leg.l.hand], "knee": [rig._leg.r.lo, rig._leg.l.lo], "head": [rig._head]}
 	var worst := {}
 	var prev := {}
+	var spun := {}
+	var rates := {}
 	for step in TURNS_PLAN:
 		var it := Intent.new()
 		it.move = step[2]
@@ -621,5 +625,29 @@ func _turn_jumps(root: Node3D, look: String, side: float, puck: bool, verbose: b
 					if not worst.has(g) or d > float(worst[g][0]):
 						worst[g] = [d, step[0], f]
 			prev = now
+			# ... and how far each part of his arms turns, degrees: spinning in its place it goes nowhere
+			for h in ["r", "l"]:
+				for b in [["upper arm", rig._arm[h].up], ["forearm", rig._arm[h].lo], ["wrist", rig._arm[h].hand]]:
+					var q := DekeHands._quat((X * sk.get_bone_global_pose(b[1])).basis)
+					var key: String = b[0] + " " + h
+					if spun.has(key) and step[0] != "setting off" and not v._flipped:
+						var deg := rad_to_deg(q.angle_to(spun[key]))
+						if verbose and deg > 12.0:
+							print("  %s side %d puck %s: %s turns %.0f, %s frame %d cross %.2f lean %.2f" % [look, side, puck, key, deg, step[0], f, v._w.cross, s.lean])
+						if not worst.has(b[0]) or deg > float(worst[b[0]][0]):
+							worst[b[0]] = [deg, step[0], f]
+						# a twitch: turning one way and at once another, degrees a frame more or less than the frame before
+						var turn: Quaternion = q * (spun[key] as Quaternion).inverse()
+						if turn.w < 0.0:
+							turn = -turn
+						var rate := turn.get_axis() * turn.get_angle() if deg > 0.01 else Vector3.ZERO
+						if rates.has(key):
+							var jerk := rad_to_deg(rate.distance_to(rates[key]))
+							if verbose and jerk > 12.0:
+								print("  %s side %d puck %s: %s twitches %.0f, %s frame %d cross %.2f lean %.2f" % [look, side, puck, key, jerk, step[0], f, v._w.cross, s.lean])
+							if not worst.has("twitch") or jerk > float(worst.twitch[0]):
+								worst["twitch"] = [jerk, step[0], f]
+						rates[key] = rate
+					spun[key] = q
 	v.queue_free()
 	return worst

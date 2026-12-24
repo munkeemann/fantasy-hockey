@@ -63,6 +63,9 @@ const HOP_EASE := 0.4          # of the swing's cycle: its place is eased over t
 const HOP_SAMPLES := 7         # ... looked at this many times
 const RIDE_EASE := 0.08        # s: ... and over this long while the swing is only starting
 const WRIST_SHARE := 0.5       # of the lower hand's turn on the shaft, the forearm takes this much
+const ELBOW_SPIN := 5.0        # rad/s: an elbow goes round its arm no faster than this (#513)
+const TWIST_MOST := 14.0       # rad/s: ... and the hand's turn the forearm shares, no faster than this
+const TWIST_OVER := 1.2        # rad: how far past its range (_twist) that is let run on before it is counted afresh
 const TWIST_FROM := -1.5 * PI  # (see _twist)
 # which way each hand's fingers point off the shaft: skate_poses.HIP_OUT_*. Both thumbs toward the blade, as on a bat:
 # the top hand over the stick, its palm down; the bottom hand on the shaft's outer side, the back of the hand outside, its
@@ -299,6 +302,12 @@ static func _twist(hand: Basis, arm: Basis, along: Vector3) -> float:
 	return wrapf(a, TWIST_FROM, TWIST_FROM + TAU)
 
 
+## The way `from`, `share` of the way round `ax` to `to`, no faster than ELBOW_SPIN (both square to `ax`).
+static func _swing(from: Vector3, to: Vector3, ax: Vector3, share: float, dt: float) -> Vector3:
+	var most := ELBOW_SPIN * dt
+	return from.rotated(ax, clampf(from.signed_angle_to(to, ax) * share, -most, most)).normalized()
+
+
 ## The way `v` points square to `dhat`.
 static func _across(v: Vector3, dhat: Vector3) -> Vector3:
 	var p := v - dhat * v.dot(dhat)
@@ -373,13 +382,20 @@ func _hand(which: String, t: Vector3, d: Vector3, want: float, lo: float, hi: fl
 				else:
 					enough = part
 			el = mid + _across(elbow.lerp(down, enough), dhat) * ring
+	# which way the elbow points off the line shoulder to wrist: kept as a way, not a place. An arm almost straight has its
+	# elbow a hair off that line, and a place eased there ends up on any side of it: the whole arm spun round (#513)
+	var aim := _across(el - mid, dhat)
+	var hw := _skel.get_bone_global_pose(c.hand).origin - sh
+	var clip_aim := _across(clip_el - sh - hw * ((clip_el - sh).dot(hw) / maxf(hw.length_squared(), 1e-9)), dhat)
 	if _fresh:                 # (a still picture, no time passing: there at once; a paused game: it stays where it is)
-		c["el"] = clip_el if dt > 0.0 else el
-	el = (c.el as Vector3).lerp(el, 1.0 - exp(-dt / ELBOW_EASE))
-	el = mid + _across(el - mid, dhat) * ring
-	c["el"] = el
-	el = mid + _across(clip_el.lerp(el, weight) - mid, dhat) * ring
-	var pp := _across(el - mid, dhat)
+		c["aim"] = clip_aim if dt > 0.0 else aim
+	aim = _swing(_across(c.aim, dhat), aim, dhat, 1.0 - exp(-dt / ELBOW_EASE), dt)
+	c["aim"] = aim
+	var pp := _swing(clip_aim, aim, dhat, weight, INF)
+	if not _fresh:
+		pp = _swing(_across(c.pp, dhat), pp, dhat, 1.0, dt)
+	c["pp"] = pp
+	el = mid + pp * ring
 	var wn := sh + dhat * dist
 	var nrm := pp.cross(dhat).normalized()
 	var ru := _frame_map(c.d0u, c.h0, (el - sh).normalized(), nrm) * (c.rest_up as Basis)
@@ -388,7 +404,14 @@ func _hand(which: String, t: Vector3, d: Vector3, want: float, lo: float, hi: fl
 		# the lower hand is turned right over on the shaft: the forearm takes its share of that (as a forearm does), so the
 		# wrist isn't wrung (#453)
 		var fd := (wn - el).normalized()
-		rf = Basis(fd, WRIST_SHARE * weight * _twist(hand_basis * (c.rest_hand as Basis).inverse(), rf * (c.rest_lo as Basis).inverse(), fd)) * rf
+		var tw := _twist(hand_basis * (c.rest_hand as Basis).inverse(), rf * (c.rest_lo as Basis).inverse(), fd)
+		if not _fresh:         # on from where it was, not round the other way as the count starts over (half of a full turn: the forearm flipped, #513)
+			var on: float = float(c.tw) + wrapf(tw - float(c.tw), -PI, PI)
+			if on > TWIST_FROM - TWIST_OVER and on < TWIST_FROM + TAU + TWIST_OVER:
+				tw = on
+			tw = move_toward(float(c.tw), tw, TWIST_MOST * dt)
+		c["tw"] = tw
+		rf = Basis(fd, WRIST_SHARE * weight * tw) * rf
 	DekeHands.face_to(_skel, c.up, ru)
 	DekeHands.face_to(_skel, c.lo, rf)
 	DekeHands.face_to(_skel, c.hand, hand_basis)
