@@ -3394,7 +3394,7 @@ func step_frame(dt: float) -> void:
 		HitStop.back(_draw[i], as_seen)
 	if ending != null:
 		ending.bow(skater_views, _draw)
-	moments.sync(dt if live else 0.0, m.phase == Match.Phase.GOAL or ending != null)
+	moments.sync(dt if live else 0.0, m.phase == Match.Phase.GOAL or ending != null, m.phase == Match.Phase.OVER)
 	puck_view.call("sync", _draw_puck, dt if live else 0.0)
 	ward.sync(_draw_puck, dt if live or mode == Mode.OVER else 0.0)   # #484 (the last ring fades behind the final score)
 	if tracks != null:

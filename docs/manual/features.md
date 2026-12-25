@@ -548,6 +548,11 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   the faceoff. Practice: the net only. `docs/rink/README.md`, "A goal's moment". An overtime goal's banner is OVERTIME
   WINNER. Checks: flow_check's `moments:`, `celebration:` and `overtime:` steps; pictures `match_shot.gd --moment=goalcam
   --big=goal|winner --after=0.6` and `big.json`, `big_net.json` (the net itself: `--after=0.08`), `big_wall.json`.
+- The goalies' waterskins (#533, the owner: "whenever someone scores a goal by shooting the puck high, the water skin goes flying
+  into the air"): `scripts/view/water_skin.gd` (`WaterSkin`), one on each net, `ArenaMoments.skins`. A goal whose puck meets the
+  netting in the upper half of the cage (`HIGH`; about one bot goal in eight) knocks it up 2.8 to 4.6 m by the puck's speed, tumbling,
+  stopper out, water flying; it lands behind the net and lies there until the faceoff. A function of the seconds since the goal, as
+  the rest: the same in the replay, online and in practice. A view only: the puck never touches it. flow_check: "waterskin".
 - The last look on the ice (#485): `scripts/view/ending.gd` (`Ending`). A match that ends on the clock gets 3.2 s before the
   score: the winners cheer, their MVP on one knee, the losers glide with their heads down, each person's own camera on
   their own skater (bots only: one camera on the MVP). It skates a copy of the match, so the real one, its log and its box

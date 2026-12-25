@@ -430,6 +430,8 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   them made lean (`build_patron.py --fan=`, 2400 triangles) with the clips roar, slump and bang. The poses are IK,
   `fan_pose.py`. Then `--import` and the rink check (its castle crowd, moods and glass lines). A picture tool shows the
   crowd's mood of the moment by `RinkView.bake_crowd()` before it exports.
+- **The goalies' waterskin** (#533): `$BLENDER -b --factory-startup --python tools/rink/waterskin.py -- assets/rink/waterskin.glb`
+  (`--look <png>` for a picture of it), then `--import`. Vertex colours only, no texture.
 - **The arenas' own characters** (#487): `python tools/rink/cast_assets.py [--props] [--drummer] [--maid] [--bearer]` (background
   Blender, nothing from outside the repo) into `assets/rink/cast/`: the drum, mallet, lantern staff and dragon are modelled
   by `cast_props.py`, the bodies come from `assets/characters` through `build_patron.py --cast=`, their clips from
