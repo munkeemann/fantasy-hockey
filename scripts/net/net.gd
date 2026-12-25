@@ -36,6 +36,8 @@ extends Node
 ## `own` that camera is behind their skater where the host has it as the shot leaves (it was a round trip and the DELAY
 ## behind), so the puck leaves the blade they saw it leave. Their meter is still the mirror's, so what INTENT says of it
 ## (held, HELD_LAG; the drawn tick, fair_lag) is as it was.
+## Through Steam (#532, scripts/net/steam_link.gd): a host with Steam running has a second door beside its port, so friends join
+## from an invitation or the JOIN screen's list with no address (_steam_peer; a client's one line, _peer, is either kind).
 ## Not here: prediction of anything else (the presses, goalies, the puck, the others), lag compensation of hits, NAT
 ## punch-through, relays (see README, Playing online).
 ##
@@ -48,7 +50,12 @@ extends Node
 ## entry, where L / Y ("skin") steps their class's, and LOBBY shows them to every PC (a client keeps its own people's).
 ## START's people carry each one's "skin", so every PC draws the same models; the snapshots carry Skater.skin after.
 ##
-## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X (pose as a build of commit X
+## A PC that drops and comes back (#529): HELLO carries "who", an id its game keeps to itself and the host, "run", this launch's,
+## and "devs", its devices. The host keeps a dropped PC's places under its who (_seats) and gives them back (_give_back);
+## the client tries to get back by itself for RETRY_SECS (_dropped).
+##
+## Test flags (tools/net_check.py): --drop-after=S[,D] (a client's line is dead for D s, 12, from S s into its first match), --net-who=X,
+## --net-test (log positions, scripted input), --net-build=X (pose as a build of commit X
 ## from before the fingerprint), --net-stamp="N commit day word" (pose as an exported game with that build_stamp.txt;
 ## the word "same" is this checkout's own), --net-proto=N (pose as another online version),
 ## --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
@@ -217,7 +224,10 @@ extends Node
 ## event.
 ## 71 (#524, #525, #526): the stick check and the dangles reach further, a goalie's stick hand never holds the puck
 ## (Skater.gloved in the snapshots) and the boards and posts give back less.
-const PROTO := 71
+## 72 (#529-#531; the round after 71): HELLO carries "who", "run" and "devs", and PRESS can be "gone"
+## (that device was unplugged); a dropped PC gets its people's skaters back. And Steam (#532): HELLO and WELCOME carry
+## the Steam "name", the join screen's people and START's theirs, TOUR "names".
+const PROTO := 72
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
@@ -226,7 +236,11 @@ const PROTO := 71
 const RULES := ["scripts/sim/", "scripts/net/", "scripts/game.gd", "scripts/settings.gd", "scripts/view/ui_text.gd"]
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
+const RETRY_SECS := 60.0         # s: a client whose line dropped keeps trying to get back this long (#529)
+const RETRY_GAP := 1.0           # ... this long after each try
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
+const STEAM_CONNECT_SECS := 25.0 # ... through Steam, which finds a way first (its network may still be waking up)
+const STEAM := "steam:"          # an address that is a host's Steam id: "steam:<id>" (#532)
 const SILENT_HOLD := 0.5         # s: a remote skater keeps its last intent this long after its PC goes quiet, then a bot
 const FIRST_GRACE := 3.0         # s: before a PC's first intent arrives its skater stands still this long
 const PEER_TIMEOUT := [32, 4000, 8000]   # ENet: a peer that stops answering is dropped after 4 to 8 s
@@ -259,7 +273,7 @@ enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT
 ## device's, but START on the button row does nothing for them and BACK there only gives up their spot: the host starts,
 ## and only the host leaves the screen).
 const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "hand", "back", "cancel",
-		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next", "skin",
+		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next", "skin", "gone",   # (gone, #530: that device was unplugged)
 		"bot00_prev", "bot00_next", "bot01_prev", "bot01_next", "bot02_prev", "bot02_next",   # #200: team, place
 		"bot10_prev", "bot10_next", "bot11_prev", "bot11_next", "bot12_prev", "bot12_next",
 		"spot00", "spot01", "spot02", "spot03", "spot10", "spot11", "spot12", "spot13", "class_prev", "class_next"]   # #251
@@ -281,14 +295,28 @@ var turned_away := {}
 var verbose := false             # print what happens (command-line host / join, tools)
 var test := false                # --net-test
 
-var _peer: ENetMultiplayerPeer
+var steam: SteamLink             # #532: names, invitations, and lines that need no address
+var _peer: MultiplayerPeer       # the port (ENet); a client's: its line to the host, ENet or Steam's
+var _steam_peer: MultiplayerPeer # the host's other door: friends who come through Steam (null: none)
+var _by_steam := {}              # host: peer id -> true: that PC came through Steam
+var host_name := ""              # client: the host's Steam name ("": none, or not known yet)
+var names := {}                  # client: the PCs' Steam names in the host's tournament, by device prefix ("net5", "" the host's)
 var _connecting := -1.0          # client: seconds spent connecting (-1: not connecting)
 var _match_n := 0                # which match (both ends count: START carries it)
 var _snap := NetSnap.new()
 var own := OwnSkater.new()       # client: this PC's people's skaters as drawn (#448)
 
+var _who := ""                   # #529: this game's own id, so a host knows it again after a drop (HELLO only: no one else sees it)
+var _run := ""                   # ... and this launch of it
+var _retry := {}                 # client: getting back after a drop: {addr, port, until, at (_t of the next try)}
+var _drop_after := -1.0          # --drop-after: seconds into the first match (tools: the line goes, no goodbye)
+var _mute_from := -1.0           # ... when that is (_t)
+var _mute_secs := 12.0           # ... and how long nothing gets through, either way
+var _mute_until := -1.0
+
 # host
-var _peers := {}                 # peer id -> {ok, build, kick: msec or -1}
+var _peers := {}                 # peer id -> {ok, build, kick: msec or -1, who, run, devs (its devices)}
+var _seats := {}                 # who -> {device there: {j: its joined entry or {}, hand, skins, mate}}: PCs that dropped (#529)
 var _presses := {}               # remote device -> Array of press batches (the join screen; one batch a tick)
 var _hands := {}                 # remote device -> the side its person picked (+1.0 / -1.0; #44), from its PRESS
 var _skins := {}                 # remote device -> the skins its person picked ({look: skin}; #361), from its PRESS
@@ -364,6 +392,12 @@ func _ready() -> void:
 			proto = int(a.substr(12))
 		elif a == "--net-test":
 			test = true
+		elif a.begins_with("--drop-after="):
+			var ds := a.substr(13).split_floats(",")
+			_drop_after = ds[0]
+			_mute_secs = ds[1] if ds.size() > 1 else 12.0
+		elif a.begins_with("--net-who="):
+			_who = a.substr(10)
 		elif a.begins_with("--leave-after="):
 			_leave_after = float(a.substr(14))
 		elif a.begins_with("--net-goal-at="):
@@ -388,10 +422,19 @@ func _ready() -> void:
 			test_goalie = true
 		elif a == "--net-draw":
 			test_draw = true
+	if _who == "":
+		_who = _own_id()
+	_run = _new_id()
+	steam = SteamLink.new()
+	steam.name = "SteamLink"
+	steam.net = self
+	add_child(steam)
+	steam.begin()
 
 
 func _exit_tree() -> void:
 	stop("The host closed the game.")
+	steam.end()
 
 
 func is_host() -> bool:
@@ -429,7 +472,7 @@ func host(p: int) -> String:
 		return "Couldn't host on port %d (%s). Another program may be using it: pick another port in Settings." % [p,
 				error_string(err)]
 	_peer = peer
-	peer.peer_connected.connect(_on_connected)
+	peer.peer_connected.connect(_on_connected.bind(false))
 	peer.peer_disconnected.connect(_on_disconnected)
 	role = Role.HOST
 	port = p
@@ -441,34 +484,78 @@ func host(p: int) -> String:
 	_hands.clear()
 	_skins.clear()
 	_remote.clear()
+	_seats.clear()
 	_last_lobby = ""
 	_hold = true
 	_match_n = 0
+	steam.begin()   # (Steam may have been started since)
+	_open_steam()
 	_log("hosting on port %d (%s), build %s, online version %d" % [p, bind_ip, build_text(build), proto])
 	return ""
 
 
+## The host's door for Steam friends, as soon as Steam is there.
+func _open_steam() -> void:
+	if _steam_peer != null or not steam.on:
+		return
+	_steam_peer = steam.host_peer()
+	if _steam_peer != null:
+		_steam_peer.peer_connected.connect(_on_connected.bind(true))
+		_steam_peer.peer_disconnected.connect(_on_disconnected)
+		steam_changed()
+
+
+## Whether this client's line goes through Steam.
+func over_steam() -> bool:
+	return role == Role.CLIENT and address.begins_with(STEAM)
+
+
+## Client: whose game it is, in words.
+func where() -> String:
+	if over_steam():
+		return "%s's game" % (host_name if host_name != "" else "your friend")
+	return "%s, port %d" % [address, port]
+
+
+## Steam came, went, or has a lobby for us now: the join screen's line says so.
+func steam_changed() -> void:
+	if game != null and game.menus != null:
+		game.steam_changed()
+
+
 ## Starts joining a host. addr may be "name", "1.2.3.4" or "1.2.3.4:7777" (its port wins). "" when it's trying (the
 ## status line follows it), else what went wrong.
-func join(addr: String, p: int) -> String:
+func join(addr: String, p: int, again := false) -> String:
+	var back := _retry
 	stop()
+	if again:
+		_retry = back
 	var a := addr.strip_edges().replace(" ", "")
-	if a.count(":") == 1:
+	var by_steam := a.begins_with(STEAM)
+	if not again:
+		host_name = ""
+	if a.count(":") == 1 and not by_steam:
 		var pp := a.get_slice(":", 1)
 		if pp.is_valid_int():
 			p = int(pp)
 		a = a.get_slice(":", 0)
 	if a == "":
 		return "Type the host's address first."
-	if p <= 0 or p > 65535:
+	if (p <= 0 or p > 65535) and not by_steam:
 		return "The port has to be a number from 1 to 65535."
-	var peer := ENetMultiplayerPeer.new()
+	var peer: MultiplayerPeer
+	if by_steam:
+		peer = steam.join_peer(int(a.substr(STEAM.length())))
+		if peer == null:
+			return "Steam isn't running. Start Steam, then join again."
+	else:
+		peer = ENetMultiplayerPeer.new()
 	var local := 0
-	if bind_ip != "*":
+	if bind_ip != "*" and not by_steam:
 		# Tools: this end on that address too (a local port of its own, as ENet binds a client only with one).
-		peer.set_bind_ip(bind_ip)
+		(peer as ENetMultiplayerPeer).set_bind_ip(bind_ip)
 		local = 20000 + OS.get_process_id() % 20000
-	var err := peer.create_client(a, p, 0, 0, 0, local)
+	var err := OK if by_steam else (peer as ENetMultiplayerPeer).create_client(a, p, 0, 0, 0, local)
 	if err != OK:
 		return "Couldn't find %s (%s). Check the address." % [a, error_string(err)]
 	_peer = peer
@@ -485,13 +572,16 @@ func join(addr: String, p: int) -> String:
 	host_hold = false
 	host_paused = false
 	host_done = false
-	_set_status("Connecting to %s, port %d ..." % [a, p], false)
+	if not again:
+		_set_status("Connecting to %s ..." % where(), false)
 	_log("joining %s:%d, build %s, online version %d" % [a, p, build_text(build), proto])
 	return ""
 
 
 ## Leaves online play (both ends; nothing when off). A host tells its clients why first.
 func stop(why: String = "The host left the game.") -> void:
+	_retry = {}
+	steam.cancel()
 	if _peer == null:
 		role = Role.OFF
 		return
@@ -507,11 +597,17 @@ func stop(why: String = "The host left the game.") -> void:
 			_drain(true)
 			# Out now, and a moment before the disconnect follows it (else the other end may get both at once and
 			# ENet drops the goodbye with the connection).
-			_peer.host.flush()
+			if _peer is ENetMultiplayerPeer:
+				(_peer as ENetMultiplayerPeer).host.flush()   # (Steam sends by itself)
 			OS.delay_msec(BYE_GAP)
 		_peer.close()
+	if _steam_peer != null:
+		_steam_peer.close()
 	_log("stopped" + summary())
 	_peer = null
+	_steam_peer = null
+	_by_steam.clear()
+	names.clear()
 	role = Role.OFF
 	my_id = 0
 	_connecting = -1.0
@@ -550,17 +646,28 @@ func _set_status(s: String, bad: bool) -> void:
 func begin_tick(dt: float) -> void:
 	_t += dt
 	if _peer == null:
+		steam.pump(dt)
+		if _peer == null and not _retry.is_empty() and _t >= float(_retry.at):
+			var err := join(_retry.addr, _retry.port, true)
+			if err != "":
+				_fail(err)
+		return
+	if _t < _mute_until:
 		return
 	_drain()
-	_peer.poll()
-	if _peer == null:
-		return
+	if role == Role.HOST:
+		steam.begin()   # (not up yet: it looks again now and then)
+		_open_steam()
 	# Packets first: a host's goodbye (why it went) comes just before its disconnect.
-	var got := _pending
+	var got := _read(_peer)
+	if _steam_peer != null:
+		got.append_array(_read(_steam_peer))
+	var line := _peer
+	steam.pump(dt)   # (after the reading: Steam's news of a hang-up throws away what wasn't read)
+	if _peer != line:
+		return   # (an invitation was taken: this isn't that game any more)
+	got.append_array(_pending)
 	_pending = []
-	if _peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
-		while _peer.get_available_packet_count() > 0:
-			got.append([_peer.get_packet_peer(), _peer.get_packet()])
 	for g in got:
 		if _peer == null:
 			return
@@ -573,16 +680,28 @@ func begin_tick(dt: float) -> void:
 			if st == MultiplayerPeer.CONNECTION_CONNECTED:
 				_connecting = -1.0
 				_set_status("Connected. Checking that both games are the same version ...", false)
-				_send(1, Msg.HELLO, {"proto": proto, "build": build})
+				var pp := (_peer as ENetMultiplayerPeer).get_peer(1) if _peer is ENetMultiplayerPeer else null
+				if pp != null:   # (as the host does: both ends know of a drop within seconds, #529)
+					pp.set_timeout(PEER_TIMEOUT[0], PEER_TIMEOUT[1], PEER_TIMEOUT[2])
+				_send(1, Msg.HELLO, {"proto": proto, "build": build, "who": _who, "run": _run, "devs": game.own_devices(),
+						"name": steam.my_name})
 				_log("connected, hello sent")
-			elif st == MultiplayerPeer.CONNECTION_DISCONNECTED or _connecting > CONNECT_SECS:
+			elif st == MultiplayerPeer.CONNECTION_DISCONNECTED or _connecting > (STEAM_CONNECT_SECS if over_steam() else CONNECT_SECS):
+				if over_steam():
+					_fail("No answer from %s. Check that it's still open and that you're both online in Steam, then try again." % where())
+					return
 				_fail("No answer from %s, port %d. Check the address, that the host pressed HOST and is on the join " \
 						% [address, port] + "screen, and that Tailscale is on at both ends if you play over the internet.")
 				return
 			else:
 				_connecting += dt
 		elif st == MultiplayerPeer.CONNECTION_DISCONNECTED:
-			_lost("The connection to the host dropped.")
+			_dropped()
+			return
+		if _mute_from > 0.0 and _t >= _mute_from:
+			_mute_from = -1.0
+			_mute_until = _t + _mute_secs
+			_log("the line goes dead for %.0f s (--drop-after)" % _mute_secs)
 			return
 		if _left_at > 0.0 and _t >= _left_at:
 			_left_at = -1.0
@@ -598,23 +717,68 @@ func begin_tick(dt: float) -> void:
 			var kick: int = _peers[id].kick
 			if kick >= 0 and now >= kick and _peer != null:
 				_peers[id].kick = -1
-				_peer.disconnect_peer(id)
+				_cut(id)
+
+
+## What came over a line, [[from, packet], ...].
+func _read(line: MultiplayerPeer) -> Array:
+	line.poll()
+	var got := _pending
+	_pending = []
+	if line.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+		while line.get_available_packet_count() > 0:
+			got.append([_from(line), line.get_packet()])
+	return got
+
+
+## Who sent the next packet of a line. (A client hears only the host; Steam's line no longer says once it's closing.)
+func _from(line: MultiplayerPeer) -> int:
+	return 1 if role == Role.CLIENT else line.get_packet_peer()
+
+
+## Host: hangs up on a PC.
+func _cut(id: int, now := false) -> void:
+	var line := _steam_peer if _by_steam.has(id) else _peer
+	_by_steam.erase(id)
+	if line != null:
+		line.disconnect_peer(id, now)
 
 
 ## Client: the host's connection went. ENet drops what's still queued when it closes, so keep it for begin_tick.
 func _stash(_id: int) -> void:
 	while _peer != null and _peer.get_available_packet_count() > 0:
-		_pending.append([_peer.get_packet_peer(), _peer.get_packet()])
+		_pending.append([_from(_peer), _peer.get_packet()])
 
 
 func _fail(why: String) -> void:
 	_log("failed: " + why)
+	if not _retry.is_empty() and _t < float(_retry.until) and turned_away.is_empty():
+		var back := _retry
+		stop()
+		back.at = _t + RETRY_GAP
+		_retry = back
+		return
 	stop()
 	_set_status(why, true)
 	if test:
 		game.quit_soon(TEST_QUIT)
 	if game != null:
 		game.net_failed(why)
+
+
+## Client: the line dropped with no goodbye (#529). Back to the join screen, which says so while this keeps trying to get
+## back in: the host still has this PC's people's places. Leaving that screen (stop) gives up.
+func _dropped() -> void:
+	if my_id == 0:
+		_lost("The connection to the host dropped.")
+		return
+	var addr := address
+	var p := port
+	_log("dropped: trying to get back")
+	stop()
+	game.net_dropped()
+	_retry = {"addr": addr, "port": p, "until": _t + RETRY_SECS, "at": _t + RETRY_GAP}
+	_set_status("The connection dropped. Getting you back into the game ...   (BACK gives up)", false)
 
 
 func _lost(why: String) -> void:
@@ -658,11 +822,18 @@ func _drain(all := false) -> void:
 
 
 func _put(to: int, bytes: PackedByteArray, reliable: bool) -> void:
-	_peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable \
-			else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
-	_peer.transfer_channel = 0   # ENet keeps reliable and unreliable packets on channels of their own
-	_peer.set_target_peer(to)
-	_peer.put_packet(bytes)
+	if _t < _mute_until:
+		return
+	var line := _steam_peer if _by_steam.has(to) else _peer
+	if line == null:
+		return
+	# Steam has no "unreliable but in order": its library sends that as reliable, and one lost snapshot would hold up
+	# all after it. Plain unreliable is fine: a snapshot or an intent older than the last is dropped here anyway.
+	line.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable \
+			else (MultiplayerPeer.TRANSFER_MODE_UNRELIABLE if line == _steam_peer or over_steam() else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED)
+	line.transfer_channel = 0   # ENet keeps reliable and unreliable packets on channels of their own
+	line.set_target_peer(to)
+	line.put_packet(bytes)
 	bytes_sent += bytes.size()
 	packets_sent += 1
 
@@ -709,6 +880,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 					for x in d.get("p", []):
 						if String(x) in LOBBY_PRESSES:
 							p.append(String(x))
+					if not game.in_lobby():
+						return   # #530: one that lands as a match starts would be played on the next join screen
 					if not _presses.has(dev):
 						_presses[dev] = []
 					(_presses[dev] as Array).append(p)
@@ -722,16 +895,19 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 						_skins[who] = Skins.clean(d["skins"])   # #361
 					game.tour_asked(who, d)
 			Msg.BYE:
-				_on_disconnected(from)
-				_peer.disconnect_peer(from)
+				_on_disconnected(from, true)
+				_cut(from)
 	elif role == Role.CLIENT and from == 1:
 		match type:
 			Msg.WELCOME:
+				_retry = {}
 				my_id = int(d.get("id", _peer.get_unique_id()))
 				host_build = read_build(d.get("build"))
 				_set_status("Connected. Waiting for the host's join screen ...", false)
-				remember(address, port)
-				_log("welcome, id %d" % my_id)
+				host_name = SteamLink.clean_name(str(d.get("name", "")))
+				if not over_steam():
+					remember(address, port)
+				_log("welcome, id %d%s" % [my_id, ", " + host_name if host_name != "" else ""])
 			Msg.REFUSE:
 				_on_refused(d)
 			Msg.LOBBY:
@@ -743,6 +919,11 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 			Msg.START:
 				_on_start(d)
 			Msg.TOUR:
+				names = {}
+				var who_is: Variant = d.get("names")
+				if who_is is Dictionary:
+					for k in who_is:
+						names[str(k)] = SteamLink.clean_name(str(who_is[k]))
 				game.net_tour(d)
 			Msg.EVENTS:
 				if int(d.get("n", -1)) == _match_n:
@@ -786,9 +967,13 @@ func _test_join(list: Array) -> void:
 
 # --- host: joining ---
 
-func _on_connected(id: int) -> void:
-	_peers[id] = {"ok": false, "build": {}, "kick": -1}
-	var pp := _peer.get_peer(id)
+func _on_connected(id: int, by_steam: bool) -> void:
+	_peers[id] = {"ok": false, "build": {}, "kick": -1, "who": "", "run": "", "devs": [], "name": ""}
+	if by_steam:
+		_by_steam[id] = true
+		_log("peer %d connected through Steam" % id)
+		return
+	var pp := (_peer as ENetMultiplayerPeer).get_peer(id)
 	if pp != null:
 		pp.set_timeout(PEER_TIMEOUT[0], PEER_TIMEOUT[1], PEER_TIMEOUT[2])
 	_log("peer %d connected" % id)
@@ -814,10 +999,33 @@ func _on_hello(from: int, d: Dictionary) -> void:
 	if not turned_away.is_empty():
 		turned_away = {}
 		_say_turned_away()
+	var run := str(d.get("run", "")).left(64)
+	var others := _peers.keys().filter(func(id: int) -> bool: return id != from and _peers[id].ok and (run == "" or _peers[id].run != run))
+	if others.size() >= MAX_PEERS:   # (two doors, so neither counts for both)
+		_send(from, Msg.REFUSE, {"why": "That game is full."})
+		_peers[from].kick = Time.get_ticks_msec() + 1500
+		return
 	_peers[from].ok = true
 	_peers[from].build = theirs
-	_send(from, Msg.WELCOME, {"id": from, "build": build})
+	_peers[from].run = run
+	var devs: Variant = d.get("devs", [])
+	_peers[from].devs = (devs as Array).slice(0, 12).map(func(x: Variant) -> String: return str(x).left(16)) if devs is Array else []
+	for id in _peers.keys():   # #530: the same running game again: its old line is dead, whatever ENet still thinks
+		if id != from and _peers[from].run != "" and _peers[id].run == _peers[from].run:
+			_log("peer %d is peer %d again" % [from, id])
+			_on_disconnected(id)
+			_cut(id, true)
+	_peers[from].who = str(d.get("who", "")).left(64)   # (after that: its places are given back below, once it's welcome)
+	_peers[from].name = SteamLink.clean_name(str(d.get("name", "")))
+	_send(from, Msg.WELCOME, {"id": from, "build": build, "name": steam.my_name})
 	_log("peer %d ok (build %s)" % [from, build_text(theirs)])
+	_welcome_in(from)
+
+
+## Host: a PC that's in gets what is on now: its old places first, if it dropped (#529), then the join screen, the match or
+## the tournament.
+func _welcome_in(from: int) -> void:
+	_give_back(from)
 	if game.in_lobby():
 		_last_lobby = ""
 		lobby_changed()
@@ -825,6 +1033,8 @@ func _on_hello(from: int, d: Dictionary) -> void:
 	elif game.m != null and not game.practice:
 		# A match is on: they watch it from here (and join on the next join screen).
 		_send(from, Msg.START, _start_msg())
+		if _hold:   # (paused, or the final score: a STATUS only goes out as that changes)
+			_send(from, Msg.STATUS, {"hold": _hold, "paused": _paused, "done": _done, "n": _match_n})
 	elif game.tour_shared():
 		_send(from, Msg.TOUR, game.tour_message(game.menus.screen if game.menus.screen in ["tour_camp", "tour_end"] else "tour_bracket"))
 
@@ -866,14 +1076,18 @@ func _say_turned_away() -> void:
 				0: "DIFFERENT VERSIONS"}[int(turned_away.side)], UiTheme.GOLD, 2.0)
 
 
-func _on_disconnected(id: int) -> void:
+func _on_disconnected(id: int, bye := false) -> void:
 	if not _peers.has(id):
 		return
 	var was_ok: bool = _peers[id].ok
+	var who: String = _peers[id].who
+	var called := String(_peers[id].get("name", ""))
 	_peers.erase(id)
 	if role != Role.HOST:
 		return
 	var pre := "net%d:" % id
+	if who != "":
+		_keep_seat(who, pre, bye)
 	for j in game.joined.duplicate():
 		if String(j.device).begins_with(pre):
 			game.joined.erase(j)
@@ -897,7 +1111,102 @@ func _on_disconnected(id: int) -> void:
 	if game.in_lobby():
 		game.refresh_lobby()
 	elif not gone.is_empty() and was_ok:
-		game.hud.toast("ONLINE PLAYER LEFT  -  A BOT PLAYS ON", UiTheme.GOLD, 2.0)
+		game.hud.toast("%s LEFT  -  A BOT PLAYS ON" % (called if called != "" else "ONLINE PLAYER"), UiTheme.GOLD, 2.0)
+	if _seats.has(who):   # (its game was started again, and got in before the old line was seen to be gone)
+		for p in _peers:
+			if _peers[p].ok and _peers[p].who == who and not _has_people(p):
+				_welcome_in(p)
+				break
+
+
+## Host: whether anybody on this PC has a place.
+func _has_people(peer: int) -> bool:
+	var pre := "net%d:" % peer
+	return game.joined.any(func(j: Dictionary) -> bool: return String(j.device).begins_with(pre)) \
+			or _remote.values().any(func(r: Dictionary) -> bool: return r.peer == peer) \
+			or game.tour_mates.any(func(d: Variant) -> bool: return String(d).begins_with(pre))
+
+
+## Host (#529): a PC is going: keeps its people's places for when it's back. One that said goodbye on the join screen
+## meant to go, so there it keeps none; out of a match (a wrong button, a restart) it does.
+func _keep_seat(who: String, pre: String, bye: bool) -> void:
+	if bye and game.in_lobby():
+		_seats.erase(who)
+		return
+	var seat := {}
+	for j in game.joined:
+		if String(j.device).begins_with(pre):
+			seat[String(j.device).substr(pre.length())] = {"j": (j as Dictionary).duplicate(true), "mate": -1}
+	for sid in _remote:
+		if String(_remote[sid].dev).begins_with(pre) and not _remote[sid].gone:
+			var dev := String(_remote[sid].dev).substr(pre.length())
+			if not seat.has(dev):
+				seat[dev] = {"j": {}, "mate": -1}
+			_remote[sid]["who"] = who
+	for k in game.tour_mates.size():
+		if String(game.tour_mates[k]).begins_with(pre):
+			var dev := String(game.tour_mates[k]).substr(pre.length())
+			if not seat.has(dev):
+				seat[dev] = {"j": {}, "mate": -1}
+			seat[dev].mate = k
+	for dev in seat:
+		seat[dev]["hand"] = remote_hand(pre + dev)
+		seat[dev]["skins"] = remote_skins(pre + dev)
+	if not seat.is_empty():   # (one that dropped again before it got anything back keeps what it had)
+		_seats[who] = seat
+
+
+## Host (#529): a PC that dropped is back: its people get their places again, each on the device it had, or on another of
+## that PC's when it's gone (a gamepad can come back with another number).
+func _give_back(peer: int) -> void:
+	var who: String = _peers[peer].who
+	if who == "" or not _seats.has(who):
+		return
+	var seat: Dictionary = _seats[who]
+	_seats.erase(who)
+	var devs := match_devices(seat.keys(), _peers[peer].devs)
+	var in_match: bool = game.m != null and not game.practice
+	for old in seat:
+		var s: Dictionary = seat[old]
+		var dev := "net%d:%s" % [peer, devs[old]]
+		_hands[dev] = s.hand
+		_skins[dev] = s.skins
+		if in_match:
+			for sid in _remote:
+				var r: Dictionary = _remote[sid]
+				if not r.gone or r.get("who", "") != who or String(r.dev).get_slice(":", 1) != old:
+					continue
+				# A bot plays on till this PC's first intents come (got long ago: quiet).
+				r.merge({"peer": peer, "dev": dev, "gone": false, "away": false, "has": true, "got": Time.get_ticks_msec() - 60000,
+						"seq": -1, "cnt": PackedByteArray([0, 0, 0, 0, 0]), "pend": PackedInt32Array([0, 0, 0, 0, 0]),
+						"drawn": -1, "lag": -1.0, "used": 0}, true)
+				game.match_people[sid].device = dev
+				_log("skater %d <- %s again (%s)" % [sid, dev, game.tags.get(sid, "")])
+				game.hud.toast("%s IS BACK" % game.names.get(sid, "A PLAYER"), UiTheme.GOLD, 2.0)
+		game.person_back(s.j, dev, int(s.mate))
+
+
+## Which of the devices a PC has now stands for each one its people had: the same one, else one of the same kind, else any.
+static func match_devices(old: Array, now: Array) -> Dictionary:
+	var out := {}
+	var free := now.duplicate()
+	for d in old:
+		if d in free:
+			out[d] = d
+			free.erase(d)
+	for d in old:
+		if out.has(d):
+			continue
+		var pick := String(d)
+		for f in free:
+			if String(f).left(2) == String(d).left(2):
+				pick = f
+				break
+		if pick == d and not free.is_empty() and not String(d).begins_with("fake"):
+			pick = free[0]
+		free.erase(pick)
+		out[d] = pick
+	return out
 
 
 ## Host: who's on the join screen (or the factions) changed, or it just opened: tell the clients. Cheap to call every
@@ -1013,6 +1322,17 @@ func my_device(dev: String) -> String:
 	return "net%d:%s" % [my_id, dev] if role == Role.CLIENT else dev
 
 
+## The Steam name of the PC a device is on, "" when there is none (#532). A client knows them from the host's tournament; on
+## the join screen and in a match each person comes with theirs (Game.name_people).
+func pc_name(dev: String) -> String:
+	var pre := dev.get_slice(":", 0) if dev.begins_with("net") else ""
+	if role == Role.CLIENT:
+		return names.get(pre, "")
+	if role != Role.HOST:
+		return ""
+	return steam.my_name if pre == "" else String((_peers.get(int(pre.substr(3)), {}) as Dictionary).get("name", ""))
+
+
 ## What the join screen says under a person's tag.
 func device_label(dev: String) -> String:
 	if dev.begins_with("net"):
@@ -1032,6 +1352,7 @@ func device_label(dev: String) -> String:
 ## A match is about to be set up (Game._start_match): no remote skaters yet; hosting, a new match number.
 func before_match() -> void:
 	_remote.clear()
+	_presses.clear()   # #530: nothing pressed before this match is for the join screen after it
 	_over_logged = false
 	if role == Role.HOST:
 		_match_n += 1
@@ -1082,6 +1403,8 @@ func match_started() -> void:
 			difficulty_text(game.m.difficulty), game.m.clock,
 			rules_text(game.m), _remote.size(), ", ".join(roster)])
 	_log("match %d hands %s" % [_match_n, hands_text(game.m)])
+	if steam.on:
+		_log("match %d names %s" % [_match_n, game.names_text()])   # (tools: the stand-in's; a real run logs nothing)
 	_log("match %d skins %s" % [_match_n, Skins.text(game.m)])   # #361
 	_log("match %d announcer %s" % [_match_n, game.announcer_pack if game.announcer_pack != "" else "none"])   # #428
 
@@ -1206,11 +1529,13 @@ static func fair_lag(ticks: float, usual: float, rtt: float) -> float:
 	return clampf(minf(minf(ticks, usual + LAG_STEADY), rtt * 90.0 + LAG_SPARE) * Match.DT, 0.0, Match.SWING_LAG)
 
 
-## The round trip to a client, s, as ENet measures it.
+## The round trip to a client, s, as its line measures it.
 func _rtt(peer: int) -> float:
 	if _peer == null or not _peers.has(peer):
 		return 0.0
-	var pp := _peer.get_peer(peer)
+	if _by_steam.has(peer):
+		return steam.rtt(_steam_peer, peer)
+	var pp := (_peer as ENetMultiplayerPeer).get_peer(peer)
 	return pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) / 1000.0 + (_lag[0] + _lag[1]) / 1000.0 if pp != null else 0.0
 
 
@@ -1422,6 +1747,9 @@ func _on_start(d: Dictionary) -> void:
 	_log("match %d announcer %s" % [_match_n, game.announcer_pack if game.announcer_pack != "" else "none"])   # #428
 	if test and not mine.is_empty():
 		_test_move = {"id": mine[0], "from": -1, "to": -1}
+	if _drop_after > 0.0:
+		_mute_from = _t + _drop_after
+		_drop_after = -1.0
 	if _leave_after > 0.0 and _left_at < 0.0:
 		_left_at = _t + _leave_after
 		_leave_after = -1.0
@@ -1959,6 +2287,26 @@ static func address_line(p: int, ips: Array = []) -> String:
 	if parts.is_empty():
 		parts.append("no network address found")
 	return "   ".join(parts) + "   Port %d" % p
+
+
+# --- this game's own id (#529) ---
+
+static func _new_id() -> String:
+	return Crypto.new().generate_random_bytes(16).hex_encode()
+
+
+## Kept with the recent hosts, so a game that was started again is still known; a run with flags has a new one each time.
+static func _own_id() -> String:
+	if not Settings.keeps_file():
+		return _new_id()
+	var cf := ConfigFile.new()
+	cf.load(CFG)
+	var id := str(cf.get_value("me", "id", ""))
+	if id == "":
+		id = _new_id()
+		cf.set_value("me", "id", id)
+		cf.save(CFG)
+	return id
 
 
 # --- recent hosts (user://online.cfg; only a plain launch keeps them, like the settings) ---

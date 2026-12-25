@@ -186,6 +186,13 @@ def privacy_stop(paths, what, remove=()):
                                          if remove else ""))
 
 
+def steam_stop(game_dir, names):
+    """Stops the build when Steam's libraries (#532) didn't come out beside the game: it would start, without Steam."""
+    gone = [n for n in names if not os.path.exists(os.path.join(game_dir, n))]
+    if gone:
+        sys.exit("build stopped: no %s beside the game. Check addons/godotsteam/godotsteam.gdextension." % ", ".join(gone))
+
+
 def pack(game_dir, zpath):
     """The release zip: game_dir's files in a Frostbreak folder."""
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -266,6 +273,7 @@ def main():
     privacy_stop(privacy_check.tracked_files(), "the repo's tracked files")
     errors = export(godot, exe, stamp)
     privacy_stop([exe], "the exported " + EXE)
+    steam_stop(game_dir, ("libgodotsteam.windows.template_release.x86_64.dll", "steam_api64.dll"))
     game_files(game_dir, build=build)
     for old in os.listdir(out):
         if old.startswith("Frostbreak-windows-") and old.endswith(".zip"):

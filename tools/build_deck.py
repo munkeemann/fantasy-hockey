@@ -22,7 +22,7 @@ import tarfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import privacy_check  # noqa: E402
-from build_win import INFO, ROOT, arg, export, find_godot, make_stamp, privacy_stop, release_words, write_info  # noqa: E402
+from build_win import INFO, ROOT, arg, export, find_godot, make_stamp, privacy_stop, release_words, steam_stop, write_info  # noqa: E402
 
 PRESET = "Linux (Steam Deck)"
 BINARY = "Frostbreak.x86_64"
@@ -59,6 +59,7 @@ def main():
     privacy_stop(privacy_check.tracked_files(), "the repo's tracked files")
     errors = export(godot, binary, stamp, PRESET)
     privacy_stop([binary], "the exported " + BINARY)
+    steam_stop(game_dir, ("libgodotsteam.linux.template_release.x86_64.so", "libsteam_api.so"))
     with open(os.path.join(ROOT, "tools", "build_readme_deck.txt"), "rb") as f:
         note = f.read().replace(b"\r\n", b"\n")   # Linux line ends
     with open(os.path.join(game_dir, "README.txt"), "wb") as f:
