@@ -2919,6 +2919,66 @@ func _replay_checks() -> void:
 	game.enter_menu()
 
 
+## #533: the goalies' waterskins: a goal along the ice leaves them lying, a high one sends that net's flying, again in the
+## replay; back on the net by the faceoff; and whatever the shot it comes down clear of the cage, inside the boards.
+func _waterskin_checks(mo: ArenaMoments) -> void:
+	game.joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "btn": -1, "hand": 0.0}]
+	game._start_match()
+	var m: Match = game.m
+	var rp: Replay = game.replay
+	var far := 1 if Rink.target_goal(0).z > 0.0 else 0
+	for high in [false, true]:
+		_run(3.0)
+		var was := [mo.skins[0]._skin.transform, mo.skins[1]._skin.transform]
+		_slide_in(m)
+		if high:
+			m.puck.pos.y = 1.2
+		var top := [0.0, 0.0]
+		var again := 0.0
+		var before := true
+		var t := 0.0
+		while t < 0.5 or (m.phase == Match.Phase.GOAL and t < 25.0):
+			game.step_tick(DT)
+			game.step_frame(DT)
+			t += DT
+			if rp.active:
+				again = maxf(again, mo.skins[far].up)
+				before = before and (rp.u > 0.0 or mo.skins[far]._skin.transform == was[far])
+			else:
+				for i in 2:
+					top[i] = maxf(top[i], mo.skins[i].up)
+		_run(0.1)
+		var home: bool = mo.skins[0]._skin.transform == was[0] and mo.skins[1]._skin.transform == was[1]
+		_ok("waterskin: %s (#533)" % ("a high goal sends it flying, live and in the replay, and it is back by the faceoff" if high
+				else "a goal along the ice leaves both on their nets"), home and before and top[1 - far] < 2.0
+				and (top[far] > 4.0 and again > 4.0 if high else top[far] < 2.0 and again < 2.0),
+				"up %.1f m live, %.1f m in the replay, the other's %.1f, home %s" % [top[far], again, top[1 - far], home])
+	game.enter_menu()
+	var wrong := ""
+	for sd in [-1.0, 1.0]:
+		var w := WaterSkin.new(sd)
+		for v in [2.0, 12.0, 20.0, 30.0, 60.0]:
+			for x in [-1.4, 0.0, 1.4]:
+				w.fly(Vector3(x, 1.4, sd * (Rink.GOAL_Z + 1.0)), v, 0.05)
+				for k in 300:
+					w.sync(DT, true)
+					var c := w._skin.transform * WaterSkin.MIDDLE
+					var out := absf(c.z) - Rink.GOAL_Z
+					if (w.up < Rink.NET_H and out < Rink.NET_DEPTH + 0.3) or out > Rink.HALF_L - Rink.GOAL_Z - 0.45 or w.up < 0.1:
+						wrong = "net %.0f, %.0f m/s at x %.1f: (%.2f, %.2f, %.2f) after %.2f s" % [sd, v, x, c.x, c.y, out, k * DT]
+		w.fly(Vector3(1.0, 1.4, sd * (Rink.GOAL_Z + 1.0)), 20.0, 0.05)     # (the pause over at once: a drill, a lost snapshot)
+		var high_up := 0.0
+		var aloft := 0
+		while w.t >= 0.0 and aloft < 600:
+			w.sync(DT, false)
+			high_up = maxf(high_up, w.up)
+			aloft += 1
+		if high_up < 4.0 or aloft >= 600 or w.t >= 0.0:
+			wrong = "cut short: up %.1f m, home after %d ticks" % [high_up, aloft]
+		w.free()
+	_ok("waterskin: it comes down behind the cage and inside the boards, whatever the shot", wrong == "", wrong)
+
+
 ## #485: a goal's answer from the net and the arena, an overtime winner called as one, the celebration cut short, the last
 ## look on the ice before the score, the biggest hits hanging an instant.
 func _moment_checks() -> void:
@@ -2982,6 +3042,7 @@ func _moment_checks() -> void:
 				and (game.rink_view._flares == null or not game.rink_view._flares.visible), "%.2f as it began" % early)
 		game.enter_menu()
 	Settings.put("arena", arena_was)
+	_waterskin_checks(mo)
 	# An overtime winner.
 	game.joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "btn": -1, "hand": 0.0}]
 	game._start_match()

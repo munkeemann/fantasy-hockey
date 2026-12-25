@@ -3,7 +3,8 @@ extends Node3D
 ## What the arena does when a goal goes in (#485): the netting bulges where the puck hit it, and the arena answers with one
 ## clear thing (RinkView.moment, each arena its own): the castle's braziers flare and its wall banners ripple, the tavern's
 ## hearths, torches and lanterns flare, the elven lanterns turn the scoring team's colour. Bigger and longer for an overtime
-## winner; once more, a little softer, for the winners at the end of a match (Ending). Practice: the net alone.
+## winner; once more, a little softer, for the winners at the end of a match (Ending). Practice: the net alone. And a goal that
+## goes in high sends the goalie's waterskin flying off the top of the net (`skins`, WaterSkin, #533), in practice too.
 ##
 ## A view only, worked out from the goal event, so it is the same on the host, a client, in split screen and in a recorded
 ## match. Everything is a function of the seconds since the goal: Game gives it the live clock (sync) or, in the goal's
@@ -41,6 +42,12 @@ var _off := PackedVector3Array()    # how far each point goes at the bulge's ful
 var _hit_t := 0.0              # s after the goal the puck gets to the netting
 var give := 0.0                # m the netting is out now (the checks)
 var _still := true
+var skins: Array[WaterSkin] = [WaterSkin.new(-1.0), WaterSkin.new(1.0)]     # one a net
+
+
+func _init() -> void:
+	for s in skins:
+		add_child(s)
 
 
 ## The arena standing now.
@@ -55,12 +62,16 @@ func goal(p_team: int, at: Vector3, vel: Vector3, how: String) -> void:
 	team = p_team
 	_how = how
 	t = 0.0
-	_pull(at, vel)
+	var m := meets(at, vel, Vector3(0.0, 0.0, signf(at.z) * Rink.GOAL_Z))
+	_hit_t = clampf(float(m[2]) / maxf(vel.length(), 1.0), 0.0, 0.12)
+	if WaterSkin.high(m[0]):
+		skins[1 if at.z > 0.0 else 0].fly(m[0], vel.length(), _hit_t)
+	_pull(m, vel.length())
 
 
 ## The match is over and `p_team` won it.
 func win(p_team: int) -> void:
-	clear()
+	_calm()          # (an overtime winner's waterskin lies where it fell)
 	team = p_team
 	_how = "end"
 	t = 0.0
@@ -68,6 +79,12 @@ func win(p_team: int) -> void:
 
 ## Everything still, at once.
 func clear() -> void:
+	_calm()
+	for s in skins:
+		s.rest()
+
+
+func _calm() -> void:
 	t = -1.0
 	_how = ""
 	_lay_net(0.0)
@@ -78,18 +95,22 @@ func clear() -> void:
 	_still = true
 
 
-## A live frame, dt s on. on: the goal's pause (or the match's end) is still on.
-func sync(dt: float, on: bool) -> void:
+## A live frame, dt s on. on: the goal's pause (or the match's end) is still on; over: the final score is up.
+func sync(dt: float, on: bool, over := false) -> void:
+	for s in skins:
+		s.sync(dt, on or over)
 	if t < 0.0:
 		return
 	t += dt
 	_show(t, dt, on)
 	if t > maxf(float(LEN.get(_how, 0.0)), GIVE_LEN) and level <= 0.0:
-		clear()
+		_calm()
 
 
 ## A frame of the goal's replay, `u` s from the goal (negative before it), dt real seconds on.
 func replay(u: float, dt: float) -> void:
+	for s in skins:
+		s.replay(u, dt)
 	if t < 0.0:
 		return
 	t += dt
@@ -144,15 +165,15 @@ static func meets(at: Vector3, vel: Vector3, goal: Vector3) -> Array:
 	return best
 
 
-func _pull(at: Vector3, vel: Vector3) -> void:
+## The puck meets the netting (m: meets()'s answer) at `speed`.
+func _pull(m: Array, speed: float) -> void:
 	if _view == null:
 		return
-	var goal := Vector3(0.0, 0.0, signf(at.z) * Rink.GOAL_Z)
+	var goal := Vector3(0.0, 0.0, signf((m[0] as Vector3).z) * Rink.GOAL_Z)
 	_net = _view.get_node_or_null("Netting" + ("Plus" if goal.z > 0.0 else "Minus")) as MeshInstance3D
 	if _net == null or _net.mesh == null or _net.mesh.get_surface_count() == 0:
 		_net = null
 		return
-	var m := meets(at, vel, goal)
 	var hit: Vector3 = m[0]
 	var out: Vector3 = m[1]
 	var in_ := EDGE + 0.15        # (a puck in the corner of it still shows: the pull's middle a little in from the frame)
@@ -162,8 +183,6 @@ func _pull(at: Vector3, vel: Vector3) -> void:
 		hit.y = clampf(hit.y, 0.2, Rink.NET_H - in_)
 	if absf(out.z) < 0.5:
 		hit.z = signf(goal.z) * clampf(absf(hit.z), Rink.GOAL_Z + in_, Rink.GOAL_Z + Rink.NET_DEPTH - in_)
-	var speed := vel.length()
-	_hit_t = clampf(float(m[2]) / maxf(speed, 1.0), 0.0, 0.12)
 	var most := minf(float(GIVE[0]) + float(GIVE[1]) * speed, float(GIVE[2]))
 	_arrays = _net.mesh.surface_get_arrays(0)
 	_rest = _arrays[Mesh.ARRAY_VERTEX]
