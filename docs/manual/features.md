@@ -125,6 +125,14 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   `Game.tour_asked`). START carries "tour", so every PC builds the same match. Online version 48 (49: pucks off bodies, #338). Anything new that changes
   the run on the host must end in `_tour_tell()`. `docs/DESIGN.md`, "The tournament online (#318)". Pictures: `tour_host`,
   `tour_guest`, `tour_guest_camp`; `--host --tour` plays one by itself with `--net-test` (net_check's part D).
+- Dropping and coming back (#529, Sean: "they should be able to reconnect to the same player position as before"): HELLO
+  carries `who` (this game's own id, `user://online.cfg`, never sent on to anybody else), `run` (this launch) and `devs`. The
+  host keeps a PC's places as it goes (`Net._keep_seat`) and gives them back (`_give_back`, `Game.person_back`): the skater
+  in the match, the spot, class, hand and skins on the join screen, the teammate in a tournament. A goodbye on the join
+  screen keeps none. The client tries again by itself for `RETRY_SECS` (`_dropped`). Ghosts (#530): an unplugged gamepad
+  tells the host ("gone"), presses that land as a match starts are dropped, and a second line from the same launch ends the
+  first. A stray key (#531): `Game.sure_joins`, on the PC that pressed it. Online version 72. Checks: flow_check
+  `_rejoin_checks`, `net_check.py --rejoin`.
 - The tournament's bots' level and classes (#330, Sean: "Players should be able to select bot difficultly and everyone should
   be able to select characters when in hosted tournament mode"): the start screen's Bots row (Expert ... Easy, as #271;
   it begins at the Settings level) is the run's (`Tournament.difficulty`, saved and sent with the run; an older run is

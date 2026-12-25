@@ -3,9 +3,9 @@ so no firewall question comes up), then games with other rules and another onlin
 Never more than two games at once (three in D). Prints PASS or FAIL for each thing online play has to do and exits 1 when anything
 failed. Adapted from Slampipe's tools/net_check.py.
 
-    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR]     (or set GODOT to the Godot console exe)
+    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F]     (or set GODOT to the Godot console exe)
 
-What runs (about seven minutes; the games run at below-normal priority):
+What runs (about nine minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
              --arena=elven --icing --offside --difficulty=easy                match the puck is put into a net (so the
              --bot-classes=auto,ranger,ranger/ranger,rogue,light             (#200: the bots' classes picked; #242: the last one hidden)
@@ -119,6 +119,10 @@ Checks:
               the host, once it has the stick: as offline); "own place" how far it is from where the host had it for the
               same input; "own jump" how much further it moves in a tick than its speed says; "own puck" how far the puck
               is from the drawn blade while it carries; "own shot" where a shot leaves against where the person saw it
+  line drops  (F, #529) the client's line goes dead for 11 s in the match: it gets back in by itself, onto the same skater
+              with the same tag
+  back in     (F) its game closed and started again gets that skater too, and its person plays it again each time
+  stranger    (F) somebody else who joins the match only watches
   errors      no engine or script errors in any of the games
   bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
 """
@@ -376,7 +380,7 @@ def main():
     out = keep or tempfile.mkdtemp(prefix="net_check_")
     os.makedirs(out, exist_ok=True)
     logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "older", "newer", "build", "proto",
-                                                             "host_c", "client_c", "host_d", "client_d", "client_e", "host_e", "client_f"))
+                                                             "host_c", "client_c", "host_d", "client_d", "client_e", "host_e", "client_f", "host_g", "client_g", "client_h", "client_i"))
     common = ["--bind=127.0.0.1", "--port=%d" % port]
     day = datetime.date.today().isoformat()
 
@@ -386,10 +390,46 @@ def main():
 
     t0 = time.time()
     results = []
+    only_rejoin = "--rejoin" in sys.argv   # just part F (about a minute and a half)
 
     def check(name, ok, detail):
         results.append(ok)
         print("%s  %-10s %s" % ("PASS" if ok else "FAIL", name, detail))
+
+    # --- F: a line that drops, and a game started again (#529) ---
+    def rejoin():
+        host_g = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=85"] + common, logs["host_g"])
+        wait_for(logs["host_g"], "hosting on port", 30)
+        me = ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-who=somebody"]
+        client_g = launch(godot, me + ["--drop-after=5,11", "--quit-after=45"] + common, logs["client_g"])
+        finish(client_g, 60)
+        client_h = launch(godot, me + ["--quit-after=12"] + common, logs["client_h"])
+        finish(client_h, 30)
+        client_i = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-who=another", "--quit-after=8"] + common,
+                          logs["client_i"])
+        finish(client_i, 30)
+        finish(host_g, 60)
+        HG, CG, CJ, CI = (lines(logs[n], t) for n, t in (("host_g", "H"), ("client_g", "C"), ("client_h", "C"), ("client_i", "C")))
+        mine = lambda ls: [m.group(1) for m in find_all(ls, r"match 1 start at tick \d+, my skaters \[([\d, ]*)\]")]
+        first = find(HG, r"skater (\d+) <- net\d+:fake0 \((P\d)")
+        sid = first.group(1) if first else "?"
+        tag = first.group(2) if first else "?"
+        again = [(m.group(1), m.group(2)) for m in find_all(HG, r"skater (\d+) <- net\d+:fake0 again \((P\d)\)")]
+        back = len(find_all(since(HG, " again ("), r"skater %s back to its player" % sid))
+        check("line drops", find(CG, "dropped: trying to get back") is not None and mine(CG) == [sid, sid] and again[:1] == [(sid, tag)],
+              "skater %s (%s): the line was dead for 11 s; the client got back in by itself, its skaters %s, on the host %s"
+              % (sid, tag, mine(CG), again[:1]))
+        check("back in", mine(CJ) == [sid] and again == [(sid, tag)] * 2 and back >= 2,
+              "the game started again gets %s; given back %s; played by its person again %d times" % (mine(CJ), again, back))
+        check("stranger", mine(CI) == [""], "somebody else watches: skaters %s" % mine(CI))
+
+    if only_rejoin:
+        logs = dict((n, logs[n]) for n in ("host_g", "client_g", "client_h", "client_i"))
+        rejoin()
+        bad = [l.strip() for p in logs.values() for l in open(p, encoding="utf-8", errors="replace") if "SCRIPT ERROR" in l or l.startswith("ERROR")]
+        check("errors", not bad, "none" if not bad else "%d, the first: %s" % (len(bad), bad[0]))
+        print("net_check --rejoin: %d of %d passed in %.0f s (logs in %s)" % (sum(results), len(results), time.time() - t0, out))
+        return 0 if all(results) else 1
 
     # --- A: a whole match ---
     host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8", "--arena=elven", "--ice=lake", "--difficulty=easy",
@@ -649,6 +689,7 @@ def main():
     client_f = launch(godot, ["--join=127.0.0.1", "--humans=1"] + slow + common, logs["client_f"])
     finish(host_e, 130)
     finish(client_f, 30)
+    rejoin()
     secs = time.time() - t0
     HB, CB = lines(logs["host_b"], "H"), lines(logs["client_b"], "C")
 

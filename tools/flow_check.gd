@@ -2579,6 +2579,79 @@ func _tap_y() -> void:
 
 
 ## A button of the first gamepad pressed and let go for real, one shell tick each (Controls reads it as from a pad).
+## #529, #530, #531 on the join screen: who a stray key, an unplugged gamepad and a PC that dropped leave there. (Dropped in
+## a match, over a real connection: tools/net_check.py.) Everything is put back as it was.
+func _rejoin_checks(menus: Menus) -> void:
+	var was: Array = game.joined
+	var none: Array[Dictionary] = []
+	game.joined = none if was.is_typed() else []
+	game.join("pad0")
+	var at := func(dev: String, t: float) -> Array:
+		var pr := {dev: ["join"] as Array[String]}
+		game.sure_joins(pr, t)
+		return pr[dev]
+	var stray: Array = at.call("kb1", 10.0)
+	var hint: bool = menus._lobby_hint.visible and "again" in menus._lobby_hint.text
+	var bounce: Array = at.call("kb1", 10.1)
+	var late: Array = at.call("kb1", 20.0)
+	var meant: Array = at.call("kb1", 21.0)
+	var hint_off: bool = not menus._lobby_hint.visible
+	_ok("a stray key beside a gamepad adds nobody and says how to join; pressed again on purpose it does (#531)",
+			stray.is_empty() and hint and bounce.is_empty() and late.is_empty() and meant == ["join"] and hint_off,
+			"first %s, bounce %s, too late %s, again %s; hint %s, gone after %s" % [stray, bounce, late, meant, hint, hint_off])
+	game.mouse_press("spot12")
+	var j0: Dictionary = game._person("pad0")
+	_ok("a click on a spot moves the gamepad's person and adds nobody (#531)", game.joined.size() == 1 and int(j0.team) == 1
+			and int(j0.spot) == 2, "%d joined, on %d %d" % [game.joined.size(), int(j0.team), int(j0.spot)])
+	var twice := {"pad0": ["join"] as Array[String], "pad1": ["join"] as Array[String]}
+	game.sure_joins(twice, 30.0)
+	var alone := {"pad1": ["join"] as Array[String]}
+	game.sure_joins(alone, 31.0)
+	_ok("one gamepad shown twice is one person; a second gamepad joins at once (#530)", twice.pad0 == ["join"]
+			and twice.pad1.is_empty() and alone.pad1 == ["join"], "%s, %s" % [twice, alone])
+	game.join("net7:pad0")
+	_press("net7:pad0", ["gone"])
+	_ok("another PC's gamepad unplugged: its person goes (#530)", game._person("net7:pad0").is_empty() and game.joined.size() == 1, "")
+	# A PC drops off the join screen and comes back as another connection, its gamepad under another number.
+	var net: Net = game.net
+	net.role = Net.Role.HOST   # (no socket: nothing is sent)
+	net._peers = {7: {"ok": true, "build": {}, "kick": -1, "who": "max", "run": "a", "devs": ["kb1", "pad0"]}}
+	net._hands["net7:pad0"] = -1.0
+	game.join("net7:pad0")
+	var np: Dictionary = game._person("net7:pad0")
+	game._stand(np, 0, 1)
+	np["picked"] = "monk"
+	np["role"] = "monk"
+	np["step"] = "ready"
+	var tag: String = np.tag
+	net._on_disconnected(7)
+	var went: bool = game.joined.size() == 1
+	net._peers[9] = {"ok": true, "build": {}, "kick": -1, "who": "max", "run": "a", "devs": ["kb1", "pad1"]}
+	net._give_back(9)
+	var bp: Dictionary = game._person("net9:pad1")
+	_ok("a PC that dropped off the join screen gets its spot, class, side and tag back (#529)", went and not bp.is_empty()
+			and int(bp.team) == 0 and int(bp.spot) == 1 and bp.role == "monk" and bp.tag == tag and bp.step == "ready"
+			and float(bp.hand) == -1.0 and net.remote_hand("net9:pad1") == -1.0 and game.joined.size() == 2, str(bp))
+	net._on_disconnected(9)
+	game.join("net8:kb1")
+	game._stand(game._person("net8:kb1"), 0, 1)
+	net._peers[10] = {"ok": true, "build": {}, "kick": -1, "who": "max", "run": "b", "devs": ["kb1", "pad0"]}
+	net._give_back(10)
+	var bq: Dictionary = game._person("net10:pad0")
+	var others: Array = game.joined.map(func(j: Dictionary) -> String: return "%d%d" % [int(j.team), int(j.spot)])
+	_ok("... on another spot when somebody has theirs", not bq.is_empty() and int(bq.team) == 0 and int(bq.spot) != 1
+			and others.count("%d%d" % [int(bq.team), int(bq.spot)]) == 1, "%s of %s" % [bq.get("spot"), others])
+	net._on_disconnected(10, true)
+	_ok("... and one that said goodbye keeps none", net._seats.is_empty() and game._person("net10:pad0").is_empty(), str(net._seats))
+	net._peers.clear()
+	net._hands.clear()
+	net._skins.clear()
+	net._presses.clear()
+	net.role = Net.Role.OFF
+	game.joined = was
+	game._refresh_lobby()
+
+
 func _tap_pad(b: JoyButton) -> void:
 	for down in [true, false]:
 		var e := InputEventJoypadButton.new()
@@ -4315,6 +4388,16 @@ func _tour_online_checks(menus: Menus) -> void:
 			and lineup == ["ranger", "cleric", "monk"] and played_by == "net6:kb1", "%s, then %s, match %s" % [str(roles_mid), str(mine.my_roles), str(lineup)])
 	game.tour_peer_left("net5:")
 	_ok("online run: a friend who leaves gives the teammate back to a bot", game.tour_mates == ["", "net6:kb1"])
+	var net: Net = game.net
+	net._peers = {6: {"ok": true, "build": {}, "kick": -1, "who": "max", "run": "a", "devs": ["kb1"]}}
+	net._on_disconnected(6)
+	var dropped: Array = game.tour_mates.duplicate()
+	net._peers[8] = {"ok": true, "build": {}, "kick": -1, "who": "max", "run": "a", "devs": ["kb1"]}
+	net._give_back(8)
+	_ok("online run: a friend whose line dropped gets the same teammate back (#529)", dropped == ["", ""]
+			and game.tour_mates == ["", "net8:kb1"], "%s, then %s" % [dropped, game.tour_mates])
+	net._peers.clear()
+	net._seats.clear()
 	# A guest: the host's run on this PC's screens, its own run untouched underneath.
 	game.net.role = Net.Role.OFF
 	game.tour_mates = ["", ""]
@@ -5034,6 +5117,7 @@ func _main() -> void:
 			and game.factions == f_before and game._person("net9:pad0").is_empty() and "faction0_next" in Net.LOBBY_PRESSES
 			and not "factions" in Net.LOBBY_PRESSES, "steps %s, %s on team %d, on START %s, faction %s; left %s" % [n_steps,
 			np.role, np.team, n_row, n_faction, game._person("net9:pad0").is_empty()])
+	_rejoin_checks(menus)
 	_press("pad0", ["down"])
 	_press("kb1", ["join"])
 	m = game.m

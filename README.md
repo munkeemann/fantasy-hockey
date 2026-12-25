@@ -37,6 +37,9 @@ One PC hosts and runs the match; the others join it. Every PC can still have sev
   host forwards UDP port 7777 on their router. At home, use the home-network address (192.168.x.x).
 - Everyone needs the same version. A game with other rules is turned away with a message saying whose is older: press UPDATE
   on that one's front menu (from a copy of this repo: pull, then start it again), and join again.
-- If your PC goes quiet or leaves, a bot plays your skater. If the host leaves, everyone goes back to the menu.
+- If your PC goes quiet or leaves, a bot plays your skater. If your connection drops, the game tries to get you back in for
+  a minute, and you get the same skater. You also get it back if you leave a match, or restart the game, and join again.
+  If the host leaves, everyone goes back to the menu.
+- With a gamepad in use, a second player joins on the keyboard by pressing Space twice.
   Settings, Online port changes the port (the same on both PCs).
 - The first time you host, Windows may ask whether the game may use the network: allow private networks.

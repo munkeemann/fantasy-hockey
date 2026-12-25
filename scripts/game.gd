@@ -177,6 +177,9 @@ var tut_lesson := -1            # the lesson the next practice match is (-1: not
 var tut_all := false            # ... and whether the lessons go on one after another ("All in order")
 var _tut_seen := [0, 0, 0]      # the lesson's ticks, hints and moves already shown
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
+const SURE_SECS := 3.0           # #531: a keyboard joins beside a gamepad at the second press within this ...
+const SURE_GAP := 0.25           # ... and not by a double tap
+var _sure_at := -1.0             # when the first was (s, _run_t; -1: none)
 var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
                                # on (Net's START)
 var fake_humans := 0           # --humans=N: stand-in people on this PC (tools)
@@ -497,6 +500,8 @@ func _on_joy(device: int, connected: bool) -> void:
 		apply_settings()
 	else:
 		controls.erase(key)
+		if net.is_client() and mode == Mode.LOBBY and not _person(net.my_device(key)).is_empty():
+			net.send_press(key, ["gone"])   # #530: the host's join screen has their person
 		for j in joined.duplicate():
 			if j.device == key:
 				joined.erase(j)
@@ -595,6 +600,48 @@ func net_lost(why: String) -> void:
 	menus.notice("DISCONNECTED", why)
 
 
+## Net (a client): the line dropped (#529): the join screen, which says so while Net tries to get back.
+func net_dropped() -> void:
+	enter_menu("join")
+
+
+## This PC's devices, as Net's HELLO names them.
+func own_devices() -> Array:
+	var out := controls.keys()
+	for k in fake_humans:
+		out.append("fake%d" % k)
+	return out
+
+
+## Net (the host): somebody whose PC dropped is back (#529). j: their entry on the join screen as it was ({}: none), dev:
+## their device now, mate: the tournament's teammate they played (-1: none). On the join screen their spot may be taken
+## by now: then they get a free one.
+func person_back(j: Dictionary, dev: String, mate: int) -> void:
+	if mate >= 0 and tour != null and String(tour_mates[mate]) == "":
+		tour_mates[mate] = dev
+		_tour_guests[dev] = true
+		_tour_tell()
+	if j.is_empty() or not _person(dev).is_empty():
+		return
+	var me := j.duplicate(true)
+	me["device"] = dev
+	me["btn"] = -1
+	var spot := spot_of(me)
+	if not holder(int(me.team), spot).is_empty():
+		spot = _free_spot(int(me.team))
+		if spot < 0:
+			me["team"] = 1 - int(me.team)
+			spot = _free_spot(int(me.team))
+		if spot < 0:
+			return
+		_stand(me, int(me.team), spot)
+		me["step"] = "spot"
+	if joined.any(func(q: Dictionary) -> bool: return q.tag == me.tag):
+		me["tag"] = _free_tag()
+	joined.append(me)
+	refresh_lobby()
+
+
 ## Net (a client): the host's join screen as it is now: {joined, factions, arena}.
 func net_lobby(d: Dictionary) -> void:
 	joined = (d.get("joined", []) as Array).duplicate(true)
@@ -605,6 +652,8 @@ func net_lobby(d: Dictionary) -> void:
 			Settings.set_hand(mine, float(j.hand))
 		if mine != "":
 			Settings.set_skins(mine, j.get("skins", {}))   # #361: and the skins they picked there
+		if mine != "" and not controls.has(mine) and not mine.begins_with("fake"):
+			net.send_press(mine, ["gone"])   # #530: unplugged during the match: nobody plays that person any more
 	var f: Array = d.get("factions", factions)
 	if f.size() == 2:
 		factions = f.duplicate()
@@ -1008,7 +1057,7 @@ func net_tour(d: Dictionary) -> void:
 	if not _tour_claimed:
 		_tour_claimed = true
 		var free := tour_mates.find("")
-		if free >= 0:
+		if free >= 0 and not (tour_is_mine(1) or tour_is_mine(2)):   # (#529: back after a drop, it has its teammate)
 			tour_take(free)
 
 
@@ -1324,6 +1373,8 @@ func enter_lobby() -> void:
 	mode = Mode.LOBBY
 	hud.show_mode("lobby")
 	menus.show_screen("lobby")
+	menus.join_hint("")
+	_sure_at = -1.0
 	_open_stage()
 	net.lobby_entered()
 	_refresh_lobby()
@@ -1510,18 +1561,18 @@ func join(device: String) -> void:
 		team = 1 - team
 	if _free_spot(team) < 0:
 		return
-	var used := []
-	for j in joined:
-		used.append(j.tag)
-	var tag := ""
-	for n in range(1, 9):
-		if not ("P%d" % n) in used:
-			tag = "P%d" % n
-			break
-	var me := {"device": device, "team": team, "role": "", "tag": tag, "btn": -1, "step": "side", "picked": "",
+	var me := {"device": device, "team": team, "role": "", "tag": _free_tag(), "btn": -1, "step": "side", "picked": "",
 			"hand": saved_hand(device), "skins": saved_skins(device)}
 	_stand(me, team, _free_spot(team))
 	joined.append(me)
+
+
+## The first of P1, P2 ... nobody has.
+func _free_tag() -> String:
+	for n in range(1, 9):
+		if not joined.any(func(j: Dictionary) -> bool: return j.tag == "P%d" % n):
+			return "P%d" % n
+	return ""
 
 
 ## The side a device's person last picked to shoot from (#44): +1.0 right, -1.0 left, 0.0 never picked. This PC's
@@ -1657,11 +1708,60 @@ func step_bot(team: int, place: int, dir: int, dev: String = "") -> void:
 
 ## The mouse on the join screen (#251), for the keyboard's person: presses from a click, "spot<team><place>" (take that
 ## spot, joining first if they haven't; then their class), "class_prev" / "class_next" (the arrows on their own plank).
+##
+## On a PC played with one gamepad (#531) the click is that person's.
 func mouse_press(what: String) -> void:
+	var dev := "kb1"
+	var pads := pads_in()
+	if _person(net.my_device("kb1")).is_empty() and not pads.is_empty():
+		if pads.size() > 1:
+			return
+		dev = pads[0]
 	if net.is_client():
-		net.send_press("kb1", [what], Settings.hand("kb1"), Settings.skins_of("kb1"))
+		net.send_press(dev, [what], Settings.hand(dev), Settings.skins_of(dev))
 	elif mode == Mode.LOBBY:
-		_lobby_input({"kb1": [what] as Array[String]})
+		_lobby_input({dev: [what] as Array[String]})
+
+
+## This PC's gamepads with a person on the join screen.
+func pads_in() -> Array:
+	var out := []
+	for j in joined:
+		var d := net.local_device(String(j.device))
+		if d.begins_with("pad"):
+			out.append(d)
+	return out
+
+
+## #531 (Sean: "I pressed a key on my keyboard while being already connected with my controller and it made a 4th player
+## by mistake"): takes out of this PC's presses the joins nobody meant. With a person on a gamepad here, the keyboard
+## joins at the second press within SURE_SECS (the join screen says so after the first). And two gamepads pressing A in the
+## same tick are one, which Steam or a driver shows twice: only the first counts. now: seconds.
+func sure_joins(presses: Dictionary, now: float) -> void:
+	var pads := pads_in()
+	var pressed := ""
+	for dev in presses:
+		var p: Array = presses[dev]
+		if not "join" in p:
+			continue
+		var is_in := not _person(net.my_device(dev)).is_empty()
+		if String(dev).begins_with("pad"):
+			if not is_in and (pressed != "" or pads.any(func(d: String) -> bool: return d != dev and "join" in presses.get(d, []))):
+				p.erase("join")
+			pressed = dev
+		elif not is_in and not pads.is_empty():
+			var gap := now - _sure_at
+			if _sure_at >= 0.0 and gap <= SURE_SECS and gap >= SURE_GAP:
+				_sure_at = -1.0
+				menus.join_hint("")
+			else:
+				p.erase("join")
+				if _sure_at < 0.0 or gap > SURE_SECS:
+					_sure_at = now
+				menus.join_hint("Press Space again to add a second player on the keyboard")
+	if _sure_at >= 0.0 and now - _sure_at > SURE_SECS:
+		_sure_at = -1.0
+		menus.join_hint("")
 
 
 ## #200: a person's cursor on a bot is btn BOT_CURSOR - (team * 3 + place); these read it back ([-1, -1] when
@@ -1766,6 +1866,9 @@ func _lobby_input(presses: Dictionary) -> void:
 					if ("bot%d%d_%s" % [t, k, d[0]]) in p:
 						step_bot(t, k, d[1], dev)   # #200: a click on a bot's arrow (another PC's too)
 		var me := _person(dev)
+		if "gone" in p:   # #530: that device was unplugged on its PC
+			joined.erase(me)
+			continue
 		if me.is_empty():
 			if "back" in p or "cancel" in p:
 				enter_menu()
@@ -2461,6 +2564,7 @@ func step_tick(dt: float) -> void:
 						if what in presses[dev]:
 							menus.compendium_press(what)
 		Mode.LOBBY:
+			sure_joins(presses, _run_t)
 			if net.is_client():
 				_client_lobby_input(presses)
 			else:

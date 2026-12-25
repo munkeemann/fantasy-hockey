@@ -72,6 +72,7 @@ var _faction_heads: Array[Label] = []
 var _faction_boxes: Array[PanelContainer] = []   # each side's faction picker (#114)
 var _lobby_marks := {}         # join screen button, "lobby_arena", "faction0" / "faction1" -> its row of tags (HBoxContainer)
 var _lobby_devices: HBoxContainer   # the top plank: every device and who has it
+var _lobby_hint: Label               # #531: what a stray key was taken for
 var _lobby_cells: GridContainer     # the bottom row: each person here
 var _cells: Array[Dictionary] = []  # what those panels say (state())
 var _lobby_net: PanelContainer
@@ -1050,6 +1051,13 @@ func _build_lobby() -> void:
 	bottom.offset_top = -BOTTOM
 	bottom.offset_bottom = -44
 	s.add_child(bottom)
+	_lobby_hint = UiTheme.over("", UiTheme.F_H2, UiTheme.GOLD, true)   # #531: over the panels
+	_lobby_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_lobby_hint.offset_top = -BOTTOM - 44
+	_lobby_hint.offset_bottom = -BOTTOM - 6
+	_lobby_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lobby_hint.visible = false
+	s.add_child(_lobby_hint)
 	_lobby_cells = GridContainer.new()
 	_lobby_cells.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lobby_cells.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1230,6 +1238,12 @@ func update_lobby(d: Dictionary) -> void:
 		_set_tags(h, d.away, 1)
 		_lobby_devices.add_child(h)
 	_show_cells(d.mine)
+
+
+## The join screen's line over the bottom row ("": none).
+func join_hint(text: String) -> void:
+	_lobby_hint.text = text
+	_lobby_hint.visible = text != ""
 
 
 func _show_spot(i: int, r: Dictionary) -> void:
