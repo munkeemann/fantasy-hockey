@@ -138,8 +138,12 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   hand's place beside the hip, nearest `TOP_LIKE`, where the stick is that long, both arms keep some bend (`TOP_BEND`,
   `LOW_BEND`) and the shaft goes in front of the body, not through it (`shaft_in_body`: the body skinned into the glide and
   both strides). Failing that a stick 2.5% shorter, and again; `build_all.STICK_MOST` holds the two Bulwarks shorter. The
-  build prints it ("CARRY hip: the stick 1.46 m, 100% of the chart's 1.46; ... 0 cm in the body"). It is the short end of
-  each row because the puck rides 0.85 m ahead of every skater (`Skater.HAND_Z`, the sim's), nearer than a person's.
+  build prints it ("CARRY hip: the stick 1.46 m, 100% of the chart's 1.46; ... 0 cm in the body"). The puck
+  rides by size ahead of him (`Skater.CARRY_Z`, the sim's; `build_all.py` reads it there and passes `--carry-z`): change it
+  and every look has to be built again.
+  - **Never through him** (#511): whatever the clips do, in the game `scripts/view/stick_clear.gd` swings the shaft round
+    the body's own shape. `python tools/skaters/body_check.py [looks] [--low] [--save=f.json | --against=f.json]` plays every
+    move and says how many cm of the shaft are inside the body in each (Blender in the background).
   - **The hands** are 0.37 of the stick apart (0.33 where that is all that fits: `grip_gap` in the look's .json), wider with the
     puck out on the stick side, closer across his front (`StickHands.GAP_SLIDE`). The top wrist is outside the shaft, the back
     of the hand outward (`HIP_OUT_TOP`, the same as `OUT_TOP`). The Dragon-Knights keep their palm-up grip.

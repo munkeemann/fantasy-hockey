@@ -28,6 +28,10 @@ const GLIDE_SWING := 0.6       # of it while gliding ...
 const GLIDE_RATE := 1.0        # ... at this many times over and back a second
 const PHASE := 0.5             # of a stride cycle: where in the stride the puck is furthest out on the forehand (0.5: as
                                # the off-side skate starts its push; the puck goes against the hips' sway)
+const CATCH := 0.5             # swings a second: the swing comes back into the stride's step this much faster or slower than the
+                               # stride itself (#513: it raced there at three a second as a turn began or ended: the stick
+                               # flicked across)
+const RATE_EASE := 0.12        # s: ... and its speed follows over this long
 const FACE := 0.15              # m: the blade's middle sits this far outside the puck's middle (the puck is drawn big: 9 cm
                                # round, 6 cm high), so the blade, cupped, stands beside it and not in it
 # The hop (ticket 261, the owner: "make sure the stick goes over the puck instead of through it"), by how far out the
@@ -59,6 +63,9 @@ const HOP_EASE := 0.4          # of the swing's cycle: its place is eased over t
 const HOP_SAMPLES := 7         # ... looked at this many times
 const RIDE_EASE := 0.08        # s: ... and over this long while the swing is only starting
 const WRIST_SHARE := 0.5       # of the lower hand's turn on the shaft, the forearm takes this much
+const ELBOW_SPIN := 5.0        # rad/s: an elbow goes round its arm no faster than this (#513)
+const TWIST_MOST := 14.0       # rad/s: ... and the hand's turn the forearm shares, no faster than this
+const TWIST_OVER := 1.2        # rad: how far past its range (_twist) that is let run on before it is counted afresh
 const TWIST_FROM := -1.5 * PI  # (see _twist)
 # which way each hand's fingers point off the shaft: skate_poses.HIP_OUT_*. Both thumbs toward the blade, as on a bat:
 # the top hand over the stick, its palm down; the bottom hand on the shaft's outer side, the back of the hand outside, its
@@ -93,6 +100,8 @@ var _amp := 0.0                # 0..1: how wide it swings now
 var _hop := 0.0                # 0..1: how much the blade changes sides (1 moving, 0 standing: it rests outside)
 var _fresh := true             # nothing drawn yet since it took over: the elbows start where the clip has them
 var _ride := 0.0               # m from the blade's heel to the top hand, eased over the hop
+var _rate := 0.0               # ... and how fast it goes, cycles a second
+var _stride := 0.0             # the stride the frame before
 var _phase := 0.0              # the swing's cycle, 0..1 (0: the puck furthest out on the forehand)
 var _stick_rest := Basis.IDENTITY
 var _ms := Basis.IDENTITY      # model space (x its left, y up, z ahead) -> the skeleton's own space, directions
@@ -199,12 +208,19 @@ func apply(s: Skater, dt: float, free: float) -> Vector3:
 	weight = _carry * clampf(free, 0.0, 1.0)
 	# the swing's clock: the stride's while it strides, its own while it glides
 	var speed := Vector2(s.vel.x, s.vel.z).length()
-	if s.push > 0.05:
-		var to := fposmod(s.stride * (-1.0 if s.backward else 1.0) + try_phase, 1.0)
-		var gap := fposmod(to - _phase + 0.5, 1.0) - 0.5
-		_phase = fposmod(_phase + clampf(gap, -dt * 3.0, dt * 3.0), 1.0)
-	else:
-		_phase = fposmod(_phase + dt * GLIDE_RATE, 1.0)
+	var way := -1.0 if s.backward else 1.0
+	if dt > 0.0:
+		var rate := GLIDE_RATE
+		if s.push > 0.05:
+			var step := (fposmod(s.stride - _stride + 0.5, 1.0) - 0.5) * way
+			var gap := fposmod(s.stride * way + try_phase - _phase - step + 0.5, 1.0) - 0.5
+			if _carry <= dt / FADE:           # (only now picking the puck up: in step from the start)
+				_phase += gap
+				gap = 0.0
+			rate = (step if absf(step) < 0.1 else 0.0) / dt + clampf(gap / RATE_EASE, -CATCH, CATCH)
+		_rate = lerpf(_rate, rate, 1.0 - exp(-dt / RATE_EASE)) if _carry > dt / FADE else rate
+		_phase = fposmod(_phase + dt * _rate, 1.0)
+	_stride = s.stride
 	var amp_to := 0.0
 	if speed > 0.8:
 		amp_to = 1.0 if s.push > 0.05 else GLIDE_SWING
@@ -286,6 +302,12 @@ static func _twist(hand: Basis, arm: Basis, along: Vector3) -> float:
 	return wrapf(a, TWIST_FROM, TWIST_FROM + TAU)
 
 
+## The way `from`, `share` of the way round `ax` to `to`, no faster than ELBOW_SPIN (both square to `ax`).
+static func _swing(from: Vector3, to: Vector3, ax: Vector3, share: float, dt: float) -> Vector3:
+	var most := ELBOW_SPIN * dt
+	return from.rotated(ax, clampf(from.signed_angle_to(to, ax) * share, -most, most)).normalized()
+
+
 ## The way `v` points square to `dhat`.
 static func _across(v: Vector3, dhat: Vector3) -> Vector3:
 	var p := v - dhat * v.dot(dhat)
@@ -360,13 +382,20 @@ func _hand(which: String, t: Vector3, d: Vector3, want: float, lo: float, hi: fl
 				else:
 					enough = part
 			el = mid + _across(elbow.lerp(down, enough), dhat) * ring
+	# which way the elbow points off the line shoulder to wrist: kept as a way, not a place. An arm almost straight has its
+	# elbow a hair off that line, and a place eased there ends up on any side of it: the whole arm spun round (#513)
+	var aim := _across(el - mid, dhat)
+	var hw := _skel.get_bone_global_pose(c.hand).origin - sh
+	var clip_aim := _across(clip_el - sh - hw * ((clip_el - sh).dot(hw) / maxf(hw.length_squared(), 1e-9)), dhat)
 	if _fresh:                 # (a still picture, no time passing: there at once; a paused game: it stays where it is)
-		c["el"] = clip_el if dt > 0.0 else el
-	el = (c.el as Vector3).lerp(el, 1.0 - exp(-dt / ELBOW_EASE))
-	el = mid + _across(el - mid, dhat) * ring
-	c["el"] = el
-	el = mid + _across(clip_el.lerp(el, weight) - mid, dhat) * ring
-	var pp := _across(el - mid, dhat)
+		c["aim"] = clip_aim if dt > 0.0 else aim
+	aim = _swing(_across(c.aim, dhat), aim, dhat, 1.0 - exp(-dt / ELBOW_EASE), dt)
+	c["aim"] = aim
+	var pp := _swing(clip_aim, aim, dhat, weight, INF)
+	if not _fresh:
+		pp = _swing(_across(c.pp, dhat), pp, dhat, 1.0, dt)
+	c["pp"] = pp
+	el = mid + pp * ring
 	var wn := sh + dhat * dist
 	var nrm := pp.cross(dhat).normalized()
 	var ru := _frame_map(c.d0u, c.h0, (el - sh).normalized(), nrm) * (c.rest_up as Basis)
@@ -375,7 +404,14 @@ func _hand(which: String, t: Vector3, d: Vector3, want: float, lo: float, hi: fl
 		# the lower hand is turned right over on the shaft: the forearm takes its share of that (as a forearm does), so the
 		# wrist isn't wrung (#453)
 		var fd := (wn - el).normalized()
-		rf = Basis(fd, WRIST_SHARE * weight * _twist(hand_basis * (c.rest_hand as Basis).inverse(), rf * (c.rest_lo as Basis).inverse(), fd)) * rf
+		var tw := _twist(hand_basis * (c.rest_hand as Basis).inverse(), rf * (c.rest_lo as Basis).inverse(), fd)
+		if not _fresh:         # on from where it was, not round the other way as the count starts over (half of a full turn: the forearm flipped, #513)
+			var on: float = float(c.tw) + wrapf(tw - float(c.tw), -PI, PI)
+			if on > TWIST_FROM - TWIST_OVER and on < TWIST_FROM + TAU + TWIST_OVER:
+				tw = on
+			tw = move_toward(float(c.tw), tw, TWIST_MOST * dt)
+		c["tw"] = tw
+		rf = Basis(fd, WRIST_SHARE * weight * tw) * rf
 	DekeHands.face_to(_skel, c.up, ru)
 	DekeHands.face_to(_skel, c.lo, rf)
 	DekeHands.face_to(_skel, c.hand, hand_basis)

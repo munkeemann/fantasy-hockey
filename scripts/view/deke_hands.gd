@@ -138,13 +138,13 @@ static func body_of(s: Skater, free: bool) -> Dictionary:
 	if s.state != Skater.State.SKATE or not free or s.dangle == Skater.DANGLE_LEGS:
 		return {}
 	var df := s.hand_f - Skater.HAND_F
-	var dz := s.hand_z - Skater.HAND_Z
+	var dz := s.hand_z - s.carry_z()
 	if absf(df) <= DANGLE_OFF and absf(dz) <= DANGLE_OFF:
 		return {}
 	var kind := s.dangle
 	if kind == 0:              # (coming back from one, or set by a picture tool: read it off where the puck is)
-		kind = Skater.DANGLE_TOE if dz < -0.2 and s.hand_f > -0.25 and s.hand_z > 0.45 \
-				else (Skater.DANGLE_SHIELD if s.hand_z < 0.45 else Skater.DANGLE_ACROSS)
+		kind = Skater.DANGLE_TOE if dz < -0.2 and s.hand_f > -0.25 and s.hand_z > Match.shield_z(s) + 0.15 \
+				else (Skater.DANGLE_SHIELD if s.hand_z < Match.shield_z(s) + 0.15 else Skater.DANGLE_ACROSS)
 	match kind:
 		Skater.DANGLE_TOE:
 			# the snap: from bent over it on the forehand leg (the reach) up to centred as it arrives, then held; how far
@@ -155,7 +155,7 @@ static func body_of(s: Skater, free: bool) -> Dictionary:
 			var k := clampf(-dz / (Match.TOE_BACK * 0.7), 0.0, 1.0) if u >= 1.0 else 1.0
 			return _scaled(b, k, 1.0)
 		Skater.DANGLE_SHIELD:
-			var k := clampf(-dz / (Skater.HAND_Z - Match.PUCK_SHIELD_Z), 0.0, 1.0)
+			var k := clampf(-dz / (s.carry_z() - Match.shield_z(s)), 0.0, 1.0)
 			return _scaled(MOVES.shield, k, 1.0 if s.hand_f >= 0.0 else -1.0)
 		_:
 			# the puck across (and between the legs' way back): by how far over to the backhand it is

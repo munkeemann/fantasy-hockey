@@ -134,4 +134,4 @@ func _pose(view: Node3D, w: float, e: float) -> void:
 		bent = (bent - way * bent.dot(way)).normalized()
 		var side := left if h == "l" else -left
 		var elbow := (inv.basis * Vector3(side * ELBOW.x, ELBOW.y, ELBOW.z)).normalized()
-		ik._limb_to(c, g.origin, g.basis, bent.lerp(elbow, smoothstep(0.2, 0.9, w)))
+		ik._limb_to(c, g.origin, g.basis, bent.lerp(elbow, smoothstep(0.0, 1.0, w)))

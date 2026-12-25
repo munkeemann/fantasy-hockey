@@ -168,6 +168,7 @@ with a timeout (a parse error hangs instead of exiting).
 | a look in motion (real skating: the Monk) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --look=realm_monk` | `MOTION realm_monk ok` |
 | every look keeps its shape (after changes to the layers over the clips) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --sizes` (`--part=1/3` for a third) | `SIZES 66 looks ok` (the parts add up) |
 | both hands on the stick, every look (after changes to the clips or the layers over them) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --hands` (`--part=1/3` for a third) | `HANDS 62 looks ok` (the parts add up) |
+| a left turn into a right one, every look (after changes to the clips, the blend or the layers) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --turns` (`--part=1/6` for a sixth, all six at once: about half a minute) | `TURNS 62 looks ok` (the parts add up) |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |

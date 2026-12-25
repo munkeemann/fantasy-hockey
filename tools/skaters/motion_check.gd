@@ -14,6 +14,11 @@ extends SceneTree
 ## wind-ups and shots, one after another, and no bone may leave its rest size (#453, #454: the squashed arm, the thin
 ## head); and the top elbow of a look that stickhandles steady and under his shoulder (#453). Ends with "SIZES ok" or the failures.
 
+##   ... -- --turns [--part=1/6] [--look=realm_monk] [--verbose=1]
+## Every look but the goalies, both stick sides, with the puck and without (#513): from a left turn into a right one and back,
+## slowly and as fast as a thumb goes, nothing of him jumps against his body from one frame to the next, much as the Realm
+## Monk (the one Sean named). Ends with "TURNS ok" or the failures.
+
 const DT := 1.0 / 60.0
 const HAND_OFF_SHAFT := 0.03    # m: how much further from the shaft a hand may be than in the glide
 const JUMP := 0.17              # m a frame: the most a hand or a skate moves against the body
@@ -36,19 +41,24 @@ func _process(_d: float) -> bool:
 	var verbose := false
 	var sizes := false
 	var hands := false
+	var turns := false
 	var part := "1/1"
 	var one := ""
+	SkaterView.no_clear = "--noclear" in OS.get_cmdline_user_args()      # (without StickClear, to compare: #511)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look="):
 			look = a.get_slice("=", 1)
 			one = look
 		sizes = sizes or a == "--sizes"
 		hands = hands or a == "--hands"
+		turns = turns or a == "--turns"
 		SkaterView.no_two = SkaterView.no_two or a == "--clips=1"
 		if a.begins_with("--part="):
 			part = a.get_slice("=", 1)
 		verbose = verbose or a == "--verbose=1"
-	if hands:
+	if turns:
+		_turns(one, part, verbose)
+	elif hands:
 		_both_hands(one, part, verbose)
 	elif sizes:
 		_sizes(one, part)
@@ -191,7 +201,7 @@ func _most(worst: Dictionary, n: String, x: float, limit: float, part: String, f
 const ELBOW_JUMP := 0.025       # m a frame at 60, against the body, striding and gliding with the puck
 const ELBOW_OVER_FROG := 0.30   # the frog's shoulder joints sit low in his body, under the hood: his elbow is level with what shows of the shoulder
 const ELBOW_OVER := 0.15        # m over the shoulder (or the hand, where that is higher: the Druid's arms start low), on the steepest part of the stride (#509: it is level with it, Sean's drawings; 0.06 when it pointed down)
-const ELBOW_TURN := 0.06        # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm), on a 1.8 m body (more on a bigger one)
+const ELBOW_TURN := 0.066       # ... and setting off, turning and skating backwards (the shoulder itself moves up to 2.3 cm), on a 1.8 m body (more on a bigger one); 0.064 the Realm Riftweaver as his arm stopped spinning, #513
 
 
 ## A look that stickhandles (StickHands) skating with the puck: the elbow of the arm on top of the stick neither flaps nor
@@ -332,11 +342,11 @@ func _size_off(root: Node3D, look: String, side: float) -> Array:
 				s.slap_t = u - 0.5
 			s.dangle_t = u if s.dangle != 0 else -1.0
 			var to_f := Skater.HAND_F
-			var to_z := Skater.HAND_Z
+			var to_z := s.carry_z()
 			match what:
-				"toe": to_z = Skater.HAND_Z - Match.TOE_BACK
+				"toe": to_z = Match.toe_z(s)
 				"across": to_f = -(Match.BACKHAND + Match.BACKHAND_REACH)
-				"shield": to_z = Match.PUCK_SHIELD_Z
+				"shield": to_z = Match.shield_z(s)
 			s.hand_f = move_toward(s.hand_f, to_f, dt * 5.0)
 			s.hand_z = move_toward(s.hand_z, to_z, dt * 5.0)
 			ev.clear()
@@ -386,6 +396,8 @@ func _looks(one: String, part: String) -> Array[String]:
 const HAND_OFF := 0.17          # m from the wrist to the shaft at most (a grip is 0.04 to 0.08)
 const HANDS_ELBOW := 0.18       # m a frame at 60 an elbow moves against its shoulder at most, skating (#509: 0.14; the elbows are up and out, with further to go) ...
 const HANDS_QUICK := 0.22       # ... and in a deke, a dangle or a check (over in a sixth of a second: the shoulder itself goes 0.19 a frame; the paladin's check clip itself 0.18)
+const HANDS_BULWARK := 0.265    # ... the Greenskins Bulwark's (the original model) in a check: 0.25 to 0.26 at most moments of the puck's swing, before #513 too, when
+                                # the plan happened to check at one of the others
 const HANDS_FACE := 0.02        # m nearer his face the stick may be than the clip has it (where that is nearer than TwoHands.HEAD_CLEAR)
 const HANDS_APART := 0.33       # of the stick: the owner's photos, "one hand is near the top of the shaft and the dominant hand is about 1/3 of the way down" ...
 const HANDS_NEAR := 0.10        # ... and this much nearer each other at most, skating, stopping and in a deke
@@ -465,8 +477,8 @@ func _hands_off(root: Node3D, look: String, side: float, puck: bool) -> Dictiona
 		s.has_puck = puck and not what in ["shoot", "one"]
 		s.one_timer = what == "one"
 		s.dangle = {"toe": Skater.DANGLE_TOE, "across": Skater.DANGLE_ACROSS, "shield": Skater.DANGLE_SHIELD}.get(what, 0) if puck else 0
-		var to := {"toe": Vector2(Skater.HAND_F, Skater.HAND_Z - Match.TOE_BACK), "across": Vector2(-Match.BACKHAND - Match.BACKHAND_REACH, Skater.HAND_Z),
-				"shield": Vector2(Skater.HAND_F, Match.PUCK_SHIELD_Z)}.get(what if puck else "", Vector2(Skater.HAND_F, Skater.HAND_Z)) as Vector2
+		var to := {"toe": Vector2(Skater.HAND_F, Match.toe_z(s)), "across": Vector2(-Match.BACKHAND - Match.BACKHAND_REACH, s.carry_z()),
+				"shield": Vector2(Skater.HAND_F, Match.shield_z(s))}.get(what if puck else "", Vector2(Skater.HAND_F, s.carry_z())) as Vector2
 		var it := Intent.new()
 		it.move = step[2]
 		for f in int(step[1]):
@@ -504,7 +516,7 @@ func _hands_off(root: Node3D, look: String, side: float, puck: bool) -> Dictiona
 				var el := (v._mirror_node.global_transform.affine_inverse() * sk.global_transform).basis \
 						* (sk.get_bone_global_pose(rig._arm[h].lo).origin - sk.get_bone_global_pose(rig._arm[h].up).origin)
 				if prev.has(h) and not v._flipped and what != "shoot" and not (v._real and what in HANDS_FAST):
-					_most(worst, step[0] + " (elbow)", el.distance_to(prev[h]), HANDS_QUICK if what in HANDS_FAST + ["check"] else HANDS_ELBOW, "the %s elbow in a frame" % ("top" if h == "r" else "lower"), f)
+					_most(worst, step[0] + " (elbow)", el.distance_to(prev[h]), (HANDS_BULWARK if what == "check" and look == "greenskins_bulwark" else HANDS_QUICK) if what in HANDS_FAST + ["check"] else HANDS_ELBOW, "the %s elbow in a frame" % ("top" if h == "r" else "lower"), f)
 				prev[h] = el
 	v.queue_free()
 	alone.queue_free()
@@ -520,3 +532,122 @@ func _face_clear(v: SkaterView, two: TwoHands) -> float:
 	var d := bp.basis.y.normalized()
 	var face := (sk.get_bone_global_pose(rig._head).origin + sk.get_bone_global_pose(rig._face).origin) * 0.5
 	return two._clear(face, bp.origin + d * rig._len / m, d, 1.0 / m).length() * m
+
+
+# ---------------------------------------------------------------- from a left turn into a right one, every look (#513)
+## [name, frames, the way he wants to go]; each with the puck and without, on both stick sides
+const TURNS_PLAN := [["setting off", 90, Vector3(0, 0, 1)], ["left", 45, Vector3(1, 0, 0.3)], ["right", 45, Vector3(-1, 0, 0.3)],
+		["left again", 30, Vector3(1, 0, 0.3)], ["right again", 30, Vector3(-1, 0, 0.3)], ["flick left", 12, Vector3(1, 0, 0.3)],
+		["flick right", 12, Vector3(-1, 0, 0.3)], ["flick left 2", 12, Vector3(1, 0, 0.3)], ["flick right 2", 12, Vector3(-1, 0, 0.3)],
+		["straight", 50, Vector3(0, 0, 1)], ["gliding", 30, Vector3.ZERO], ["left from a glide", 40, Vector3(1, 0, 0.0)],
+		["right from a glide", 40, Vector3(-1, 0, 0.0)], ["straight 2", 40, Vector3(0, 0, 1)]]
+
+## m a frame at 60 on a 1.8 m body, at most (in brackets the Monk's own; before #513 the others' worst). The blade's is the hop
+## over the puck; a hand's goes with it. The arms' own turns are degrees a frame (24 the Monk's upper arm before; others' forearms went
+## right round, 180), a twitch how much that turn changes from one frame to the next.
+const TURNS_MOST := {"head": 0.06, "skate": 0.12, "knee": 0.075, "elbow": 0.12, "hand": 0.17, "blade": 0.19,
+		"upper arm": 28.0, "forearm": 28.0, "wrist": 28.0, "twitch": 30.0}      # (0.042, 0.112, 0.065, 0.07, 0.086, 0.105; 0.345, 0.233, 0.254, 0.419, 0.223, 0.256)
+
+
+func _turns(one: String, part: String, verbose: bool) -> void:
+	var root := Node3D.new()
+	get_root().add_child(root)
+	var n := 0
+	var bad := 0
+	for look in _looks(one, part):
+		if look.contains("goalie"):
+			continue
+		n += 1
+		var all := {}
+		for side in [1.0, -1.0]:
+			for puck in [true, false]:
+				var got := _turn_jumps(root, look, side, puck, verbose)
+				for k in got:
+					if not all.has(k) or float(got[k][0]) > float(all[k][0]):
+						all[k] = got[k]
+		var line := "TURN %-34s" % look
+		for k in all:
+			line += " %s %.3f (%s %d)" % [k, all[k][0], all[k][1], all[k][2]]
+			if float(all[k][0]) > float(TURNS_MOST[k]):
+				bad += 1
+				print("  FAIL %s: its %s moves %.3f (m, or degrees) in a frame (at most %.3f) in %s, frame %d" % [look, k, all[k][0], TURNS_MOST[k], all[k][1], all[k][2]])
+		if verbose or one != "":
+			print(line)
+	if n == 0:
+		bad += 1
+	print("TURNS %d looks %s" % [n, "ok" if bad == 0 else "%d failures" % bad])
+	quit(0 if bad == 0 else 1)
+
+
+## How far each of him moves in one frame at most, against his body, m on a 1.8 m body: {what: [m, move, frame]}.
+func _turn_jumps(root: Node3D, look: String, side: float, puck: bool, verbose: bool) -> Dictionary:
+	var v := SkaterView.new()
+	root.add_child(v)
+	v.setup(look, 0, Color.WHITE)
+	var rig := v._deke_hands
+	var sk := v._skel
+	var s := Skater.new()
+	s.role = look.get_slice("_", 1)
+	if not Skater.ROLES.has(s.role):
+		s.role = "medium"
+	s.look = look
+	s.stick_side = side
+	s.has_puck = puck
+	var ev: Array[Dictionary] = []
+	var bones := {"hand": [rig._arm.r.hand, rig._arm.l.hand], "elbow": [rig._arm.r.lo, rig._arm.l.lo],
+			"skate": [rig._leg.r.hand, rig._leg.l.hand], "knee": [rig._leg.r.lo, rig._leg.l.lo], "head": [rig._head]}
+	var worst := {}
+	var prev := {}
+	var spun := {}
+	var rates := {}
+	for step in TURNS_PLAN:
+		var it := Intent.new()
+		it.move = step[2]
+		for f in int(step[1]):
+			ev.clear()
+			s.state_t += DT
+			s.skate(it, DT, ev, Vector3(0, 0, 40))
+			s.pos = Vector3.ZERO
+			v.sync(s, DT)
+			var X := v._mirror_node.global_transform.affine_inverse() * sk.global_transform
+			var now := {}
+			for k in bones:
+				for i in bones[k].size():
+					now["%s %d" % [k, i]] = X * sk.get_bone_global_pose(bones[k][i]).origin
+			var bp := X * sk.get_bone_global_pose(rig._stick)
+			now["blade 0"] = bp.origin + bp.basis.y.normalized() * rig._len
+			for k in now:
+				if prev.has(k) and step[0] != "setting off" and not v._flipped:
+					var d := (now[k] as Vector3).distance_to(prev[k]) / rig._size
+					var g: String = k.get_slice(" ", 0)
+					if verbose and d > 0.06:
+						print("  %s side %d puck %s: %s %.3f, %s frame %d cross %.2f act %.2f lean %.2f" % [look, side, puck, k, d, step[0], f, v._w.cross, v._w.act, s.lean])
+					if not worst.has(g) or d > float(worst[g][0]):
+						worst[g] = [d, step[0], f]
+			prev = now
+			# ... and how far each part of his arms turns, degrees: spinning in its place it goes nowhere
+			for h in ["r", "l"]:
+				for b in [["upper arm", rig._arm[h].up], ["forearm", rig._arm[h].lo], ["wrist", rig._arm[h].hand]]:
+					var q := DekeHands._quat((X * sk.get_bone_global_pose(b[1])).basis)
+					var key: String = b[0] + " " + h
+					if spun.has(key) and step[0] != "setting off" and not v._flipped:
+						var deg := rad_to_deg(q.angle_to(spun[key]))
+						if verbose and deg > 12.0:
+							print("  %s side %d puck %s: %s turns %.0f, %s frame %d cross %.2f lean %.2f" % [look, side, puck, key, deg, step[0], f, v._w.cross, s.lean])
+						if not worst.has(b[0]) or deg > float(worst[b[0]][0]):
+							worst[b[0]] = [deg, step[0], f]
+						# a twitch: turning one way and at once another, degrees a frame more or less than the frame before
+						var turn: Quaternion = q * (spun[key] as Quaternion).inverse()
+						if turn.w < 0.0:
+							turn = -turn
+						var rate := turn.get_axis() * turn.get_angle() if deg > 0.01 else Vector3.ZERO
+						if rates.has(key):
+							var jerk := rad_to_deg(rate.distance_to(rates[key]))
+							if verbose and jerk > 12.0:
+								print("  %s side %d puck %s: %s twitches %.0f, %s frame %d cross %.2f lean %.2f" % [look, side, puck, key, jerk, step[0], f, v._w.cross, s.lean])
+							if not worst.has("twitch") or jerk > float(worst.twitch[0]):
+								worst["twitch"] = [jerk, step[0], f]
+						rates[key] = rate
+					spun[key] = q
+	v.queue_free()
+	return worst

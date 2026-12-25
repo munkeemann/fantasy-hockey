@@ -200,10 +200,10 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   on the puck's side and drop, the legs are solved back onto the clip's skates (that knee deeper, the other leg long,
   the push), the lead shoulder dips, the head stays up reading the defender (it used to turn on with the chest), and to
   the backhand the top hand pushes across the chest and up. The sim is untouched: the view only draws it. The deke sells itself as a fake does (`Match._deke_beat`): every
-  opponent skater ahead within 3.2 m (`DEKE_BEAT_R`) and not over on the side the puck goes (`DEKE_SIDE` 0.4 m) can't
+  opponent skater ahead within 3.5 m (`DEKE_BEAT_R`, 3.2 m until #511) and not over on the side the puck goes (`DEKE_SIDE` 0.4 m) can't
   stick or body check for 0.7 s, is sluggish for 0.5 s and keeps 35% of his speed: a step behind. One the deke goes
   toward isn't (#294 stands: his stick reaches that puck all the more easily). The same for people and bots; bots
-  still bite now and then on top (`BotMind._bite`) and now deke a defender in front from 2.9 m (`Bot.DEKE_AT`; 2.3 m
+  still bite now and then on top (`BotMind._bite`) and now deke a defender in front from 3.2 m (`Bot.DEKE_AT`; 2.3 m
   before, when the defender's stick check usually came first). Why, in numbers (`tools/deke_drill.gd`: a carrier at a
   set bot defender 14 m out, 200 tries a level): before, a deke at 2.4-3.1 m got to the slot with the puck 50% of the
   time at Normal and 42% at Expert, the rest stick-checked; going wide got there every time (100%), 0.2 s later. After:
@@ -1518,7 +1518,9 @@ drawn through `drawn_skin()` / `drawn_look()`).
 - **Picking**: on the join screen L (keyboard) or Y (a gamepad) steps the person's class to its next skin, at any step,
   as X / H switches the hand; their panel shows the skin's name, its button and "Look 1/2" when the class has more than
   one; the footer lists it. Practice has a Look row under Shoots for the class card in focus, on the practice side's
-  faction (L / Y anywhere on the screen too). Y was free on the join screen: factions moved to the up step in #114.
+  faction (L / Y anywhere on the screen too). The Side row beside Shoots picks that faction (#514, Sean: "I can't select the
+  Greenskin version of a character in the practice mode"; `Menus.step_practice_side`): it is the join screen's own pick for
+  that side, so the two always say the same. Y was free on the join screen: factions moved to the up step in #114.
 - **Kept** per device and per look in the settings file's `[skins]` section (`Settings.skin_picks`, `set_skin`; one key
   `<device>/<look>` each; runs with user args never write it). Bots, the compendium and the class stage wear the default.
 - **Online** (version 56): a client's device joins with its skins (PRESS "skins", cleaned by `Skins.clean`), the host
@@ -1684,12 +1686,20 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   **side** the puck across to that side (forehand or backhand); **centred**, or ahead for any other class, across to
   the other side. **Held** past 0.2 s it is the **shield**, for as long as it's held. A new tap can start once the last
   dangle's move is done.
+- **From one turn into the other** (#513, Sean: "add some kind of transition between moving left and moving right ... Use the
+  realm Monk as an example"; view only): every look comes out of the one crossover before it starts the other
+  (`SkaterView.CROSS_OUT`, `CROSS_IN`: about a third of a second for all of it), where all but the Monk had the clip swapped
+  in one frame (the head up to 35 cm). The puck's swing comes back into the stride's step gently (`StickHands.CATCH`), and
+  skating, a hand slides along the shaft (`TwoHands.SLIDE`). Nor does an arm spin or twitch (Sean: "the lower arms of some
+  characters is spinning around a bit"): the elbow's way and the roll of both halves follow smoothly (`TwoHands._calm`,
+  `StickHands.ELBOW_SPIN`, `TWIST_MOST`). `motion_check.gd -- --turns` holds every look to it.
 - **Where the puck rides** (`Skater.hand_f`, `hand_z`; `Skater.blade()` puts it there): normally 0.35 m to the
-  forehand, 0.85 m ahead (the numbers it always had). Each class's dangles reach as its stick does (`DANGLE_REACH`: a
+  forehand and by his size ahead (`Skater.CARRY_Z`, #511: a light 0.80 m, a medium 1.05, a heavy 1.15; 0.85 for all
+  before), so a big body's stick goes down in front of it and not through it. A puck further out is easier to poke from
+  in front and harder from behind. Each class's dangles reach as its stick does (`DANGLE_REACH`: a
   light x 1.0, a medium x 0.85, a heavy x 0.7), so the light classes take it furthest: different in style, not
   strength.
-- **Toe drag** (stick back): in 0.12 s the puck comes in close, 0.5 m nearer the skates (x reach: a light skater's at
-  0.35 m ahead, a heavy's 0.5) and over to 0.1 m past the middle; it stays 0.45 s, then goes back out over 0.25 s.
+- **Toe drag** (stick back): in 0.12 s the puck comes in close, 0.5 m nearer the skates than he carries it (x reach) and over to 0.1 m past the middle; it stays 0.45 s, then goes back out over 0.25 s.
 - **Puck across** (stick to a side): in 0.15 s (the deke: 0.38 s and a skating step) the puck goes in front of the
   skates to the backhand, 0.1 m past the middle plus 0.08 x reach (as far as these short-armed skaters' sticks go, the
   deke's 0.15 m), 0.75 m ahead; it stays there until dangled back (the stick to the forehand side) or for 1.5 s, then

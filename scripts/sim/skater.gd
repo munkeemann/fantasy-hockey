@@ -186,7 +186,12 @@ var form := {}                 # #306: a tournament rival's own stats, {own, pen
 var boon := {}                 # #312: what else its cards do: "wait" (ability_cd times this), "hands" (poke_cd and cooldown),
                                # "breath" (stamina back a second). Dictionaries, as form: offline only.
 var _waits := {}               # the waits as quicken() left them
-var role := "medium"           # VIEW: heavy, medium, light or goalie
+var role := "medium":          # VIEW: heavy, medium, light or goalie; the puck rides where his size has it (CARRY_Z)
+	set(v):
+		role = v
+		hand_z = carry_z()
+		dangle_z0 = hand_z
+		dangle_z1 = hand_z
 var look := ""                 # VIEW: the model, e.g. "realm_medium", "greenskins_goalie" (Looks in docs/CONTRACTS.md)
 var skin := ""                 # VIEW (#361): the model drawn, one of Skins.of(look) ("" = look itself); Game dresses it
 var name := ""                 # VIEW: shown over the head
@@ -336,11 +341,11 @@ var tip_at := Vector3.ZERO    # VIEW: where the tip met the puck (its flash)
 var dangle := 0                # VIEW: the dangle under way (DANGLE_*), 0 none
 var dangle_t := -1.0           # VIEW: s since it began, -1 none
 var hand_f := HAND_F           # VIEW: the puck's spot across the body, m, forehand positive (blade())
-var hand_z := HAND_Z           # VIEW: ... and in front of the skates, m
+var hand_z: float = CARRY_Z["medium"]           # VIEW: ... and in front of the skates, m
 var dangle_f0 := HAND_F        # where the dangle's move started from ...
-var dangle_z0 := HAND_Z
+var dangle_z0: float = CARRY_Z["medium"]
 var dangle_f1 := HAND_F        # ... and where it goes (the shield's side: dangle_f1's sign)
-var dangle_z1 := HAND_Z
+var dangle_z1: float = CARRY_Z["medium"]
 var rb_t := -1.0               # s RB / Z has been held with the puck (a tap or the shield's hold), -1 not held
 var rb_ls := Vector2.ZERO      # the left stick as RB went down, relative to the skater (x right, y down: up ahead)
 var fake_t := -1.0             # s since this skater's meter ran out (the fake), -1 none (a fake into a dangle)
@@ -446,7 +451,9 @@ const BACK_FRONT := -0.05      # cos of the widest angle off straight up-ice (no
 # No sprint going backwards: RT / Shift does nothing and costs no stamina while it's held (Claude's pick).
 # Where the puck rides on the blade when no dangle has moved it (#218: blade(); the numbers blade() always had).
 const HAND_F := 0.35           # m across toward the stick side (the forehand)
-const HAND_Z := 0.85           # m in front
+# m in front, by size (#511, Sean: the sticks went into the bodies of some; further out, the stick lies nearer the 35
+# degrees to the ice of a player's: 0.85 for everyone before). The models are built to it: tools/skaters/build_all.py reads it here.
+const CARRY_Z := {"light": 0.80, "medium": 1.05, "heavy": 1.15, "goalie": 0.85}
 # The dangles (#218; Match._dangle_input, the numbers there). 0 none.
 const DANGLE_TOE := 1          # toe drag: RB tapped with the left stick back
 const DANGLE_ACROSS := 2       # puck across: RB tapped with the stick to a side (or centred)
@@ -514,6 +521,11 @@ static func weight_of(p_role: String) -> String:
 	if p_role == "goalie" or not ROLES.has(p_role):
 		return p_role
 	return ["light", "medium", "heavy"][clampi(int(ROLES[p_role]["size"]), 0, 2)]
+
+
+## How far in front of the skates the puck rides on this skater's blade, m, no dangle moving it (CARRY_Z).
+func carry_z() -> float:
+	return float(CARRY_Z.get(weight_of(role), 0.85))
 
 
 func top_speed(sprinting: bool) -> float:
@@ -965,7 +977,7 @@ func right() -> Vector3:
 
 ## Where the puck sits on this skater's stick blade (in front, a little to the shooting side).
 func blade() -> Vector3:
-	# (hand_f, hand_z): HAND_F, HAND_Z unless a dangle moved the puck round the body (#218)
+	# (hand_f, hand_z): HAND_F, carry_z() unless a dangle moved the puck round the body (#218)
 	var off := forward() * hand_z + right() * hand_f * stick_side
 	if state == State.DEKE:
 		# Out on the blade toward the move and back (#44: the hand never changes, the puck does the moving): wide on the

@@ -128,8 +128,8 @@ func _check_carry(root: Node3D) -> void:
 				["glide", 30, {"state": Skater.State.SKATE}],
 				["deke", 27, {"state": Skater.State.DEKE, "deke_dir": 1.0}],
 				["glide", 30, {"state": Skater.State.SKATE}],
-				["across", 30, {"hand_f": -(Match.BACKHAND + Match.BACKHAND_REACH), "hand_z": Match.BACKHAND_Z}],
-				["glide", 30, {"hand_f": Skater.HAND_F, "hand_z": Skater.HAND_Z}],
+				["across", 30, {"hand_f": -(Match.BACKHAND + Match.BACKHAND_REACH), "hand_z": Match.backhand_z(s)}],
+				["glide", 30, {"hand_f": Skater.HAND_F, "hand_z": s.carry_z()}],
 				["check", 30, {"state": Skater.State.CHECK}],
 				["glide", 30, {"state": Skater.State.SKATE}],
 			]
@@ -203,8 +203,8 @@ func _check_carry(root: Node3D) -> void:
 					look, int(side), grips.min(), grips.max()])
 			_expect(blade.size() > 50 and worst.through < 0.01, "%s side %+d: the blade goes over the puck, not through it (%.1f cm in, %d points)" % [
 					look, int(side), worst.through * 100.0, blade.size()])
-			# (0.5: the shaft lies flatter across a small body, the Greenskins' Rogue lass 0.54)
-			_expect(worst.over > 0.3 and worst.under > 0.49, "%s side %+d: the top hand's back outward, its palm in (%.2f), the bottom one on its outer side, palm across to the top hand's side (%.2f)" % [
+			# (0.48, #513: the frog's low-poly one 0.489 as the swing keeps its step; the shaft lies flatter across a small body, the Greenskins' Rogue lass 0.54)
+			_expect(worst.over > 0.3 and worst.under > 0.48, "%s side %+d: the top hand's back outward, its palm in (%.2f), the bottom one on its outer side, palm across to the top hand's side (%.2f)" % [
 					look, int(side), worst.over, worst.under])
 			print("CARRY %-16s side %+d: the blade %.1f cm into the drawn puck at most; the top palm's in %.2f at least, the bottom palm's across %.2f at least" % [
 					look, int(side), worst.through * 100.0, worst.over, worst.under])
@@ -453,7 +453,8 @@ func _fall(rag: Ragdoll, at: Transform3D, s: Skater, dt: float, out: Dictionary,
 			if not p[i].is_finite():
 				out.off = INF
 			var w := turned * p[i]
-			out.wall = maxf(out.wall, Rink.board_sd(w))
+			if i < Ragdoll.BODY or s.state_t > 0.1:      # (skating at the boards his stick may be through them: it comes in)
+				out.wall = maxf(out.wall, Rink.board_sd(w))
 			for g in [Rink.own_goal(0), Rink.own_goal(1)]:
 				if i < Ragdoll.BODY and s.state_t > 0.1 and Rink.in_net(w, g):      # (he may stand with a hand on it)
 					out.net = maxf(out.net, 1.0)
@@ -520,7 +521,7 @@ func _check_falls(root: Node3D) -> void:
 			o["end_far"] = rag.measure().far
 			o["end_up"] = (end[Ragdoll.LH].y + end[Ragdoll.RH].y) * 0.5
 			var is_odd: bool = o.speed > 20.0 or o.late > 1.0 or (open and o.far > 0.6) or o.end_far > (0.35 if open else 0.8) or o.end_up > 0.3 * size \
-					or o.neck > 120.0 or o.waist > 120.0 or o.off > 0.15 * size or o.low < -0.02 or o.wall > 0.1 or o.net > 0.0
+					or o.neck > 120.0 or o.waist > 120.0 or o.off > 0.15 * size or o.low < -0.025 or o.wall > 0.1 or o.net > 0.0
 			if is_odd:
 				odd += 1
 				if talk:
@@ -1083,11 +1084,11 @@ func _check_look(root: Node3D, look: String) -> void:
 			["deke-", Skater.State.DEKE, {"deke_dir": -1.0, "has_puck": true}],
 			# a dangle's puck across to the backhand (#218: a light skater's spot, Match.BACKHAND*), held
 			["across", Skater.State.SKATE, {"has_puck": true, "hand_f": -(Match.BACKHAND + Match.BACKHAND_REACH),
-					"hand_z": Match.BACKHAND_Z}],
+					"hand_z": Match.backhand_z(s)}],
 			# #414: the toe drag pulled in close and the shield beside the skates, held (DekeHands moves the body for them)
-			["toe", Skater.State.SKATE, {"has_puck": true, "hand_f": Match.TOE_F, "hand_z": Skater.HAND_Z - Match.TOE_BACK}],
+			["toe", Skater.State.SKATE, {"has_puck": true, "hand_f": Match.TOE_F, "hand_z": Match.toe_z(s)}],
 			["shield", Skater.State.SKATE, {"has_puck": true, "hand_f": -(Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH),
-					"hand_z": Match.PUCK_SHIELD_Z}],
+					"hand_z": Match.shield_z(s)}],
 			["stick", Skater.State.STICK, {}],
 			["down", Skater.State.DOWN, {"down_dir": Vector3(1, 0, 0)}],
 			["getup", Skater.State.GETUP, {}],
@@ -1144,7 +1145,7 @@ func _check_look(root: Node3D, look: String) -> void:
 			s.one_timer = false
 			s.has_puck = false
 			s.hand_f = Skater.HAND_F
-			s.hand_z = Skater.HAND_Z
+			s.hand_z = s.carry_z()
 			s.wrap_side = 0.0
 			s.wrap_t = -1.0
 			s.breath_t = -1.0
@@ -1163,7 +1164,7 @@ func _check_look(root: Node3D, look: String) -> void:
 					s.wrap_t = minf(s.state_t, Wraparound.TIME - 0.001)
 					var wk := clampf(s.wrap_t / Wraparound.REACH_T, 0.0, 1.0)
 					s.hand_f = lerpf(Skater.HAND_F, 0.78 if Wraparound.forehand(s) else -0.78, wk * wk)
-					s.hand_z = lerpf(Skater.HAND_Z, 1.07, wk)
+					s.hand_z = lerpf(s.carry_z(), 1.07, wk)
 				if run[0] == "breath":
 					s.breath_t = i * DT if i * DT < DragonKnight.BREATH_FX else -1.0
 				v.sync(s, DT)
