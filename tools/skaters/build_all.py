@@ -238,9 +238,9 @@ TAIL = {"realm_dragon": "cape", "greenskins_dragon": "own"}
 # m further out from the puck than a thin blade a fat one stands, or its near face is in the puck (#463; stick_hands.gd
 # `wide`; the skater check's "goes over the puck, not through it" says when a look needs one)
 BLADE_WIDE = {
-    "realm_heavy": 0.025, "greenskins_heavy": 0.035, "realm_ranger": 0.015, "greenskins_ranger": 0.02,
+    "realm_heavy": 0.025, "greenskins_heavy": 0.035, "realm_ranger": 0.015, "greenskins_ranger": 0.05,
     "realm_paladin": 0.02, "greenskins_paladin": 0.065, "greenskins_sorcerer": 0.03, "realm_druid": 0.025,
-    "greenskins_druid": 0.03, "greenskins_rogue": 0.01, "greenskins_rogue_lass": 0.015, "greenskins_monk": 0.07,
+    "greenskins_druid": 0.02, "greenskins_bard": 0.01, "greenskins_penguin": 0.02, "greenskins_rogue": 0.01, "greenskins_rogue_lass": 0.015, "greenskins_monk": 0.07,
     "realm_dragon": 0.01, "greenskins_dragon": 0.01, "realm_bulwark": 0.025, "greenskins_bulwark": 0.02,
     "realm_riftweaver": 0.01, "greenskins_riftweaver": 0.015,
 }
@@ -263,7 +263,15 @@ TOP_AT = {"greenskins_bulwark": "0.455,0.23,0.19"}
 
 # m a modelled stick's blade is drawn out ahead along the ice (#509): the shovel is so wide that, held low, all of it lay behind
 # the stick's heel, short of the puck
-BLADE_AHEAD = {"realm_rogue": 0.22}
+BLADE_AHEAD = {}
+
+# #516, Sean: "flatten the rest of the blades ... except for the following characters that have more stylized sticks: Realm Dragon Knight,
+# Greenskin Rogue, Greenskin Dragon Knight": their blades keep their shape; only the shaft is made longer where the puck is out of reach
+STYLED = {"realm_dragon", "greenskins_dragon", "greenskins_rogue", "greenskins_rogue_lass"}
+# look -> how far its blade comes out to a side at most, m: the root ball and the lute's foot were 10 cm and more, half in the puck
+BLADE_THIN = {"greenskins_druid": 0.045, "greenskins_penguin": 0.045, "greenskins_bard": 0.06}
+# look -> where its blade starts, m from the stick's heel, when something else on it hangs down to the ice (the Realm Paladin's ribbon)
+BLADE_FROM = {"realm_paladin": -0.12}
 
 
 # The low-poly models (#501, #503, Sean: "Start doing the same thing for all of the characters"; all drawn at once with the Developer
@@ -282,6 +290,9 @@ LOW_SET["greenskins_ranger"] = {"BEND_MOST": None, "BEND_LEAST": None}
 LOW_SET["realm_bard"] = {"BLADE_WIDE": 0.02}           # (and his)
 for _look in ("realm_bulwark", "realm_bard", "greenskins_bulwark", "greenskins_riftweaver", "greenskins_cleric", "greenskins_sorcerer"):
     LOW_SET.setdefault(_look, {}).update(BEND_LEAST=-6, BEND_MOST=6)      # (#512: modelled flat already)
+for _look, _wide in {"greenskins_ranger": 0.02, "greenskins_sorcerer": 0.02, "greenskins_druid": 0.03, "greenskins_bard": 0.0, "greenskins_penguin": 0.02,
+                     "greenskins_paladin": 0.03}.items():
+    LOW_SET.setdefault(_look, {})["BLADE_WIDE"] = _wide     # (#516: their own blades are thinner than the originals')
 # look -> {a table above: its own value}, where the low-poly body needs another than the original
 
 
@@ -296,7 +307,7 @@ def _low_poly():
             STICK_MODELS[low] = stick
         elif look in STICK_MODELS:
             STICK_MODELS[low] = STICK_MODELS[look]
-        for t in (BOW, REAL, GRIP_UNDER):
+        for t in (BOW, REAL, GRIP_UNDER, STYLED):
             t |= {low} if look in t else set()
         for t in (UPRIGHT, CARRY, ARM_SCALE, TAIL, BLADE_WIDE, HOLD_OUT, BEND_LEAST, BEND_MOST, BLADE_AHEAD, STICK_MOST, TOP_AT):
             if look in t:
@@ -338,6 +349,9 @@ def build(look):
         (["--top-at", TOP_AT[look]] if look in TOP_AT else []) + \
         (["--stick-most", str(STICK_MOST[look])] if look in STICK_MOST else []) + \
         (["--blade-ahead", str(BLADE_AHEAD[look])] if look in BLADE_AHEAD else []) + \
+        ((["--blade-reach"] if look in STYLED else ["--blade-flat"]) if look in STICK_MODELS and not goalie else []) + \
+        (["--blade-from", str(BLADE_FROM[look])] if look in BLADE_FROM else []) + \
+        (["--blade-thin", str(BLADE_THIN[look])] if look in BLADE_THIN else []) + \
         (["--hold-out", "%s,%s" % HOLD_OUT[look]] if look in HOLD_OUT else []) + \
         (["--grip-under"] if look in GRIP_UNDER else []) + (["--classic"] if look not in REAL and not goalie else []) + \
         (["--bow"] if look in BOW else []) + (["--cloak"] if look in CLOAK else []) + \
