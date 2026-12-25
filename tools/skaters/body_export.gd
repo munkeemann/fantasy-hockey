@@ -20,6 +20,7 @@ const PLAN := [["glide", 40, "", Vector3.ZERO, true], ["stride", 75, "", Vector3
 
 
 func _initialize() -> void:
+	Settings.put("models", "original")     # (each look as it is asked for: <look> the original, <look>_lowpoly the low-poly one, #527)
 	_go.call_deferred()
 
 

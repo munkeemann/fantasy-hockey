@@ -137,6 +137,7 @@ func _play(v: SkaterView, s: Skater, mode: String, until: float, stride0: float)
 
 
 func _run() -> void:
+	Settings.put("models", "original")     # (each look as it is asked for: <look> the original, <look>_lowpoly the low-poly one, #527)
 	var args := OS.get_cmdline_user_args()
 	var out := args[0] if args.size() > 0 and not args[0].begins_with("--") else "user://shots"
 	var look := _flag("look", "realm_monk")

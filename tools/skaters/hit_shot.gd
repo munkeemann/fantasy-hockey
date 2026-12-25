@@ -94,6 +94,7 @@ func _play(cell: String, vh: SkaterView, vt: SkaterView) -> Array:
 
 
 func _run() -> void:
+	Settings.put("models", "original")     # (each look as it is asked for: <look> the original, <look>_lowpoly the low-poly one, #527)
 	var out := OS.get_cmdline_user_args()[0]
 	var view := _flag("view", "side")
 	var dir: Vector3 = {"side": Vector3(-1, 0.16, 0), "three": Vector3(-0.8, 0.4, 0.5), "top": Vector3(0, 1, 0.01),

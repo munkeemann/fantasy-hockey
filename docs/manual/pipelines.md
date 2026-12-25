@@ -359,7 +359,8 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   backwards, its toe then short of the puck: `BEND_LEAST`, then `BLADE_WIDE`.
 - **Low-poly models** (#501, #503; Sean: "a fantasy, a bit cartoony, and low poly", "Keep her the same size and using the same
   skeleton", "Start doing the same thing for all of the characters"): `<look>_lowpoly`, one for every look, drawn for everybody at
-  once by the Developer page's Character models (`Settings.MODELS`, `model_of`; the originals stay the default). A script each,
+  once by the Developer page's Character models (`Settings.MODELS`, `model_of`; the low-poly ones are the default since #527,
+  and a settings file from before gets them once). A script each,
   `tools/skaters/make_<look>_lowpoly.py`, body and stick, from the parts in `lowpoly_people.py` (`Person`: legs, boots, arms,
   hands, face, hair, hood, cape, skirt, plate, fitted to any skeleton; `Stick`) on `lowpoly_kit.py` (`Low`: flat facets, one
   colour a facet). The body goes on the original's own armature, 2,500 to 6,000 triangles. `$BLENDER -b --factory-startup --python
