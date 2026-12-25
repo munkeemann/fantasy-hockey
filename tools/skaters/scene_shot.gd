@@ -16,6 +16,7 @@ extends SceneTree
 ##       [--cells=throw_pouch,throw_back,throw_let_go,throw_follow,wrap@0.10,wrap@0.22,wrapb@0.22]   (the Rogue's smoke bomb, #174, and wrap-around, #283)
 ##       [--cells=bless_raise,bless_up,bless_back,shielded]   (the Cleric's blessing and shield, #175)
 ##       [--cells=wrist_top,slap_start,slap]   (the wrist shot's draw and the slap's wind-up, #217)
+##       [--cells=g_caught,g_cover]   (a goalie holding the puck in the glove, #525)
 ##       [--clips=1]   (the hands as the clips have them, without TwoHands, #463)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ##       [--looks=realm_medium,greenskins_light]   (the cells for each of these looks in turn, in place of --look)
@@ -87,7 +88,9 @@ func _cell(what: String) -> Array:
 		"check": return ["check", Skater.State.CHECK, {"state_t": 0.11}]
 		"deke": return ["deke (dir -1)", Skater.State.DEKE, {"deke_dir": -1.0, "state_t": 0.12}]
 		"deke_l": return ["deke (dir +1)", Skater.State.DEKE, {"deke_dir": 1.0, "state_t": 0.12}]
-		"stick": return ["stick check", Skater.State.STICK, {"state_t": 0.09}]
+		"stick": return ["stick check", Skater.State.STICK, {"state_t": 0.19, "stick_dir": Vector3(0, 0, 1), "sweep_from": Vector3(0.35, 0, Match.POKE_FROM)}]
+		"g_caught": return ["glove catch", Skater.State.SAVE, {"save_move": Goalie.Move.GLOVE, "save_high": true, "save_dir": -1.0, "move_t": 0.2, "has_puck": true, "gloved": true}]
+		"g_cover": return ["cover", Skater.State.BUTTERFLY, {"state_t": 0.5, "has_puck": true, "gloved": true}]
 		"fall": return ["fall 0.2 s", Skater.State.DOWN, {"state_t": 0.2}]
 		"down": return ["down (sliding)", Skater.State.DOWN, {"state_t": 1.2}]
 		"getup": return ["getup 0.22 s", Skater.State.GETUP, {"state_t": 0.22}]
@@ -249,7 +252,7 @@ func _dangle_at(s: Skater, kind: int, t: float, side: float) -> void:
 			move_t = Match.ACROSS_TIME
 			keep = Match.BACKHAND_KEEP
 		Skater.DANGLE_SHIELD:
-			to = Vector2(side * (Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH * r), Match.shield_z(s))
+			to = Vector2(side * Match.shield_out(s), Match.shield_z(s))
 			var at := Vector2(Skater.HAND_F, s.carry_z()).move_toward(to, Match.PUCK_SHIELD_RATE * t)
 			s.hand_f = at.x
 			s.hand_z = at.y
@@ -269,6 +272,7 @@ func _dangle_at(s: Skater, kind: int, t: float, side: float) -> void:
 
 
 func _run() -> void:
+	Settings.put("models", "original")     # (each look as it is asked for: <look> the original, <look>_lowpoly the low-poly one, #527)
 	var args := OS.get_cmdline_user_args()
 	var out := args[0] if args.size() > 0 and not args[0].begins_with("--") else "user://shots"
 	var sheet := _flag("sheet", "poses")
@@ -356,7 +360,7 @@ func _run() -> void:
 			label = cl[0]
 			_pose(v, s, cl[1], cl[2])
 		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE,
-				Skater.State.FLURRY] or (s.state == Skater.State.WRAP and s.has_puck):
+				Skater.State.FLURRY] or (s.state == Skater.State.WRAP and s.has_puck) or s.gloved:
 			var pk := MeshInstance3D.new()
 			pk.mesh = puck_mesh
 			pk.material_override = puck_mat

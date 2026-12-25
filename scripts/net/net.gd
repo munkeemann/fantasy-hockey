@@ -215,7 +215,9 @@ extends Node
 ## far out a deke beats a man: the rules changed, nothing in the messages.
 ## 70 (#521): a deke or a fake no longer stops a body check, only a stick check: the rules changed, and a "poke_none"
 ## event.
-const PROTO := 70
+## 71 (#524, #525, #526): the stick check and the dangles reach further, a goalie's stick hand never holds the puck
+## (Skater.gloved in the snapshots) and the boards and posts give back less.
+const PROTO := 71
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and

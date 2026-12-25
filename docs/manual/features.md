@@ -184,9 +184,9 @@ defender, left / right to that side's teammate, forward loose past the other cen
 becomes stick check ... making contact with the puck will knock it loose."; since #294 it goes where the left stick points,
 like the body check, straight ahead when centred, at once; heavies reach furthest and lights recharge soonest
 (`Match.POKE_REACH`, `POKE_COOLDOWN`); a deke or a puck across toward the checker makes the puck easier to hit, one away doesn't
-(`Match.puck_way`, `stick_r`); a deke away from a defender ahead within 3.5 m beats him (#390, the owner: "there seems to be
+(`Match.puck_way`, `stick_r`); a deke away from a defender ahead within 4.0 m beats him (#390, the owner: "there seems to be
 little reason to deke when you can just skate around people": no stick check for 0.7 s (a body check he still has, #521), sluggish, 35% of his speed kept;
-`Match._deke_beat`, the `deke_beat` event; bots deke from `Bot.DEKE_AT` 3.2 m; `tools/deke_drill.gd` measures a deke
+`Match._deke_beat`, the `deke_beat` event; bots deke from `Bot.DEKE_AT` 3.7 m; `tools/deke_drill.gd` measures a deke
 against going wide, one on one; `docs/DESIGN.md`, "The deke"); touching it pops it loose, the checker doesn't win it; see
 `docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
 (#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the

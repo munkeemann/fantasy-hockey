@@ -64,6 +64,7 @@ func _sample(heels: Dictionary) -> Dictionary:
 
 
 func _run() -> void:
+	Settings.put("models", "original")     # (each look as it is asked for: <look> the original, <look>_lowpoly the low-poly one, #527)
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0] if args.size() > 0 and not args[0].begins_with("--") else "user://own_clips.json"
 	var look := _flag("look", "realm_monk")

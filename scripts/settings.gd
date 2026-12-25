@@ -16,10 +16,12 @@ const DISPLAY_NAMES := {"windowed": "Window", "borderless": "Full screen"}
 const PRACTICE_KEYS := ["fade", "stay", "off"]
 const PRACTICE_KEYS_NAMES := {"fade": "Fade away", "stay": "Stay", "off": "Off"}
 ## How the characters are drawn (#501, #503, Sean: "Make one option in the developer menu that switches out all of the skins at one
-## time, instead of one button per character"): the originals, or the low-poly models (assets/skaters/<look>_lowpoly.glb; a look
-## without one keeps its own). It is how this PC draws everybody; nothing of it reaches the sim or another PC. (A person's own
+## time, instead of one button per character"): the low-poly models (assets/skaters/<look>_lowpoly.glb; a look without one keeps
+## its own), the default since #527 (Sean: "Switch the default models from the original to low poly. Keep the option in the
+## developer menu to swap them"), or the originals. It is how this PC draws everybody; nothing of it reaches the sim or another PC. (A person's own
 ## choice of clothes is a skin, Skins.TABLE.)
-const MODELS := ["original", "lowpoly"]
+const MODELS := ["lowpoly", "original"]
+const MODELS_MARK := "lowpoly_first"     # in the settings file: written since the low-poly models are the default (_models_of)
 const MODELS_NAMES := {"original": "Original", "lowpoly": "Low poly"}
 ## The five soundtrack options, "music" 1-5 (scripts/audio.gd MUSIC, tools/make_music.py TRACKS, in that order).
 ## 1 is the owner's theme, the default (#250: "add this as the default option for the game music"); the others moved one
@@ -111,7 +113,7 @@ const SPEC := {
 	# the players skates), a shooting arc, and a small console showing logs relevant to the players experience". Off by
 	# default; on, each person's own view gets them (scripts/view/dev_overlay.gd, dev_console.gd).
 	"dev_overlays": {"section": "developer", "def": false},
-	"models": {"section": "developer", "def": "original", "of": MODELS},   # MODELS_NAMES (#503)
+	"models": {"section": "developer", "def": "lowpoly", "of": MODELS},   # MODELS_NAMES (#503)
 	# #212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your LS input,
 	# adjusting for their trajectory". On, this PC's people's passes on A (Match.easy_aim). On by default since #392 (the
 	# owner's onboarding defaults: "Easy passing on"; off before, and a saved Off is kept).
@@ -184,6 +186,7 @@ static func begin() -> void:
 			values[k] = _fit(k, cf.get_value(s.section, k))
 	if not cf.has_section_key("audio", "music_list"):
 		values.music = _theme_first(int(values.music))
+	values.models = _models_of(cf)
 	read_hands(cf)
 	read_skins(cf)
 
@@ -192,6 +195,14 @@ static func begin() -> void:
 ## somebody picked (2-4) is kept, at its new number.
 static func _theme_first(old: int) -> int:
 	return old + 1 if old > 1 else 1
+
+
+## "models" from a settings file: one of before #527 has "original" in it whether its player chose that or not, so it gets the
+## new default, once; what is picked after that is kept (save marks the file).
+static func _models_of(cf: ConfigFile) -> String:
+	if not cf.has_section_key("developer", MODELS_MARK):
+		return SPEC.models.def
+	return _fit("models", cf.get_value("developer", "models", SPEC.models.def))
 
 
 static func val(key: String) -> Variant:
@@ -240,6 +251,7 @@ static func save() -> bool:
 	var cf := ConfigFile.new()
 	for k in SPEC:
 		cf.set_value(SPEC[k].section, k, val(k))
+	cf.set_value("developer", MODELS_MARK, true)
 	write_hands(cf)
 	write_skins(cf)
 	if cf.save(PATH) != OK:

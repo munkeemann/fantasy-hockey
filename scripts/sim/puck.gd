@@ -8,9 +8,15 @@ extends RefCounted
 const GRAVITY := 9.8
 const ICE_DRAG := 0.9          # m/s/s sliding
 const AIR_DRAG := 0.002       # x v^2, sliding or flying
-const BOARD_BOUNCE := 0.62     # the boards and glass give back this much of the speed into them ...
-const BOARD_SLIDE := 0.9       # ... and keep this much along them
-const POST_BOUNCE := 0.7
+# #526, Sean: "When the puck is moving very quickly, it can sometimes bounce way too far and end up in your own zone. I
+# think the puck should be a bit less bouncy in general." The boards, the glass and the posts give back a share that
+# falls the harder the puck comes (give): a soft one nearly as before, a hard shot dies about centre at the furthest.
+const BOARD_BOUNCE := 0.58     # the boards and glass give back this much of a soft puck's speed into them (0.62 before) ...
+const BOARD_SLIDE := 0.9       # ... and keep this much along them ...
+const BOARD_RUB := 0.3         # ... less this much of the speed into them
+const POST_BOUNCE := 0.6       # (0.7 before) ...
+const POST_RUB := 0.25         # ... and a glancing one loses this much of the speed into it off its way past
+const GIVE_HALF := 22.0        # m/s into them that halves what comes back
 const NET_BOUNCE := 0.25       # the netting and the cage's outside are dead
 const ICE_BOUNCE := 0.3        # a lifted puck landing
 const SUBSTEP := 0.08          # metres a puck may move per sub-step (the posts are 12 cm across)
@@ -256,7 +262,8 @@ func _walls(prev: Vector3, events: Array) -> void:
 		if into < 0.0:
 			end_rocket()
 			var along := vel - nrm * into
-			vel = along * BOARD_SLIDE - nrm * into * BOARD_BOUNCE
+			along = along.limit_length(maxf(along.length() * BOARD_SLIDE + into * BOARD_RUB, 0.0))
+			vel = along - nrm * into * give(BOARD_BOUNCE, -into)
 			spin += into * 3.0
 			if -into > 2.0:
 				events.append({"kind": "boards", "pos": pos, "speed": -into, "glass": pos.y > Rink.BOARD_H})
@@ -288,11 +295,19 @@ func _posts(goal: Vector3, events: Array) -> void:
 			pos = Vector3(pos.x, Rink.NET_H + nn.y * r, goal.z + nn.x * r)
 
 
+## The share of its speed into something hard a puck comes back with (#526): `k` of a soft one's, less the harder it hits.
+static func give(k: float, into: float) -> float:
+	return k / (1.0 + into / GIVE_HALF)
+
+
 func _bounce(nrm: Vector3, k: float, events: Array, kind: String) -> void:
 	var into := vel.dot(nrm)
 	if into < 0.0:
 		end_rocket()
-		vel -= nrm * into * (1.0 + k)
+		var along := vel - nrm * into
+		if kind == "post":
+			along = along.limit_length(maxf(along.length() + into * POST_RUB, 0.0))
+		vel = along - nrm * into * give(k, -into)
 		if kind != "" and -into > 1.0:
 			events.append({"kind": kind, "pos": pos, "speed": -into})
 
