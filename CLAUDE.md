@@ -71,6 +71,9 @@ a platformer). Follow it here unless the person you are working with says otherw
 - Playtest loop: the person plays, says how it felt ("too much X", "the heavy should be slow"), and Claude turns that
   into numbers, using the play log of that session (`python tools/session_report.py`) as evidence. The normal checks
   (selfplay's short run included) guard the change; a balance run happens only when the owner asks (next bullet).
+- "Check the logs" means friends' matches from the Discord #logs channel: `python tools/fetch_logs.py --report`. It says so if
+  this PC isn't set up; then walk the person through "Friends' logs from Discord" in `docs/manual/pipelines.md` (each
+  person makes a bot of their own). Never ask for a bot token, read it out or have it pasted in the chat.
 - Balance runs only when the owner asks (16 Dec: "Could we switch to doing balance runs only when requested?"): the
   balance suite, `balance_check.gd` and `tournament_sim.gd` are never a step before shipping. Ship on the checks below.
 

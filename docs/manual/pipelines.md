@@ -525,7 +525,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `--set=ranger`; the style table has Ranger and Rogue columns (G in a line-up: today's usual one is HRG).
   Its 13 Dec `--quick` baseline (seed 1) is in `docs/history.md`, "Class balance".
 - **Friends' logs from Discord** (#425, the owner: "yeah do step 3"): the game posts friends' match logs into the
-  #logs channel by webhook (#399), which can only write. A read-only bot the owner made reads them back:
+  #logs channel by webhook (#399), which can only write. A read-only bot reads them back:
   `python tools/fetch_logs.py` downloads new `.jsonl.gz` attachments into `frostbreak-logs` in the home folder
   (`--dir=` for another), skipping ones already there; `--report` runs `session_report.py` on the new ones,
   `--all --report` on the whole folder. Setup, once per PC:
@@ -538,3 +538,17 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   4. In PowerShell, as the owner (the token is a secret: never in the repo, a chat or a log):
      `setx FROSTBREAK_DISCORD_TOKEN "<token>"` and `setx FROSTBREAK_LOGS_CHANNEL "<channel id>"`, then open a new
      terminal (and restart Claude Code) so they are seen.
+  **A second person** (Sean, or anyone with the repo) makes a bot of their own, so nobody's token is passed on:
+  1. Step 1 above, on their own Discord account. In the application's Installation page set Install Link to None.
+  2. Adding the bot takes Manage Server on the Discord server. With it, do step 2 yourself. Without it: turn Public Bot
+     on, copy the application's ID (General Information) into
+     `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=66560` (View Channels and
+     Read Message History, nothing else) and send that link to the owner, who opens it and picks the server. Then turn
+     Public Bot off again. The link and the application's ID aren't secrets; the token is.
+  3. The owner checks the new bot can see #logs (step 2 above).
+  4. Steps 3 and 4 above on their own PC, typed by the person, not by Claude: the token never goes into a chat with
+     Claude either.
+  5. Claude checks it with `python tools/fetch_logs.py`: "N new, N in the folder" is working; otherwise it says what is
+     wrong (401 the token, 403 the bot can't see the channel, 404 the channel's ID). Messages found but always 0 files
+     means Message Content Intent is off.
+  The logs are friends' matches, sent with their yes: keep them on the PC, never in the repo or a ticket.
