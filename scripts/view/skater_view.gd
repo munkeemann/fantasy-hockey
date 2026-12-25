@@ -279,10 +279,18 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	lit_by_fill(self)
 
 
-## Puts every mesh under root on LIGHT_LAYER as well (#327): the arenas' skater fill lights it, nothing else.
+## Puts every mesh under root on LIGHT_LAYER as well (#327): the arenas' skater fill lights it, nothing else. And no
+## shadow falls on it (#517, "too many shadows on them"); it still casts its own on the ice.
 static func lit_by_fill(root: Node) -> void:
 	for n in root.find_children("*", "GeometryInstance3D", true, false):
 		(n as GeometryInstance3D).layers |= LIGHT_LAYER
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m != null:
+				m.disable_receive_shadows = true
 
 
 ## Every rendered frame: where it is and what it is doing, from the sim's VIEW fields.

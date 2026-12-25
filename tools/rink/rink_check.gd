@@ -650,7 +650,7 @@ func _tavern(tav: TavernView) -> void:
 	if near != null:
 		for p: Vector3 in near.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			near_x = maxf(near_x, p.x)
-	_check(absf(bc.x) > TavernView.HALL_X and lights <= 8 and sprites > 200 and near != null and near_x < 0.3,
+	_check(absf(bc.x) > TavernView.HALL_X and lights <= 12 and sprites > 200 and near != null and near_x < 0.3,
 			"tavern hall: broadcast camera outside the near wall (x %.0f, wall %.0f), %d lights, %d painted patrons, near roof timbers to x %.2f" % [
 			bc.x, -TavernView.HALL_X, lights, sprites, near_x])
 
@@ -710,7 +710,7 @@ func _elven(elv: ElvenView) -> void:
 	var sprites := 0
 	if crowd != null:
 		sprites = (crowd.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 4
-	_check(lights <= 8 and sprites > 200, "elven lights and crowd: %d lights, %d painted elves" % [lights, sprites])
+	_check(lights <= 12 and sprites > 200, "elven lights and crowd: %d lights, %d painted elves" % [lights, sprites])
 	# the stream: water reaching the boards' feet on both sides, under the ice's level, a fall, the shaders on in the game
 	var water := elv.get_node_or_null("Water") as MeshInstance3D
 	var reach := [1e9, 1e9]

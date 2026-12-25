@@ -56,7 +56,7 @@ const WALL_T := 1.2            # the fortress wall behind the top row
 const WALL_H := 11.0
 const MERLON := 1.1            # merlons this wide and tall, one every 2.2 m
 const BRAZIER_STEP := 14.0
-const SUN_ENERGY := 1.5
+const SUN_ENERGY := 1.1        # (1.5 until #517: the high lamps give the rest, from every side)
 const SUN_COLOR := Color(1.0, 0.93, 0.82)        # warm, against the dusk's blue shade: the ice comes out white
 const DUSK := Color(0.46, 0.5, 0.78)              # the ambient light
 const DUSK_ENERGY := 0.55
@@ -81,10 +81,23 @@ const BAKE_MAX := 8.0
 # skater's sides got half the light the ice does and the night's lilac ambient made up much of the rest, greying their
 # own colours. Two soft lights, one from each end, light only the skaters (SkaterView.LIGHT_LAYER): no shadows, little
 # shine, the ice and the arena untouched.
-const FILL_WARM := 1.35        # the two of them (#472): a warm one along one side of the rink ...
-const FILL_COOL := 0.5         # ... and a weaker, cooler one from the other: a lit side and a shadow side, for both teams
-const FILL_WARM_FROM := Vector3(-0.8, 0.5, 0.3)      # from the skater toward each
-const FILL_COOL_FROM := Vector3(0.55, 0.4, 0.65)
+# #517 (Sean: "I still feel that the characters have too many shadows on them. I think having bright lights high above the
+# stadium, along with highly light-reflective ice is the key"): the two come from high up on opposite sides, as strong as
+# each other (they were 1.35 and 0.5: a lit side and a shadow side), a third is the ice throwing the light back up, and
+# no shadow falls on a skater (SkaterView.lit_by_fill). Its own shadow on the ice stays.
+const FILL_WARM := 1.5
+const FILL_COOL := 1.5
+const FILL_ICE := 2.1
+const FILL_WARM_FROM := Vector3(-0.7, 0.9, 0.5)      # from the skater toward each
+const FILL_COOL_FROM := Vector3(0.7, 0.9, -0.5)
+const ICE_GLOW := Color(0.93, 0.96, 1.0)
+# The four great lamps over the ice (#517), every arena: real lights without shadows, and what the glossy ice mirrors. Far
+# enough up the rink that a player sees their glints on the ice ahead.
+const HIGH_GROUP := &"high_lamp"
+const HIGH_AT := Vector3(6.5, 11.4, 29.0)
+const HIGH_ENERGY := 2.8
+const HIGH_RANGE := 42.0
+const HIGH_SHINE := 0.4        # (0.8 burnt white holes in the ice beside the puck)
 const FILL_SPECULAR := 0.2
 
 const FADE_KEEP := 0.3         # how much of the wall stays in front of a camera outside the rink
@@ -371,8 +384,8 @@ func _mat(key: String) -> StandardMaterial3D:
 		"ice":
 			m.albedo_texture = _tex("ice.jpg")
 			m.vertex_color_use_as_albedo = true      # the light pool (_pool)
-			m.roughness = 0.24              # glossy, but soft enough that the dusk sky's sheen doesn't drown the far lines
-			m.metallic_specular = 0.5
+			m.roughness = 0.15              # glossy: the high lamps show in it (#517; 0.24 before), the far lines still do too
+			m.metallic_specular = 0.7
 			m.detail_enabled = true
 			m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 			m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
@@ -673,6 +686,8 @@ func _lamps_up(level: float, tint := Color.TRANSPARENT) -> void:
 	_moment = level
 	if _lamps.is_empty():
 		for l in find_children("*", "OmniLight3D", false, false):
+			if (l as Node).is_in_group(HIGH_GROUP):
+				continue                  # (the light to play by stays as it is)
 			_lamps.append([l, (l as OmniLight3D).light_energy, (l as OmniLight3D).light_color])
 	for l in _lamps:
 		(l[0] as OmniLight3D).light_energy = float(l[1]) * (1.0 + LAMP_MORE * level)
@@ -770,6 +785,7 @@ func _environment() -> void:
 	add_child(sun)
 	skater_fill(self, Color(1.0, 0.88, 0.7), Color(0.85, 0.92, 1.0))
 	SkaterLight.sky(Color(0.75, 0.8, 1.0))      # the dusk sky along their edges
+	_high_lamps(Color(1.0, 0.95, 0.86), WALL_H + MERLON + 1.0, Rink.HALF_L + WALK + ROWS * ROW_D)
 	# Warm pools of light by the corner braziers (no shadows): they tint the boards and the near ice at the corners.
 	var hx := Rink.HALF_W - Rink.CORNER_R
 	var hz := Rink.HALF_L - Rink.CORNER_R
@@ -785,6 +801,90 @@ func _environment() -> void:
 			l.light_color = Color(1.0, 0.6, 0.3)
 			l.shadow_enabled = false
 			add_child(l)
+
+
+## The four great lamps high over the ice (#517), a wheel of candles each (the elves': a globe of light), and their light in `col`.
+## `chain_y`, `end_z`: they hang on two long chains strung down the rink from wall to wall at that height and that far
+## out; end_z 0: from a beam straight above them at chain_y; chain_y 0: nothing holds them (the elves' float). `high`: how
+## high they hang, m.
+func _high_lamps(col: Color, chain_y: float, end_z: float, high := HIGH_AT.y) -> void:
+	var iron := Pack.new()
+	var glass := Pack.new()
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var at := Vector3(HIGH_AT.x * sx, high, HIGH_AT.z * sz)
+			if chain_y == 0.0:
+				_globe(glass, at, Vector3.ONE * 0.5)
+			else:
+				_chandelier(iron, glass, at)
+			if chain_y > 0.0:
+				if end_z == 0.0:
+					iron.tube(at + Vector3(0, 0.95, 0), Vector3(at.x, chain_y, at.z), 0.03, 5, IRON, false)
+				else:
+					iron.tube(at + Vector3(0, 0.95, 0), Vector3(at.x, chain_y, sz * end_z), 0.03, 5, IRON, false)
+			var l := OmniLight3D.new()
+			l.name = "HighLamp"
+			l.add_to_group(HIGH_GROUP)
+			l.position = at
+			l.omni_range = HIGH_RANGE
+			l.omni_attenuation = 0.8
+			l.light_energy = HIGH_ENERGY
+			l.light_specular = HIGH_SHINE
+			l.light_color = col
+			l.light_cull_mask = 0xFFFFFFFF & ~SHADE_LAYER      # the stands stay dim round the bright ice
+			l.shadow_enabled = false
+			add_child(l)
+		if chain_y > 0.0 and end_z > 0.0:      # the stretch between its two lamps, sagging a little
+			var last := Vector3(sx * HIGH_AT.x, high + 0.95, -HIGH_AT.z)
+			for i in 10:
+				var k := (i + 1) / 10.0
+				var p := Vector3(sx * HIGH_AT.x, high + 0.95 - 1.2 * 4.0 * k * (1.0 - k), lerpf(-HIGH_AT.z, HIGH_AT.z, k))
+				iron.tube(last, p, 0.03, 5, IRON, false)
+				last = p
+	if not iron.v.is_empty():
+		_emit(iron, "paint", "HighLampIron").layers = SHADE_LAYER      # (or their own light burns them white)
+	var mi := MeshInstance3D.new()
+	mi.name = "HighLampGlass"
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var flame := col if chain_y == 0.0 else Color(1.0, 0.78, 0.42)
+	m.albedo_color = flame
+	m.emission_enabled = true
+	m.emission = flame
+	m.emission_energy_multiplier = 2.0
+	mi.mesh = glass.commit(m)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## An iron wheel of twelve candles and a smaller one of six over it, on four stays from the chain's end.
+func _chandelier(iron: Pack, flames: Pack, at: Vector3) -> void:
+	for tier: Array in [[0.0, 1.25, 12], [0.5, 0.65, 6]]:
+		var n: int = tier[2]
+		for i in n:
+			var a := at + Vector3(cos(TAU * i / n) * tier[1], tier[0], sin(TAU * i / n) * tier[1])
+			var b := at + Vector3(cos(TAU * (i + 1) / n) * tier[1], tier[0], sin(TAU * (i + 1) / n) * tier[1])
+			iron.tube(a, b, 0.06, 6, IRON, false)
+			iron.tube(a, a + Vector3(0, 0.24, 0), 0.06, 6, Color(0.9, 0.84, 0.7))
+			_globe(flames, a + Vector3(0, 0.4, 0), Vector3(0.085, 0.19, 0.085))
+		for i in 2:
+			var d := Vector3(tier[1], 0.0, 0.0).rotated(Vector3.UP, PI * 0.5 * i)
+			iron.tube(at + Vector3(0, tier[0], 0) - d, at + Vector3(0, tier[0], 0) + d, 0.045, 5, IRON, false)
+	for i in 4:
+		iron.tube(at + Vector3(1.25, 0.0, 0.0).rotated(Vector3.UP, PI * 0.5 * i), at + Vector3(0, 0.95, 0), 0.02, 5, IRON, false)
+
+
+func _globe(p: Pack, at: Vector3, r: Vector3) -> void:
+	for i in 6:
+		for j in 10:
+			var pts := []
+			var nrm := []
+			for c: Vector2i in [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]:
+				var up := PI * c.x / 6.0
+				var n := Vector3(sin(up) * cos(TAU * c.y / 10.0), cos(up), sin(up) * sin(TAU * c.y / 10.0))
+				nrm.append(n)
+				pts.append(at + n * r)
+			p.quad(pts, nrm, [Vector2.ZERO, Vector2.DOWN, Vector2.ONE, Vector2.RIGHT])
 
 
 ## A rebuilt arena: a goal's moment finds its things afresh.
@@ -1432,7 +1532,7 @@ static func shot_info(world: Node) -> Dictionary:
 		var e := (n as WorldEnvironment).environment
 		look = {"tone": "agx" if e.tonemap_mode == Environment.TONE_MAPPER_AGX else "filmic", "white": e.tonemap_white,
 			"exposure": e.tonemap_exposure, "glow": e.glow_intensity, "glow_bloom": e.glow_bloom,
-			"glow_threshold": e.glow_hdr_threshold, "edge": SkaterLight.info(),
+			"glow_threshold": e.glow_hdr_threshold, "edge": SkaterLight.info(), "shaded": 0.0,
 			"sky": e.background_energy_multiplier, "back": [e.background_color.r, e.background_color.g, e.background_color.b]}
 	return {"shade": shade, "look": look, "sky": ProjectSettings.globalize_path(sky) if sky != "" and FileAccess.file_exists(sky) else "",
 		"far": 500.0, "no_shadow": no_shadow,
@@ -1472,13 +1572,13 @@ static func shot_lights(world: Node) -> Array:
 	return lights
 
 
-## The skater fill (#327; FILL_*): two directional lights, a warm and a cool side, that only light what is on
+## The skater fill (#327; FILL_*): directional lights, a warm and a cool side and the ice's from below, that only light what is on
 ## SkaterView.LIGHT_LAYER. Every arena adds them under its own sun, each in its own colour.
 static func skater_fill(parent: Node, warm: Color, cool: Color) -> void:
-	for f in [[FILL_WARM_FROM, warm, FILL_WARM], [FILL_COOL_FROM, cool, FILL_COOL]]:
+	for f in [[FILL_WARM_FROM, warm, FILL_WARM], [FILL_COOL_FROM, cool, FILL_COOL], [Vector3.DOWN, ICE_GLOW, FILL_ICE]]:
 		var l := DirectionalLight3D.new()
 		l.name = "SkaterFill"
-		l.basis = Basis.looking_at(-(f[0] as Vector3), Vector3.UP)
+		l.basis = Basis.looking_at(-(f[0] as Vector3), Vector3.UP if absf((f[0] as Vector3).x) > 0.1 else Vector3.BACK)
 		l.light_color = f[1]
 		l.light_energy = f[2]
 		l.light_specular = FILL_SPECULAR

@@ -1196,6 +1196,68 @@ def stick_geo():
         box(R @ frame(o, Vector((1, 0, 0)), toe), (0.014 * S, bl, hgt), "fb_team", "fb_stick")
 
 
+BLADE_PAST = 0.15           # m past the puck's middle the toe goes, as the Realm Bard's does (#516)
+BLADE_LONG = 0.40           # m: a blade shorter than this is drawn out to it at most; what it is still short by the shaft gives
+BLADE_NECK = 0.45           # of the stick from the top: from here down (under the lower hand) the shaft goes out to it
+
+
+def blade_to_puck(Q, polys, strings, toe, up, flat):
+    """#516, Sean: "flatten the rest of the blades", "the Realm Paladin needs to extend the blade (it looks very short), and the Realm
+    Rogue's blade is large, so I think extending the shaft is better in that case". Q: the stick's points in its own frame, m.
+    The blade's underside is laid along the ice (`flat`), then its toe goes BLADE_PAST beyond the puck: a short blade is made
+    longer, and the shaft below the lower hand gives the rest."""
+    y_ice, t_heel = STICK_LEN * math.sin(LIE), STICK_LEN * math.cos(LIE)
+    T = [q.dot(toe) - t_heel for q in Q]
+    U = [q.dot(up) + y_ice for q in Q]
+    low = [q.y > 0.6 * STICK_LEN for q in Q]
+    step = 0.02
+    under = {}
+    for f in polys:
+        if any(v in strings or not low[v] for v in f):
+            continue
+        for a, b in zip(f, f[1:] + f[:1]):
+            for i in range(9):
+                w = i / 8.0
+                j = math.floor((T[a] + (T[b] - T[a]) * w) / step)
+                under[j] = min(under.get(j, 9.0), U[a] + (U[b] - U[a]) * w)
+    js = sorted(under)
+    back = next(j for j in js if under[j] < 0.02)           # where the blade comes down onto the ice
+    back = max(back, round(float(opt("--blade-from", "-9")) / step))
+    front = js[-1]
+    prof = [min(under.get(j, 9.0), 9.0) for j in range(back, front + 1)]
+    for i, u in enumerate(prof):
+        if u >= 9.0:
+            prof[i] = prof[i - 1]
+    prof = [sum(prof[max(0, i - 1):i + 2]) / len(prof[max(0, i - 1):i + 2]) for i in range(len(prof))]
+    t0, t1 = back * step, max(t for t, l in zip(T, low) if l)
+
+    def lift(t):
+        x = min(max(t / step - 0.5 - back, 0.0), len(prof) - 1.0)
+        i = min(int(x), len(prof) - 2) if len(prof) > 1 else 0
+        u = prof[i] + (prof[min(i + 1, len(prof) - 1)] - prof[i]) * (x - i)
+        return u * min(1.0, max(0.0, (t - t0) / 0.04))
+    want = SP.BLADE_HALF * S + BLADE_PAST
+    long = max(t1 - t0, min(BLADE_LONG * max(S, 0.8), t1 - t0 + max(0.0, want - t1))) if flat else t1 - t0
+    k = long / (t1 - t0)
+    out = max(0.0, want - (t0 + long))
+    y0, y1 = BLADE_NECK * STICK_LEN, min(q.y for q, t, l in zip(Q, T, low) if l and t >= t0)
+    y1 = max(y1, y0 + 0.2 * STICK_LEN)
+    fat = max(abs(q.x) for q, t, l in zip(Q, T, low) if l and t > t0)
+    thin = min(1.0, float(opt("--blade-thin", "9")) / fat)
+    got = []
+    for q, t, l in zip(Q, T, low):
+        r = q.copy()
+        if l and t > t0:
+            r.x *= 1.0 + (thin - 1.0) * min(1.0, (t - t0) / 0.08)
+            if flat:
+                r -= up * lift(t)
+            r += toe * ((t - t0) * (k - 1.0))
+        got.append(r + toe * (out * min(1.0, max(0.0, (q.y - y0) / (y1 - y0)))))
+    print("STICKBLADE %.2f m long from %.2f behind the heel, its toe %+.2f of the puck, its underside up to %.0f cm off the ice, %.0f cm to a side -> %.2f m "
+          "long, the shaft %.2f m further out" % (t1 - t0, -t0, t1 - SP.BLADE_HALF * S, max(prof) * 100.0, fat * 100.0, long, out))
+    return got
+
+
 def fit_stick_model(path):
     """Puts a modelled stick (a Meshy GLB: standing on its blade, Z up, the shaft straight down from the hilt, the
     hockey blade bending toward +X, thin in Y) on fb_stick (#27). The top hand holds the hilt's grip at the bone's head;
@@ -1308,6 +1370,10 @@ def fit_stick_model(path):
         for i, v in enumerate(V):
             f = max(0.0, min(1.0, (z_b - v.z) / (0.5 * (z_b - zmin))))
             P_all[i] = P_all[i] + toe * (BLADE_AHEAD / k * f * f * (3 - 2 * f))
+    if "--blade-flat" in argv or "--blade-reach" in argv:
+        strings = {vi for p in me.polygons if me.materials and me.materials[p.material_index].name.startswith("fb_bow_string") for vi in p.vertices}
+        P_all = [q / k for q in blade_to_puck([p * k for p in P_all], [tuple(p.vertices) for p in me.polygons], strings, toe, up,
+                                              "--blade-flat" in argv)]
     lows = [p * k for p in P_all if (p * k).dot(up) < -STICK_LEN * math.sin(LIE) + 0.01]
     print("STICKMODEL %s scale %.3f bend %+.1f deg, grip at %.2f of the hilt, bend from %.2f; blade on the ice %.2f..%.2f m"
           " along the toe from the heel; crossguard %.2f m wide" % (os.path.basename(path), k, math.degrees(bend),

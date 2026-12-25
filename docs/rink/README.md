@@ -95,7 +95,7 @@ its own colour (castle: warm sun, blue dusk, fire; tavern: lantern light on ice 
 | **The key light stops at the ice**: the castle's stands and the elven galleries lie in shade | `SHADE_LAYER`, the key's `light_cull_mask` | a little less than before |
 | **Firelight on the castle's stands and crowd** | baked in their vertex colours, `_firelit`, `FIRE_*`, `BACK_ROWS` | nothing to draw; shorter pieces of stone |
 | **Sky, wall and towers down** | `SKY_ENERGY`, `WALL_STONE`, `TOWER_TINT` | nothing |
-| **A lit and a shadow side on the skaters** | `RinkView.skater_fill`, `FILL_*` | nothing: the same two lights without shadows |
+| **A lit and a shadow side on the skaters** (evened out in #517, below) | `RinkView.skater_fill`, `FILL_*` | nothing: the same two lights without shadows |
 | **A thin light along a skater's outline** | `SkaterLight.edge`: `AMOUNT`, `POWER` (lower spreads over faces and turns skin blue), `TEAM` | one more unlit draw of each body: 8 in a match |
 | **A soft dark patch under a skater** | `SkaterLight.foot_shade` | one small see-through square each: 8 |
 | **Halos round the tavern's lanterns** | `TavernView._halos` | one draw |
@@ -125,6 +125,24 @@ the castle (65 -> 52) and 13 less in the tavern (58 -> 46); the frozen lake, the
 
 To try a change: `docs/manual/pipelines.md`, "Judging a change to the lights". What the pictures can't say: how it holds up
 in motion, the game's own shadow edges, and what it costs.
+
+### High lamps, and ice that throws the light back (#517)
+
+Sean, 25 Dec: "I still feel that the characters have too many shadows on them. I think having bright lights high above the
+stadium, along with highly light-reflective ice is the key to getting that right."
+
+- **Four great lamps** over the ice in every arena (`RinkView._high_lamps`, `HIGH_*`): candle chandeliers on chains in the
+  castle and from the tie beams in the tavern, floating globes in the elven arena. Real lights without shadows; they
+  leave the stands dim (`SHADE_LAYER`) and stay as they are in a goal's moment. The key light is down to 1.1 for it.
+- **The ice** is glossier (roughness 0.15, was 0.24), so the lamps show in it. The "polished" look was tried as the usual
+  ice: it greys it.
+- **The skaters**: the fill's two sides come from high up and are equally strong, a third light is the ice's own from
+  below (`FILL_ICE`), and no shadow falls on a skater (`SkaterView.lit_by_fill`). Theirs on the ice stays.
+
+Lightness of the player's own skater (player's view, one bot-match moment), darkest twentieth / middle (0 to 100): castle
+10 / 28 -> 22 / 45, tavern 12 / 29 -> 23 / 45, elven 8 / 27 -> 20 / 44; the ice about as bright as before. The price: a
+skater stands out from the ice by about 26 instead of 36 (it was 8 to 12 at worst before #472). Lights: castle 12,
+tavern and elven 14 with the skaters' three (they were 7 and 9). Not measured: the frame rate on a Steam Deck.
 
 ## A goal's moment (#485)
 
