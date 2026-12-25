@@ -22,8 +22,11 @@ NEW VERSIONS
     old version.
 
 PLAYING ONLINE
-  You and your friends need the same version, so update first. Over the internet you both also
-  need Tailscale, a free program that links your PCs (it has its own sign-in). One of you presses
+  You and your friends need the same version, so update first.
+  With Steam running: one of you presses HOST, then INVITE, and picks a friend. The friend, with
+  Frostbreak open, takes the invitation or finds the game under JOIN. (Steam calls the game
+  "Spacewar" for now.)
+  Without Steam: over the internet you both need Tailscale, a free program that links your PCs (it has its own sign-in). One of you presses
   HOST and reads the address out; the others press JOIN, type it in and press CONNECT. The friend
   who sent you the game can walk you through it the first time.
 

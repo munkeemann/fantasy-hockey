@@ -129,7 +129,7 @@ func setup(m: Match, players: Array, p_broadcast: BroadcastCam, tag_texts: Dicti
 		var pad := false
 		for p in players:
 			if p.id == cell.id:
-				tag = p.tag
+				tag = p.get("called", p.tag)
 				pad = String(p.get("device", "")).begins_with("pad")
 		hair.setup(cell.cam, s, tag, _split, tag_texts, teams, pad)
 		cell.hair = hair

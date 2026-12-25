@@ -4847,7 +4847,7 @@ func _main() -> void:
 	var to_card: bool = p2.btn == -1 and p2.role == "ranger" and p2.team == 1 and GAME.step_of(p2) == "ready"
 	_ok("down from a ready skater: the button row (START, BACK); left / right along it; up onto the side's nearest "
 			+ "bot (#200), B back to the skater", on_start and on_back and to_bots and to_card
-			and Menus.LOBBY_BUTTONS.size() == 2, "START %s, BACK %s, bots %s, skater %s; %s" % [on_start,
+			and menus.lobby_buttons(false) == 2, "START %s, BACK %s, bots %s, skater %s; %s" % [on_start,
 			on_back, to_bots, to_card, str(menus.state().marks)])
 	# The faction pickers (#114, the owner: "Realm and Greenskins should be changeable, but for now just leave those two
 	# as the only options. later we'll want to add more factions"): up from a card is that side's picker, left / right

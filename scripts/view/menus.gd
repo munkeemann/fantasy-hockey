@@ -27,13 +27,17 @@ extends CanvasLayer
 ## For tools: show_screen(name), press(id), state().
 
 const SCREENS := ["front", "practice", "tutorial", "compendium", "lobby", "settings", "developer", "pause", "over", "join",
+		"invite",   # (#532: Steam friends to ask in, over the join screen or the bracket)
 		"notice",
 		"tour_home", "tour_start", "tour_bracket", "tour_end",   # (#306: TournamentView)
 		"tour_camp",   # (#312: CampView)
 		"share"]   # (#399: the ask about sending match logs, LogShare)
 ## The join screen's button row, left to right. The arena's plank (#51) hangs under the devices' at the top (#251): a click
 ## or a person's cursor steps Settings' "arena" (Castle, Tavern, Elven); a client's shows the host's and does nothing.
-const LOBBY_BUTTONS := ["lobby_start", "lobby_back"]
+## INVITE (#532) is there only for a host with Steam.
+const LOBBY_BUTTONS := ["lobby_start", "lobby_back", "lobby_invite"]
+const FRIENDS_SHOWN := 10      # rows on the invite screen, in two columns
+const LOOK_SECS := 1.0         # how often those lists look at Steam again
 const KEYPAD := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "DEL"]
 
 var game: Node                 # scripts/game.gd
@@ -100,6 +104,14 @@ var _compendium: Compendium
 var _tour_on := false            # #306: the final score and the pause menu are a tournament match's (tour_labels)
 var _watched := false            # #349: the final score's words are a recorded match's (watch_labels)
 var tour_view: TournamentView      # #306: the tournament's screens
+var _friends_row: HBoxContainer    # #532: the JOIN screen: friends' games to join
+var _friends_box: GridContainer    # the invite screen's friends
+var _invite_text: Label
+var _invite_page := 0
+var _invite_from := "lobby"        # where the invite screen goes back to
+var _asked := {}                   # Steam id -> msec: who was asked
+var _lists: Array[String] = ["", ""]             # what the two lists show (as text: drawn again only when it changes)
+var _look := 0.0
 var _notice_title: Label
 var _notice_text: Label
 
@@ -122,6 +134,7 @@ func _ready() -> void:
 	_build_pause()
 	_build_over()
 	_build_join()
+	_build_invite()
 	_build_notice()
 	_build_share()
 	tour_view = TournamentView.new(self)
@@ -139,6 +152,10 @@ func show_screen(name: String) -> void:
 	elif name == "settings" and screen == "settings":
 		_refresh_settings()   # (F11: what's in focus keeps it)
 		return
+	if name == "invite" and screen != "invite":
+		_invite_from = screen
+		_invite_page = 0
+		_asked = {}
 	screen = name
 	if game != null:
 		game.show_class_stage(name == "compendium")
@@ -154,6 +171,9 @@ func show_screen(name: String) -> void:
 		_show_practice_skin()
 	elif name == "join":
 		_refresh_join()
+	elif name == "invite":
+		_lists[1] = ""
+		_show_invite()
 	elif name == "compendium":
 		_first[name] = _compendium.open()
 	elif name.begins_with("tour_"):
@@ -203,6 +223,9 @@ func back() -> bool:
 		"notice":
 			show_screen("front")
 			return true
+		"invite":
+			show_screen(_invite_from)
+			return true
 		"share":
 			show_screen("front")   # (not answered: asked again next launch; off till then)
 			return true
@@ -216,7 +239,7 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "join_back", "comp_back", "tour_menu"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "join_back", "comp_back", "tour_menu", "invite_back"] else "select")
 	match id:
 		"play":
 			game.enter_lobby()
@@ -227,8 +250,13 @@ func press(id: String) -> void:
 		"join_connect":
 			game.join_game(_addr.text, int(_port.text) if _port.text.strip_edges().is_valid_int() else -1)
 			_refresh_join()
-		"join_back":
+		"join_back", "invite_back":
 			back()
+		"lobby_invite":
+			show_screen("invite")
+		"invite_more":
+			_invite_page += 1
+			_show_invite()
 		"join_update":
 			show_screen("front")   # (the progress shows there, and the new version starts from there)
 			_update.press()
@@ -304,6 +332,10 @@ func press(id: String) -> void:
 				game.start_tutorial(last_dev, int(id.substr(4)))   # #398: one lesson
 			elif id.begins_with("key_"):
 				_keypad(id.substr(4))
+			elif id.begins_with("steamgame_"):
+				game.net.steam.join_lobby(int(id.substr(10)))   # #532
+			elif id.begins_with("ask_"):
+				_ask_friend(int(id.substr(4)))
 			elif id.begins_with("recent_"):
 				var list := Net.recent()
 				var i := int(id.substr(7))
@@ -324,9 +356,10 @@ func state() -> Dictionary:
 	var slots := []   # the join screen's eight spots, team * 4 + place
 	for s in _slots:
 		var tag := (s.who as Label).text
+		var person := String(s.get("person", ""))
 		var cell := {}
 		for c in _cells:
-			if c.tag == tag:
+			if c.tag == person:
 				cell = c
 		slots.append({"who": tag, "name": (s.name as Label).text,
 				"step": (s.step as Label).text if (s.tag as Control).visible else "", "hand": cell.get("hand", ""),
@@ -1064,14 +1097,25 @@ func _build_lobby() -> void:
 	for gap_name in ["h_separation", "v_separation"]:
 		_lobby_cells.add_theme_constant_override(gap_name, 8)
 	bottom.add_child(_lobby_cells)
-	for it in [["lobby_start", "START", 210, 92], ["lobby_back", "BACK", 172, 84]]:
-		var b := _button(it[0], it[1], it[2], false)
-		b.custom_minimum_size.y = it[3]
+	for it in [["lobby_start", "START", 210, 92], ["lobby_back", "BACK", 172, 84], ["lobby_invite", "INVITE", 160, 76]]:
+		var b := _button(it[0], it[1], maxi(it[2], 172), false)   # (under 170 it would be a flat chip)
+		b.custom_minimum_size = Vector2(it[2], it[3])
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		if it[0] == "lobby_back":
+		if it[0] != "lobby_start":
 			b.add_theme_font_size_override("font_size", UiTheme.F_BODY)
-		bottom.add_child(b)
+		if it[0] == "lobby_invite":
+			# (#532: over the row's end, where the ice is free: the row is full with four people's panels)
+			b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+			b.offset_left = -14 - it[2]
+			b.offset_right = -14
+			b.offset_top = -BOTTOM - it[3] - 4
+			b.offset_bottom = -BOTTOM - 4
+			s.add_child(b)
+		else:
+			bottom.add_child(b)
 		_lobby_marks[it[0]] = _mark_row(b)
+	_lobby_marks["lobby_invite"].offset_top = -14   # (names are wide: clear of the word)
+	_lobby_marks["lobby_invite"].offset_bottom = 12
 	var strip := ColorRect.new()   # (the keys' dark strip along the ice's edge)
 	strip.color = Color(UiTheme.SHADE, 0.72)
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1199,6 +1243,10 @@ func lay_stage(stage: JoinStage) -> void:
 			tag.reset_size()
 			tag.position = Vector2(clampf(feet.x - tag.size.x * 0.5, 4.0, _root.size.x - tag.size.x - 4.0),
 					head.y - tag.size.y - 4.0).round()
+			# (#532: a name makes it wide: the outermost spot's sign goes over its neighbour's)
+			if i % 4 == 1 and (_slots[i - 1].tag as PanelContainer).visible \
+					and (_slots[i - 1].tag as PanelContainer).get_rect().grow(4.0).intersects(tag.get_rect()):
+				(_slots[i - 1].tag as PanelContainer).position.y = tag.position.y - tag.size.y - 6.0
 
 
 ## The whole screen from Game's line-ups (Game._refresh_lobby; only when something changed). d: rows: the eight spots,
@@ -1226,7 +1274,7 @@ func update_lobby(d: Dictionary) -> void:
 		var nm := "PAD %d" % (int(String(dv.dev).substr(3)) + 1) if pad else "KB+M"
 		if dv.tag != "":
 			h.add_child(UiTheme.label("%s:" % nm, "", UiTheme.WOOD_TEXT))
-			h.add_child(UiTheme.label(String(dv.tag), "Head", UiTheme.team(int(dv.team))))
+			h.add_child(UiTheme.label(_brief(String(dv.get("called", dv.tag)), 10), "Head", UiTheme.team(int(dv.team))))
 			(h.get_child(2) as Label).add_theme_font_size_override("font_size", UiTheme.F_BODY)
 		else:
 			h.add_child(UiTheme.label(nm, "", Color(UiTheme.WOOD_TEXT, 0.75)))
@@ -1255,7 +1303,8 @@ func _show_spot(i: int, r: Dictionary) -> void:
 	s["mine"] = on and r.dev == "kb1" and r.role != "goalie"   # the keyboard's person: their arrows work with the mouse
 	(s.name as Label).text = UiText.class_name_of(String(r.role))
 	var who := s.who as Label
-	who.text = r.tag if on else "BOT"
+	who.text = _brief(String(r.get("called", r.tag)), 9 if s.mine else 12) if on else "BOT"
+	s["person"] = r.tag
 	who.add_theme_color_override("font_color", (Color.WHITE if not cursors.is_empty() else UiTheme.team(team).lightened(0.2))
 			if on else Color(UiTheme.WOOD_TEXT, 0.7))
 	for b: String in ["prev", "next"]:
@@ -1268,11 +1317,12 @@ func _show_spot(i: int, r: Dictionary) -> void:
 	var col: Color = UiTheme.team_3d(team if on else (int(cursors[0].team) if not cursors.is_empty() else 0))
 	var here := not cursors.is_empty()
 	if on:
-		step.text = "%s READY" % r.tag if r.step == "ready" else "<  %s: %s  >" % [r.tag, STEP_WORD.get(r.step, "")]
+		var nm := _brief(String(r.get("called", r.tag)), 7)
+		step.text = "%s READY" % nm if r.step == "ready" else "<  %s: %s  >" % [nm, STEP_WORD.get(r.step, "")]
 	else:
 		var tags := PackedStringArray()
 		for c in cursors:
-			tags.append(String(c.tag))
+			tags.append(_brief(String(c.get("called", c.tag)), 7))
 		step.text = "<  %s: BOT  >" % " ".join(tags) if here else ""
 	var box := UiTheme.box(Color(col.darkened(0.62), 0.92), col.lightened(0.2) if here else Color(col, 0.55), 3 if here else 2, 8, 4)
 	box.content_margin_left = 12
@@ -1309,6 +1359,14 @@ func _show_cells(mine: Array) -> void:
 		_lobby_cells.add_child(_cell(q, n))
 
 
+## A name in at most `most` letters where there's little room, keeping the number of a PC's second person: "IceWar… 2".
+static func _brief(nm: String, most: int) -> String:
+	if nm.length() <= most:
+		return nm
+	var tail := nm.right(2) if nm.length() > 2 and nm[-2] == " " and nm[-1].is_valid_int() else ""
+	return nm.left(most - 1 - tail.length()).trim_suffix("…").strip_edges() + "…" + tail
+
+
 func _cell_plank() -> PanelContainer:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1337,17 +1395,21 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var head := UiTheme.hbox(8)
-	head.add_child(_words(String(q.tag), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY, UiTheme.team(int(q.team)).lightened(0.1)))
+	var named := String(q.get("called", q.tag)) != String(q.tag)   # (#532: a name takes room: less beside it)
+	if named and n > 3:
+		head.add_theme_constant_override("separation", 3)
+	head.add_child(_words(_brief(String(q.get("called", q.tag)), 12 if n == 1 else (10 if n <= 3 else 6)),
+			(UiTheme.F_H2 if n == 1 else (UiTheme.F_BODY if n <= 3 else UiTheme.F_SMALL)) if named else (UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY), UiTheme.team(int(q.team)).lightened(0.1)))
 	head.add_child(_words(UiText.class_name_of(role), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY))
 	# #392: the beginner-friendly classes' tag, after the name (crowded, past two people: one word).
 	var easy := UiText.beginner(role)
 	if easy:
 		head.add_child(UiTheme.tag(UiText.BEGINNER_TAG if n <= 2 else "BEGINNER", UiTheme.F_SMALL if n <= 2 else 14))
-	if n <= 2:
+	if n <= (1 if named else 2):
 		var look := Skins.name_of(String(q.get("skin", "")))   # #361: the skin worn, else the faction's look
 		if look == "":
 			look = UiText.look_name(String(game.factions[int(q.team)]), role)
-		var sub := UiTheme.label("%s  -  %s" % [UiText.class_info(role).weight, look] if n == 1 else look, "Small", UiTheme.GOLD)
+		var sub := UiTheme.label("%s  -  %s" % [UiText.class_info(role).weight, look] if n == 1 and not named else look, "Small", UiTheme.GOLD)
 		sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(sub)
 	var fill := Control.new()
@@ -1460,7 +1522,7 @@ func _set_tags(row: HBoxContainer, on_it: Array, keep: int = 0) -> void:
 		row.remove_child(old)
 		old.queue_free()
 	for m in on_it:
-		var l := UiTheme.label(String(m.tag), "Head", UiTheme.team(int(m.team)))
+		var l := UiTheme.label(_brief(String(m.get("called", m.tag)), 9), "Head", UiTheme.team(int(m.team)))
 		l.add_theme_font_size_override("font_size", UiTheme.F_BODY)   # readable from the couch
 		l.add_theme_constant_override("outline_size", 8)
 		l.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.95))
@@ -1474,6 +1536,11 @@ static func _marks_color(on_it: Array) -> Color:
 		if int(m.team) != int(on_it[0].team):
 			return UiTheme.GOLD
 	return UiTheme.team_3d(int(on_it[0].team))
+
+
+## How many of LOBBY_BUTTONS a person's cursor can walk (another PC's: never INVITE).
+func lobby_buttons(remote: bool) -> int:
+	return LOBBY_BUTTONS.size() - (0 if (_buttons["lobby_invite"] as Button).visible and not remote else 1)
 
 
 ## A join screen button with these people's cursors on it, [{tag, team}]: the lit plank, tinted toward the cursor's
@@ -1849,6 +1916,7 @@ func update_online(info: Dictionary) -> void:
 	var start := _buttons["lobby_start"] as Button
 	start.disabled = client
 	start.text = "HOST STARTS" if client else "START"
+	(_buttons["lobby_invite"] as Button).visible = bool(info.get("steam", false))
 	(_buttons["lobby_back"] as Button).text = "STOP\nHOSTING" if role == "host" else "BACK"
 	(_buttons["rematch"] as Button).visible = not client
 	(_buttons["over_teams"] as Button).visible = role == "host"
@@ -1874,6 +1942,9 @@ func _build_join() -> void:
 	var v := _screen("join", 0.7)
 	var inner := UiTheme.vbox(12)
 	inner.add_child(_title("JOIN AN ONLINE GAME"))
+	_friends_row = UiTheme.hbox(12)   # #532
+	_friends_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	inner.add_child(_friends_row)
 	var about := _title("Type the address the host reads out from their join screen: over the internet their Tailscale "
 			+ "address (100.x.x.x), at home the home-network one (like 192.168.1.20).", "Dim")
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1944,6 +2015,10 @@ func _line_edit(width: int, placeholder: String, id: String) -> LineEdit:
 
 ## The join screen as it is now: the port box, recent hosts, the connection's status.
 func _refresh_join() -> void:
+	if game != null and not game.net.online():
+		game.net.steam.begin()   # (Steam may have been started since)
+	_lists[0] = ""
+	_show_games()
 	if _port.text.strip_edges() == "":
 		_port.text = str(Settings.val("net_port"))
 	for c in _recent_row.get_children():
@@ -2051,6 +2126,13 @@ func _keypad(k: String) -> void:
 
 
 func _process(_dt: float) -> void:
+	_look -= _dt
+	if _look <= 0.0 and screen in ["join", "invite"]:
+		_look = LOOK_SECS
+		if screen == "join":
+			_show_games()
+		else:
+			_show_invite()
 	if screen == "join" and _join_status != null:
 		_show_join_status()
 		_offer_update()
@@ -2058,6 +2140,132 @@ func _process(_dt: float) -> void:
 		_link_update()
 	elif screen == "lobby" and game != null and game.net != null and game.net.is_host() and not game.net.turned_away.is_empty():
 		_lobby_online_sub.text = host_words(game.net.turned_away, _update.updater())   # (as the look for an update goes on)
+
+
+# --- Steam friends (#532) ---
+
+## The JOIN screen: the invitation that came and the friends hosting now, a button each; none of this without Steam.
+func _show_games() -> void:
+	var link: SteamLink = game.net.steam if game != null else null
+	var list := []
+	if link != null and link.on:
+		if not link.invite.is_empty():
+			list.append([int(link.invite.lobby), "%s INVITES YOU" % link.invite.name])
+		for f in link.friends():
+			if int(f.game) != 0 and not list.any(func(x: Array) -> bool: return x[0] == int(f.game)):
+				list.append([int(f.game), "JOIN %s" % f.name])
+	var up := link != null and link.on
+	var now := str([up, list])
+	if now == _lists[0]:
+		return
+	var had := _lists[0]
+	_lists[0] = now
+	var was := _focus_id()
+	_empty(_friends_row)
+	_friends_row.visible = up
+	_first["join"] = _addr
+	if not up:
+		return
+	if list.is_empty():
+		_friends_row.add_child(UiTheme.label("On Steam: a friend's game shows here as soon as they press HOST.", "Small"))
+	for x in list.slice(0, 3):
+		var b := _button("steamgame_%d" % x[0], x[1], 300)
+		b.add_theme_font_size_override("font_size", UiTheme.F_BODY)
+		_friends_row.add_child(b)
+		if _first["join"] == _addr:
+			_first["join"] = b   # (one press away as the screen opens)
+	# One press away: in focus, unless the person has gone on to something else here.
+	if screen == "join" and not list.is_empty() and (had == "" or was == "" or was.begins_with("steamgame_") or (was == "join_addr" and not game.net.online())):
+		focus_on(was if was.begins_with("steamgame_") and _on_row(_friends_row, was) else "steamgame_%d" % list[0][0])
+
+
+func _build_invite() -> void:
+	var v := _screen("invite", 0.7)
+	var inner := UiTheme.vbox(12)
+	inner.add_child(_title("INVITE FRIENDS"))
+	_invite_text = _title("", "Dim")
+	_invite_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_invite_text.custom_minimum_size.x = 860
+	inner.add_child(_centered(_invite_text))
+	_friends_box = GridContainer.new()
+	_friends_box.columns = 2
+	for sep in ["h_separation", "v_separation"]:
+		_friends_box.add_theme_constant_override(sep, 10)
+	inner.add_child(_centered(_friends_box))
+	var btns := UiTheme.hbox(18)
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	btns.add_child(_button("invite_more", "MORE", 220))
+	btns.add_child(_button("invite_back", "DONE", 260))
+	inner.add_child(btns)
+	v.add_child(_panel(inner))
+	_first["invite"] = _buttons["invite_back"]
+	_footer("invite", [["Move", "W A S D", "D-pad"], ["Invite", "Enter", "A"], ["Back", "Esc", "B"]])
+
+
+## The friends on Steam now, those with the game open first: a press asks one in.
+func _show_invite() -> void:
+	var link: SteamLink = game.net.steam if game != null else null
+	var all: Array = link.friends() if link != null else []
+	var pages := maxi(ceili(all.size() / float(FRIENDS_SHOWN)), 1)
+	_invite_page = wrapi(_invite_page, 0, pages)
+	var rows := []
+	for f in all.slice(_invite_page * FRIENDS_SHOWN, (_invite_page + 1) * FRIENDS_SHOWN):
+		var t: int = _asked.get(int(f.id), 0)
+		rows.append([int(f.id), "%s  -  %s" % [f.name, "INVITED" if t != 0 else ("IN THE GAME" if f.here else "ONLINE")]])
+	var open := link != null and link.lobby != 0
+	var said := "Opening your game to friends ..."
+	if open:
+		said = "Pick a friend: Steam sends them an invitation. Their Frostbreak has to be open." if not all.is_empty() \
+				else "None of your Steam friends are online right now."
+	elif link == null or not link.on:
+		said = "Steam isn't running."
+	_invite_text.text = said
+	(_buttons["invite_more"] as Button).visible = pages > 1
+	var now := str([open, rows])
+	if now == _lists[1]:
+		return
+	var had := _lists[1]
+	_lists[1] = now
+	var was := _focus_id()
+	_empty(_friends_box)
+	for r in rows:
+		var b := _button("ask_%d" % r[0], r[1], 440)
+		b.custom_minimum_size.y = 52
+		b.add_theme_font_size_override("font_size", UiTheme.F_BODY)
+		b.disabled = not open
+		b.focus_mode = Control.FOCUS_ALL if open else Control.FOCUS_NONE
+		_friends_box.add_child(b)
+	if screen != "invite" or not open or rows.is_empty():
+		if was.begins_with("ask_"):
+			focus_on("invite_back")
+	elif _on_row(_friends_box, was):
+		focus_on(was)
+	elif had == "" or was.begins_with("ask_") or was == "" or (was == "invite_back" and not had.begins_with("[true")):
+		focus_on("ask_%d" % rows[0][0])
+	_first["invite"] = _buttons["ask_%d" % rows[0][0]] if open and not rows.is_empty() else _buttons["invite_back"]
+
+
+func _ask_friend(id: int) -> void:
+	if game.net.steam.ask(id):
+		_asked[id] = Time.get_ticks_msec()
+	_show_invite()
+
+
+func _focus_id() -> String:
+	var at := get_viewport().gui_get_focus_owner() if _root.is_inside_tree() else null
+	return String(at.get_meta("id", "")) if at != null else ""
+
+
+func _on_row(box: Control, id: String) -> bool:
+	return box.get_children().any(func(c: Node) -> bool: return String(c.get_meta("id", "")) == id)
+
+
+## Takes a list's buttons away (out of _buttons too).
+func _empty(box: Control) -> void:
+	for c in box.get_children():
+		_buttons.erase(String(c.get_meta("id", "")))
+		box.remove_child(c)
+		c.queue_free()
 
 
 func _build_notice() -> void:

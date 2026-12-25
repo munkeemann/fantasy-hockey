@@ -110,6 +110,8 @@ func press(id: String) -> void:
 	match id:
 		"tour_online":
 			game.tour_invite()
+		"tour_friends":
+			menus.show_screen("invite")
 		"tour_continue":
 			menus.show_screen("tour_bracket" if (game.tour as Tournament).night.is_empty() else "tour_camp")
 		"tour_camp":
@@ -480,6 +482,8 @@ func _show_bracket() -> void:
 			box.add_child(menus._button("tour_online", "STOP INVITING" if hosting else "INVITE ONLINE", 376))
 			if hosting:
 				_say(put, bots + "   Friends: JOIN on the front menu.   " + Net.address_line(game.net.port))
+				if game.net.steam.on:
+					box.add_child(menus._button("tour_friends", "INVITE STEAM FRIENDS", 376))   # #532
 	_board.add_child(panel)
 	panel.reset_size()
 	panel.position = Vector2(800.0 - panel.size.x * 0.5, minf(252.0, 834.0 - panel.size.y))

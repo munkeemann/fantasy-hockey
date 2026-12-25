@@ -23,6 +23,10 @@ answer; change it any time in Settings, "Share match logs" (turning it off also 
 
 One PC hosts and runs the match; the others join it. Every PC can still have several people on it (split screen).
 
+- **With Steam** (running, and you are friends there): the host presses HOST, then INVITE and picks a friend; the friend takes
+  the invitation, or finds the game under JOIN. No addresses, no ports, nothing to set up. Everybody shows by their Steam name.
+  The friend's Frostbreak has to be open already. Until the game has its own page on Steam, Steam says you are playing
+  "Spacewar", its test game. Friends without Steam can join the same game by address, as below.
 - **Host:** front menu, HOST. The join screen shows your addresses (Tailscale first, then the home network) and the
   port: read one out to whoever joins. Join and pick a side, a spot and a class as usual; people on other PCs do theirs from their own PCs. Press
   START when everyone is ready; bots fill the empty places.
@@ -33,7 +37,7 @@ One PC hosts and runs the match; the others join it. Every PC can still have sev
   title. Up to two friends JOIN as above and play the host's two teammates, through every round. Everyone sees the bracket
   and the campfire; a friend can buy the one teammate card a night when it is for their own skater, out of the shared
   gold. The host starts the matches and keeps the run; a bot plays for a friend who leaves.
-- **Over the internet:** both install Tailscale (free) and use the host's 100.x.x.x address. Without Tailscale the
+- **Over the internet without Steam:** both install Tailscale (free) and use the host's 100.x.x.x address. Without Tailscale the
   host forwards UDP port 7777 on their router. At home, use the home-network address (192.168.x.x).
 - Everyone needs the same version. A game with other rules is turned away with a message saying whose is older: press UPDATE
   on that one's front menu (from a copy of this repo: pull, then start it again), and join again.

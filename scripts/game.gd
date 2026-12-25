@@ -142,6 +142,7 @@ var bot_picks := [["", "", ""], ["", "", ""]]   # #200: each side's three places
 var players: Array = []        # everyone with a camera, in split-screen order: [{id, tag, device}]
 var humans := {}               # skater id -> device
 var tags := {}                 # skater id -> "P1".. for people
+var names := {}                # skater id -> what's shown for them: online their Steam name (#532), else the tag
 var practice := false          # the match on is practice: one person, the puck, both goalies, no clock
 var practice_role := "ranger"
 var fixed_alpha := -1.0        # tools stepping by hand: draw at this interpolation fraction, not the engine's
@@ -323,7 +324,7 @@ func _ready() -> void:
 			port = int(a.substr(7))
 		elif a.begins_with("--join="):
 			join_to = a.substr(7)
-	net.verbose = "--host" in args or join_to != ""
+	net.verbose = "--host" in args or join_to != "" or net.steam.fake != ""
 	if "--host" in args and "--tour" in args:
 		_tour_test_begin(port)
 	elif "--host" in args:
@@ -600,6 +601,29 @@ func net_lost(why: String) -> void:
 	menus.notice("DISCONNECTED", why)
 
 
+## Steam (#532): it came or went, or our game is open to friends now.
+func steam_changed() -> void:
+	if mode == Mode.LOBBY:
+		_refresh_lobby()
+
+
+## Steam: a friend asks us in. On the front menu or the JOIN screen it's one press away; in the middle of something else a
+## word, and it waits on the JOIN screen.
+func steam_invited(who: String) -> void:
+	if mode == Mode.MENU and menus.screen in ["front", "join"]:
+		menus.show_screen("join")
+	elif m != null:
+		hud.toast("%s INVITES YOU  -  SEE JOIN ON THE MENU" % who, UiTheme.GOLD, 4.0)
+	Audio.ui("select")
+
+
+## Steam: on the way into a friend's game. Whatever was on ends (they said yes to this); the JOIN screen shows how it goes.
+func steam_joining() -> void:
+	enter_menu("join")
+	net.status = "Asking Steam for the way in ..."
+	net.status_bad = false
+
+
 ## Net (a client): the line dropped (#529): the join screen, which says so while Net tries to get back.
 func net_dropped() -> void:
 	enter_menu("join")
@@ -646,6 +670,8 @@ func person_back(j: Dictionary, dev: String, mate: int) -> void:
 func net_lobby(d: Dictionary) -> void:
 	joined = (d.get("joined", []) as Array).duplicate(true)
 	for j in joined:
+		if j.has("name"):
+			j["name"] = SteamLink.clean_name(str(j.name))
 		# This PC's people: the side the host has them shooting from (they switched it) is kept here for next time.
 		var mine := net.local_device(String(j.get("device", "")))
 		if mine != "" and float(j.get("hand", 0.0)) != 0.0:
@@ -698,6 +724,8 @@ func net_start(d: Dictionary, state: Array) -> void:
 			"difficulty": host_difficulty, "announcer": String(d.get("announcer", ""))})   # #428: the host's pack
 	net.say("match %d built with hands %s" % [int(d.get("n", 0)), Net.hands_text(m)])   # (before the keyframe; tools)
 	net.say("match %d built with skins %s" % [int(d.get("n", 0)), Skins.text(m)])   # #361
+	if net.steam.on:
+		net.say("match %d names %s" % [int(d.get("n", 0)), names_text()])
 	NetSnap.apply(m, state)
 	_mark_prev()
 	step_frame(0.0)
@@ -718,11 +746,15 @@ func device_label(dev: String) -> String:
 func online_info() -> Dictionary:
 	if net.is_host():
 		var n := net.peer_count()
+		var here := "Nobody online yet" if n == 0 else ("1 PC joined" if n == 1 else "%d PCs joined" % n)
+		if net.steam.on:   # #532
+			return {"role": "host", "steam": true, "line": "HOSTING ON STEAM   %s" % here,
+					"sub": "INVITE a friend. No Steam? Read them an address:\n%s"
+					% Net.address_line(net.port).replace("Home network", "Home")}
 		return {"role": "host", "line": "HOSTING   %s" % Net.address_line(net.port),
-				"sub": "%s.   Read your address out to whoever joins." % ("Nobody online yet" if n == 0
-				else ("1 PC joined" if n == 1 else "%d PCs joined" % n))}
+				"sub": "%s.   Read your address out to whoever joins." % here}
 	if net.is_client():
-		return {"role": "client", "line": "ONLINE   joined %s, port %d" % [net.address, net.port],
+		return {"role": "client", "line": "ONLINE   joined %s" % net.where(),
 				"sub": "The host starts the match."}
 	return {"role": ""}
 
@@ -1009,6 +1041,8 @@ func tour_invite() -> String:
 		return err
 	_tour_guests.clear()
 	menus.tour_view.refresh()
+	if net.steam.on:
+		menus.show_screen("invite")   # #532: straight to the friends list (back: the bracket)
 	return ""
 
 
@@ -1019,7 +1053,11 @@ func tour_shared() -> bool:
 
 ## What every PC gets. go: the screen they should all be on now, "": wherever each of them is.
 func tour_message(go: String = "") -> Dictionary:
-	return {"run": tour.to_dict(), "mates": tour_mates.duplicate(), "go": go}
+	var who_is := {"": net.pc_name("")}
+	for d in tour_mates:
+		if String(d).begins_with("net"):
+			who_is[String(d).get_slice(":", 0)] = net.pc_name(String(d))
+	return {"run": tour.to_dict(), "mates": tour_mates.duplicate(), "go": go, "names": who_is}
 
 
 func _tour_tell(go: String = "") -> void:
@@ -1124,8 +1162,11 @@ func tour_who(k: int) -> String:
 	var dev := String(tour_mates[k])
 	if dev == "":
 		return "Bot"
+	var nm := net.pc_name(dev)   # #532
 	if tour_guest:
-		return "You" if net.local_device(dev) != "" else ("Friend" if dev.begins_with("net") else "The host's")
+		return "You" if net.local_device(dev) != "" else (nm if nm != "" else ("Friend" if dev.begins_with("net") else "The host's"))
+	if nm != "" and dev.begins_with("net"):
+		return nm
 	return "Friend online" if dev.begins_with("net") else Controls.label_for(dev)
 
 
@@ -1269,10 +1310,11 @@ func tour_play(dev: String) -> void:
 	var others := UiText.faction_ids()
 	others.erase(tour.faction)
 	factions = [tour.faction, others[0]]
+	name_people()
 	var people := {}
 	for i in joined.size():
 		var j: Dictionary = joined[i]
-		people[int(j.spot)] = {"device": j.device, "tag": j.tag, "index": i, "hand": hand_of(j), "skin": skin_of(j)}
+		people[int(j.spot)] = {"device": j.device, "tag": j.tag, "name": String(j.get("name", "")), "index": i, "hand": hand_of(j), "skin": skin_of(j)}
 	_start_match(false, {"lines": [tour.my_roles.duplicate(), (tour.teams[tour.rival()].roles as Array).duplicate()],
 			"people": people, "rules": rules_wanted(), "difficulty": tour.difficulty})
 
@@ -1565,6 +1607,35 @@ func join(device: String) -> void:
 			"hand": saved_hand(device), "skins": saved_skins(device)}
 	_stand(me, team, _free_spot(team))
 	joined.append(me)
+
+
+## Puts each joined person's name in their entry (#532; the host, for every PC): their PC's Steam name, a second person on it
+## "<name> 2". Without one they stay P1, P2 ...
+func name_people() -> void:
+	if net.is_client():
+		return   # (the host's came with them)
+	var n := {}
+	for j in joined:
+		var nm := net.pc_name(String(j.device))
+		if nm == "":
+			j.erase("name")
+			continue
+		var pc := String(j.device).get_slice(":", 0) if String(j.device).begins_with("net") else ""
+		n[pc] = int(n.get(pc, 0)) + 1
+		j["name"] = nm if n[pc] == 1 else "%s %d" % [nm.left(SteamLink.NAME_MAX - 2), n[pc]]
+
+
+## Tools: who plays what, by name: "3 Max, 4 Sean".
+func names_text() -> String:
+	var ids := names.keys()
+	ids.sort()
+	return ", ".join(PackedStringArray(ids.map(func(id: int) -> String: return "%d %s" % [id, names[id]])))
+
+
+## What a person is called on screen: their name, or "P1" ...
+static func called(j: Dictionary) -> String:
+	var nm := str(j.get("name", ""))
+	return nm if nm != "" else String(j.get("tag", ""))
 
 
 ## The first of P1, P2 ... nobody has.
@@ -1948,7 +2019,7 @@ func _lobby_input(presses: Dictionary) -> void:
 			if "left" in p:
 				me["btn"] = maxi(btn - 1, 0)
 			elif "right" in p:
-				me["btn"] = mini(btn + 1, Menus.LOBBY_BUTTONS.size() - 1)
+				me["btn"] = mini(btn + 1, menus.lobby_buttons(String(dev).begins_with("net")) - 1)
 			if back:
 				me["btn"] = -1
 			elif "up" in p:
@@ -2086,6 +2157,7 @@ func _client_lobby_input(presses: Dictionary) -> void:
 
 
 func _refresh_lobby() -> void:
+	name_people()
 	var lu := lineups()
 	if not net.is_client():
 		_fix_bot_cursors(lu)   # (#200: a bot whose spot someone just took)
@@ -2099,8 +2171,8 @@ func _refresh_lobby() -> void:
 			for q in joined:
 				var b := int(q.get("btn", -1))
 				if (is_same(q, j) and b == -1) or (j == null and k < 3 and b == bot_cursor(t, k)):
-					here.append({"tag": q.tag, "team": int(q.team)})
-			rows.append({"role": String(place.role), "tag": j.tag if j != null else "",
+					here.append({"tag": q.tag, "called": called(q), "team": int(q.team)})
+			rows.append({"role": String(place.role), "tag": j.tag if j != null else "", "called": called(j) if j != null else "",
 					"device": device_label(dev) if j != null else "", "dev": net.local_device(dev) if j != null else "",
 					"step": step_of(j) if j != null else "",
 					"hand": hand_of(j) if j != null else (Match.usual_hand(k) if k < 3 else 1.0), "bot": int(place.bot),
@@ -2111,7 +2183,7 @@ func _refresh_lobby() -> void:
 	for j in joined:
 		var dev := net.local_device(String(j.device))
 		if dev != "":
-			mine.append({"tag": String(j.tag), "team": int(j.team), "place": spot_of(j), "role": String(j.role), "dev": dev,
+			mine.append({"tag": String(j.tag), "called": called(j), "team": int(j.team), "place": spot_of(j), "role": String(j.role), "dev": dev,
 					"step": step_of(j), "btn": int(j.get("btn", -1)), "hand": hand_of(j), "key": _hand_key(j),
 					"skin": skin_of(j), "skins": Skins.of(look_of(j)).size(), "skin_key": _skin_key(j)})
 	mine.sort_custom(func(x, y): return int(String(x.tag).substr(1)) < int(String(y.tag).substr(1)))
@@ -2131,21 +2203,23 @@ func _refresh_lobby() -> void:
 		elif b == -4:
 			id = "lobby_bots"   # #271
 		if id != "":
-			marks[id].append({"tag": j.tag, "team": int(j.team)})
+			marks[id].append({"tag": j.tag, "called": called(j), "team": int(j.team)})
 	# Every device plugged in and who has it; people on other PCs (or stand-ins) after them.
 	var devs := []
 	for k in controls:
 		var tag := ""
+		var nm := ""
 		var team := -1
 		for q in mine:
 			if q.dev == k:
 				tag = q.tag
+				nm = q.called
 				team = q.team
-		devs.append({"dev": String(k), "tag": tag, "team": team})
+		devs.append({"dev": String(k), "tag": tag, "called": nm, "team": team})
 	var away := []
 	for j in joined:
 		if not controls.has(net.local_device(String(j.device))):
-			away.append({"tag": j.tag, "team": int(j.team)})
+			away.append({"tag": j.tag, "called": called(j), "team": int(j.team)})
 	net.lobby_changed()
 	var shown := [rows, mine, marks, devs, away, factions.duplicate(), _arena_wanted(), online_info(),
 			difficulty_wanted()]
@@ -2263,6 +2337,7 @@ func _leave_match() -> void:
 	players.clear()
 	humans.clear()
 	tags.clear()
+	names.clear()
 	_parked.clear()
 	falling.clear()
 	_charge_was.clear()
@@ -2309,11 +2384,11 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 				if j != null:
 					# #114: the side they shoot from as their panel shows it (their pick, else their class's usual
 					# side), so every PC builds the same skaters whatever the mix of classes
-					match_people[t * 3 + slot] = {"device": String(j.device), "tag": String(j.tag),
+					match_people[t * 3 + slot] = {"device": String(j.device), "tag": String(j.tag), "name": String(j.get("name", "")),
 							"index": joined.find(j), "hand": hand_of(j), "skin": skin_of(j)}
 			var gj: Variant = lu.goalies[t]
 			if gj != null:   # #103: a person in goal (skater 6 + team)
-				match_people[6 + t] = {"device": String(gj.device), "tag": String(gj.tag), "index": joined.find(gj),
+				match_people[6 + t] = {"device": String(gj.device), "tag": String(gj.tag), "name": String(gj.get("name", "")), "index": joined.find(gj),
 						"hand": 0.0, "skin": skin_of(gj)}
 	else:
 		lines = setup.lines
@@ -2322,8 +2397,11 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			var e: Dictionary = ppl[id]
 			if int(id) >= 0 and int(id) < 8:   # (6, 7: the goalies, #103)
 				match_people[int(id)] = {"device": String(e.get("device", "")), "tag": String(e.get("tag", "")),
+						"name": str(e.get("name", "")),
 						"index": int(e.get("index", 0)), "hand": float(e.get("hand", 0.0)),
 						"skin": str(e.get("skin", ""))}   # #361 (a host before skins sent none: the default)
+	for id in match_people:   # (a client's come from the host: made fit to show again)
+		match_people[id].name = SteamLink.clean_name(String(match_people[id].name))
 	var person := {}
 	var hands := {}   # #44: the people who picked a side shoot from it; the rest (bots too) their usual side
 	for id in match_people:
@@ -2357,12 +2435,13 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	for id in match_people:
 		var e: Dictionary = match_people[id]
 		tags[id] = e.tag
+		names[id] = called(e)
 		var dev := net.local_device(e.device)
 		if dev == "":
 			net.remote_player(id, e.device)   # another PC plays it
 			continue
 		humans[id] = dev
-		players.append({"id": id, "tag": e.tag, "device": dev})
+		players.append({"id": id, "tag": e.tag, "called": called(e), "device": dev})
 	players.sort_custom(func(x, y): return int(String(x.tag).substr(1)) < int(String(y.tag).substr(1)))
 	if practice:
 		m.practice = true   # the sim's own practice mode: no clock
@@ -2437,7 +2516,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	var tag_texts := {}
 	for s in m.skaters:
 		if not s.is_goalie() and not s.id in _parked:
-			tag_texts[s.id] = tags.get(s.id, UiText.class_name_of(s.role).capitalize())
+			tag_texts[s.id] = names.get(s.id, UiText.class_name_of(s.role).capitalize())
 			if dummies != null and dummies.is_dummy(s.id):
 				tag_texts[s.id] = "Dummy"
 			if sdrill != null and sdrill.is_dummy(s.id):
@@ -2549,6 +2628,14 @@ func step_tick(dt: float) -> void:
 		for dev in presses:
 			presses[dev] = [] as Array[String]
 			(controls[dev] as Controls).hold_off()
+	if mode == Mode.LOBBY and menus.screen == "invite":
+		# #532: the friends list is over the join screen: this PC's presses are the list's; the others go on choosing.
+		for dev in presses:
+			if "back" in presses[dev] or "cancel" in presses[dev]:
+				menus.back()
+				return
+		_lobby_input(net.take_presses())
+		return
 	match mode:
 		Mode.MENU:
 			for dev in presses:
@@ -2637,7 +2724,7 @@ func _board_tick(presses: Dictionary) -> void:
 
 
 func show_board(on: bool) -> void:
-	hud.show_board(on, m, tags)
+	hud.show_board(on, m, names)
 	split.cover(hud.board_up())
 
 
@@ -3053,7 +3140,7 @@ func _who(id: int) -> String:
 		return ""
 	var s := m.skaters[id]
 	if tags.has(id):
-		return "%s   %s" % [tags[id], UiText.class_name_of(s.role)]
+		return "%s   %s" % [names[id], UiText.class_name_of(s.role)]
 	return UiText.class_name_of(s.role)
 
 
@@ -3346,7 +3433,7 @@ func _over_box() -> void:
 	var w := -1
 	if m.score[0] != m.score[1]:
 		w = 0 if m.score[0] > m.score[1] else 1
-	menus.show_box(m, tags, m.box.mvp(w))
+	menus.show_box(m, names, m.box.mvp(w))
 
 
 func _process(dt: float) -> void:

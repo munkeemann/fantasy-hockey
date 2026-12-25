@@ -133,6 +133,20 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   tells the host ("gone"), presses that land as a match starts are dropped, and a second line from the same launch ends the
   first. A stray key (#531): `Game.sure_joins`, on the PC that pressed it. Online version 72. Checks: flow_check
   `_rejoin_checks`, `net_check.py --rejoin`.
+- Steam (#532, Sean: "Steam online integration, including showing player names and inviting. That really needs to work
+  seamlessly"): `scripts/net/steam_link.gd` is the only script that talks to it, through GodotSteam (`addons/godotsteam/`,
+  its README says which version). A host with Steam running is on a Steam line and on its port at once (`Net._steam_peer`
+  beside `_peer`), with a friends-only lobby that carries nothing but the host's Steam id: a guest reads it, leaves the
+  lobby and joins `steam:<id>`; from HELLO on it is the same as by address. INVITE on the join screen (and in a tournament),
+  friends' games and invitations on JOIN, invitations taken in Steam. Names go with HELLO, WELCOME and the line-ups
+  (`Game.name_people`, `Game.called`), only online and only on screen: `tag` (P1 ...) stays what the code and the play logs
+  use, so no name gets into a log. Without Steam (not running, headless, `--no-steam`) nothing shows. `SteamLink.APP_ID` is
+  480, Valve's test game, until Frostbreak has its own: friends see "Spacewar", and an invitation only reaches a friend whose
+  Frostbreak is open. Four traps of the library, all met in `steam_link.gd` / `net.gd`: ordered-unreliable is sent as
+  reliable; a line that closes throws away unread messages; a connect that fails never says so; asking for a lobby can
+  fail silently. Checks: `tools/steam_check.gd`, `net_check.py --steam`, both with `tools/steam_fake.gd` for Steam
+  (`--steam-fake=DIR,ID,NAME`: games find each other in a folder). Pictures: `lobby_steam`, `invite`, `join_steam`.
+  What only two real accounts on two PCs show: Steam's own relay, the overlay's invitation, real friends lists.
 - The tournament's bots' level and classes (#330, Sean: "Players should be able to select bot difficultly and everyone should
   be able to select characters when in hosted tournament mode"): the start screen's Bots row (Expert ... Easy, as #271;
   it begins at the Settings level) is the run's (`Tournament.difficulty`, saved and sent with the run; an older run is

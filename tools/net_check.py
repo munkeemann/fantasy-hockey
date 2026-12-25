@@ -3,7 +3,7 @@ so no firewall question comes up), then games with other rules and another onlin
 Never more than two games at once (three in D). Prints PASS or FAIL for each thing online play has to do and exits 1 when anything
 failed. Adapted from Slampipe's tools/net_check.py.
 
-    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F]     (or set GODOT to the Godot console exe)
+    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F] [--steam: only part G]     (or set GODOT to the Godot console exe)
 
 What runs (about nine minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
@@ -123,6 +123,9 @@ Checks:
               with the same tag
   back in     (F) its game closed and started again gets that skater too, and its person plays it again each time
   stranger    (F) somebody else who joins the match only watches
+  steam       (G, #532) with tools/steam_fake.gd for Steam: no address given; the client takes an invitation as from Steam,
+              gets in, plays, and both PCs have both people's Steam names
+  steam drops (G) that line goes dead for 11 s in the match: it gets back in by itself, onto the same skater
   errors      no engine or script errors in any of the games
   bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
 """
@@ -380,7 +383,8 @@ def main():
     out = keep or tempfile.mkdtemp(prefix="net_check_")
     os.makedirs(out, exist_ok=True)
     logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "older", "newer", "build", "proto",
-                                                             "host_c", "client_c", "host_d", "client_d", "client_e", "host_e", "client_f", "host_g", "client_g", "client_h", "client_i"))
+                                                             "host_c", "client_c", "host_d", "client_d", "client_e", "host_e", "client_f", "host_g", "client_g", "client_h", "client_i",
+                                                             "host_s", "client_s"))
     common = ["--bind=127.0.0.1", "--port=%d" % port]
     day = datetime.date.today().isoformat()
 
@@ -422,6 +426,50 @@ def main():
         check("back in", mine(CJ) == [sid] and again == [(sid, tag)] * 2 and back >= 2,
               "the game started again gets %s; given back %s; played by its person again %d times" % (mine(CJ), again, back))
         check("stranger", mine(CI) == [""], "somebody else watches: skaters %s" % mine(CI))
+
+    # --- G: through Steam (#532): its stand-in, the two games finding each other in a folder ---
+    def steam():
+        there = os.path.join(out, "steam")
+        shutil.rmtree(there, ignore_errors=True)
+        os.makedirs(there)
+        host_s = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=55", "--steam-fake=%s,701,Sean" % there]
+                        + common, logs["host_s"])
+        wait_for(logs["host_s"], "hosting on port", 30)
+        client_s = launch(godot, ["--humans=1", "--net-test", "--drop-after=5,11", "--quit-after=40", "--steam-fake=%s,702,Max" % there],
+                          logs["client_s"])
+        lobby, end = "", time.time() + 30
+        while time.time() < end and not (lobby and os.path.exists(os.path.join(there, "p_702"))):
+            for f in os.listdir(there):
+                if f.startswith("l_"):
+                    lobby = f[2:]
+            time.sleep(0.3)
+        time.sleep(1.0)   # (the lobby's data is in)
+        with open(os.path.join(there, "tmp_test"), "w") as f:
+            f.write('{"sig": "join_requested", "args": [%s, 701]}' % (lobby or 0))
+        os.replace(os.path.join(there, "tmp_test"), os.path.join(there, "e_702_0_1"))
+        finish(client_s, 80)
+        finish(host_s, 80)
+        HS, CS = lines(logs["host_s"], "H"), lines(logs["client_s"], "C")
+        mine = [m.group(1) for m in find_all(CS, r"match 1 start at tick \d+, my skaters \[([\d, ]*)\]")]
+        first = find(HS, r"skater (\d+) <- net\d+:fake0 \(P\d")
+        sid = first.group(1) if first else "?"
+        called = [find(ls, r"match 1 names (.*)") for ls in (HS, CS)]
+        called = [m.group(1) if m else "-" for m in called]
+        check("steam", find(HS, "connected through Steam") is not None and mine[:1] == [sid] and called[0] == called[1] == "%s Max" % sid
+              and find(CS, r"welcome, id \d+, Sean") is not None,
+              "came through Steam %s, plays skater %s (host: %s), names %s" % (find(HS, "connected through Steam") is not None, mine[:1], sid, called))
+        again = find_all(HS, r"skater (\d+) <- net\d+:fake0 again")
+        check("steam drops", find(CS, "dropped: trying to get back") is not None and mine == [sid, sid] and [m.group(1) for m in again] == [sid]
+              and len(find_all(since(HS, " again ("), r"skater %s back to its player" % sid)) >= 1,
+              "its skaters %s, given back on the host %s" % (mine, [m.group(1) for m in again]))
+
+    if "--steam" in sys.argv:
+        logs = dict((n, logs[n]) for n in ("host_s", "client_s"))
+        steam()
+        bad = [l.strip() for p in logs.values() for l in open(p, encoding="utf-8", errors="replace") if "SCRIPT ERROR" in l or l.startswith("ERROR")]
+        check("errors", not bad, "none" if not bad else "%d, the first: %s" % (len(bad), bad[0]))
+        print("net_check --steam: %d of %d passed in %.0f s (logs in %s)" % (sum(results), len(results), time.time() - t0, out))
+        return 0 if all(results) else 1
 
     if only_rejoin:
         logs = dict((n, logs[n]) for n in ("host_g", "client_g", "client_h", "client_i"))
@@ -690,6 +738,7 @@ def main():
     finish(host_e, 130)
     finish(client_f, 30)
     rejoin()
+    steam()
     secs = time.time() - t0
     HB, CB = lines(logs["host_b"], "H"), lines(logs["client_b"], "C")
 

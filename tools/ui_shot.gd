@@ -34,7 +34,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_sound", "settings_online", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
+const SCENES := ["front", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_sound", "settings_online", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck", "cd_none", "cd_far",   # (#464)
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
@@ -51,6 +51,50 @@ var _layouts := 0
 var stage := false             # --stage: also export the join screen's 3D (#251)
 var _staged: Array[String] = []   # the scenes whose 3D has been written
 var icons := false             # --icons: also write icons.json (the symbols' sheet, #165)
+
+
+## #532: hosting with Steam (tools/steam_fake.gd): the join screen with names and INVITE, its friends list, and JOIN with an
+## invitation and a friend's game. Names of every length.
+func _steam(game: Node, scene: String) -> void:
+	var dir := _out.path_join("steam")
+	DirAccess.make_dir_recursive_absolute(dir)
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(f))
+	var link: SteamLink = game.net.steam
+	link.fake = dir + ",1,IceWarden_The_Third"
+	link.api = null
+	link._next_begin = 0.0
+	var fake: Object = (load("res://tools/steam_fake.gd") as GDScript).new(dir, 99, "")
+	for f in [[2, "Max", 480, 77], [3, "Brunhilda of the Fjord", 480, 0], [4, "Zoë", 0, 0], [5, "goalie_enjoyer_99", 0, 0], [6, "Old Tom", 0, 0]]:
+		fake.put("p_%d" % f[0], {"name": f[1], "state": 1, "app": f[2], "lobby": f[3]})
+	fake.put("l_77", {"owner": 2, "data": {"game": "frostbreak", "host": "2"}})
+	if scene == "join_steam":
+		link.begin()
+		link.invite = {"lobby": 78, "name": "Brunhilda of th…"}
+		for i in 3:
+			game.menus.show_screen("join")
+			game.step_tick(DT)
+		return
+	game.net.bind_ip = "127.0.0.1"
+	game.host_game(20000 + OS.get_process_id() % 9000)
+	game.net._peers[7] = {"ok": false, "build": {}, "kick": -1, "who": "", "run": "", "devs": [], "name": "Max"}
+	for i in 5:
+		game.step_tick(DT)
+	if scene == "lobby_steam3":
+		_lobby(game, 2)
+		_lobby_press(game, [["pad1", "join"], ["pad1", "join"], ["pad1", "right"], ["pad1", "right"]])
+	if scene == "lobby_steam4":
+		_lobby(game, 3)
+		_lobby_press(game, [["pad1", "join"], ["pad2", "join"], ["pad1", "right"], ["pad1", "join"], ["pad1", "join"], ["pad2", "join"], ["pad2", "right"], ["pad2", "join"], ["pad2", "right"], ["pad2", "right"]])
+	if scene == "lobby_steam1":
+		_lobby_press(game, [["kb1", "join"], ["net7:pad0", "join"], ["kb1", "join"], ["kb1", "join"], ["kb1", "join"], ["kb1", "down"], ["kb1", "right"], ["kb1", "right"]])
+		game.step_tick(DT)
+		return
+	_lobby_press(game, [["kb1", "join"], ["pad0", "join"], ["net7:pad0", "join"], ["kb1", "join"], ["kb1", "join"], ["net7:pad0", "join"], ["net7:pad0", "join"], ["net7:pad0", "join"]])
+	if scene == "invite":
+		game.menus.press("lobby_invite")
+		game.menus.press("ask_2")
+	game.step_tick(DT)
 
 
 func _initialize() -> void:
@@ -249,6 +293,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			if scene == "lobby_host":
 				menus.update_online({"role": "host", "line": "HOSTING   %s" % "192.168.1.20 (home network), port 7777",
 						"sub": "1 PC joined.   Read your address out to whoever joins."})
+		"lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam":
+			_steam(game, scene)
 		"lobby_empty":
 			_lobby(game, 1)
 		"lobby_difficulty":
