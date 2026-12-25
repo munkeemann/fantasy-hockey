@@ -20,6 +20,7 @@ const PLAN := [["glide", 40, "", Vector3.ZERO, true], ["stride", 75, "", Vector3
 
 
 func _initialize() -> void:
+	Settings.put("models", "original")     # (each look as it is asked for: <look> the original, <look>_lowpoly the low-poly one, #527)
 	_go.call_deferred()
 
 
@@ -45,8 +46,8 @@ func _spot(s: Skater, what: String) -> Vector2:
 	match what:
 		"toe": return Vector2(Match.TOE_F, Match.toe_z(s))
 		"across": return Vector2(-(Match.BACKHAND + Match.BACKHAND_REACH * r), Match.backhand_z(s))
-		"shield": return Vector2(Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH * r, Match.shield_z(s))
-		"shield_l": return Vector2(-(Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH * r), Match.shield_z(s))
+		"shield": return Vector2(Match.shield_out(s), Match.shield_z(s))
+		"shield_l": return Vector2(-Match.shield_out(s), Match.shield_z(s))
 	return Vector2(Skater.HAND_F, s.carry_z())
 
 

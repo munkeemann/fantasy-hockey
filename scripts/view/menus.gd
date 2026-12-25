@@ -2016,7 +2016,8 @@ func _line_edit(width: int, placeholder: String, id: String) -> LineEdit:
 ## The join screen as it is now: the port box, recent hosts, the connection's status.
 func _refresh_join() -> void:
 	if game != null and not game.net.online():
-		game.net.steam.begin()   # (Steam may have been started since)
+		if game.net.steam != null:   # (none before the game is on its feet)
+			game.net.steam.begin()   # (Steam may have been started since)
 	_lists[0] = ""
 	_show_games()
 	if _port.text.strip_edges() == "":

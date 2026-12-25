@@ -3,7 +3,7 @@ so no firewall question comes up), then games with other rules and another onlin
 Never more than two games at once (three in D). Prints PASS or FAIL for each thing online play has to do and exits 1 when anything
 failed. Adapted from Slampipe's tools/net_check.py.
 
-    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F] [--steam: only part G]     (or set GODOT to the Godot console exe)
+    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F] [--steam: only part G] [--main: all but those two]     (or set GODOT to the Godot console exe)
 
 What runs (about nine minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
@@ -737,8 +737,11 @@ def main():
     client_f = launch(godot, ["--join=127.0.0.1", "--humans=1"] + slow + common, logs["client_f"])
     finish(host_e, 130)
     finish(client_f, 30)
-    rejoin()
-    steam()
+    if "--main" not in sys.argv:   # (--main, --rejoin and --steam, each with its own --port: the whole check side by side)
+        rejoin()
+        steam()
+    else:
+        logs = dict((n, p) for n, p in logs.items() if os.path.exists(p))
     secs = time.time() - t0
     HB, CB = lines(logs["host_b"], "H"), lines(logs["client_b"], "C")
 

@@ -30,6 +30,9 @@ extends RefCounted
 ##  - the shield (RB held, no reference: Claude's): low and wide, the puck-side shoulder away and the other one dipped
 ##    toward the checker, the weight over the puck's side.
 ## Between the legs keeps the deke clip held as before (#218; the owner left that move out of #414).
+##  - the stick check (#524, Sean: "the poke checks do not reach very far compared to how long the new sticks are"): the
+##    poke clip's jab, the blade laid where the sim's is (Match.sweep_at) with the top hand alone (poke): the arm out
+##    straight, and the hips after it over the front knee as far as that takes.
 ## Worked out from the skater's fields every frame after the clips (SkaterView.sync), nothing kept in the sim: online
 ## and replays need nothing new; the mirrored left shot is the same maths in the skeleton's own space.
 
@@ -45,6 +48,13 @@ const FOLD := 0.12             # of the arm: the top hand comes no nearer its ow
 const FADE := 0.1              # s in and out
 const TOE_FADE := 0.05         # s in for the toe drag: its snap is only Match.TOE_TIME long, the lean has to be there
 const DANGLE_OFF := 0.02       # m: the puck this far off its carry spot is a dangle's (SkaterView: the same test)
+
+const POKE_IN := 0.06          # s for the stick check's blade to come onto the sim's ...
+const POKE_OUT := 0.12         # ... and off it, back to the clip, before the check ends
+const POKE_ARM := 0.97         # of the arm's length: how straight it goes
+const POKE_LUNGE := 0.55       # m at most the hips go after the blade (a 1.8 m skater)
+const POKE_LOW := 0.22         # of that they go down, too
+const POKE_WIDE := Vector2(60.0, 100.0)   # degrees off the way the body faces: from here the reach fades, to none (behind him)
 
 # Each move's body at its fullest (metres for a 1.8 m skater, degrees). shift: the hips over toward the puck's side;
 # drop: the hips down (knees deeper); spread: each skate further out; pitch: the chest leans forward (+) or comes up
@@ -182,6 +192,8 @@ static func _scaled(m: Dictionary, k: float, side: float) -> Dictionary:
 
 ## Every frame, after the clips (and before StickHands, which only draws while skating). `free`: no action clip plays.
 func apply(s: Skater, dt: float, free := false) -> void:
+	if s.state == Skater.State.STICK and s.stick_dir != Vector3.ZERO:
+		poke(s)
 	var body := body_of(s, free)
 	var want := not body.is_empty()
 	if want:
@@ -300,6 +312,61 @@ func apply(s: Skater, dt: float, free := false) -> void:
 		var off: Vector3 = held[h][0]
 		var hand_b: Basis = held[h][1]
 		_limb_to(c, t_f + rot * off, rot * hand_b)
+
+
+## The stick check drawn as far as it goes: the blade's middle on the sim's (Match.sweep_at), over the poke clip.
+func poke(s: Skater) -> void:
+	var w := clampf(minf(s.state_t / POKE_IN, (Match.STICK_TIME - s.state_t) / POKE_OUT), 0.0, 1.0)
+	var X := _skel.global_transform
+	var Xi := X.affine_inverse()
+	var up := (Xi.basis * Vector3.UP).normalized()
+	var way := Xi.basis * s.stick_dir
+	way = (way - up * way.dot(up)).normalized()
+	var face := _skel.get_bone_global_pose(_hips).basis.z
+	face = (face - up * face.dot(up)).normalized()
+	w *= 1.0 - smoothstep(deg_to_rad(POKE_WIDE.x), deg_to_rad(POKE_WIDE.y), way.angle_to(face))
+	if w <= 0.001 or _leg.is_empty():
+		return
+	var k := 1.0 / maxf(X.basis.y.length(), 1e-6)
+	var L := _len * k
+	var heel := Xi * (s.pos + Match.sweep_at(s, s.state_t / Match.STICK_SWEEP) - s.stick_dir * (BLADE_HALF * _size))
+	var top: Dictionary = _arm.r
+	var arm := (float(top.a) + float(top.b)) * POKE_ARM
+	var bp := _skel.get_bone_global_pose(_stick)
+	var d_b := bp.basis.y.normalized()
+	var hand := _skel.get_bone_global_pose(top.hand)
+	var hold := hand.origin - bp.origin
+	# the stick's top a stick's length behind the heel, along the ice at the height it has, held ... then the hips after it
+	# as far as the arm falls short
+	var high := clampf((bp.origin - heel).dot(up), L * 0.2, L * 0.6)
+	var t := heel - way * sqrt(L * L - high * high) + up * high
+	t = bp.origin.lerp(t, w)
+	var d := (d_b.lerp((heel - t).normalized(), w)).normalized()
+	var rot := _turn_from(d_b, d)
+	var sh := _skel.get_bone_global_pose(top.up).origin
+	var gap := t + rot * hold - sh
+	var flat := gap.dot(way)
+	var side := gap - way * flat
+	var go := maxf(flat - sqrt(maxf(arm * arm - side.length_squared(), 0.0)), 0.0)
+	go = minf(go, POKE_LUNGE * _size * k)
+	if go > 0.0:
+		var feet := {}
+		for g in ["r", "l"]:
+			feet[g] = _skel.get_bone_global_pose((_leg[g] as Dictionary).hand)
+		var hp := _skel.get_bone_global_pose(_hips)
+		place(_skel, _hips, Transform3D(hp.basis, hp.origin + way * go - up * (go * POKE_LOW)))
+		for g in ["r", "l"]:
+			_limb_to(_leg[g], (feet[g] as Transform3D).origin, (feet[g] as Transform3D).basis)
+	place(_skel, _stick, Transform3D(rot * bp.basis, t))
+	_limb_to(top, t + rot * hold, rot * hand.basis)
+
+
+## Where a goalie's catching hand has the puck (#525), in the world: in the palm, just past the wrist.
+func glove() -> Vector3:
+	var c: Dictionary = _arm.l
+	var wr := _skel.get_bone_global_pose(c.hand).origin
+	var el := _skel.get_bone_global_pose(c.lo).origin
+	return _skel.global_transform * (wr + (wr - el).normalized() * (0.13 * _size / maxf(_skel.global_transform.basis.y.length(), 1e-6)))
 
 
 ## Turns `bone` to `b` (the skeleton's space), and only turns it. The clips write no place or size for a bone that never

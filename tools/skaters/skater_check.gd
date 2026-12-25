@@ -47,6 +47,7 @@ func _process(_delta: float) -> bool:
 
 
 func _run() -> void:
+	Settings.put("models", "original")     # (each look as it is asked for: <look> the original, <look>_lowpoly the low-poly one, #527)
 	var root := Node3D.new()
 	get_root().add_child(root)
 	if "--falls" in OS.get_cmdline_user_args():      # (only the ragdoll, while working on it)
@@ -1125,9 +1126,9 @@ func _check_look(root: Node3D, look: String) -> void:
 					"hand_z": Match.backhand_z(s)}],
 			# #414: the toe drag pulled in close and the shield beside the skates, held (DekeHands moves the body for them)
 			["toe", Skater.State.SKATE, {"has_puck": true, "hand_f": Match.TOE_F, "hand_z": Match.toe_z(s)}],
-			["shield", Skater.State.SKATE, {"has_puck": true, "hand_f": -(Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH),
+			["shield", Skater.State.SKATE, {"has_puck": true, "hand_f": -Match.shield_out(s),
 					"hand_z": Match.shield_z(s)}],
-			["stick", Skater.State.STICK, {}],
+			["stick", Skater.State.STICK, {} if goalie else {"stick_dir": Vector3(0, 0, 1), "sweep_from": Vector3(0.35, 0, Match.POKE_FROM)}],
 			["down", Skater.State.DOWN, {"down_dir": Vector3(1, 0, 0)}],
 			["getup", Skater.State.GETUP, {}],
 			["celebrate", Skater.State.CELEBRATE, {}],

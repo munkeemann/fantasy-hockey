@@ -375,6 +375,8 @@ func sync(s: Skater, dt: float) -> void:
 	if s.has_puck:
 		if shot_back != Vector2.ZERO:      # the wind-up's draw (ticket 446)
 			puck_shift += s.right() * (s.stick_side * shot_back.x) + s.forward() * shot_back.y
+		if s.gloved and _deke_hands != null:   # #525: a goalie's catch is in his glove, not on his stick
+			puck_shift = _deke_hands.glove() - s.blade()
 		PuckView.carry_shift = puck_shift
 	_head(s)
 

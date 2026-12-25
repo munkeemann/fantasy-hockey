@@ -157,6 +157,7 @@ const CHEST_Y := 0.85
 # (1.3), keeping this share of the shot's speed (0.28): out toward the corners, less often onto a stick in the slot.
 const REBOUND_SIDE := 1.2
 const REBOUND_BLOCKER := 1.8
+const BLOCKER_PUSH := 5.0      # m/s at least a puck leaves the stick hand with (#525): pushed away, never dead in front of it
 const REBOUND_KEEP := 0.32
 const READ_SIDE := 2.4         # #196: a save it read (its move under way as the puck reached it, not a reflex) turns the
 const READ_KEEP := 0.27        # ... rebound this much wider and keeps less speed: reacting in time controls the rebound
@@ -1338,6 +1339,7 @@ static func _cover(m: Match, g: Skater) -> void:
 	g.set_state(Skater.State.BUTTERFLY)
 	g.vel = Vector3.ZERO
 	m.give_puck(g)
+	g.gloved = true
 	g.hold_t = 0.0
 	m.whistle(g, "cover")
 
@@ -1579,9 +1581,16 @@ static func easy(pk: Puck) -> bool:
 	return sp < EASY_SLOW or (sp < EASY_FAST and pk.flight_t >= EASY_SEEN)
 
 
+## Does the hand that holds the stick stop it (#525, Sean: "Goalie should not be able to catch the puck with the hand that
+## holds the stick, only deflect it away")? The blocker, and the body behind it while the blocker's save is out: he'd be
+## seen catching it in that hand.
+static func off_stick_hand(g: Skater, part: String) -> bool:
+	return part == "blocker" or (part == "torso" and g.save_move == Move.BLOCKER and move_k(g.move_t) > 0.0)
+
+
 ## Stops the puck: an easy one dead at its feet, or held with an opponent close (#352; a person's goalie as before); else
 ## the glove catches a shot slower than CATCH_MAX, the chest smothers one slower than CHEST_MAX, any part holds a puck
-## slower than 7 m/s (held: the whistle); the rest rebound: off the blocker out to its side, off the pads and the body out
+## slower than 7 m/s (held: the whistle), but never the stick hand (off_stick_hand, #525); the rest rebound: off the blocker out to its side, off the pads and the body out
 ## in front. A save with no move under way swings the limb that took it (only the look: the puck is already stopped).
 static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	var pk := m.puck
@@ -1615,9 +1624,12 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	m.events.append({"kind": "save", "who": g.id, "pos": pk.pos, "speed": sp, "part": part,
 			"move": MOVE_NAMES[g.save_move], "reflex": reflex})
 	m.dead_by = -1
-	if sp < 7.0 or soft or (part == "glove" and sp < CATCH_MAX) or (part == "torso" and pk.pos.y > CHEST_Y and sp < CHEST_MAX) \
+	if off_stick_hand(g, part):
+		part = "blocker"
+	elif sp < 7.0 or soft or (part == "glove" and sp < CATCH_MAX) or (part == "torso" and pk.pos.y > CHEST_Y and sp < CHEST_MAX) \
 			or (part == "torso" and not reflex and sp < SMOTHER):
 		m.give_puck(g)
+		g.gloved = true
 		g.hold_t = 0.0
 		if g.played:
 			g.pass_t = -1.0   # #103: a person holds the catch (person_step): pass, clear or freeze it, HOLD_MAX at most
@@ -1637,7 +1649,7 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 		side *= READ_SIDE         # #196: it read the shot and was out in time: the rebound goes wider and softer
 		keep = READ_KEEP
 	var dir := (out + g.right() * (side + m.rng.randf_range(-0.6, 0.6))).normalized()
-	pk.vel = dir * sp * keep + Vector3(0.0, m.rng.randf_range(0.0, 2.5), 0.0)
+	pk.vel = dir * (maxf(sp * keep, BLOCKER_PUSH) if part == "blocker" else sp * keep) + Vector3(0.0, m.rng.randf_range(0.0, 2.5), 0.0)
 	pk.pos = g.pos + out * 0.55 + g.right() * float(hit["x"]) * 0.5 + Vector3(0.0, maxf(pk.pos.y, Rink.PUCK_H), 0.0)
 	pk.flight_t = 0.0
 	pk.shot_by = -1

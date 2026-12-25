@@ -579,7 +579,7 @@ func _rules_checks(menus: Menus, hud: Hud) -> void:
 
 
 ## The Developer page's Character models (#503, Sean: "Make one option in the developer menu that switches out all of the skins at one
-## time, instead of one button per character"): one row, Original at first; every look a skater can wear has its low-poly model in
+## time, instead of one button per character"): one row, Low poly at first (#527); every look a skater can wear has its low-poly model in
 ## the build, with both sides' uniforms; stepped mid-practice, everyone on the ice is drawn with theirs at once (the sim's looks and
 ## skins stay), a Druid's penguin and the join screen's stage too, and back again.
 func _model_checks(menus: Menus) -> void:
@@ -593,8 +593,17 @@ func _model_checks(menus: Menus) -> void:
 					short.append(low)
 	_ok("models: every look has its low-poly model, its .json and both sides' uniforms (#503)", short.is_empty(), str(short))
 	var row := menus._setting_rows.get("models") as UiOption
-	_ok("models: one row for everybody, Original unless changed (#503)", row != null and Settings.SPEC["models"]["def"] == "original"
-			and Settings.text_of("models") == "Original" and Settings.DEVELOPER.filter(func(r): return String(r[0]).contains("model")).size() == 1)
+	var files := []      # (what a settings file gives: one of before #527, whatever it says; one written since, as picked)
+	for f in [["original", false], ["lowpoly", false], ["original", true], ["lowpoly", true]]:
+		var cf := ConfigFile.new()
+		cf.set_value("developer", "models", f[0])
+		if f[1]:
+			cf.set_value("developer", Settings.MODELS_MARK, true)
+		files.append(Settings._models_of(cf))
+	_ok("models: an older settings file gets the low-poly default once, a pick made since is kept (#527)",
+			files == ["lowpoly", "lowpoly", "original", "lowpoly"], str(files))
+	_ok("models: one row for everybody, Low poly unless changed (#503, #527)", row != null and Settings.SPEC["models"]["def"] == "lowpoly"
+			and Settings.text_of("models") == "Low poly" and Settings.DEVELOPER.filter(func(r): return String(r[0]).contains("model")).size() == 1)
 	game.start_practice("kb1", "druid")
 	_run(0.3)
 	var worn: Array = game.m.skaters.map(func(s): return [s.look, s.drawn_skin()])
@@ -604,12 +613,12 @@ func _model_checks(menus: Menus) -> void:
 		for id in game.skater_views.size():
 			var v: SkaterView = game.skater_views[id]
 			var s: Skater = game.m.skaters[id]
-			if v.fallback or v.asked != s.drawn_look() or v.look != v.asked + ("_lowpoly" if i == 1 else "") or v._goalie != s.is_goalie():
+			if v.fallback or v.asked != s.drawn_look() or v.look != v.asked + ("" if i == 1 else "_lowpoly") or v._goalie != s.is_goalie():
 				wrong.append([v.asked, v.look, v.fallback])
 		seen.append(wrong)
 		row.stepped.emit(1)
 		_run(0.1)
-	_ok("models: one step mid-practice draws everyone low poly, the next everyone as before; the sim's looks stay", seen == [[], [], []]
+	_ok("models: one step mid-practice draws everyone as the originals, the next everyone low poly again; the sim's looks stay", seen == [[], [], []]
 			and worn == game.m.skaters.map(func(s): return [s.look, s.drawn_skin()]), str(seen))
 	Settings.put("models", "lowpoly")
 	var me: int = game.humans.keys()[0]
@@ -625,7 +634,6 @@ func _model_checks(menus: Menus) -> void:
 	view.sync(pen, 1.0 / 60.0)
 	_ok("models: low poly, the Druid's penguin is the low-poly penguin, and he is himself again after", shifted.ends_with("_penguin_lowpoly")
 			and view.look == view.base_look + "_lowpoly", "%s, then %s" % [shifted, view.look])
-	Settings.put("models", "original")
 	game.pause()
 	menus.press("leave")
 
@@ -2518,7 +2526,7 @@ func _tutorial_checks(menus: Menus, hud: Hud) -> void:
 					want = (to if tut.stage != 1 or to.length() < 1.9 else to + d.forward() * 1.2).normalized()      # (from in front of him)
 					if tut.stage == 0 and to.length() < 2.2 and k % 30 == 0:
 						tap = JOY_BUTTON_LEFT_SHOULDER
-					elif tut.stage == 1 and to.length() < 1.9 and k % 30 == 0:
+					elif tut.stage == 1 and to.length() < 1.6 and me.poke_cd <= 0.0:
 						tap = JOY_BUTTON_X
 			Tutorial.Lesson.DEFENSE:
 				var d: Skater = m.skaters[tut._dummy]
@@ -2529,10 +2537,10 @@ func _tutorial_checks(menus: Menus, hud: Hud) -> void:
 					1:
 						press[JOY_BUTTON_A] = true
 					_:
-						var to := m.puck.pos + d.vel * 0.1 - me.pos   # (at where the puck on his blade will be)
+						var to := m.puck.pos + (d.vel - me.vel) * 0.1 - me.pos   # (at where the puck on his blade will be, from where he will be: as Bot._stick_reaches)
 						to.y = 0.0
 						want = (to if to.length() < 1.9 else to + d.forward() * 1.2).normalized()
-						if d.has_puck and to.length() < 1.9 and k % 30 == 0:
+						if d.has_puck and to.length() < Match.poke_reach(me) and me.poke_cd <= 0.0:
 							tap = JOY_BUTTON_X
 			Tutorial.Lesson.FACEOFFS:
 				if m.phase == Match.Phase.FACEOFF:
@@ -3780,7 +3788,7 @@ func _stage_checks(menus: Menus) -> void:
 		ready = true
 		for role in UiText.classes():
 			for t in 2:
-				var look := Skins.default_of("%s_%s" % [game.factions[t], role])   # (#361: a bot's skin)
+				var look := Settings.model_of(Skins.default_of("%s_%s" % [game.factions[t], role]))   # (#361: a bot's skin; #527)
 				ready = ready and st._files.has(JoinStage.DIR + look + ".glb") and SkaterView.has_uniform(look, t)
 	_ok("stage: every class is read in the background once the eight stand", ready, "%d frames" % frames)
 	# Leaving while models are still being read and pictures prepared: never a hang (the threads can't wait for the main

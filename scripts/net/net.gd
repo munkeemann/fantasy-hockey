@@ -222,7 +222,9 @@ extends Node
 ## far out a deke beats a man: the rules changed, nothing in the messages.
 ## 70 (#521): a deke or a fake no longer stops a body check, only a stick check: the rules changed, and a "poke_none"
 ## event.
-## 72 (#529-#531; 71 is the longer dangles', #524): HELLO carries "who", "run" and "devs", and PRESS can be "gone"
+## 71 (#524, #525, #526): the stick check and the dangles reach further, a goalie's stick hand never holds the puck
+## (Skater.gloved in the snapshots) and the boards and posts give back less.
+## 72 (#529-#531; the round after 71): HELLO carries "who", "run" and "devs", and PRESS can be "gone"
 ## (that device was unplugged); a dropped PC gets its people's skaters back. And Steam (#532): HELLO and WELCOME carry
 ## the Steam "name", the join screen's people and START's theirs, TOUR "names".
 const PROTO := 72

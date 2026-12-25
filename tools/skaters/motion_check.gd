@@ -34,6 +34,7 @@ var _done := false
 
 
 func _process(_d: float) -> bool:
+	Settings.put("models", "original")     # (each look as it is asked for: <look> the original, <look>_lowpoly the low-poly one, #527)
 	if _done:
 		return true
 	_done = true

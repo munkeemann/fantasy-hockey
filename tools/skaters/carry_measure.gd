@@ -75,6 +75,7 @@ func _rng(list: Array) -> float:
 
 
 func _run() -> void:
+	Settings.put("models", "original")     # (each look as it is asked for: <look> the original, <look>_lowpoly the low-poly one, #527)
 	var look := _flag("look", "realm_monk")
 	var role := _flag("role", look.get_slice("_", 1))
 	var root := Node3D.new()
