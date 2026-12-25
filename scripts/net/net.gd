@@ -213,8 +213,8 @@ extends Node
 ## 68 (#508): the Dragon-Knight's breath slows (Skater.singe_t in the snapshots) instead of killing.
 ## 69 (#511): the puck is carried further out the bigger he is, and with it the faceoff places, a pinned man's puck and how
 ## far out a deke beats a man: the rules changed, nothing in the messages.
-## 70 (#521): a person's body check pressed just after the deke that beat him still goes: the rules changed, and a
-## "check_none" event.
+## 70 (#521): a deke or a fake no longer stops a body check, only a stick check: the rules changed, and a "poke_none"
+## event.
 const PROTO := 70
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists

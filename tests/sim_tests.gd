@@ -761,13 +761,17 @@ func _deke_390() -> void:
 	ok(took.deke < took.wide, "#390: by a set defender a deke takes less time than going wide round him (%s)" % str(took))
 
 
-## #521, Sean: "I was noticing a lot of issues with using the cross check. It seems like sometimes it doesn't work". Beaten
-## by a deke, a person's body check on its way before he could see it (Match.FOOLED_GRACE, and online his lag) still
-## goes; a later one doesn't, and a check_none event says so; one on its own wait doesn't, nor a bot's.
+## #521, Sean: "I was noticing a lot of issues with using the cross check. It seems like sometimes it doesn't work", then
+## "change the deke to not stop cross checks. It should stop poke checks but not cross checks". Beaten by a deke, he can body
+## check at once and at any time (a bot too), unless he's on its own wait, but not stick check, and he's told so (a poke_none
+## event), but not when it's his own wait. The same for a fake (_fake_bite).
 func _fooled_521() -> void:
 	var got := {}
-	for c in [["at once", 1, true, 0.0, 0.0], ["0.2 s", 12, true, 0.0, 0.0], ["0.4 s", 24, true, 0.0, 0.0],
-			["0.4 s, 0.2 lag", 24, true, 0.0, 0.2], ["0.75 s", 45, true, 0.0, 0.0], ["own wait", 6, true, 0.6, 0.0], ["bot", 6, false, 0.0, 0.0]]:
+	for c in [["at once", 1, true, 0.0], ["0.4 s", 24, true, 0.0], ["own wait", 6, true, 0.6], ["bot", 6, false, 0.0], ["fake", 6, true, 0.0],
+			["poke", 24, true, 0.0], ["poke, own wait", 6, true, 2.0], ["poke, bot", 6, false, 0.0], ["poke, later", 45, true, 0.0],
+			["fake, poke", 6, true, 0.0]]:
+		var poke := String(c[0]).contains("poke")
+		var fake := String(c[0]).begins_with("fake")
 		var m := _empty_match()
 		var a := m.skaters[0]
 		var d := m.skaters[4]
@@ -779,27 +783,34 @@ func _fooled_521() -> void:
 		a.vel = a.forward() * 6.0
 		d.pos = a.forward() * 2.8 + a.right() * 0.6
 		d.facing = PI
-		d.cooldown = c[3]
+		if poke:
+			d.poke_cd = c[3]
+		else:
+			d.cooldown = c[3]
 		var its := _intents(m)
-		(its[0] as Intent).check = true
-		(its[0] as Intent).move = -a.right()
+		if fake:
+			m._fake_bite(a)
+		else:
+			(its[0] as Intent).check = true
+			(its[0] as Intent).move = -a.right()
 		m.step(its)
-		var beat := m.events.any(func(e): return e.kind == "deke_beat")
+		var beat := fake or m.events.any(func(e): return e.kind == "deke_beat")
 		for i in int(c[1]) - 1:
 			m.step(_intents(m))
 		its = _intents(m)
 		var it: Intent = its[4]
-		it.body = true
+		it.body = not poke
+		it.check = poke
 		it.move = (a.pos - d.pos).normalized()
-		it.lag = c[4]
 		if c[2]:
 			it.aim = -a.forward()
 			it.aim_from = d.pos + a.forward() * 5.0 + Vector3.UP * 2.0
 		m.step(its)
-		var none := m.events.any(func(e): return e.kind == "check_none" and int(e.who) == 4)
-		got[c[0]] = ("went" if d.state == Skater.State.CHECK else "no") + (", told" if none else "") + ("" if beat else ", never beaten")
-	ok(got == {"at once": "went", "0.2 s": "went", "0.4 s": "no, told", "0.4 s, 0.2 lag": "went", "0.75 s": "went", "own wait": "no", "bot": "no"},
-			"#521: a person's body check pressed just after the deke that beat him goes, a later one says why not %s" % str(got))
+		var none := m.events.any(func(e): return e.kind == "poke_none" and int(e.who) == 4)
+		got[c[0]] = ("went" if d.state in [Skater.State.CHECK, Skater.State.STICK] else "no") + (", told" if none else "") + ("" if beat else ", never beaten")
+	ok(got == {"at once": "went", "0.4 s": "went", "own wait": "no", "bot": "went", "fake": "went", "poke": "no, told",
+			"poke, own wait": "no", "poke, bot": "no", "poke, later": "went", "fake, poke": "no, told"},
+			"#521: a deke or a fake stops his stick check, and he's told, never his body check %s" % str(got))
 
 
 ## #412: going wide round a bot defender worked every time (he charged the carrier). Now a bot pressing a carrier in his
@@ -12407,11 +12418,11 @@ func _concentration_keeps() -> void:
 	for k in int(Match.CONC_FX * 60.0) + 2:
 		mn.step(_intents(mn))
 	ok(fz_seen and cue_seen and mn.skaters[0].conc_t < 0.0, "#301: the freeze, its early end and the cue go through a snapshot; the cue ends")
-	# Bots play it: in a minute each of four matches nobody lying down or out of play holds anything up, whoever floored them and however.
-	# (A broken spell is rare: about one a bot minute or less. Two seeds had none after #390's dekes; four have some.)
+	# Bots play it: in a minute each of eight matches nobody lying down or out of play holds anything up, whoever floored them and however.
+	# (A broken spell is rare: about one a bot minute or less. Two seeds had none after #390's dekes; four had one, or none after #521: eight have three.)
 	var bad := 0
 	var broke := 0
-	for sd in 4:
+	for sd in 8:
 		var mb := Match.new([["paladin", "heavy", "sorcerer"], ["sorcerer", "cleric", "paladin"]], ["realm", "greenskins"], {}, 40 + sd)
 		for k in 60 * 60:
 			var its: Array = []
@@ -12422,7 +12433,7 @@ func _concentration_keeps() -> void:
 			for s in mb.skaters:
 				if (s.state == Skater.State.DOWN or s.state == Skater.State.GETUP or s.out_of_play()) and not mb.concentration(s).is_empty():
 					bad += 1
-	ok(bad == 0 and broke > 0, "#301: four minutes of bots: %d spells broken, %d ticks of one held up by a floored caster" % [broke, bad])
+	ok(bad == 0 and broke > 0, "#301: eight minutes of bots: %d spells broken, %d ticks of one held up by a floored caster" % [broke, bad])
 ## The tournament (#306): 32 teams of their own lords, an unrigged draw, the same every time from a seed and through a save;
 ## five rounds to the crown, one loss and out; teamwork's rule; a rival's strength and skill in a match, and nothing of it in
 ## any other match.

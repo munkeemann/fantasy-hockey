@@ -311,21 +311,16 @@ const DEKE_BACK := 0.40        # m past the body's middle a deke to the backhand
 const DEKE_COOLDOWN := 0.8
 # Beating a defender (#390, the owner: "there seems to be little reason to deke when you can just skate around people"):
 # a deke sells itself as the fake does (_fake_bite). Every opponent skater ahead of the carrier, within DEKE_BEAT_R, and
-# not on the side the puck goes (DEKE_SIDE: straight ahead or the other side) is a step behind: no stick or body check
-# for DEKE_BEAT, sluggish (Skater.stun) for DEKE_STUMBLE, his skating cut to DEKE_SOLD. One the deke goes toward is not
+# not on the side the puck goes (DEKE_SIDE: straight ahead or the other side) is a step behind: no stick check
+# for DEKE_BEAT (a body check he still has: #521, Sean: "It should stop poke checks but not cross checks"), sluggish (Skater.stun) for DEKE_STUMBLE, his skating cut to DEKE_SOLD. One the deke goes toward is not
 # (#294: his stick gets a puck taken toward him all the more easily, stick_r). People and bots alike; a bot may also
 # bite on top (BotMind._bite). Claude's numbers.
 const DEKE_BEAT_R := 3.5       # m (a medium's stick check has the puck of a medium in front from 2.9 m, a heavy's a heavy's from
                                # 3.3: deke first; 3.2 until #511 carried the puck further out)
 const DEKE_SIDE := 0.4         # m: a defender further than this over on the deke's side sees it coming
-const DEKE_BEAT := 0.7         # s no check (about as long as he takes to get past) ...
+const DEKE_BEAT := 0.7         # s no stick check (about as long as he takes to get past) ...
 const DEKE_STUMBLE := 0.5      # s ... and sluggish this long ...
 const DEKE_SOLD := 0.35        # ... his skating cut to this share (his weight went the wrong way): a step behind
-# A person's body check pressed no later than this after the deke (or the fake) that took him in still goes (#521, Sean:
-# "It seems like sometimes it doesn't work": 15 of the 17 presses his session lost in open play came within 0.2 s of a
-# deke, on their way before he could have seen it). Online, his lag on top (Intent.lag, SWING_LAG at most). The deke
-# still cuts his skating, and a later press does nothing: a "check_none" event says so to him. Claude's number.
-const FOOLED_GRACE := 0.25     # s
 # Dangles (#218, the owner: "and this one for when you have the puck. leave RB as the skate backwards button otherwise
 # for now", GAME_DESIGN's "Dangles: the puck moving round the body"): RB / Z with the puck moves only the puck (a deke on
 # X moves the skater; the two chain). A TAP (let go within DANGLE_TAP) dangles by the left stick's way as RB went down,
@@ -369,7 +364,7 @@ const LEGS_TIME := 0.35        # s: from the forehand back through the skates to
 const LEGS_LOOSE := Vector2(0.2, 0.8)   # of LEGS_TIME: the loose moment, under the body (no stick check reaches it)
 const FAKE_DANGLE := 0.6       # s after the fake a dangle still sells it
 const FAKE_BITE_R := 5.0       # m: opponents this close bite ...
-const FAKE_BITE := 0.4         # ... no stick or body check for this long ...
+const FAKE_BITE := 0.4         # ... no stick check (nor a body check, until #521) for this long ...
 const FAKE_STUMBLE := 0.25     # ... and sluggish this long (Skater.stun)
 const FAKE_SHOT := 1.0         # s after the dangle the next shot ...
 const FAKE_LATE := 0.06        # ... is read this much later by the goalie ...
@@ -1301,11 +1296,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		return
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
-	var sold := person and s.fooled_t >= 0.0 and s.fooled_cd <= 0.0      # only a deke or a fake holds it back (#521)
-	var spared := sold and s.fooled_t <= FOOLED_GRACE + clampf(it.lag, 0.0, SWING_LAG)
-	if it.body and sold and not spared and not s.has_puck and s.rooted <= 0.0 and phase == Phase.PLAY:
-		events.append({"kind": "check_none", "who": s.id, "why": "fooled"})
-	if it.body and (s.cooldown <= 0.0 or spared) and not s.has_puck and s.rooted <= 0.0:   # held by roots (#156): no lunge
+	if it.body and s.cooldown <= 0.0 and not s.has_puck and s.rooted <= 0.0:   # held by roots (#156): no lunge
 		var dir := _move_dir(s, it)
 		var run := s.vel.dot(dir)
 		s.vel = dir * clampf(run + CHECK_LUNGE, CHECK_MIN, CHECK_MAX)
@@ -1313,12 +1304,13 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		s.hit_any = false
 		s.set_state(Skater.State.CHECK)
 		s.cooldown = CHECK_COOLDOWN
-		s.fooled_t = -1.0
 		return
 	# The stick check (#77): X / right mouse without the puck, where the left stick points (#294), as the body check.
 	if it.check and s.poke_cd <= 0.0 and not s.has_puck:
 		_stick_check(s, _move_dir(s, it))
 		return
+	if it.check and person and not s.has_puck and s.fooled > 0.0 and s.poke_cd <= s.fooled + 0.01 and phase == Phase.PLAY:
+		events.append({"kind": "poke_none", "who": s.id, "why": "fooled"})      # (#521: not his own wait but the deke's: he's told)
 	# X / right mouse with the puck: the deke.
 	if it.check and s.cooldown <= 0.0 and s.has_puck and s.rooted <= 0.0:   # held by roots (#156): no deke
 		var side := signf(it.move.dot(s.right()))
@@ -2033,7 +2025,7 @@ func _dangle_tick(s: Skater, dt: float) -> void:
 
 
 ## A fake (the meter held to its bottom) then a dangle within FAKE_DANGLE (#218): it sells it. Opponent skaters within
-## FAKE_BITE_R bite (no stick or body check for FAKE_BITE, sluggish FAKE_STUMBLE), and the next shot within FAKE_SHOT is
+## FAKE_BITE_R bite (no stick check for FAKE_BITE, sluggish FAKE_STUMBLE), and the next shot within FAKE_SHOT is
 ## read late by the goalie (_let_go: FAKE_LATE, FAKE_ERR). A "fake_bite" event: who, bit (their ids).
 func _fake_bite(s: Skater) -> void:
 	s.fake_t = -1.0
@@ -2051,19 +2043,16 @@ func _fake_bite(s: Skater) -> void:
 	events.append({"kind": "fake_bite", "who": s.id, "bit": bit})
 
 
-## `o` is taken in by a deke or a fake: no stick or body check for `secs` (a person's body check just after it still goes:
-## FOOLED_GRACE).
+## `o` is taken in by a deke or a fake: no stick check for `secs` (a "poke_none" event tells a person who tries). A body
+## check he still has (#521).
 static func _fooled(o: Skater, secs: float) -> void:
-	if o.fooled_t < 0.0:
-		o.fooled_cd = o.cooldown
-	o.fooled_t = 0.0
+	o.fooled = maxf(o.fooled, secs)
 	o.poke_cd = maxf(o.poke_cd, secs)
-	o.cooldown = maxf(o.cooldown, secs)
 
 
 ## A deke sells itself (#390): opponent skaters ahead of carrier `s` within DEKE_BEAT_R and not over on the side the
-## puck goes (DEKE_SIDE) can't stick or body check for DEKE_BEAT, are sluggish for DEKE_STUMBLE and lose all but DEKE_SOLD
-## of their speed; one in the middle of a stick check already keeps it. A "deke_beat" event: who, beat (their ids), only
+## puck goes (DEKE_SIDE) can't stick check for DEKE_BEAT (they can body check: #521), are sluggish for DEKE_STUMBLE and lose all but
+## DEKE_SOLD of their speed; one in the middle of a stick check already keeps it. A "deke_beat" event: who, beat (their ids), only
 ## when somebody was.
 func _deke_beat(s: Skater) -> void:
 	var head := s.deke_head if s.deke_head != Vector3.ZERO else s.forward()

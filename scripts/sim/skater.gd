@@ -381,8 +381,7 @@ var cheer := CHEER_TEAM        # VIEW: CELEBRATE: CHEER_TEAM (the team's cheer),
 var cheer_t := -1.0            # VIEW: CHEER_SLIDE: s since he dived onto his belly, -1 still skating in
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
-var fooled_t := -1.0           # s since a deke or a fake took him in (Match._fooled), -1: not; and what `cooldown` had left without it
-var fooled_cd := 0.0
+var fooled := 0.0              # s a deke or a fake still keeps him from the stick check (Match._fooled)
 var poke_cd := 0.0             # until the stick check (X, #77) can be used again
 var charge_t := -1.0           # seconds the shoot button has been held (the meter is worked out from it), -1: not held
 var pass_t := -1.0             # seconds A has been held with the puck, charging a pass (#86), -1: not charging
@@ -547,9 +546,7 @@ func top_speed(sprinting: bool) -> float:
 func skate(it: Intent, dt: float, events: Array, puck := Vector3.INF) -> void:
 	state_t += dt
 	cooldown = maxf(cooldown - dt, 0.0)
-	fooled_cd = maxf(fooled_cd - dt, 0.0)
-	if fooled_t >= 0.0:
-		fooled_t = fooled_t + dt if cooldown > 0.0 else -1.0
+	fooled = maxf(fooled - dt, 0.0)
 	ability_cd = maxf(ability_cd - dt, 0.0)
 	poke_cd = maxf(poke_cd - dt, 0.0)
 	pick_cd = maxf(pick_cd - dt, 0.0)

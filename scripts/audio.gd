@@ -120,7 +120,7 @@ const HOOKS := {
 	"@drums": ["war_drum"],   # #487
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	# #394: cues for this PC's own people only (CUES): the moments a player couldn't hear before
-	"check_none": ["ui_back"], "deke_beat": ["deke", "ui_back"],   # #521
+	"poke_none": ["ui_back"], "deke_beat": ["deke", "ui_back"],   # #521
 	"freeze_none": ["ui_back"], "shield_none": ["ui_back"], "wrap_none": ["ui_back"],
 	"charge_lost": ["magic_pull", "ui_back"], "blast_lost": ["magic_pull", "ui_back"], "wrap_lost": ["magic_pull", "ui_back"],
 	"dodge": ["deke", "ui_back"], "fake_bite": ["deke", "ui_back"], "shield_block": ["steal"],
@@ -932,7 +932,7 @@ func event(e: Dictionary) -> void:
 				cue("denied", who.id)   # #394
 		# #394: Y with nothing to do (out of range, no teammate, not behind the net): the "no" for the one who pressed;
 		# an armed shot or a wrap lost before it went fizzles out (the pull's shimmer, slowed right down, and the "no").
-		"freeze_none", "shield_none", "wrap_none", "check_none":   # (#521: LB too long after a deke beat you)
+		"freeze_none", "shield_none", "wrap_none", "poke_none":   # (#521: X while a deke or a fake has you beaten)
 			cue("denied", wi)
 		"charge_lost", "blast_lost", "wrap_lost":
 			cue("fizzle", wi)

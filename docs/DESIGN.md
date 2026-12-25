@@ -201,7 +201,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   the push), the lead shoulder dips, the head stays up reading the defender (it used to turn on with the chest), and to
   the backhand the top hand pushes across the chest and up. The sim is untouched: the view only draws it. The deke sells itself as a fake does (`Match._deke_beat`): every
   opponent skater ahead within 3.5 m (`DEKE_BEAT_R`, 3.2 m until #511) and not over on the side the puck goes (`DEKE_SIDE` 0.4 m) can't
-  stick or body check for 0.7 s, is sluggish for 0.5 s and keeps 35% of his speed: a step behind. One the deke goes
+  stick check for 0.7 s (nor body check, until #521), is sluggish for 0.5 s and keeps 35% of his speed: a step behind. One the deke goes
   toward isn't (#294 stands: his stick reaches that puck all the more easily). The same for people and bots; bots
   still bite now and then on top (`BotMind._bite`) and now deke a defender in front from 3.2 m (`Bot.DEKE_AT`; 2.3 m
   before, when the defender's stick check usually came first). Why, in numbers (`tools/deke_drill.gd`: a carrier at a
@@ -3462,13 +3462,14 @@ if that will be too strong). That should affect heavies less also."
 - **The stagger, drawn** (`HitReact._stagger`): thrown back once, one shoulder further than the other, a skate stepping out
   and the other after it, and upright again; it no longer goes past upright and back. A heavy goes 0.6 as far; a check that
   bounces off is a small jolt.
-- **Just after a deke** (#521, Sean: "It seems like sometimes it doesn't work or at least it isn't playing the animation"; his
-  session's log: of 78 presses 32 did nothing, 17 of them in open play, every one just after the carrier's deke had
-  beaten him, 15 within 0.2 s): the deke's lock (`Match._fooled`, 0.7 s, #390) let nobody check, not even one whose
-  press was on its way before he could see the deke, and nothing said why. Now a person's body check pressed within
-  `FOOLED_GRACE` 0.25 s of it (Claude's number; online, his lag on top) still goes, at the speed the deke left him. A later one
-  does nothing: FAKED OUT and the "no" sound (the `check_none` event), and being beaten has its own sound. The stick
-  check stays locked, and so do bots' checks. The play log's `body` lines say `why` a press did nothing.
+- **A deke doesn't stop it** (#521, Sean: "I was noticing a lot of issues with using the cross check. It seems like
+  sometimes it doesn't work"; his session's log: of 78 presses 32 did nothing, 17 of them in open play, every one just
+  after the carrier's deke had beaten him, #390. Then: "change the deke to not stop cross checks. It should stop poke
+  checks but not cross checks"): a deke takes a defender's stick check for 0.7 s and most of his speed, and he can body
+  check at once, person or bot. So can one who bites on the fake into a dangle (`Match._fake_bite`, #218). A stick
+  check pressed while either has him beaten does nothing, and says so: FAKED OUT and the "no" sound (the `poke_none`
+  event; Sean: "a good idea to keep for poke checks"). Being beaten by a deke has its own sound. The play log's `body`
+  lines say `why` a press did nothing.
 - Online version 66: `reel` rides the snapshots. (67: the block's two fixes, #507.)
 - Checks: sim_tests' `_reeled`, skater_check's `CROSS` lines. Pictures: `tools/skaters/hit_shot.gd` (`--press=1` for the
   cross-check's own start).
