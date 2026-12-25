@@ -23,7 +23,8 @@ answer; change it any time in Settings, "Share match logs" (turning it off also 
 
 One PC hosts and runs the match; the others join it. Every PC can still have several people on it (split screen).
 
-- **With Steam** (running, and you are friends there): the host presses HOST, then INVITE and picks a friend; the friend takes
+- **With Steam** (running, and you are friends there): first turn on "Steam invites" in Settings, ONLINE, on both PCs. It is off
+  because Steam may stop a gamepad working in the game while it is on (turn it off and restart the game to get it back). The host presses HOST, then INVITE and picks a friend; the friend takes
   the invitation, or finds the game under JOIN. No addresses, no ports, nothing to set up. Everybody shows by their Steam name.
   The friend's Frostbreak has to be open already. Until the game has its own page on Steam, Steam says you are playing
   "Spacewar", its test game. Friends without Steam can join the same game by address, as below.

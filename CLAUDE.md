@@ -179,7 +179,7 @@ with a timeout (a parse error hangs instead of exiting).
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 9 min, or `--rejoin` for just the drop and rejoin part, under 2, `--steam` for just the Steam part, 1, and `--main` for the rest: the three at once, each with its own `--port`, are the whole check; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (44 of 44); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
-| Steam (#532; after changes to online play or its menus, and after a new GodotSteam) | `$GODOT --headless --path . --script res://tools/steam_check.gd -- --check` (never starts Steam: a stand-in) | `80 checks, 0 failed` |
+| Steam (#532; after changes to online play or its menus, and after a new GodotSteam) | `$GODOT --headless --path . --script res://tools/steam_check.gd -- --check` (never starts Steam: a stand-in) | `83 checks, 0 failed` |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `64 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |

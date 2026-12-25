@@ -66,6 +66,7 @@ var _setting_rows := {}        # key -> UiOption (the settings screen's and the 
 var _cam_pad_cell: HBoxContainer   # #109: the pause card's gamepad button for the puck cam (L3, or "L3 off")
 var _page := 0                 # the settings screen's page showing (Settings.PAGES, #465)
 var _pages: Array[VBoxContainer] = []
+var _page_text: Label                # the line under the rows
 var _page_tabs: Array[Button] = []
 var _dev_text: Label           # the Developer page: what its overlays do
 var _practice_line := ""       # the practice screen's line as written, before the device's buttons go in (UiText.by_device)
@@ -1604,7 +1605,8 @@ func _build_settings() -> void:
 		for it in Settings.ORDER:
 			if it[0] in Settings.PAGES[i][1]:
 				_setting_row(page, it)
-	inner.add_child(_title("Saved as you change them.   F11 or Alt+Enter switches full screen at any time.", "Small"))
+	_page_text = _title(Settings.PAGE_TEXT, "Small")
+	inner.add_child(_page_text)
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	btns.add_child(_button("settings_reset", "DEFAULTS", 220))
@@ -1619,6 +1621,7 @@ func _build_settings() -> void:
 ## Page `i` of the settings (Settings.PAGES), its first row in focus.
 func _show_page(i: int) -> void:
 	_page = clampi(i, 0, _pages.size() - 1)
+	_page_text.text = Settings.STEAM_TEXT if "steam" in Settings.PAGES[_page][1] else Settings.PAGE_TEXT
 	for k in _pages.size():
 		_pages[k].visible = k == _page
 		var b := _page_tabs[k]
