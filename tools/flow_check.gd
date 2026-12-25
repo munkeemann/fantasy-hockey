@@ -2518,7 +2518,7 @@ func _tutorial_checks(menus: Menus, hud: Hud) -> void:
 					want = (to if tut.stage != 1 or to.length() < 1.9 else to + d.forward() * 1.2).normalized()      # (from in front of him)
 					if tut.stage == 0 and to.length() < 2.2 and k % 30 == 0:
 						tap = JOY_BUTTON_LEFT_SHOULDER
-					elif tut.stage == 1 and to.length() < 1.9 and k % 30 == 0:
+					elif tut.stage == 1 and to.length() < 1.6 and me.poke_cd <= 0.0:
 						tap = JOY_BUTTON_X
 			Tutorial.Lesson.DEFENSE:
 				var d: Skater = m.skaters[tut._dummy]
@@ -2529,10 +2529,10 @@ func _tutorial_checks(menus: Menus, hud: Hud) -> void:
 					1:
 						press[JOY_BUTTON_A] = true
 					_:
-						var to := m.puck.pos + d.vel * 0.1 - me.pos   # (at where the puck on his blade will be)
+						var to := m.puck.pos + (d.vel - me.vel) * 0.1 - me.pos   # (at where the puck on his blade will be, from where he will be: as Bot._stick_reaches)
 						to.y = 0.0
 						want = (to if to.length() < 1.9 else to + d.forward() * 1.2).normalized()
-						if d.has_puck and to.length() < 1.9 and k % 30 == 0:
+						if d.has_puck and to.length() < Match.poke_reach(me) and me.poke_cd <= 0.0:
 							tap = JOY_BUTTON_X
 			Tutorial.Lesson.FACEOFFS:
 				if m.phase == Match.Phase.FACEOFF:

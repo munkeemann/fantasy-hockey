@@ -126,15 +126,16 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     from him keeps it as safe as before. The toe drag (it pulls the puck in, away from sticks) is as before, and between
     the legs no stick reaches it.
   - The move (`Skater.State.STICK`, 0.32 s, `STICK_TIME`): the blade goes from where it is, straight the stick's way,
-    until it is its reach from the skater's middle (a light 1.4 m, a medium 1.6 m, a heavy 1.9 m: `POKE_REACH`; until
-    #294 a light 1.9 m, the others 1.5 m), coming over to that line as it goes, so a puck the stick is pointed at is hit
+    until it is its reach from the skater's middle (a light 1.8 m, a medium 2.1 m, a heavy 2.35 m: `POKE_REACH`, #524,
+    Sean: "the poke checks do not reach very far compared to how long the new sticks are"; 1.4, 1.6 and 1.9 before), coming over to that line as it goes, so a puck the stick is pointed at is hit
     (`Match.sweep_at`), fast then slowing, over 0.2 s (`STICK_SWEEP`). Each tick its path that tick is checked against
     the puck (`Match._sticks`): within 0.3 m of it (`STICK_R`), on the ice (not lifted past the stick), loose or on an
     opponent's stick (not a goalie's), the puck pops away along the push at 7 m/s (`STICK_POP`). The checker can't take
     it for 0.4 s (`STICK_NO_PICK`): it knocks the puck loose, it doesn't win it; the carrier loses it as to a hit
     (`_knock_loose`). Bodies: nothing (no hit, no slowing). Again after a light's 0.8 s, a medium's 1.2 s,
     a heavy's 1.6 s (`POKE_COOLDOWN`; 0.9 s and 1.3 s before #294); a miss stumbles 0.35 s, like a missed check. Claude's numbers.
-  - The view plays the poke's jab, the body turned part way (60%, at most 75 degrees) toward the stick's way; the
+  - The view lays the blade where the sim's is (`DekeHands.poke`, #524): the top hand alone, the arm out straight and the
+    hips after it over the front knee. It plays the poke's jab, the body turned part way (60%, at most 75 degrees) toward the stick's way; the
     sound is the jab's whoosh, and the steal's clack (lighter) when it knocks a loose puck on. The HUD says KNOCKED
     LOOSE! for a carrier's puck.
   - Events: `stick` as it starts (`dir`), `stick_hit` when the blade touches the puck (`from`: the carrier or -1,
@@ -200,10 +201,10 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   on the puck's side and drop, the legs are solved back onto the clip's skates (that knee deeper, the other leg long,
   the push), the lead shoulder dips, the head stays up reading the defender (it used to turn on with the chest), and to
   the backhand the top hand pushes across the chest and up. The sim is untouched: the view only draws it. The deke sells itself as a fake does (`Match._deke_beat`): every
-  opponent skater ahead within 3.5 m (`DEKE_BEAT_R`, 3.2 m until #511) and not over on the side the puck goes (`DEKE_SIDE` 0.4 m) can't
+  opponent skater ahead within 4.0 m (`DEKE_BEAT_R`, 3.5 m until the longer stick check, #524) and not over on the side the puck goes (`DEKE_SIDE` 0.4 m) can't
   stick check for 0.7 s (nor body check, until #521), is sluggish for 0.5 s and keeps 35% of his speed: a step behind. One the deke goes
   toward isn't (#294 stands: his stick reaches that puck all the more easily). The same for people and bots; bots
-  still bite now and then on top (`BotMind._bite`) and now deke a defender in front from 3.2 m (`Bot.DEKE_AT`; 2.3 m
+  still bite now and then on top (`BotMind._bite`) and now deke a defender in front from 3.7 m (`Bot.DEKE_AT`; 2.3 m
   before, when the defender's stick check usually came first). Why, in numbers (`tools/deke_drill.gd`: a carrier at a
   set bot defender 14 m out, 200 tries a level): before, a deke at 2.4-3.1 m got to the slot with the puck 50% of the
   time at Normal and 42% at Expert, the rest stick-checked; going wide got there every time (100%), 0.2 s later. After:
@@ -226,6 +227,11 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 - **The rink.** NHL proportions, 67.5 x 29.25 m, 9.6 m round corners, boards and glass all round (the puck and
   the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade) unless the Developer page turns them on (#107,
   "Icing and offside" below).
+  The boards, the glass and the posts give back a share that falls the harder the puck comes (#526, Sean: "When the puck is
+  moving very quickly, it can sometimes bounce way too far and end up in your own zone. I think the puck should be a bit
+  less bouncy in general"; `Puck.give`: 58% of a soft puck's speed into the boards, half that at 22 m/s; 62% at any speed
+  before), and take a little of its speed along them (`BOARD_RUB`). His log: shots of 27 to 47 m/s past the net slid 62 to
+  67 m back, the whole rink; now a 30 m/s one dies short of centre.
   Its size is one number (#56, the owner: "The rink seems a bit small compared to the skater's speed. I like the
   speed, but maybe scale up the whole rink by around 10% or 15%" / "We can continue to refine this as development
   continues"): `Rink.SCALE` in `scripts/sim/rink.gd`, 1.125 (Claude's pick, between 10 and 15%), times the first
@@ -275,7 +281,9 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   `HIGH_Y` 0.55 m a hand, unless within `MIDDLE_X` 0.4 m of its middle (the chest); below, the five-hole within
   `FIVE_X` 0.23, else a pad. A puck that hits a part with no move under way swings that limb (the look only; the
   `save` event's `reflex`). Catches: the glove under `CATCH_MAX` 33 m/s, the chest (above 0.85 m) under `CHEST_MAX`, any
-  part under 7 m/s; the blocker turns a rebound to its right, the pads out to their side, the body out in front. Sizes
+  part under 7 m/s, all held in the glove (`Skater.gloved`; drawn on the stick until #525). Never the stick hand (#525, Sean:
+  "Goalie should not be able to catch the puck with the hand that holds the stick, only deflect it away"; `off_stick_hand`):
+  the blocker, and the body behind it while the blocker's save is out, push it away to its right at 5 m/s at least, the pads out to their side, the body out in front. Sizes
   are 1.3 times the first build's across (#102's wider net and goalies). A person's goalie (#103, "Playing the goalie")
   starts the same moves from its controls. Numbers: Claude's, tuned to save % 75 with bots (CLAUDE.md, Checks).
   It catches high or soft shots and covers a slow loose puck in front of its net (#7, the owner: "the goalie should
@@ -1699,13 +1707,13 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   in front and harder from behind. Each class's dangles reach as its stick does (`DANGLE_REACH`: a
   light x 1.0, a medium x 0.85, a heavy x 0.7), so the light classes take it furthest: different in style, not
   strength.
-- **Toe drag** (stick back): in 0.12 s the puck comes in close, 0.5 m nearer the skates than he carries it (x reach) and over to 0.1 m past the middle; it stays 0.45 s, then goes back out over 0.25 s.
+- **Toe drag** (stick back): in 0.12 s the puck comes in, 0.35 m (0.5 until #524) nearer the skates than he carries it (x reach) and over to 0.1 m past the middle; it stays 0.45 s, then goes back out over 0.25 s.
 - **Puck across** (stick to a side): in 0.15 s (the deke: 0.38 s and a skating step) the puck goes in front of the
-  skates to the backhand, 0.1 m past the middle plus 0.08 x reach (as far as these short-armed skaters' sticks go, the
-  deke's 0.15 m), 0.75 m ahead; it stays there until dangled back (the stick to the forehand side) or for 1.5 s, then
+  skates to the backhand, 0.45 m past the middle plus 0.1 x reach (0.1 plus 0.08 until #524, Sean: "Dangle should hold the puck
+  further away based on the new stick lengths"), 0.1 m nearer the skates than he carries it; it stays there until dangled back (the stick to the forehand side) or for 1.5 s, then
   drifts back over 0.25 s.
-- **Puck shield** (held): the puck goes round at 3.5 m/s to beside the skates (0.3 m ahead), out past the body (0.55 m
-  plus 0.15 x reach) on the side away from the nearest opponent within 6 m, and keeps following that side as he moves
+- **Puck shield** (held): the puck goes round at 5.5 m/s to the end of the stick beside him (a light 0.95 m out, a medium 1.1, a heavy
+  1.2: `PUCK_SHIELD_OUT`, #524; 0.65 to 0.7 for all before; 0.4 to 0.65 m ahead) on the side away from the nearest opponent within 6 m, and keeps following that side as he moves
   (side to side takes about 0.4 s: a checker who gets round fast can catch it changing sides). Let go and it comes back.
   Shielding is slower: 82% of top speed for a light class, 88% a medium, 95% a heavy (`PUCK_SHIELD_SLOW`): it pairs
   with a heavy.
@@ -1716,7 +1724,7 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   to the stick. The owner's table said "the Dangler only"; the helper's brief read today's Rogue as the Dangler, and both
   are light classes in `Skater.ROLES`, so both have it (Claude's reading, easy to trim).
 - **Fake shot into a dangle**: the meter held to its bottom (the fake) and then a dangle within 0.6 s (or while LT is
-  still held) sells it: opponent skaters within 5 m bite (no stick or body check for 0.4 s, sluggish 0.25 s) and his
+  still held) sells it: opponent skaters within 5 m bite (no stick check for 0.4 s, sluggish 0.25 s) and his
   next shot within 1 s is read 0.06 s late by the goalie with 0.1 m more error (as the Rogue's smoke, smaller). Events
   `fake_bite`, `sold_shot`.
 - **The stick check finds the real puck.** `Match._sticks` (and the Monk's flurry) test the blade's path against the

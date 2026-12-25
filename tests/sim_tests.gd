@@ -48,6 +48,9 @@ func _init() -> void:
 	_reeled()
 	_open_net()
 	_save_moves()
+	_stick_hand_525()
+	_bounce_526()
+	_reach_524()
 	_goalie_196()
 	_fivehole_227()
 	_drill()
@@ -1935,11 +1938,11 @@ func _poke_setup(role: String, puck_at: float) -> Match:
 
 
 ## #77 (Sean's poke check on RB, #54, gave way to it): X without the puck, the left stick (#294) aimed at the carrier's puck
-## (as a person would push it), knocks it loose when it's in the stick's reach (a light's 1.4 m, a medium's 1.6, a heavy's
-## 1.9, plus the blade's STICK_R) without hitting him (no check event, he stays up); the checker doesn't get the puck.
+## (as a person would push it), knocks it loose when it's in the stick's reach (a light's 1.8 m, a medium's 2.1, a heavy's
+## 2.35 since #524, plus the blade's STICK_R) without hitting him (no check event, he stays up); the checker doesn't get the puck.
 func _stick_button() -> void:
-	for case in [["heavy", 1.2, true], ["medium", 1.2, true], ["light", 1.2, true], ["medium", 2.05, false],
-			["light", 1.6, true], ["light", 1.85, false], ["medium", 1.8, true], ["heavy", 2.05, true], ["heavy", 2.4, false]]:
+	for case in [["heavy", 1.2, true], ["medium", 1.2, true], ["light", 1.2, true], ["medium", 2.55, false],
+			["light", 2.0, true], ["light", 2.25, false], ["medium", 2.3, true], ["heavy", 2.55, true], ["heavy", 2.8, false]]:
 		var m := _poke_setup(case[0], case[1])
 		var s := m.skaters[0]
 		var c := m.skaters[3]
@@ -11373,7 +11376,7 @@ func _dangles() -> void:
 		m.step(_intents(m))
 	var now := c.blade()
 	var rel := now - c.pos
-	ok(c.dangle == Skater.DANGLE_TOE and rel.dot(c.forward()) < 0.45 and now.distance_to(was) > 0.5
+	ok(c.dangle == Skater.DANGLE_TOE and rel.dot(c.forward()) < 0.55 and now.distance_to(was) > 0.5
 			and m.puck.pos.distance_to(now) < 0.3,
 			"dangles: the toe drag pulls the puck in close (%.2f m ahead, moved %.2f m; the puck with it)" % [
 			rel.dot(c.forward()), now.distance_to(was)])
@@ -13391,7 +13394,7 @@ func _tutorial_398() -> void:
 		to.y = 0.0
 		var it := Intent.new()
 		it.move = to.normalized()
-		it.check = d.has_puck and to.length() < 1.9 and k % 30 == 0
+		it.check = d.has_puck and to.length() < 1.6 and p.poke_cd <= 0.0
 		_tut_step(m, tut, it)
 	ok(tut.done, "#398 defense: the puck taken off the carrier: done (%s)" % str(tut.have))
 	# Faceoffs: no tap, the other centre wins (a hint); a tap as it lands wins; with the stick back it goes to the defender.
@@ -13665,3 +13668,80 @@ func _ward_tip(team: int, from: Vector3, wide: float, out: float, off: float, wa
 	r.box_b = _box_line(m.box, b.id)
 	r.box_s = _box_line(m.box, sh.id)
 	return r
+
+
+## #525, Sean: "Goalie should not be able to catch the puck with the hand that holds the stick, only deflect it away":
+## whatever the speed, and a person in goal too, a puck met by the blocker (or by the body with the blocker's save out)
+## is turned away from the net; the glove and a plain chest save still hold, in the glove.
+func _stick_hand_525() -> void:
+	var bad := []
+	var held := []
+	for played in [false, true]:
+		for speed in [3.0, 6.0, 12.0, 25.0, 32.0]:
+			for case in [["blocker", Goalie.Move.BLOCKER], ["blocker", Goalie.Move.NONE], ["torso", Goalie.Move.BLOCKER],
+					["glove", Goalie.Move.GLOVE], ["torso", Goalie.Move.NONE]]:
+				var m := _empty_match()
+				var g := m.goalie(1)
+				g.played = played
+				g.pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.8)
+				g.facing = PI
+				if case[1] != Goalie.Move.NONE:
+					Goalie.start_move(g, case[1], Goalie.MOVE_OUT + 0.02)
+				var x: float = {"blocker": 0.6, "glove": -0.6}.get(case[0], 0.05)
+				m.puck.pos = g.pos + g.right() * x + g.forward() * 0.3 + Vector3(0.0, 1.0, 0.0)
+				m.puck.vel = -g.forward() * speed
+				m.puck.shot_by = 0
+				Goalie.save(m, g, {"x": x, "y": 1.0, "part": case[0]})
+				var stick: bool = case[0] == "blocker" or case[1] == Goalie.Move.BLOCKER
+				if stick and (g.has_puck or m.puck.vel.dot(g.forward()) <= 0.0 or Vector2(m.puck.vel.x, m.puck.vel.z).length() < 4.0):
+					bad.append([case, speed, played, g.has_puck, m.puck.vel])
+				if not stick and speed < 26.0 and not (g.has_puck and g.gloved):
+					held.append([case, speed, played, g.has_puck, g.gloved])
+	ok(bad.is_empty(), "#525: the stick hand never holds a puck, it turns it away (%s)" % str(bad))
+	ok(held.is_empty(), "#525: the glove and the chest still hold one, in the glove (%s)" % str(held))
+
+
+## #526, Sean: "When the puck is moving very quickly, it can sometimes bounce way too far and end up in your own zone":
+## a shot past the net off the end boards never gets back over the shooter's own blue line, the hardest dies about centre,
+## and a soft one still comes back off the boards.
+func _bounce_526() -> void:
+	var back := {}
+	for speed in [10.0, 20.0, 30.0, 42.0]:
+		var worst := INF
+		for i in 16:
+			var pk := Puck.new()
+			var from := Vector3(-8.0 + i, 0.05, Rink.GOAL_Z - 14.0)
+			var way := Vector3((1.0 if i % 2 == 0 else -1.0) * (Rink.NET_W * 0.5 + 0.8 + 0.4 * (i % 5)), 0.05, Rink.GOAL_Z) - from
+			way.y = 0.0
+			pk.pos = from
+			pk.vel = way.normalized() * speed
+			var ev := []
+			for k in 600:
+				pk.advance(Match.DT, ev)
+				if k > 30 and pk.vel.z < 0.0:
+					worst = minf(worst, pk.pos.z)
+		back[speed] = snappedf(worst, 0.1)
+	ok(back[42.0] > -Rink.BLUE_Z * 0.5 and back[30.0] > 0.0 and back[20.0] > Rink.BLUE_Z,
+			"#526: a hard shot past the net dies by centre, not in his own zone (furthest back up the ice, z by m/s: %s)" % str(back))
+	ok(Puck.give(Puck.BOARD_BOUNCE, 4.0) > 0.45 and Puck.give(Puck.BOARD_BOUNCE, 30.0) < 0.3,
+			"#526: a soft puck still comes back off the boards (%.2f of 4 m/s, %.2f of 30)" % [
+			Puck.give(Puck.BOARD_BOUNCE, 4.0), Puck.give(Puck.BOARD_BOUNCE, 30.0)])
+
+
+## #524, Sean: "Dangle should hold the puck further away based on the new stick lengths ... Right now the "dangle" holds the
+## puck right next to you": the shield about as far out as the carry is ahead or further, the backhand past the body.
+func _reach_524() -> void:
+	var out := {}
+	var good := true
+	for role in ["rogue", "ranger", "paladin"]:
+		var m := _empty_match()
+		var c := m.skaters[0]
+		c.role = role
+		m.give_puck(c)
+		_dg_hold(m, c, 60)
+		var far := Vector2(c.blade().x - c.pos.x, c.blade().z - c.pos.z).length()
+		var back := Match.BACKHAND + Match.BACKHAND_REACH * Match.dangle_reach(c)
+		out[role] = [snappedf(far, 0.01), snappedf(back, 0.01)]
+		good = good and c.dangle == Skater.DANGLE_SHIELD and far > 1.0 and far > c.carry_z() and back > 0.5
+	ok(good and out.rogue[0] < out.ranger[0] and out.ranger[0] < out.paladin[0],
+			"#524: the shield holds the puck out at the end of the stick, further the bigger he is (shield, backhand: %s)" % str(out))

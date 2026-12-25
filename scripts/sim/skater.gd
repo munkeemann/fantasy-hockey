@@ -234,6 +234,7 @@ var stamina := 1.0             # VIEW: 0..1
 var deke_dir := 0.0            # VIEW: -1 left, +1 right (DEKE)
 var save_dir := 0.0            # VIEW: goalies (SAVE)
 var save_high := false         # VIEW: goalies (SAVE)
+var gloved := false            # VIEW: a goalie: the puck it holds is in its catching hand (#525), not on its stick
 var save_move := 0             # VIEW: goalies: the save move under way (#104: Goalie.Move, 0 none; SAVE while it lasts)
 var move_t := -1.0             # VIEW: goalies: s since that move began, -1 none (Goalie.move_k: how far out the limb is)
 var played := false            # goalies: a person plays it this tick (#103: Goalie.person_step), not the AI

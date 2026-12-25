@@ -45,8 +45,8 @@ func _spot(s: Skater, what: String) -> Vector2:
 	match what:
 		"toe": return Vector2(Match.TOE_F, Match.toe_z(s))
 		"across": return Vector2(-(Match.BACKHAND + Match.BACKHAND_REACH * r), Match.backhand_z(s))
-		"shield": return Vector2(Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH * r, Match.shield_z(s))
-		"shield_l": return Vector2(-(Match.PUCK_SHIELD_OUT + Match.PUCK_SHIELD_REACH * r), Match.shield_z(s))
+		"shield": return Vector2(Match.shield_out(s), Match.shield_z(s))
+		"shield_l": return Vector2(-Match.shield_out(s), Match.shield_z(s))
 	return Vector2(Skater.HAND_F, s.carry_z())
 
 
