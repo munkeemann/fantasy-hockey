@@ -19,6 +19,10 @@ extends Node
 ## has: friends see "Playing Spacewar", and an invite works only for a friend whose Frostbreak is already open (Steam would
 ## start Spacewar for the others). Lobbies of other people's tests share that number, so ours say so in their data.
 ##
+## Only for who turns on Settings' "Steam invites" (#536): from the moment we say we're Spacewar, Steam lays Spacewar's
+## controller layout over the pad whenever our window is in front, and the game gets nothing from it, menus or match, till it
+## is closed. A number of our own (its layout "Gamepad") ends that.
+##
 ## Flags: --no-steam (leave it alone), --steam-fake=DIR,ID,NAME (tools/steam_fake.gd stands in for Steam, in tests). A
 ## headless run never touches the real one.
 
@@ -55,6 +59,8 @@ var _seen := {}                  # a friend's lobby -> {at: when it was last ask
 func begin() -> void:
 	if on or _t < _next_begin:
 		return
+	if not wanted():
+		return
 	_next_begin = _t + AGAIN_SECS
 	if api == null:
 		api = _find()
@@ -74,6 +80,17 @@ func begin() -> void:
 		return   # (Steam isn't running, or nobody's signed in)
 	my_name = clean_name(str(api.call("getPersonaName")))
 	api.call("initRelayNetworkAccess")   # (Valve's network takes a few seconds to warm up: before anybody joins)
+
+
+## Whether Steam may be started: the person's setting (the tests' stand-in always).
+func wanted() -> bool:
+	return bool(Settings.val("steam")) or fake != "" or Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--steam-fake="))
+
+
+## Settings' "Steam invites" was changed.
+func wanted_changed() -> void:
+	_next_begin = 0.0
+	begin()
 
 
 ## Lets go of Steam as the game closes (Net, once its lines are shut).

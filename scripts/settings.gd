@@ -102,6 +102,9 @@ const SPEC := {
 	"voices_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},   # #246: what the skaters say (0 off)
 	"announcer": {"section": "audio", "def": 1, "lo": 1, "hi": 4},   # #428: ANNOUNCER_NAMES
 	"net_port": {"section": "online", "def": 7777, "lo": 1024, "hi": 65535},   # online play: the port to host on and join
+	# #536 (Sean: "my controller doesn't seem to be working"): Steam (SteamLink) only for who turns it on. Until Frostbreak has its
+	# own number on Steam it is there as Spacewar, and Steam then puts Spacewar's layout on the pad: the game gets nothing from it.
+	"steam": {"section": "online", "def": false},
 	"shot_mode": {"section": "developer", "def": 1, "lo": 1, "hi": 2},   # SHOT_MODE_NAMES
 	"drill": {"section": "practice", "def": 1, "lo": 1, "hi": 7},   # DRILL_NAMES (the practice screen)
 	"tut_hint": {"section": "practice", "def": true},   # #398: the front menu points a new player at the tutorial till it's opened
@@ -130,6 +133,7 @@ const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["di
 		["l3_puck_cam", "Puck cam on {L3|gamepad L3}"], ["rumble", "Rumble"], ["hit_stop", "Freeze on big hits"], ["practice_keys", "Practice controls"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["announcer", "Announcer"], ["net_port", "Online port (host and join)"],
+		["steam", "Steam invites"],   # #536
 		["share_logs", "Share match logs"]]   # #399
 ## The settings screen's pages (#465: 17 rows on one screen left them 30 units each, the words over their borders): the
 ## name on its tab and ORDER's rows on it. Every ORDER row is on one page (the flow check makes sure); PAGE_ROWS is the
@@ -137,8 +141,11 @@ const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["di
 const PAGES := [["GAME", ["display", "arena", "ice", "difficulty"]],
 		["CONTROLS", ["cam_sens", "invert_y", "l3_puck_cam", "rumble", "hit_stop", "practice_keys"]],
 		["SOUND", ["master_vol", "music", "music_vol", "sound_set", "sfx_vol", "voices_vol", "announcer"]],
-		["ONLINE", ["net_port", "share_logs"]]]
+		["ONLINE", ["net_port", "steam", "share_logs"]]]
 const PAGE_ROWS := 7
+## The line under the rows, and the ONLINE page's: what turning Steam on does to a gamepad (#536).
+const PAGE_TEXT := "Saved as you change them.   F11 or Alt+Enter switches full screen at any time."
+const STEAM_TEXT := "Steam invites can stop your gamepad. To get it back: off, then restart."
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
 const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim {speed (LT held)|(gamepad)}"], ["icing", "Icing"],
 		["offside", "Offside"], ["easy_pass", "Easy passing"], ["dev_overlays", "Developer overlays"],

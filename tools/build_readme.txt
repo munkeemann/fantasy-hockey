@@ -23,7 +23,8 @@ NEW VERSIONS
 
 PLAYING ONLINE
   You and your friends need the same version, so update first.
-  With Steam running: one of you presses HOST, then INVITE, and picks a friend. The friend, with
+  With Steam running: both turn on "Steam invites" in Settings, under ONLINE. (It starts off, as it
+  can stop a gamepad working in the game.) One of you presses HOST, then INVITE, and picks a friend. The friend, with
   Frostbreak open, takes the invitation or finds the game under JOIN. (Steam calls the game
   "Spacewar" for now.)
   Without Steam: over the internet you both need Tailscale, a free program that links your PCs (it has its own sign-in). One of you presses

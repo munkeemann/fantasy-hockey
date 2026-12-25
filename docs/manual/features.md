@@ -140,7 +140,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   lobby and joins `steam:<id>`; from HELLO on it is the same as by address. INVITE on the join screen (and in a tournament),
   friends' games and invitations on JOIN, invitations taken in Steam. Names go with HELLO, WELCOME and the line-ups
   (`Game.name_people`, `Game.called`), only online and only on screen: `tag` (P1 ...) stays what the code and the play logs
-  use, so no name gets into a log. Without Steam (not running, headless, `--no-steam`) nothing shows. `SteamLink.APP_ID` is
+  use, so no name gets into a log. Off until the person turns on Settings' "Steam invites" (#536): as Spacewar, Steam puts that
+  game's controller layout on the pad and Frostbreak gets nothing from it until it is closed. Without Steam (not running, headless, `--no-steam`) nothing shows. `SteamLink.APP_ID` is
   480, Valve's test game, until Frostbreak has its own: friends see "Spacewar", and an invitation only reaches a friend whose
   Frostbreak is open. Four traps of the library, all met in `steam_link.gd` / `net.gd`: ordered-unreliable is sent as
   reliable; a line that closes throws away unread messages; a connect that fails never says so; asking for a lobby can

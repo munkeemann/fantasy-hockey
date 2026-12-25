@@ -469,6 +469,8 @@ func setting_changed(key: String) -> void:
 		Settings.apply_display()
 	elif key == "rumble":
 		rumble.sample(String(menus.last_dev))   # #394: the new strength, felt on the pad that changed it
+	elif key == "steam":
+		net.steam.wanted_changed()   # #536: on at once; off when the game starts again (Steam keeps the pad till then)
 	elif key == "ice":
 		apply_ice(_ice_wanted())   # #185: at once, mid-match too (a client keeps the host's)
 		if mode == Mode.LOBBY:

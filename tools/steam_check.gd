@@ -54,6 +54,18 @@ func _screens() -> void:
 	net.bind_ip = "127.0.0.1"
 	menus.show_screen("join")
 	_ok("a run without Steam: nothing about it on JOIN, HOST or in names", not link.on and not menus._friends_row.visible)
+	_ok("off unless the person turns it on: never even looked for (#536)", not bool(Settings.SPEC["steam"].def) and not link.wanted()
+			and link.api == null and link._next_begin == 0.0)
+	menus.press("settings")
+	menus._show_page(3)
+	_ok("... Settings, ONLINE, says what it does to a gamepad", menus._page_text.text == Settings.STEAM_TEXT
+			and (menus._setting_rows["steam"] as UiOption).value_text() == "Off", menus._page_text.text)
+	menus._setting_step(1, "steam")
+	_ok("... turned on, it is looked for at once", link.wanted() and link._next_begin > 0.0
+			and (menus._setting_rows["steam"] as UiOption).value_text() == "On")
+	Settings.put("steam", false)
+	link._next_begin = 0.0
+	menus.show_screen("join")
 	game.host_game(7991)
 	_tick()
 	game.join("kb1")
