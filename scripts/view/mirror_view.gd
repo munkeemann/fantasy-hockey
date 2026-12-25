@@ -38,10 +38,12 @@ func build(p_look: String, p_team: int, p_color: Color) -> void:
 	_color = p_color
 
 
-## Every frame: the copies where her mirrors are (her view's frame: sync has just placed it at her and turned it), from
-## `s` (her fields as drawn); `puck_at` the real puck as drawn.
+## Every frame: the copies where her mirrors are, from `s` (her fields as drawn); `puck_at` the real puck as drawn. All in
+## the rink's own frame (this node undoes her view's, which sync has just placed at her): a copy lays its stick on the
+## puck, bends and throws snow by its fields' places and ways in the rink, so given any others its stick was drawn as far
+## off as she was from centre ice, and came flying in (#522).
 func place(s: Skater, dt: float, puck_at: Vector3) -> void:
-	var inv := Transform3D(Basis(Vector3.UP, s.facing), Vector3(s.pos.x, 0.0, s.pos.z)).affine_inverse()
+	transform = Transform3D(Basis(Vector3.UP, s.facing), s.pos).affine_inverse()
 	for j in [-1, 0, 1]:
 		var pop := _pop_t(s, j)
 		var live: bool = s.mirror_t >= 0.0 and j != s.mirror_spot and Mirrors.live(s, j)
@@ -56,9 +58,9 @@ func place(s: Skater, dt: float, puck_at: Vector3) -> void:
 		var g: Skater = _ghosts[j]
 		_ghost(s, g)
 		var off := Mirrors.offset(s, j)
-		g.pos = inv.basis * off
-		g.facing = 0.0
+		g.pos = s.pos + off
 		v.visible = true
+		v.scale = Vector3.ONE        # (posed at its full width, then squeezed)
 		v.sync(g, dt)
 		# Appearing: from a sliver to her width as it slides out; vanishing: back to a sliver.
 		var w := 1.0
@@ -71,7 +73,7 @@ func place(s: Skater, dt: float, puck_at: Vector3) -> void:
 		var pk := _pucks[j] as Node3D
 		pk.visible = s.has_puck and w > 0.3
 		if pk.visible:
-			pk.position = inv * (puck_at + off)
+			pk.position = puck_at + off
 			(pk.get_child(1) as Node3D).position = Vector3(0.0, 0.004 - (puck_at.y), 0.0)
 		# The shimmer: as it appears, and as it pops.
 		var k := 0.0
@@ -84,7 +86,7 @@ func place(s: Skater, dt: float, puck_at: Vector3) -> void:
 			var u2 := clampf(s.mirror_t / IN_TIME, 0.0, 1.0)
 			k = 1.0 - u2
 			spread = u2 * 0.6
-		_place_fx(j, g.pos, k, spread, pop >= 0.0)
+		_place_fx(j, Vector3(g.pos.x, 0.0, g.pos.z), k, spread, pop >= 0.0)
 
 
 ## The copy at `spot` (made the first time it shows).

@@ -45,8 +45,7 @@ extends RefCounted
 ##            pitch (the aim ray, degrees), move (the left stick on the ice as the sim got it), stick ([x, y]: the
 ##            device's stick after its deadzone, screen space, x right, y down; the keyboard's WASD) and raw (its length
 ##            before the deadzone); let go: meter (the meter as last shown; -1 none), falling (past full) and held (s
-##            since the press). body (LB / E, the body check, #75): did (check; "": nothing, on its cooldown or with the
-##            puck), dir. check (X / right mouse): did (deke / stick: the stick check, #77, where dir
+##            since the press). body (LB / E, the body check, #75): did (check; "": nothing, and why (#521): wait (its cooldown), puck, staggered, roots, busy, phase), dir. check (X / right mouse): did (deke / stick: the stick check, #77, where dir
 ##            points since #294; logs before it also said wait, and rs, the right stick; "": nothing, on its cooldown / draw: won a faceoff's draw / jump: a tap before the puck landed or
 ##            while locked out, #167), dir. pass: ls (the left stick, as in ls lines), move, stick, raw; pressed: did
 ##            (charge: a pass charging, with the puck / block: down on one knee to block, without it, #154; logs
@@ -324,6 +323,19 @@ func _start(practice: bool, g: Node) -> void:
 	_flush()
 
 
+## Why a press of the body check did nothing (#521).
+func _no_check(s: Skater, w: Dictionary) -> String:
+	if _m.phase != Match.Phase.PLAY:
+		return "phase"
+	if s.reel > 0.0:
+		return "staggered"
+	if bool(w.puck):
+		return "puck"
+	if s.rooted > 0.0:
+		return "roots"
+	return "busy" if not s.can_act() else "wait"
+
+
 ## A person's input edges this tick (against what last tick ended with).
 func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 	var it := _intent(intents, id)
@@ -356,6 +368,8 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 	if it.body:   # LB / E, the body check (#75)
 		var db := {"kind": "in", "t": t, "who": id, "k": "body", "dir": [it.move.x, it.move.z],
 				"did": "check" if s.state == Skater.State.CHECK and s.state != int(w.state) else ""}
+		if db["did"] == "":
+			db["why"] = _no_check(s, w)
 		db.merge(base)
 		_write(db)
 	if it.check:
@@ -368,6 +382,8 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 			elif e["kind"] == "draw_jump" and int(e["who"]) == id:
 				did = "jump"
 		var d3 := {"kind": "in", "t": t, "who": id, "k": "check", "did": did, "dir": [it.move.x, it.move.z]}
+		if _m.events.any(func(e): return e["kind"] == "poke_none" and int(e["who"]) == id):
+			d3["why"] = "fooled"      # (#521: a deke or a fake had him beaten)
 		d3.merge(base)
 		_write(d3)
 	if it.pass_held != bool(w.pass):   # A / Space, the pass (#86)
