@@ -296,7 +296,7 @@ func _environment() -> void:
 	var key := DirectionalLight3D.new()
 	key.name = "Sun"
 	key.rotation_degrees = Vector3(-70, -150, 0)
-	key.light_energy = 1.5
+	key.light_energy = 1.1      # (1.5 until #517: the high lamps give the rest)
 	key.light_color = Color(1.0, 0.91, 0.77)      # (0.86, 0.68 until #472 turned the ice yellow)
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -304,6 +304,7 @@ func _environment() -> void:
 	add_child(key)
 	skater_fill(self, Color(1.0, 0.86, 0.66), Color(1.0, 0.95, 0.9))      # #327: the lanterns' warmth on the skaters, only them
 	SkaterLight.sky(Color(1.0, 0.8, 0.55))
+	_high_lamps(Color(1.0, 0.95, 0.86), EAVE + 0.2, 0.0, EAVE - 1.7)      # hung from the tie beams
 	# Warm pools: the two hearths and the four corner bars (no shadows).
 	var spots := [[Vector3(HALL_X - 2.0, 1.6, 0.0), 5.8, 14.0], [Vector3(-HALL_X + 2.0, 1.6, 0.0), 5.8, 14.0]]
 	for b in _bar_spots():

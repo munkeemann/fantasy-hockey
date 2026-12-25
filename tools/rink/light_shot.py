@@ -8,6 +8,7 @@ adjustments after it.
 python tools/rink/light_shot.py <gbuffer dir> <cam> <out.png> [--set=key=value ...] [--json=<cam.json>] [--stats]
   --set    tries a change without touching the game: ambient=r,g,b,e  sun=e  suncol=r,g,b  fill=e  fillcol=r,g,b
            lamp=<share of its strength>  edge=<amount>,<power>,<team>,r,g,b  tone=filmic|agx  white=6  expo=1  ssao=<intensity>  foot=<alpha>
+           ice=<roughness>,<specular>  shaded=<0..1: how much of the sun's shadow falls on the skaters>
            fog=<density>  fogcol=r,g,b  glow=<intensity>  sat=1  con=1  bri=1  skysheen=1
   --json   the lights of another export of the same moment (the game after a change) on the same pixels
   --stats  prints what docs/rink/README.md "Lighting" quotes: the puck, the skaters and the teams against what is
@@ -133,6 +134,9 @@ def light(shot, info, o):
     rough = np.clip(d["misc"][..., 0:1], 0.02, 1)
     metal, spec = d["misc"][..., 1:2], d["misc"][..., 2:3]
     coat, coat_r = d["misc2"][..., 0:1], np.clip(d["misc2"][..., 1:2], 0.02, 1)
+    if "ice" in o:
+        on = (shot.kind == 1)[..., None]
+        rough, spec = np.where(on, o["ice"][0], rough), np.where(on, o["ice"][1], spec)
     unlit = d["ident"][..., 2:3] > 0.5
     ao = np.clip(d["ident"][..., 1:2], 0, 1)
     skater = (shot.kind >= 10)[..., None]
@@ -174,6 +178,7 @@ def light(shot, info, o):
                 nl = np.clip(dot(N, to), 0, 1)
                 vis = np.clip(d["sun"].mean(-1, keepdims=True) / np.maximum(nl, 0.03), 0, 1)
                 vis = 1 - (1 - vis) * L.get("shadow_opacity", 1.0)
+                vis = np.where(skater, 1 - (1 - vis) * o.get("shaded", look.get("shaded", 1.0)), vis)      # (#517)
                 vis = np.where((shot.kind == 4)[..., None], 0, vis)
                 add(to, o.get("suncol", col), o.get("sun", e), sp, vis)
         elif L["type"] == "omni":

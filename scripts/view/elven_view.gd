@@ -345,7 +345,7 @@ func _environment() -> void:
 	var flat := MOON_DIR.normalized()
 	var toward := (flat * cos(deg_to_rad(KEY_UP)) + Vector3.UP * sin(deg_to_rad(KEY_UP))).normalized()
 	key.basis = Basis.looking_at(-toward, Vector3.UP)
-	key.light_energy = 1.6
+	key.light_energy = 1.1      # (1.6 until #517: the high lamps give the rest)
 	key.light_color = Color(0.84, 0.9, 1.0)
 	key.light_cull_mask = 0xFFFFFFFF & ~SHADE_LAYER
 	key.shadow_enabled = true
@@ -355,6 +355,7 @@ func _environment() -> void:
 	add_child(key)
 	skater_fill(self, Color(1.0, 0.86, 0.68), Color(0.78, 0.88, 1.0))      # #327: lantern light one side, pale moonlight the other
 	SkaterLight.sky(Color(0.7, 0.85, 1.0))
+	_high_lamps(Color(0.86, 0.93, 1.0), 0.0, 0.0)
 	# Warm pools: the four corner rotundas and the ends' lantern clusters (no shadows).
 	var spots := []
 	for c in _corners():
