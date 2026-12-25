@@ -66,6 +66,7 @@ func _run() -> void:
 		v.sync(s, DT)
 	_expect(v.fallback, "missing look falls back to the capsule")
 	_check_shift(root)
+	_check_mirrors(root)
 	_check_carry(root)
 	_check_hits(root)
 	_check_cross(root)
@@ -1002,6 +1003,43 @@ func _check_shift(root: Node3D) -> void:
 		_expect(drawn == faction + "_penguin" and not v.fallback and clips and puff and v.look == faction + "_druid"
 				and v.base_look == faction + "_druid" and v.find_children("ShiftPuffFx", "", false, false).is_empty(),
 				"%s_druid shifts into %s (puff %s, clips %s) and back to %s" % [faction, drawn, puff, clips, v.look])
+
+
+## The Sorcerer's mirrors (#522, Sean: "It looked like the characters flew in from far away instead of just appearing"): cast far
+## from centre ice, turned any way, each copy stands at its spot with every bone, the stick's too, on it from the first
+## frame, and her fake puck on its blade.
+func _check_mirrors(root: Node3D) -> void:
+	for look in _looks(["realm_sorcerer", "greenskins_sorcerer"]):
+		var v := SkaterView.new()
+		root.add_child(v)
+		v.setup(look, 0, Color(0.2, 0.55, 1.0))
+		var far := 0.0
+		var puck := 0.0
+		for side in [1.0, -1.0]:
+			var s := _skater("sorcerer", 0)
+			s.stick_side = side
+			s.pos = Vector3(4.8 * side, 0.0, 17.4)
+			s.facing = 0.6 + side
+			s.vel = s.forward() * 8.0
+			s.has_puck = true
+			s.mirror_live = 5
+			s.mirror_side = s.right()
+			for i in 40:
+				s.pos += s.vel * DT
+				s.mirror_t = i * DT
+				SkaterView.puck_at = s.blade()
+				v.sync(s, DT)
+				for j in [-1, 1]:
+					var at := Mirrors.spot_pos(s, j)
+					var c: SkaterView = v._mirror_view._copies[j]
+					var skel: Skeleton3D = c._deke_hands._skel
+					for b in skel.get_bone_count():
+						far = maxf(far, (skel.global_transform * skel.get_bone_global_pose(b).origin).distance_to(at))
+					if (v._mirror_view._pucks[j] as Node3D).visible:
+						puck = maxf(puck, (v._mirror_view._pucks[j] as Node3D).global_position.distance_to(s.blade() - s.pos + at))
+		_expect(far < 2.2 and puck < 0.01, "MIRRORS %s: every bone of her copies within %.2f m of where they stand (2.2), the fake puck %.3f m off" % [
+				look, far, puck])
+		v.queue_free()
 
 
 func _check_look(root: Node3D, look: String) -> void:

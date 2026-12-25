@@ -2204,8 +2204,8 @@ ability with the puck (`Skater.PUCK_ABILITIES` `"mirrors"`; `Match._puck_ability
   that presses a carrier with mirrors up chases the copy it guessed (`Mirrors.chase_spot`: fixed per cast from
   `mirror_seed` and its id; the real one `REAL_PICK` 40%, each live mirror the rest shared, a popped one dropped) and
   checks it (`Bot._press_mirror`: the body check within 2.4 m, else the stick check at its fake puck).
-- What you see and hear: `scripts/view/mirror_view.gd` (`MirrorView`, a child of her `SkaterView`, placed in its
-  frame): a `SkaterView` per copy synced from a copy of her fields with only its place changed, and a fake puck with its
+- What you see and hear: `scripts/view/mirror_view.gd` (`MirrorView`, a child of her `SkaterView` that undoes its
+  frame: a copy is posed by where it is in the rink, #522): a `SkaterView` per copy synced from a copy of her fields with only its place changed, and a fake puck with its
   shadow; a sliver growing to her width as each appears and thinning away as it pops, with a pale pillar of light, a
   ring on the ice and glints. While any is up her name tag and the gold puck marker are hidden (`SkaterView.mirrors_up`).
   HUD: MIRRORS! for her, ILLUSION! for whoever popped one. Sounds: `magic_pull` pitched up as they go up, `ice_shatter`
@@ -3013,7 +3013,7 @@ The owner, on the design review's "Feel pass: rumble, hit-stop, distinct save so
   - denied (Y silenced, or nothing to freeze / shield / wrap round): the back click, low and dull;
   - fizzle (an armed rocket, guided shot, blast or wrap lost before it went): the magic pull slowed right down, and the
     back click;
-  - beaten (you bit on a fake, or a dangle pulled the puck from under your stick check): the deke's whoosh, high, and the
+  - beaten (you bit on a fake, a deke took you in (#521), or a dangle pulled the puck from under your stick check): the deke's whoosh, high, and the
     back click.
   The puck shield taking a stick check on the body is a low clack for everyone near (it was silent).
   Already heard before, so no cue: the perfect release (its glassy ring, #329), the goalie freezing the puck (the
@@ -3462,6 +3462,13 @@ if that will be too strong). That should affect heavies less also."
 - **The stagger, drawn** (`HitReact._stagger`): thrown back once, one shoulder further than the other, a skate stepping out
   and the other after it, and upright again; it no longer goes past upright and back. A heavy goes 0.6 as far; a check that
   bounces off is a small jolt.
+- **Just after a deke** (#521, Sean: "It seems like sometimes it doesn't work or at least it isn't playing the animation"; his
+  session's log: of 78 presses 32 did nothing, 17 of them in open play, every one just after the carrier's deke had
+  beaten him, 15 within 0.2 s): the deke's lock (`Match._fooled`, 0.7 s, #390) let nobody check, not even one whose
+  press was on its way before he could see the deke, and nothing said why. Now a person's body check pressed within
+  `FOOLED_GRACE` 0.25 s of it (Claude's number; online, his lag on top) still goes, at the speed the deke left him. A later one
+  does nothing: FAKED OUT and the "no" sound (the `check_none` event), and being beaten has its own sound. The stick
+  check stays locked, and so do bots' checks. The play log's `body` lines say `why` a press did nothing.
 - Online version 66: `reel` rides the snapshots. (67: the block's two fixes, #507.)
 - Checks: sim_tests' `_reeled`, skater_check's `CROSS` lines. Pictures: `tools/skaters/hit_shot.gd` (`--press=1` for the
   cross-check's own start).

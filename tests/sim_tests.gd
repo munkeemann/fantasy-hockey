@@ -35,6 +35,7 @@ func _init() -> void:
 	_stick_aim()
 	_stick_deke()
 	_deke_390()
+	_fooled_521()
 	_stick_contact()
 	_bot_sticks()
 	_hit_button()
@@ -758,6 +759,47 @@ func _deke_390() -> void:
 			t += Match.DT
 		took[way] = snappedf(t, 0.01)
 	ok(took.deke < took.wide, "#390: by a set defender a deke takes less time than going wide round him (%s)" % str(took))
+
+
+## #521, Sean: "I was noticing a lot of issues with using the cross check. It seems like sometimes it doesn't work". Beaten
+## by a deke, a person's body check on its way before he could see it (Match.FOOLED_GRACE, and online his lag) still
+## goes; a later one doesn't, and a check_none event says so; one on its own wait doesn't, nor a bot's.
+func _fooled_521() -> void:
+	var got := {}
+	for c in [["at once", 1, true, 0.0, 0.0], ["0.2 s", 12, true, 0.0, 0.0], ["0.4 s", 24, true, 0.0, 0.0],
+			["0.4 s, 0.2 lag", 24, true, 0.0, 0.2], ["0.75 s", 45, true, 0.0, 0.0], ["own wait", 6, true, 0.6, 0.0], ["bot", 6, false, 0.0, 0.0]]:
+		var m := _empty_match()
+		var a := m.skaters[0]
+		var d := m.skaters[4]
+		a.pos = Vector3.ZERO
+		a.facing = 0.0
+		m.give_puck(a)
+		m.step(_intents(m))
+		a.pos = Vector3.ZERO
+		a.vel = a.forward() * 6.0
+		d.pos = a.forward() * 2.8 + a.right() * 0.6
+		d.facing = PI
+		d.cooldown = c[3]
+		var its := _intents(m)
+		(its[0] as Intent).check = true
+		(its[0] as Intent).move = -a.right()
+		m.step(its)
+		var beat := m.events.any(func(e): return e.kind == "deke_beat")
+		for i in int(c[1]) - 1:
+			m.step(_intents(m))
+		its = _intents(m)
+		var it: Intent = its[4]
+		it.body = true
+		it.move = (a.pos - d.pos).normalized()
+		it.lag = c[4]
+		if c[2]:
+			it.aim = -a.forward()
+			it.aim_from = d.pos + a.forward() * 5.0 + Vector3.UP * 2.0
+		m.step(its)
+		var none := m.events.any(func(e): return e.kind == "check_none" and int(e.who) == 4)
+		got[c[0]] = ("went" if d.state == Skater.State.CHECK else "no") + (", told" if none else "") + ("" if beat else ", never beaten")
+	ok(got == {"at once": "went", "0.2 s": "went", "0.4 s": "no, told", "0.4 s, 0.2 lag": "went", "0.75 s": "went", "own wait": "no", "bot": "no"},
+			"#521: a person's body check pressed just after the deke that beat him goes, a later one says why not %s" % str(got))
 
 
 ## #412: going wide round a bot defender worked every time (he charged the carrier). Now a bot pressing a carrier in his

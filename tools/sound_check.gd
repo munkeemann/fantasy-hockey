@@ -521,6 +521,7 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "wrap", "who": 0}, ["post"]],
 		[{"kind": "shield", "who": 0, "target": 1, "pos": near, "dist": 6.0}, ["smite"]],   # #175: the Cleric
 		[{"kind": "shield_none", "who": 0}, []],
+		[{"kind": "check_none", "who": 0, "why": "fooled"}, []],
 		[{"kind": "guided", "who": 0, "corner": near, "pos": near}, ["magic_pull"]],
 		[{"kind": "guide_end", "pos": near}, []],
 		[{"kind": "silenced", "who": 3, "by": 0}, ["receive"]],
@@ -993,6 +994,8 @@ func _check_rumble_and_cues(game, au, m: Match) -> void:
 		[[{"kind": "silenced", "who": 0, "by": foe}], {"denied": 1}],
 		[[{"kind": "freeze_none", "who": 0, "why": "far"}], {"denied": 1}],
 		[[{"kind": "charge_lost", "who": 0, "what": "rocket"}], {"fizzle": 1}],
+		[[{"kind": "check_none", "who": 0, "why": "fooled"}], {"denied": 1}],
+		[[{"kind": "deke_beat", "who": foe, "beat": [0, 4]}], {"beaten": 1}],
 		[[{"kind": "fake_bite", "who": foe, "bit": [0, 4]}], {"beaten": 1}],
 		[[{"kind": "dodge", "who": foe, "by": 0, "dangle": "toe"}], {"beaten": 1}],
 		[[{"kind": "steal", "who": 0, "from": foe, "by": "stick"}, {"kind": "silenced", "who": foe, "by": 0},

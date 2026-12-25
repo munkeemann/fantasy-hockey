@@ -1218,11 +1218,12 @@ class Match:
             print("    %s" % p.name())
             print("      shoot pressed %d (%d with the puck), held %s s on average; fakes %d; wind-ups lost (no release, "
                   "no fake) %d" % (len(downs), sum(1 for d in downs if d.get("puck")), avg(held, 2), len(fakes_t), lost))
-            print("      check button %d: dekes %d, checks %d, stick checks %d, nothing (cooldown) %d; body check %d (thrown %d); "
+            print("      check button %d: dekes %d, checks %d, stick checks %d, nothing (cooldown) %d; body check %d (thrown %d%s); "
                   "%s" % (
                 len(ck), sum(1 for d in ck if d.get("did") == "deke"), sum(1 for d in ck if d.get("did") == "check"),
                 sum(1 for d in ck if d.get("did") in ("poke", "stick", "wait")), sum(1 for d in ck if not d.get("did")), len(bd),
-                sum(1 for d in bd if d.get("did") == "check"),
+                sum(1 for d in bd if d.get("did") == "check"), "".join(
+                    ", %s %d" % (w, sum(1 for d in bd if d.get("why") == w)) for w in sorted({d["why"] for d in bd if d.get("why")})),
                 "class move %d: %s" % (len(sp), ", ".join("%s %d" % kv for kv in did.items()) or "-") if self.v < 3 else
                 "A pressed %d: passes charged %d, blocks %d%s" % (len(pa), sum(1 for d in pa if d.get("did") == "charge"),
                     sum(1 for d in pa if d.get("did") == "block"),

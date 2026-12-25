@@ -3136,6 +3136,10 @@ func _on_event(e: Dictionary) -> void:
 			# the Cleric's guided shot (#175): the golden trail is the puck view's
 			if _mine(int(e.get("who", -1))):
 				hud.toast("GUIDED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7, [int(e.get("who", -1))])
+		"check_none":
+			# LB pressed too long after a deke or a fake took him in (#521): no check; say why
+			if _mine(int(e.get("who", -1))):
+				hud.toast("FAKED OUT", UiTheme.TEXT, 0.7, [int(e.get("who", -1))], true)
 		"silenced":
 			# Y pressed within a Cleric's silence (#175): nothing happens, no cooldown; say why
 			_refused(int(e.get("who", -1)), "SILENCED", UiTheme.team(m.skaters[int(e.get("by", 0))].team))
