@@ -22,7 +22,7 @@ extends CanvasLayer
 ## under the Drill row (X / H switch it too, from anywhere on the screen). Until a person picks, they shoot their
 ## card's usual side (Match.class_hand).
 ##
-## PLAY opens a choice in a window beside it (#540, #543, "play"): BOTS, the join screen, or RANKED and UNRANKED, a party.
+## PLAY opens a choice in a window beside it (#540, #543, "play"): RANKED or UNRANKED, a party, or BOTS, the join screen.
 ##
 ## The compendium (scripts/view/compendium.gd): the classes and how to play, over Game's ClassStage.
 ##
@@ -52,6 +52,7 @@ var _first := {}               # name -> the Control that gets focus when the sc
 var _buttons := {}             # id -> Button
 var _from := "front"           # where settings goes back to
 var _front_text: Label
+var _front_frame: Panel          # #543: the wood round the front menu
 var _play_box: PanelContainer    # #543: the window beside PLAY
 var _play_text: Label          # #540: the line under PLAY's three choices
 var _practice_text: Label
@@ -562,7 +563,7 @@ func _panel(inner: Control) -> PanelContainer:
 const FRONT_H := 54            # a plank of the front menu
 const LOGO := "res://assets/ui/logo.png"   # #379
 const LOGO_W := 500.0          # px wide the logo is drawn (at 720 high)
-const COLUMN_RIGHT := 0.375    # the dark column's right edge, of the canvas's width
+const COLUMN_RIGHT := 0.385    # the dark column's right edge, of the canvas's width
 
 
 ## The dark column with the logo, for a screen's planks to hang under (the front menu's).
@@ -571,17 +572,21 @@ func _oak_column(name: String) -> VBoxContainer:
 	# title on an icy beam and the menu's planks, the arena left in view on the right.
 	var v := _screen(name, 0.12)
 	var c := v.get_parent() as Control
-	var strip := ColorRect.new()
-	strip.color = UiTheme.SPRUCE
+	# #543 (Sean: "Add the wooden boarder to the full main menu screen also"): the windows' frame, the logo hung over its top
+	var strip := Panel.new()
+	strip.name = "Frame"
+	strip.add_theme_stylebox_override("panel", _root.theme.get_stylebox("panel", "PanelContainer"))
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.anchor_left = 0.035
+	strip.anchor_left = 0.41 - COLUMN_RIGHT   # (the planks' middle is its middle)
 	strip.anchor_right = COLUMN_RIGHT
-	strip.anchor_top = 0.0
-	strip.anchor_bottom = 1.0
+	strip.anchor_top = 0.14
+	strip.anchor_bottom = 0.985
+	_front_frame = strip
 	c.get_parent().add_child(strip)
-	c.get_parent().move_child(strip, c.get_index())
-	c.anchor_left = 0.0
-	c.anchor_right = 0.41
+	c.reparent(strip, false)
+	var tall := strip.anchor_bottom - strip.anchor_top
+	c.anchor_top = -strip.anchor_top / tall   # (still centred on the whole height: the logo hangs over the frame's top)
+	c.anchor_bottom = (1.0 - strip.anchor_top) / tall
 	# #379 (the owner: "this is going to be our logo/banner"): the painted logo, tools/make_logo.py
 	var logo := TextureRect.new()
 	logo.name = "Logo"
@@ -638,6 +643,7 @@ func _build_front() -> void:
 		b.focus_entered.connect(_front_focus.bind(it[0]))
 		col.add_child(b)
 	_front_text = _column_text(col, UiText.MENU_TEXT.play)
+	_front_text.custom_minimum_size.x = 440   # (clear of the frame's wood)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(col)
 	_first["front"] = _buttons["play"]
@@ -680,7 +686,7 @@ func _front_focus(id: String) -> void:
 
 ## #540, Sean: "I want to add an option for ranked, unranked, and bots"; #543, Sean: "Instead of going to a whole new screen
 ## to select play mode, a window should pop out to the right of the play button". The front menu stays up behind it (show_screen)
-## with PLAY lit; the order is Sean's. It opens on BOTS, so A twice is still the way into a match; B, left or a click beside it closes it.
+## with PLAY lit; the order is Sean's ("ranked, unranked, bots"). It opens on BOTS, the bottom one, so A twice is still the way into a match; B, left or a click beside it closes it.
 func _build_play() -> void:
 	var s := Control.new()
 	s.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -691,8 +697,8 @@ func _build_play() -> void:
 			back())
 	_root.add_child(s)
 	_screens["play"] = s
-	var col := UiTheme.vbox(5)
-	for it in [["play_bots", "BOTS"], ["play_ranked", "RANKED"], ["play_unranked", "UNRANKED"]]:
+	var col := UiTheme.vbox(14)
+	for it in [["play_ranked", "RANKED"], ["play_unranked", "UNRANKED"], ["play_bots", "BOTS"]]:
 		var b := _button(it[0], it[1], 320)
 		b.custom_minimum_size.y = FRONT_H
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -700,7 +706,7 @@ func _build_play() -> void:
 		col.add_child(b)
 	_play_text = _column_text(col, UiText.PLAY_TEXT.play_bots)
 	_play_text.custom_minimum_size = Vector2(340, 96)
-	var three: Array = ["play_bots", "play_ranked", "play_unranked"].map(func(id: String) -> Button: return _buttons[id])
+	var three: Array = ["play_ranked", "play_unranked", "play_bots"].map(func(id: String) -> Button: return _buttons[id])
 	for i in 3:   # (the focus stays in the window: the menu behind has buttons too)
 		var b: Button = three[i]
 		var up := b.get_path_to(three[maxi(i - 1, 0)])
@@ -712,7 +718,7 @@ func _build_play() -> void:
 		b.focus_neighbor_left = NodePath(".")
 		b.focus_neighbor_right = NodePath(".")
 	var room := MarginContainer.new()   # (clear of the frame's painted wood)
-	for it in [["left", 14], ["right", 14], ["top", 20], ["bottom", 26]]:
+	for it in [["left", 14], ["right", 14], ["top", 30], ["bottom", 32]]:
 		room.add_theme_constant_override("margin_" + String(it[0]), it[1])
 	room.add_child(col)
 	_play_box = _panel(room)
@@ -734,7 +740,7 @@ func _lay_play(open: bool) -> void:
 	play.icon = null   # (the lantern hangs on the one in focus)
 	var at := play.get_global_rect()
 	_play_box.reset_size()
-	_play_box.position = Vector2(at.end.x + 26.0, clampf(at.position.y - 40.0, 8.0, _root.size.y - _play_box.size.y - 70.0)).round()
+	_play_box.position = Vector2(_front_frame.get_global_rect().end.x + 4.0, clampf(at.position.y - 40.0, 8.0, _root.size.y - _play_box.size.y - 70.0)).round()
 
 
 func _play_focus(id: String) -> void:

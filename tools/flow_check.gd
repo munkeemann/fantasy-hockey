@@ -3865,17 +3865,17 @@ func _play_checks(menus: Menus) -> void:
 	var opens := "%s %s" % [menus.screen, menus.state().focus]
 	var said := []
 	for k in 2:
-		await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+		await _tap_ui(JOY_BUTTON_DPAD_UP)   # (BOTS is the bottom one, #543)
 		var line: String = menus._play_text.text
 		await _tap_ui(JOY_BUTTON_A)
-		var there := [menus.screen, menus.state().party.title, line == UiText.PLAY_TEXT[["play_ranked", "play_unranked"][k]]]
+		var there := [menus.screen, menus.state().party.title, line == UiText.PLAY_TEXT[["play_unranked", "play_ranked"][k]]]
 		await _tap_ui(JOY_BUTTON_B)
 		said.append(there + [menus.screen, menus.state().focus, game.joined.size()])
 	await _tap_ui(JOY_BUTTON_B)
 	var back := "%s %s" % [menus.screen, menus.state().focus]
 	_ok("PLAY opens on BOTS; RANKED and UNRANKED open their party and B there comes back onto them; B is the front menu, on PLAY (#540)",
-			opens == "play play_bots" and back == "front play" and said == [["party", "RANKED PARTY", true, "play", "play_ranked", 0],
-			["party", "UNRANKED PARTY", true, "play", "play_unranked", 0]], "%s; %s; %s" % [opens, said, back])
+			opens == "play play_bots" and back == "front play" and said == [["party", "UNRANKED PARTY", true, "play", "play_unranked", 0],
+			["party", "RANKED PARTY", true, "play", "play_ranked", 0]], "%s; %s; %s" % [opens, said, back])
 	await _tap_ui(JOY_BUTTON_A)
 	menus._process(0.0)
 	var box: Rect2 = menus._play_box.get_global_rect()
