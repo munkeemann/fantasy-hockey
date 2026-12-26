@@ -1558,7 +1558,7 @@ func _keys_for(q: Dictionary) -> Array:
 	if btn == -4:
 		return [["Bots' level", lr[0], lr[1]], ["Arena", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	if btn <= -10:
-		return [["Bot's class", lr[0], lr[1]], ["Back", "Esc", "B"], ["Next bot", "W|S", "Up|Down"], ["Other side", "Q|E", "LB|RB"]]
+		return [["Bot's class", lr[0], lr[1]], ["Next bot", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	match String(q.step):
 		"side":
 			return [["Side", lr[0], lr[1]], ["OK", "Space", "A"], ["Leave", "Esc", "B"]]

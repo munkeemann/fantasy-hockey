@@ -406,11 +406,12 @@ Bots' classes (#200, the owner: "I want to be able to change the classes of bots
 own."): every bot's plank has small < > arrows (the mouse), and a person's cursor goes up from the button row onto the
 bots (their side's nearest the camera, else the other side's): left / right step its class through `UiText.classes()` (no
 goalie), up / down walk the side's bots (up past the last: their own skater; down past the first: START), LB / RB (Q / E)
-jump to the other side's, A back to START, B to their skater; a lit plank and "<  P2: BOT  >" over its head say whose
+go on to the next bot (#539), A back to START, B to their skater; a lit plank and "<  P2: BOT  >" over its head say whose
 cursor it is. The picks are `Game.bot_picks` by place, and each is its own (#251: no other bot changes with it, or with
 who joins). Shorter (#539, Sean: "I can't change which players
 I'm against in a bot match"): LB / RB (Q / E) from a person's own skater at the class step or ready, or from the button
-row, go straight onto team 0's / team 1's bots (the one across from their spot), B back; their panel and the strip along the
+row, step through every bot of both sides, left to right as they stand and round again (`Game._bot_along`: "It should cycle
+through all of them from left to right using the buttons"), B back; their panel and the strip along the
 bottom say "Change bots". Practice ignores the picks; they last the session, never saved. Online version 28: LOBBY and START carry
 `bots`, PRESS `bot00_prev` ... `bot12_next` (team, place); `--bot-classes=A,B,C/D,E,F` sets them (net_check's host).
 Pictures: `docs/ui/lobby_*.jpg` (ui_shot's `lobby`, `lobby_one`, `lobby_empty`, `lobby_bots` with `--stage`, rendered by

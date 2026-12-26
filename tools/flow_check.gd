@@ -3696,14 +3696,15 @@ func _bot_class_checks(menus: Menus) -> void:
 	var want_01: String = after.call("ranger", 1)
 	_press("pad0", ["down"])
 	var back_row: bool = p2.btn == 0 and menus.state().marks.lobby_start == ["P2"]
-	_ok("the pad: up from the buttons onto the bots, left / right their class, up / down along them, LB the other "
-			+ "side's, down back to START (#200)", on_near and on_back and on_other and on_low and back_row
+	_ok("the pad: up from the buttons onto the bots, left / right their class, up / down along them, LB the next "
+			+ "to the left, down back to START (#200)", on_near and on_back and on_other and on_low and back_row
 			and game.bot_picks == [["", want_01, ""], ["", want_11, want_12]], "nearest %s, behind %s, team 0's %s, nearer %s, "
 			% [on_near, on_back, on_other, on_low] + "START %s; picks %s" % [back_row, str(game.bot_picks)])
 	# A third person joins (team 0 on a tie), on its first free spot, place 1, as the bot there was; P2's cursor on that
 	# bot moves on to the one left. They change class, leave, and the bot is back as it was picked.
 	_press("pad0", ["up"])
-	_press("pad0", ["team_prev"])
+	for i in 3:   # (their own side's other one, then across: #539)
+		_press("pad0", ["team_prev"])
 	var on_01: bool = p2.btn == GAME.bot_cursor(0, 1)
 	_press("pad1", ["join"])
 	var p3: Dictionary = game._person("pad1")
@@ -3760,8 +3761,8 @@ func _bot_class_checks(menus: Menus) -> void:
 
 
 ## #540: PLAY's choice with a real gamepad: it opens on BOTS; RANKED and UNRANKED say they're to come and go nowhere; B is the
-## front menu, on PLAY; BOTS the join screen, whose B comes back here. #539: LB / RB from a person's own skater to the bots of
-## either side, while they choose their class and once they're ready.
+## front menu, on PLAY; BOTS the join screen, whose B comes back here. #539: LB / RB from a person's own skater through
+## every bot, left to right and round, while they choose their class and once they're ready.
 func _play_checks(menus: Menus) -> void:
 	game.enter_menu()
 	menus.last_dev = "pad0"
@@ -3789,7 +3790,12 @@ func _play_checks(menus: Menus) -> void:
 		_press("pad0", ["join"])
 	var me: Dictionary = game._person("pad0")
 	var at_class: bool = GAME.step_of(me) == "class"
-	_press("pad0", ["team_next"])
+	var trip := []
+	for k in 6:
+		_press("pad0", ["team_next"])
+		trip.append(GAME.bot_at(me.btn))
+	var all := trip == [Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 1)]
+	_press("pad0", ["team_prev"])
 	var on_foe: bool = me.btn == GAME.bot_cursor(1, 0) and menus.state().slots[4].step.contains("P1")
 	var was: String = game.bot_role(1, 0)
 	_press("pad0", ["right"])
@@ -3798,10 +3804,10 @@ func _play_checks(menus: Menus) -> void:
 	var home: bool = me.btn == -1 and GAME.step_of(me) == "class"
 	_press("pad0", ["join"])
 	_press("pad0", ["team_prev"])
-	var on_mate: bool = GAME.step_of(me) == "ready" and me.btn == GAME.bot_cursor(0, 1)
-	_ok("RB while choosing a class: onto the other side's bot across, left / right its class, B back to the class; LB when ready: "
-			+ "their own side's (#539)", at_class and on_foe and changed and home and on_mate, "%s %s %s %s %s" % [at_class,
-			on_foe, changed, home, on_mate])
+	var on_mate: bool = GAME.step_of(me) == "ready" and me.btn == GAME.bot_cursor(1, 0)
+	_ok("RB while choosing a class: through all five bots, left to right and round; LB back; left / right its class, B back to the "
+			+ "class; LB when ready too (#539)", at_class and all and on_foe and changed and home and on_mate, "%s %s %s %s %s %s"
+			% [at_class, trip, on_foe, changed, home, on_mate])
 	game.bot_picks = [["", "", ""], ["", "", ""]]
 	game.joined.clear()
 	game.enter_menu()

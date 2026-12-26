@@ -187,9 +187,9 @@ func _shoot(scene: String, size: Vector2i) -> void:
 				menus.focus_on("play_ranked")
 			game.step_frame(DT)
 		"lobby_foe":
-			# #539: one gamepad, on a bot of the other side after RB
+			# #539: one gamepad, on a bot of the other side after LB
 			_lobby(game, 1)
-			_lobby_press(game, [["pad0", "join"], ["pad0", "join"], ["pad0", "join"], ["pad0", "right"], ["pad0", "team_next"]])
+			_lobby_press(game, [["pad0", "join"], ["pad0", "join"], ["pad0", "join"], ["pad0", "right"], ["pad0", "team_prev"]])
 			game.step_frame(DT)
 		"front_watch":
 			menus.focus_on("watch")
@@ -300,7 +300,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.step_bot(1, 2, 1)
 			_lobby_press(game, [["kb1", "join"], ["pad0", "join"], ["kb1", "join"], ["kb1", "join"], ["kb1", "join"],
 					["pad0", "join"], ["pad0", "join"], ["pad0", "join"], ["kb1", "down"], ["pad0", "down"], ["kb1", "up"],
-					["kb1", "team_next"], ["pad0", "up"], ["pad0", "team_prev"], ["pad0", "up"]])
+					["kb1", "team_next"], ["kb1", "team_next"], ["kb1", "team_next"], ["pad0", "up"], ["pad0", "team_prev"],
+					["pad0", "team_prev"]])
 			if scene == "lobby_host":
 				menus.update_online({"role": "host", "line": "HOSTING   %s" % "192.168.1.20 (home network), port 7777",
 						"sub": "1 PC joined.   Read your address out to whoever joins."})
