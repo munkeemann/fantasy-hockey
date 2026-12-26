@@ -154,14 +154,14 @@ static func wind(m: Match, s: Skater, it: Intent) -> void:
 		it.shoot = false
 		return
 	var to := Vector3(target.x - s.pos.x, 0.0, target.z - s.pos.z)
-	var late := float(k.t) - float(k.need)
+	var late := float(k.t) - float(k.need)     # (#443: a Monk in his burst would be past the net before he faced it: he shoots across his body)
 	it.ability = false
 	it.pass_held = false
 	it.check = false
 	it.stop = false
 	it.backward = false
 	it.target = target
-	if late >= 0.0 and (across(s, target) < WIND_FACE or late > WIND_TURN):
+	if late >= 0.0 and (across(s, target) < (Skater.SHOT_SIDE if s.bursting() else WIND_FACE) or late > WIND_TURN):
 		it.shoot = true
 		it.power = float(k.power)
 		it.shot_type = String(k.type)

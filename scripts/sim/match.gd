@@ -1232,7 +1232,12 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	s.charge = meter(s.charge_t) if s.charge_t >= 0.0 and person else -1.0
 	if not person and it.windup > 0.0 and s.has_puck and free:
 		s.shot_kind = it.shot_type if it.shot_type != "" else WRIST
-		s.charge = it.windup           # #333: a bot winding up: the stick drawn back, the body turned to the shot
+		s.charge = it.windup           # #333: a bot winding up: the stick drawn back
+	if s.has_puck and (s.charge >= 0.0 or s.slap_t >= 0.0):      # #443: the way it will go, for the view's stick
+		var way := it.aim if person else (s.slap_target if s.slap_t >= 0.0 else it.target) - s.pos
+		way.y = 0.0
+		if way.length() > 0.1:
+			s.shot_way = way.normalized()
 	_a_button(s, it, person, free, dt)
 	_dangle_input(s, it, free, dt)
 	if not free or phase != Phase.PLAY:
@@ -3982,6 +3987,8 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 	s.hold_t = 0.0
 	puck.pos = blade_spot(s) if at == Vector3.INF else at
 	puck.vel = v
+	if Vector2(v.x, v.z).length() > 0.1:
+		s.shot_way = Vector3(v.x, 0.0, v.z).normalized()
 	puck.spin = 20.0 * s.stick_side
 	puck.flight_t = 0.0
 	puck.end_rocket()

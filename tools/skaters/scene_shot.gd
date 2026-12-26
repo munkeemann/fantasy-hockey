@@ -50,6 +50,10 @@ func _flag(name: String, default: String) -> String:
 func _cell(what: String) -> Array:
 	# any moment of the skating (ticket 442): long@0.25, start@0.25, back@0.25, turnl@0.25, turnr@0.25 (the stride's cycle),
 	# hstop@0.2 (seconds), wind@0.25 (a full wind-up at speed, the stride at 0.25)
+	if what.begins_with("shot:"):      # (#443) shot:<degrees>:<held>@<t>: skating at 8 m/s, an aim that far round to his stick's side
+		var q := what.get_slice("@", 0).split(":")     # (minus: the other), LT let go after <held> s, at <t> s
+		return ["%s deg, held %s, %s s" % [q[1], q[2], what.get_slice("@", 1)], Skater.State.SKATE, {"vel": Vector3(0, 0, 8), "push": 0.4,
+				"has_puck": true, "aim_deg": float(q[1]), "held": float(q[2]), "state_t": float(what.get_slice("@", 1))}]
 	if "@" in what:
 		var a := float(what.get_slice("@", 1))
 		match what.get_slice("@", 0):
@@ -211,7 +215,7 @@ func _pose(v: SkaterView, s: Skater, state: int, fields: Dictionary) -> void:
 	s.set_state(state)
 	var end_t: float = fields.get("state_t", 1.0)
 	for k in fields:
-		if k in ["dangle_kind", "dangle_side"]:
+		if k in ["dangle_kind", "dangle_side", "aim_deg", "held"]:
 			continue
 		if k == "wrap_fore":
 			s.wrap_side = -Rink.attack_sign(s.team) * s.stick_side * (1.0 if fields[k] else -1.0)
@@ -228,7 +232,38 @@ func _pose(v: SkaterView, s: Skater, state: int, fields: Dictionary) -> void:
 			s.stride = fposmod(stride_at - back * 1.4, 1.0)
 		if fields.has("dangle_kind"):
 			_dangle_at(s, int(fields.dangle_kind), end_t - back, float(fields.dangle_side))
+		if fields.has("aim_deg"):
+			_shot_at(s, end_t - back, deg_to_rad(fields.aim_deg), fields.held)
 		v.sync(s, DT)
+
+
+## `t` s into a shot aimed `off` round to his stick's side of up the ice, LT held `held` s (the meter and the turn are the sim's).
+func _shot_at(s: Skater, t: float, off: float, held: float) -> void:
+	var it := Intent.new()
+	it.aim = Vector3(0, 0, 1).rotated(Vector3.UP, off * -s.stick_side)
+	it.move = Vector3(0, 0, 1)
+	s.shot_way = it.aim
+	var go := held if held < Match.FILL else maxf(held, Match.FILL + Match.SLAP_WINDUP)
+	if t < go:
+		s.set_state(Skater.State.SKATE)
+		s.charge_t = t if t >= 0.0 else -1.0
+		s.charge = Match.meter(t) if t >= 0.0 else -1.0
+		s.slap_t = t - Match.FILL if t >= Match.FILL else -1.0
+	elif s.has_puck:
+		s.set_state(Skater.State.SHOOT)
+		s.has_puck = false
+		s.shot_kind = Match.SLAP if held >= Match.FILL else Match.held_shot(held)[0]
+		s.charge_t = -1.0
+		s.charge = -1.0
+		s.slap_t = -1.0
+	if s.state == Skater.State.SHOOT:
+		s.state_t = t - go
+		if s.state_t > Match.SHOOT_TIME:
+			s.set_state(Skater.State.SKATE)
+	var at := s.pos
+	var ev: Array[Dictionary] = []
+	s.skate(it, DT, ev, Vector3(0, 0, 40))
+	s.pos = at
 
 
 ## A dangle `t` s in (none yet below 0), the puck where Match._dangle_tick has it then (its numbers; the shield held, no

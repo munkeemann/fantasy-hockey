@@ -844,6 +844,30 @@ and every shot taken within 0.6 s of getting the puck, as the design says the sn
 0.05 s sooner and leaves a little softer, so it scores less. Bots hardly ever slap now (the point shot with a
 teammate in front); before the master merge, slapping from 10 m with nobody in front gave 1 goal in 57.
 
+
+### Which way he faces to shoot, and which way the stick winds up (#443)
+
+Sean: "The player's skates should continue in the direction they are going, a wrist shot should not have much stick
+"windup" they won't raise the stick much, and for a snap it will be basically none. Also the stick should wind up to hit
+the puck from the direction the puck is actually going to go. ... After the "great shot" indicator on the meter, the
+player's model should rotate around to square up with the puck to shoot with their handed side ... You cannot shoot a
+backhanded slap shot." And: "the player would be skating backwards during a slap shot that would have gone as a back hand
+wrist shot", "turn the shortest distance ... at most they will only rotate 180 degrees".
+
+- **The body (sim, `Skater._face_target`).** Until the GREAT band ends he faces the way he skates, not the aim, and the shot
+  goes off across him, forehand or backhand; only an aim more than `SHOT_SIDE` (100 degrees) round turns him, and just
+  as far as that needs. Past the band (`Skater.square_up`) he turns to the aim, the short way, at `BODY_TURN`: half a turn
+  takes 0.45 s and the soonest a slap can leave is 0.49 s later, so it is always squared up. He holds it through the
+  follow-through. One-timers and passes turn to the aim as before. Aim is untouched: the puck goes where the crosshair is.
+- **The stick (view, `scripts/view/shot_stick.gd`).** The blade is drawn straight back from the puck, away from where the shot
+  goes (`Skater.shot_way`, sent online): 5 cm for a snap, up to 22 cm and 5 cm off the ice for a wrist shot, then through
+  and out after the puck. The slap keeps its wind-up. No clip, so every look has it and the legs skate on.
+- **The skates (view, `SkateLegs.track`, `turn_under`).** While he shoots or passes the legs stay on the line he is going, the
+  hips part of the way. Under a slap that would have been a backhand (`AWAY`, 34 degrees or more) they pivot, the same way
+  round as the body, to skate backwards.
+- **Bots** play by the same rule; they still wait until they face within 0.8 rad of the shot (a Monk in his burst doesn't).
+  30 matches each on the same seeds: goalies saved 66.3% of on-target shots, 67.2% before.
+
 ### Perfect shots (#329)
 
 Sean: "Instead of slowing down the goalies reaction time when shooting from distance, make a small zone on the shooting

@@ -212,6 +212,7 @@ var backward := false          # VIEW: skating backwards (#216: Intent.backward 
                                # (BACK_*); the view runs the stride clip in reverse while it really goes backwards
 var has_puck := false          # VIEW
 var shot_kind := ""            # VIEW: the shot he let go last (Match.SNAP, WRIST, SLAP, "one_timer"; "" a pass), or a bot winds up for
+var shot_way := Vector3.ZERO    # VIEW: the way his shot goes, flat (#443: the aim while he winds up, the puck's own as it leaves): the stick winds up opposite it
 var charge := -1.0             # VIEW: 0..1 while the shoot button is held (the meter), -1 when not
 var slap_t := -1.0             # VIEW: s since the slap shot's wind-up began (#217: the meter's top, or a bot's slap), the
                                # stick drawn back and the skater slowing (Match.SLAP_SLOW); -1: no slap wound up
@@ -431,6 +432,10 @@ const SLIDE_TURN := 3.2        # rad/s his way comes round toward centre ice
 const SLIDE_LUNGE := 0.8       # m/s the dive adds
 const SLIDE_DRAG := 2.2        # m/s/s on the belly
 const KNEE_DRAG := 3.5         # m/s/s on one knee
+# #443 (Sean): winding up a wrist shot or a snap he skates on the way he was going, body and all, and shoots across it,
+# forehand or backhand, turning only as far as an aim further round than this needs. "After the "great shot" indicator on
+# the meter, the player's model should rotate around to square up with the puck": the slap's from there (square_up).
+const SHOT_SIDE := 1.75        # rad (100 degrees) off the way he goes
 const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going (or the aim, winding up)
 # Backwards skating (#216, the owner: "is there a way we could add backwards skating next? do we have any free
 # buttons?", then RB, "sure"; without the puck only: rb_backward). Held, the body turns to face the other team's end, whichever way
@@ -814,6 +819,20 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 ## going (the stick's way when nearly still). Skating backwards (#216, #344): `back`, its back_way.
 func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float, back: Vector3) -> Vector3:
 	var up := one_timer or swing_t >= 0.0     # #348: the stick back, or coming through
+	if state == State.SHOOT and shot_kind == Match.SLAP and swing_t < 0.0:
+		return forward()                      # (#443: he sees a slap through before he turns back to the way he goes)
+	if slap_t >= 0.0 or (charge >= 0.0 and has_puck and not up):
+		var to := Vector3(it.aim.x, 0.0, it.aim.z)
+		if it.aim == Vector3.ZERO:
+			to = (slap_target if slap_t >= 0.0 else it.target) - pos if slap_t >= 0.0 or it.target != Vector3.ZERO else Vector3.ZERO
+			to.y = 0.0
+		if to.length() > 0.1:
+			to = to.normalized()
+			if square_up():
+				return to
+			var on := heading if vel.length() > 1.0 else want if amount > 0.0 else forward()
+			var off := on.signed_angle_to(to, Vector3.UP)
+			return on if absf(off) <= SHOT_SIDE else on.rotated(Vector3.UP, off - signf(off) * SHOT_SIDE)
 	if (charge >= 0.0 or up or pass_charge >= 0.0) and it.aim != Vector3.ZERO:
 		var a := Vector3(it.aim.x, 0.0, it.aim.z)
 		if a.length() > 0.1:
@@ -832,6 +851,11 @@ func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float, ba
 	if amount > 0.0:
 		return want
 	return forward()
+
+
+## Past the GREAT band he is winding up a slap (#443): he squares up to it, always on his forehand.
+func square_up() -> bool:
+	return slap_t >= 0.0 or charge_t >= (Match.PERFECT[Match.WRIST] as Vector2).y
 
 
 ## Backwards (#216): no carving; the velocity eases toward the stick's way at BACK_TOP of the top speed, BACK_PUSH of the
