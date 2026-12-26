@@ -3,7 +3,7 @@ so no firewall question comes up), then games with other rules and another onlin
 Never more than two games at once (three in D). Prints PASS or FAIL for each thing online play has to do and exits 1 when anything
 failed. Adapted from Slampipe's tools/net_check.py.
 
-    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F] [--steam: only part G] [--main: all but those two]     (or set GODOT to the Godot console exe)
+    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F] [--steam: only part G] [--party: only part H] [--main: all but those three]     (or set GODOT to the Godot console exe)
 
 What runs (about nine minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
@@ -126,6 +126,10 @@ Checks:
   steam       (G, #532) with tools/steam_fake.gd for Steam: no address given; the client takes an invitation as from Steam,
               gets in, plays, and both PCs have both people's Steam names
   steam drops (G) that line goes dead for 11 s in the match: it gets back in by itself, onto the same skater
+  party       (H, #542) a ranked party: the friend's person shows up in it on both PCs, each changes its own character, both
+              ready up and the leader's START puts both PCs in the queue; the friend takes it out and it starts again; the
+              leader closing its game sends the friend back to its menu
+  party full  (H) a fourth is turned away
   errors      no engine or script errors in any of the games
   bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
 """
@@ -384,7 +388,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "older", "newer", "build", "proto",
                                                              "host_c", "client_c", "host_d", "client_d", "client_e", "host_e", "client_f", "host_g", "client_g", "client_h", "client_i",
-                                                             "host_s", "client_s"))
+                                                             "host_s", "client_s", "host_p", "client_p", "third_p", "fourth_p"))
     common = ["--bind=127.0.0.1", "--port=%d" % port]
     day = datetime.date.today().isoformat()
 
@@ -462,6 +466,43 @@ def main():
         check("steam drops", find(CS, "dropped: trying to get back") is not None and mine == [sid, sid] and [m.group(1) for m in again] == [sid]
               and len(find_all(since(HS, " again ("), r"skater %s back to its player" % sid)) >= 1,
               "its skaters %s, given back on the host %s" % (mine, [m.group(1) for m in again]))
+
+    # --- H: a party for RANKED (#542) ---
+    def party():
+        host_p = launch(godot, ["--party=ranked", "--host", "--humans=1", "--net-test", "--quit-after=55"] + common, logs["host_p"])
+        wait_for(logs["host_p"], "hosting on port", 30)
+        client_p = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--quit-after=85"] + common, logs["client_p"])
+        wait_for(logs["client_p"], ", queued", 30)
+        time.sleep(6)   # (out of the queue, and in it again)
+        # Two more: the first fills it, the second finds it full.
+        third = launch(godot, ["--join=127.0.0.1", "--humans=1", "--quit-after=20"] + common, logs["third_p"])
+        wait_for(logs["host_p"], "P3 ", 20)
+        fourth = launch(godot, ["--join=127.0.0.1", "--humans=1", "--quit-after=8"] + common, logs["fourth_p"])
+        finish(fourth, 25)
+        finish(third, 30)
+        finish(host_p, 60)
+        time.sleep(2)
+        HP, CP = lines(logs["host_p"], "H"), lines(logs["client_p"], "C")
+        said = [[m.group(1) for m in find_all(ls, r"party (ranked: .*)")] for ls in (HP, CP)]
+        two = [[s for s in x if "P2 " in s and "P3 " not in s] for x in said]
+        queued = [[s for s in x if s.endswith(", queued")] for x in said]
+        roles = re.findall(r"P\d (\w+) ready", queued[0][0]) if queued[0] else []
+        check("party", len(roles) == 2 and roles != ["ranger", "heavy"] and all(len(q) >= 2 for q in queued) and queued[0][0] == queued[1][0]
+              and set(two[1]) <= set(two[0]) and any("class" in s for s in two[1][two[1].index(queued[1][0]):])
+              and any("closed the game" in l or "left the game" in l for l in open(logs["client_p"], encoding="utf-8", errors="replace")),
+              "queued %s times; %s" % ([len(q) for q in queued], queued[0][:1]))
+        full = open(logs["fourth_p"], encoding="utf-8", errors="replace").read()
+        check("party full", "That party is full" in full, "the fourth was told so" if "That party is full" in full else full[-300:])
+        for p in (client_p, third, fourth):
+            finish(p, 1)
+
+    if "--party" in sys.argv:
+        logs = dict((n, logs[n]) for n in ("host_p", "client_p", "third_p", "fourth_p"))
+        party()
+        bad = [l.strip() for p in logs.values() for l in open(p, encoding="utf-8", errors="replace") if "SCRIPT ERROR" in l or l.startswith("ERROR")]
+        check("errors", not bad, "none" if not bad else "%d, the first: %s" % (len(bad), bad[0]))
+        print("net_check --party: %d of %d passed in %.0f s (logs in %s)" % (sum(results), len(results), time.time() - t0, out))
+        return 0 if all(results) else 1
 
     if "--steam" in sys.argv:
         logs = dict((n, logs[n]) for n in ("host_s", "client_s"))
@@ -737,9 +778,10 @@ def main():
     client_f = launch(godot, ["--join=127.0.0.1", "--humans=1"] + slow + common, logs["client_f"])
     finish(host_e, 130)
     finish(client_f, 30)
-    if "--main" not in sys.argv:   # (--main, --rejoin and --steam, each with its own --port: the whole check side by side)
+    if "--main" not in sys.argv:   # (--main, --rejoin, --steam and --party, each with its own --port: the whole check side by side)
         rejoin()
         steam()
+        party()
     else:
         logs = dict((n, p) for n, p in logs.items() if os.path.exists(p))
     secs = time.time() - t0

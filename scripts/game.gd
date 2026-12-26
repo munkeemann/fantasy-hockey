@@ -183,6 +183,7 @@ const SURE_GAP := 0.25           # ... and not by a double tap
 var _sure_at := -1.0             # when the first was (s, _run_t; -1: none)
 var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
                                # on (Net's START)
+var party := Party.new(self)   # RANKED / UNRANKED (#542): the join screen's other kind
 var fake_humans := 0           # --humans=N: stand-in people on this PC (tools)
 var _start_when := -1          # --start-when=N (a host, tools)
 var _length := -1.0            # --length=S: this run's match length
@@ -327,6 +328,12 @@ func _ready() -> void:
 	net.verbose = "--host" in args or join_to != "" or net.steam.fake != ""
 	if "--host" in args and "--tour" in args:
 		_tour_test_begin(port)
+	elif Array(args).any(func(a: String) -> bool: return a.begins_with("--party=")):   # #542: --party=ranked [--host]
+		var which := Array(args).filter(func(a: String) -> bool: return a.begins_with("--party="))
+		open_party(String(which[0]).substr(8), "fake0" if fake_humans > 0 else "kb1")
+		if "--host" in args and net.host(port) != "":
+			print("net: can't host: " + net.status)
+		_refresh_lobby()
 	elif "--host" in args:
 		if host_game(port) != "":
 			print("net: can't host: " + net.status)
@@ -524,12 +531,13 @@ func enter_menu(screen: String = "front") -> void:
 	var with_friends := screen.begins_with("tour_") and net.online()   # #318: the same run goes on, its friends still in it
 	if not with_friends:
 		_tour_guest_end()
-	if net.online() and not with_friends:
+	if (net.online() or party.on()) and not with_friends:
 		joined.clear()   # the online join screen's people (other PCs', or the host's) stay with it
 	if net.is_client() and not with_friends:
 		bot_picks = [["", "", ""], ["", "", ""]]   # #200: the host's picks stay with it too
 	if not with_friends:
 		net.stop()
+	party.close()
 	_close_stage()
 	_leave_match()
 	if not screen.begins_with("tour_"):   # (#306: between two rounds the last arena stays up, the next match builds its own)
@@ -543,7 +551,21 @@ func enter_menu(screen: String = "front") -> void:
 ## Out of the join screen: to PLAY's choices, where it was opened from (#540); hosting or joined, online play ends and
 ## it's the front menu.
 func leave_lobby() -> void:
+	if party.on():   # (#542: ends it for everyone in it)
+		var was := party.kind
+		enter_menu("play")
+		menus.focus_on("play_" + was)
+		return
 	enter_menu("front" if net.online() else "play")
+
+
+## RANKED or UNRANKED (#542): a party of three, this device's person in it.
+func open_party(kind: String, dev: String = "kb1") -> void:
+	joined.clear()
+	party.close()
+	party.kind = kind if kind in Party.KINDS else String(Party.KINDS[0])
+	party.join(dev if controls.has(dev) or dev.begins_with("fake") else "kb1")
+	enter_lobby()
 
 
 func quit_game() -> void:
@@ -620,6 +642,8 @@ func steam_changed() -> void:
 func steam_invited(who: String) -> void:
 	if mode == Mode.MENU and menus.screen in ["front", "play", "join"]:
 		menus.show_screen("join")
+	elif mode == Mode.LOBBY:
+		menus.join_hint("%s INVITES YOU  -  SEE JOIN ON THE MENU" % who)
 	elif m != null:
 		hud.toast("%s INVITES YOU  -  SEE JOIN ON THE MENU" % who, UiTheme.GOLD, 4.0)
 	Audio.ui("select")
@@ -654,6 +678,9 @@ func person_back(j: Dictionary, dev: String, mate: int) -> void:
 		_tour_guests[dev] = true
 		_tour_tell()
 	if j.is_empty() or not _person(dev).is_empty():
+		return
+	if party.on():
+		party.back_in(j, dev)
 		return
 	var me := j.duplicate(true)
 	me["device"] = dev
@@ -695,7 +722,12 @@ func net_lobby(d: Dictionary) -> void:
 	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # #51: the host's arena stands here too
 	host_ice = clampi(int(d.get("ice", 1)), 1, Settings.ICE_KEYS.size())  # #185: and its ice
 	host_difficulty = clampi(int(d.get("difficulty", 1)), 1, Settings.DIFFICULTY_KEYS.size())   # #271: its bots' level
-	if mode != Mode.LOBBY:
+	var was := party.kind   # #542: the host's join screen can be a party
+	party.kind = String(d.get("party", "")) if String(d.get("party", "")) in Party.KINDS else ""
+	if party.queued != bool(d.get("queued", false)):
+		party.unqueue()
+		party.queued = bool(d.get("queued", false))
+	if mode != Mode.LOBBY or was != party.kind:
 		enter_lobby()
 	else:
 		build_arena(host_arena)
@@ -1422,7 +1454,8 @@ func enter_lobby() -> void:
 			j["btn"] = -1   # everyone's cursor back on their skater
 	mode = Mode.LOBBY
 	hud.show_mode("lobby")
-	menus.show_screen("lobby")
+	party.entered()
+	menus.show_screen("party" if party.on() else "lobby")
 	menus.join_hint("")
 	_sure_at = -1.0
 	_open_stage()
@@ -1434,8 +1467,10 @@ func enter_lobby() -> void:
 ## The join screen's skaters go up at centre ice (#251), with their own camera.
 func _open_stage() -> void:
 	_lobby_shown = []   # (drawn afresh)
+	if stage != null and stage is PartyStage != party.on():
+		_close_stage()
 	if stage == null:
-		stage = JoinStage.new()
+		stage = PartyStage.new() if party.on() else JoinStage.new()
 		stage.now = stage_now
 		add_child(stage)
 
@@ -1467,7 +1502,7 @@ func show_class_stage(up: bool) -> void:
 
 ## The join screen's Start: whoever pressed it joins first if nobody has. Online, only the host starts.
 func lobby_start(dev: String) -> void:
-	if net.is_client():
+	if net.is_client() or party.on():
 		return
 	if joined.is_empty():
 		join(dev if controls.has(dev) else "kb1")
@@ -1935,6 +1970,9 @@ func lineups() -> Dictionary:
 ## skater; down past the first: the buttons), A to the buttons, B to their
 ## skater.
 func _lobby_input(presses: Dictionary) -> void:
+	if party.on():
+		party.input(presses)
+		return
 	for dev in presses:
 		var p: Array = presses[dev]
 		if p.is_empty():
@@ -2168,6 +2206,8 @@ func _bots_from_row(team: int) -> int:
 ## A client's join screen: its own devices join, walk the steps and leave through the host (Start is the host's).
 ## Back without a spot leaves the online game.
 func _client_lobby_input(presses: Dictionary) -> void:
+	if party.on() and party.client_input(presses):
+		return
 	for dev in presses:
 		var p: Array = presses[dev]
 		if p.is_empty():
@@ -2188,6 +2228,9 @@ func _client_lobby_input(presses: Dictionary) -> void:
 
 
 func _refresh_lobby() -> void:
+	if party.on():
+		party.refresh()
+		return
 	name_people()
 	var lu := lineups()
 	if not net.is_client():
@@ -2659,6 +2702,8 @@ func step_tick(dt: float) -> void:
 		for dev in presses:
 			presses[dev] = [] as Array[String]
 			(controls[dev] as Controls).hold_off()
+	if mode == Mode.LOBBY and party.on():
+		party.tick(dt)
 	if mode == Mode.LOBBY and menus.screen == "invite":
 		# #532: the friends list is over the join screen: this PC's presses are the list's; the others go on choosing.
 		for dev in presses:

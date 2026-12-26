@@ -82,12 +82,11 @@ const MENU_TEXT := {
 
 ## What PLAY's screen says under the choice in focus (#540), and the ones that aren't made yet.
 const PLAY_TEXT := {
-	"play_ranked": "Coming in a later version.",
-	"play_unranked": "Coming in a later version.",
+	"play_ranked": "You and up to two friends look for a match that counts.",
+	"play_unranked": "You and up to two friends look for a match, just for fun.",
 	"play_bots": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
-	"play_back": "Back to the front menu.",
 }
-const TO_COME := ["play_ranked", "play_unranked"]
+const NO_MATCHES_YET := "Finding matches comes in a later version: this only waits for now."   # #542, in the queue
 
 ## #398: PLAY's line on the front menu till the tutorial has been opened once (Settings "tut_hint").
 const TUT_HINT := "New here? Try the TUTORIAL first: six lessons, a minute each."

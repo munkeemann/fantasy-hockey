@@ -227,7 +227,9 @@ extends Node
 ## 72 (#529-#531; the round after 71): HELLO carries "who", "run" and "devs", and PRESS can be "gone"
 ## (that device was unplugged); a dropped PC gets its people's skaters back. And Steam (#532): HELLO and WELCOME carry
 ## the Steam "name", the join screen's people and START's theirs, TOUR "names".
-const PROTO := 72
+## 73 (#542): the join screen can be a party (Party): LOBBY carries "party" (ranked, unranked) and "queued", PRESS can be
+## "party_ready" and "party_start", and a party of three turns a fourth PC away.
+const PROTO := 73
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
@@ -276,7 +278,8 @@ const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "tea
 		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next", "skin", "gone",   # (gone, #530: that device was unplugged)
 		"bot00_prev", "bot00_next", "bot01_prev", "bot01_next", "bot02_prev", "bot02_next",   # #200: team, place
 		"bot10_prev", "bot10_next", "bot11_prev", "bot11_next", "bot12_prev", "bot12_next",
-		"spot00", "spot01", "spot02", "spot03", "spot10", "spot11", "spot12", "spot13", "class_prev", "class_next"]   # #251
+		"spot00", "spot01", "spot02", "spot03", "spot10", "spot11", "spot12", "spot13", "class_prev", "class_next",
+		"party_ready", "party_start"]   # #251
 
 var game: Node                   # scripts/game.gd
 var role := Role.OFF
@@ -1005,6 +1008,12 @@ func _on_hello(from: int, d: Dictionary) -> void:
 		_send(from, Msg.REFUSE, {"why": "That game is full."})
 		_peers[from].kick = Time.get_ticks_msec() + 1500
 		return
+	var back := func(id: int) -> bool:   # (that PC itself, back before its old line was seen to be gone)
+		return id != from and _peers[id].ok and ((run != "" and _peers[id].run == run) or (d.has("who") and _peers[id].who == str(d.who).left(64)))
+	if game.party.on() and game.party.full() and not _peers.keys().any(back):   # #542
+		_send(from, Msg.REFUSE, {"why": "That party is full."})
+		_peers[from].kick = Time.get_ticks_msec() + 1500
+		return
 	_peers[from].ok = true
 	_peers[from].build = theirs
 	_peers[from].run = run
@@ -1216,7 +1225,8 @@ func lobby_changed() -> void:
 		return
 	var d := {"joined": game.joined.duplicate(true), "factions": (game.factions as Array).duplicate(),
 			"arena": int(game.arena), "ice": int(Settings.val("ice")), "bots": (game.bot_picks as Array).duplicate(true),
-			"difficulty": int(Settings.val("difficulty"))}   # #271
+			"difficulty": int(Settings.val("difficulty")),   # #271
+			"party": game.party.kind, "queued": game.party.queued}   # #542
 	var key := var_to_str(d)
 	if key == _last_lobby:
 		return
