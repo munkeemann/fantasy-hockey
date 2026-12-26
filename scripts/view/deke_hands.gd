@@ -49,6 +49,8 @@ const FADE := 0.1              # s in and out
 const TOE_FADE := 0.05         # s in for the toe drag: its snap is only Match.TOE_TIME long, the lean has to be there
 const DANGLE_OFF := 0.02       # m: the puck this far off its carry spot is a dangle's (SkaterView: the same test)
 
+const SQUARE_MAX := 0.7        # rad the blade is rolled to face a shot's way, at most (ShotStick)
+
 const POKE_IN := 0.06          # s for the stick check's blade to come onto the sim's ...
 const POKE_OUT := 0.12         # ... and off it, back to the clip, before the check ends
 const POKE_ARM := 0.97         # of the arm's length: how straight it goes
@@ -205,7 +207,12 @@ func apply(s: Skater, dt: float, free := false) -> void:
 	if weight <= 0.001:
 		_body = {}
 		return
-	body = _body
+	lay(s, _body, s.pos + s.right() * _spot.x + Vector3.UP * _spot.y + s.forward() * _spot.z, weight)
+
+
+## The blade's middle on `at` (in the world; `high` m off the ice there), the body as `body` has it (MOVES, _scaled), `weight`
+## of it. `square`: a shot's way (ShotStick): the blade's face is turned to it.
+func lay(s: Skater, body: Dictionary, at: Vector3, weight: float, high := 0.0, square := Vector3.ZERO) -> void:
 	var X := _skel.global_transform
 	var Xi := X.affine_inverse()
 	var k := 1.0 / maxf(X.basis.y.length(), 1e-6)               # metres -> skeleton units
@@ -218,9 +225,9 @@ func apply(s: Skater, dt: float, free := false) -> void:
 	var side_v := fore * sd                                     # toward the side the move puts the puck
 	var w := weight * _size * k                                 # metres of a move, in skeleton units, faded
 	var L := _len * k
-	var puck := Xi * (s.pos + s.right() * _spot.x + Vector3.UP * _spot.y + s.forward() * _spot.z)
+	var puck := Xi * at
 	puck -= up * puck.dot(up)
-	puck += up * (Xi * s.pos).dot(up)                           # on the ice under the sim's puck
+	puck += up * ((Xi * s.pos).dot(up) + high * k)              # on the ice under the sim's puck
 	# the weight: the hips over the puck's side and down, the legs back onto the skates (and the skates wider)
 	if not _leg.is_empty():
 		var feet := {}
@@ -260,7 +267,10 @@ func apply(s: Skater, dt: float, free := false) -> void:
 		face -= up * face.dot(up)
 		var to_puck := puck - hb2.origin
 		to_puck -= up * to_puck.dot(up)
-		var want_dir := fwd.slerp(to_puck.normalized(), clampf(float(body.head), 0.0, 1.0)) if to_puck.length() > 1e-4 else fwd
+		if square != Vector3.ZERO:      # (a shooter looks where he shoots)
+			to_puck = Xi.basis * square
+			to_puck -= up * to_puck.dot(up)
+		var want_dir := to_puck.normalized() if square != Vector3.ZERO else fwd.slerp(to_puck.normalized(), clampf(float(body.head), 0.0, 1.0)) if to_puck.length() > 1e-4 else fwd
 		var lim := deg_to_rad(HEAD_MAX)
 		var aim := clampf(fwd.signed_angle_to(want_dir, up), -lim, lim)
 		if face.length() > 1e-4:
@@ -285,6 +295,8 @@ func apply(s: Skater, dt: float, free := false) -> void:
 	for i in 3:
 		var toe := d - up * d.dot(up)
 		toe = toe.normalized() if toe.length() > 1e-4 else d_b
+		if square != Vector3.ZERO:
+			toe = Basis(up, _across(toe, up, Xi.basis * square)) * toe
 		heel = puck - toe * (BLADE_HALF * _size * k)
 		var span := heel - t
 		if span.length() > L:                                   # out of the stick's reach: the top hand goes out too
@@ -305,6 +317,9 @@ func apply(s: Skater, dt: float, free := false) -> void:
 		t_f = heel_f - d_f * L
 	# the blade rolled over, toe down (about the shaft: the toe of the blade is the way the puck's side is)
 	var rot := Basis(d_f, -dip * deg_to_rad(float(body.blade)) * weight) * _turn_from(d_b, d_f)
+	if square != Vector3.ZERO:
+		# the blade lies along the shaft's way over the ice: rolled about the shaft toward lying across the shot's
+		rot = Basis(d_f, _across(d_f - up * d_f.dot(up), up, Xi.basis * square) * weight * signf(d_f.dot(up))) * rot
 	place(_skel, _stick, Transform3D(rot * bp.basis, t_f))
 	# the hands with the stick, the arms onto them
 	for h in ["r", "l"]:
@@ -312,6 +327,15 @@ func apply(s: Skater, dt: float, free := false) -> void:
 		var off: Vector3 = held[h][0]
 		var hand_b: Basis = held[h][1]
 		_limb_to(c, t_f + rot * off, rot * hand_b)
+
+
+## How far (about up) a blade lying along `lies` is turned to lie across the way `way`, SQUARE_MAX at most.
+static func _across(lies: Vector3, up: Vector3, way: Vector3) -> float:
+	way -= up * way.dot(up)
+	if lies.length() < 1e-4 or way.length() < 1e-4:
+		return 0.0
+	var a := up.cross(way.normalized())
+	return clampf(lies.normalized().signed_angle_to(a if a.dot(lies) >= 0.0 else -a, up), -SQUARE_MAX, SQUARE_MAX)
 
 
 ## The stick check drawn as far as it goes: the blade's middle on the sim's (Match.sweep_at), over the poke clip.

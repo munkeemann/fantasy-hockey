@@ -113,9 +113,14 @@ func _run(look: String, verbose: bool) -> void:
 				s.has_puck = part[4]
 				var u := f / 45.0
 				s.charge = clampf(u, 0.0, 1.0) if part[5] in ["wrist", "slap"] else -1.0
-				s.charge_t = u if part[5] in ["wrist", "slap"] else -1.0
+				s.charge_t = f * DT if part[5] in ["wrist", "slap"] else -1.0
 				s.slap_t = (f - 45) * DT if part[5] == "slap" and f >= 45 else -1.0
 				s.pass_charge = clampf(u, 0.0, 1.0) if part[5] == "pass" else -1.0
+				# (#443: straight ahead, then across him to the backhand, to the forehand)
+				var way := s.vel.normalized().rotated(Vector3.UP, {"wrist 2": -1.0, "wrist 3": 1.0}.get(part[0], 0.0) * side) if s.vel.length() > 0.5 else s.forward()
+				if part[5] in ["wrist", "slap"]:
+					it.aim = way
+					s.shot_way = way
 				if f == 0 and part[5] == "stop":
 					s.set_state(Skater.State.STOP)
 				if f == 0 and part[5] == "shoot":
@@ -170,7 +175,13 @@ func _run(look: String, verbose: bool) -> void:
 					var pk := s.blade() + v.puck_shift
 					heel.y = 0.0
 					pk.y = 0.0
-					_most(worst, "blade from the puck", heel.distance_to(pk), 0.24, part[0], f)
+					if part[0] == "wrist":      # drawn back from it, away from where the shot goes (#443)
+						var back := (heel - pk).dot(s.shot_way)
+						if f > 20 and f < 25:
+							_most(worst, "the blade not behind the puck", back + 0.15, 0.0, part[0], f)
+						heel -= s.shot_way * back
+					if part[0] != "wrist" or not s.square_up():      # (past GREAT the slap's wind-up has it)
+						_most(worst, "blade from the puck", heel.distance_to(pk), 0.24, part[0], f)
 				prev = now
 		var hand := "left stick" if side > 0.0 else "right stick"
 		var mean := 0.0
@@ -338,6 +349,7 @@ func _size_off(root: Node3D, look: String, side: float) -> Array:
 			u += dt
 			time += dt
 			s.charge = clampf(u / 0.5, 0.0, 1.0) if what in ["wrist", "slap"] else -1.0
+			s.shot_way = s.forward().rotated(Vector3.UP, 1.0 if step % 2 == 0 else -1.0)      # (#443: across him, one way and the other)
 			s.charge_t = u if what in ["wrist", "slap"] else -1.0
 			if what == "slap" and u > 0.5:
 				s.slap_t = u - 0.5
@@ -395,7 +407,7 @@ func _looks(one: String, part: String) -> Array[String]:
 
 # ---------------------------------------------------------------- both hands on the stick, every look (#463)
 const HAND_OFF := 0.17          # m from the wrist to the shaft at most (a grip is 0.04 to 0.08)
-const HANDS_ELBOW := 0.18       # m a frame at 60 an elbow moves against its shoulder at most, skating (#509: 0.14; the elbows are up and out, with further to go) ...
+const HANDS_ELBOW := 0.182      # m a frame at 60 an elbow moves against its shoulder at most, skating (#443: 0.18; the first Greenskin Druid turning back out of a slap: 0.181; #509: 0.14; the elbows are up and out, with further to go) ...
 const HANDS_QUICK := 0.22       # ... and in a deke, a dangle or a check (over in a sixth of a second: the shoulder itself goes 0.19 a frame; the paladin's check clip itself 0.18)
 const HANDS_BULWARK := 0.265    # ... the Greenskins Bulwark's (the original model) in a check: 0.25 to 0.26 at most moments of the puck's swing, before #513 too, when
                                 # the plan happened to check at one of the others
@@ -413,8 +425,11 @@ const HANDS_PLAN := [["standing", 40, Vector3.ZERO, ""], ["setting off", 50, Vec
 		["standing after it", 40, Vector3.ZERO, ""], ["straight on 2", 60, Vector3(0, 0, 1), ""], ["deke +1", 27, Vector3(0, 0, 1), "deke"],
 		["after deke +1", 30, Vector3(0, 0, 1), ""], ["deke -1", 27, Vector3(0, 0, 1), "deke_l"], ["after deke -1", 30, Vector3(0, 0, 1), ""],
 		["gliding", 60, Vector3.ZERO, ""], ["check", 20, Vector3(0, 0, 1), "check"], ["after the check", 20, Vector3(0, 0, 1), ""],
-		["wrist wind-up", 35, Vector3(0, 0, 1), "wrist"], ["wrist shot", 20, Vector3(0, 0, 1), "shoot"], ["after the shot", 30, Vector3(0, 0, 1), ""],
-		["slap wind-up", 50, Vector3(0, 0, 1), "slap"], ["slap shot", 20, Vector3(0, 0, 1), "shoot"], ["after the slap", 30, Vector3(0, 0, 1), ""],
+		["backhand wind-up", 32, Vector3(0, 0, 1), "wrist"], ["backhand", 20, Vector3(0, 0, 1), "shoot"], ["after the backhand", 30, Vector3(0, 0, 1), ""],
+		["across wind-up", 32, Vector3(0, 0, 1), "wrist"], ["across shot", 20, Vector3(0, 0, 1), "shoot"], ["after the shot across", 30, Vector3(0, 0, 1), ""],
+		["slap round wind-up", 68, Vector3(0, 0, 1), "slap"], ["slap round", 20, Vector3(0, 0, 1), "shoot"], ["after the slap round", 40, Vector3(0, 0, 1), ""],
+		["wrist wind-up", 40, Vector3(0, 0, 1), "wrist"], ["wrist shot", 20, Vector3(0, 0, 1), "shoot"], ["after the shot", 30, Vector3(0, 0, 1), ""],
+		["slap wind-up", 68, Vector3(0, 0, 1), "slap"], ["slap shot", 20, Vector3(0, 0, 1), "shoot"], ["after the slap", 30, Vector3(0, 0, 1), ""],
 		["one-timer ready", 40, Vector3(0, 0, 1), "one"], ["straight on 3", 30, Vector3(0, 0, 1), ""], ["toe drag", 25, Vector3(0, 0, 1), "toe"],
 		["out of the toe drag", 20, Vector3(0, 0, 1), "out"], ["puck across", 30, Vector3(0, 0, 1), "across"], ["back from across", 20, Vector3(0, 0, 1), "out"],
 		["shield", 25, Vector3(0, 0, 1), "shield"], ["out of the shield", 20, Vector3(0, 0, 1), "out"]]
@@ -483,9 +498,14 @@ func _hands_off(root: Node3D, look: String, side: float, puck: bool) -> Dictiona
 		var it := Intent.new()
 		it.move = step[2]
 		for f in int(step[1]):
-			s.charge = clampf(f / 30.0, 0.0, 1.0) if what in ["wrist", "slap"] and puck else -1.0
-			s.charge_t = f / 30.0 if s.charge >= 0.0 else -1.0
-			s.slap_t = (f - 30) * DT if what == "slap" and f >= 30 and puck else -1.0
+			s.charge = Match.meter(f * DT) if what in ["wrist", "slap"] and puck else -1.0      # (at the game's own pace)
+			s.charge_t = f * DT if s.charge >= 0.0 else -1.0
+			s.slap_t = f * DT - Match.FILL if what == "slap" and f * DT >= Match.FILL and puck else -1.0
+			if what in ["wrist", "slap"]:      # (#443: to the backhand, across him, or straight ahead)
+				var name := String(step[0])
+				var turn := -1.1 if name.begins_with("back") or name.begins_with("slap round") else 1.1 if name.begins_with("across") else 0.0
+				it.aim = Vector3(0, 0, 1).rotated(Vector3.UP, turn * side)
+				s.shot_way = it.aim if puck else Vector3.ZERO
 			s.dangle_t = f * DT if s.dangle != 0 else -1.0
 			s.hand_f = move_toward(s.hand_f, to.x, DT * 5.0)
 			s.hand_z = move_toward(s.hand_z, to.y, DT * 5.0)

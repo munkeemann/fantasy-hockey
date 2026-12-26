@@ -150,10 +150,57 @@ func _init() -> void:
 	_tutorial_398()
 	_celebrations_433()
 	_ward_tips_470()
+	_shot_turn_443()
 	preload("res://tests/own_skater_tests.gd").new(self).run()   # #448: a client's own skater, drawn ahead
 	preload("res://tests/class_kit_tests.gd").new(self).run()   # the December classes (#386 on)
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
+
+
+## #443, Sean: a wrist shot and a snap go off across the body, forehand or backhand, as he skates on; past the GREAT band he
+## squares up to the aim for the slap ("You cannot shoot a backhanded slap shot"), the short way ("at most they will only
+## rotate 180 degrees").
+func _shot_turn_443() -> void:
+	for deg in [60.0, -60.0, 170.0, -170.0]:
+		var off := deg_to_rad(deg)
+		var way := Vector3(0, 0, 1).rotated(Vector3.UP, off)
+		for held in [8, 32, 66]:
+			var m := _empty_match()
+			var s := m.skaters[1]
+			s.pos = Vector3(0.0, 0.0, -2.0)
+			s.vel = Vector3(0, 0, 7.0)
+			s.facing = 0.0
+			m.give_puck(s)
+			var its := _intents(m)
+			var it: Intent = its[1]
+			it.move = Vector3(0, 0, 1)
+			var turned := 0.0       # all of it, one way and the other
+			var great := 0.0        # where he faced as the GREAT band ended
+			var ev := {}
+			for k in 90:
+				var from := s.facing
+				it.shoot = k < held
+				it.aim_from = s.pos + Vector3(0.0, 2.4, 0.0) - way * 3.5
+				it.aim = (s.pos + way * 30.0 - it.aim_from).normalized()
+				m.step(its)
+				turned += absf(angle_difference(from, s.facing))
+				if k <= 33:
+					great = s.facing
+				for e in m.events:
+					if e["kind"] == "shot" and ev.is_empty():
+						ev = e
+				if not ev.is_empty():
+					break
+			var type := String(ev.get("type", ""))
+			var gone := _flat_dir(m.puck.vel)
+			var hits: bool = gone.dot(way) > 0.97 and s.shot_way.dot(gone) > 0.999
+			var most := maxf(absf(off) - Skater.SHOT_SIDE, 0.0)      # (a snap or a wrist shot: only as far as it needs)
+			if type == Match.SLAP:
+				ok(hits and absf(angle_difference(s.facing, off)) < 0.12 and turned < absf(off) + 0.15 and absf(great) < most + 0.1,
+						"#443: a slap aimed %d degrees round: not turned to it till GREAT is past, then squared up the short way (%.2f, turned %.2f)" % [deg, s.facing, turned])
+			else:
+				ok(hits and type == (Match.SNAP if held == 8 else Match.WRIST) and turned < most + 0.15,
+						"#443: a %s aimed %d degrees round goes off across him as he skates on (turned %.2f, at most %.2f)" % [type, deg, turned, most])
 
 
 ## #433, the owner: "make me some animations for celebrating a score. one will be skating towards center ice and sliding

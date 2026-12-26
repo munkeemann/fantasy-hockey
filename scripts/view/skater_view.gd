@@ -134,6 +134,7 @@ var _deke_hands: DekeHands             # the deke drawn on the real puck (#390: 
 var _shot := "pass"                    # what he winds up for, or just let go: a key of RELEASES
 var shot_back := Vector2.ZERO         # how far his wind-up has drawn the puck
 var _legs: SkateLegs                   # the legs skating on under a shot (ticket 443: scripts/view/skate_legs.gd), null for a look without
+var _shot_stick: ShotStick              # the snap and the wrist shot (#443: scripts/view/shot_stick.gd), null for goalies
 var _two: TwoHands                      # both hands on the stick (ticket 463: scripts/view/two_hands.gd), null for a look with _legs and for goalies (the other hand is the catching glove)
 var _real := false                     # the look has the real skating's clips (ticket 442: "skate_start", "skate_back")
 var puck_shift := Vector3.ZERO         # where this skater's puck is drawn from the sim's this frame (ticket 245; zero without the layer)
@@ -236,6 +237,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_hit = null
 	_cross = null
 	_legs = null
+	_shot_stick = null
 	_two = null
 	_clear = null
 	puck_shift = Vector3.ZERO
@@ -273,7 +275,10 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 			_player.get_animation(&"getup") if _len.has("getup") else null)
 	_cross = CrossCheck.make(_hit)
 	_real = _len.has("skate_start") and _len.has("skate_back")
-	_legs = SkateLegs.make(_deke_hands) if _real else null
+	_legs = SkateLegs.make(_deke_hands) if not _goalie else null
+	if _legs != null:
+		_legs.tight = _real
+	_shot_stick = ShotStick.make(_deke_hands) if not _goalie else null
 	_two = TwoHands.make(look, _deke_hands, _player.get_animation(&"skate_glide"), _model) if not _real and not _goalie and _len.has("skate_glide") else null
 	_clear = StickClear.make(look, _deke_hands, _model) if not _goalie else null
 	lit_by_fill(self)
@@ -363,13 +368,22 @@ func sync(s: Skater, dt: float) -> void:
 		# stickhandling (ticket 245): the stick laid on the drawn puck and the hands on the stick, fading with the actions
 		# (and with a dangle's body, #414)
 		var dh := _deke_hands.weight if _deke_hands != null else 0.0
+		if _shot_stick != null:      # (a shot's puck lies still)
+			dh = maxf(dh, _shot_stick.weight if not ShotStick.wants(s) else minf(_shot_stick.weight + dt / ShotStick.FADE, 1.0))
+			if s.square_up() and s.has_puck:
+				dh = 1.0                 # (nor does he stickhandle on the way from there into the slap)
 		puck_shift = _hands.apply(s, dt, (1.0 - _w.act) * (1.0 - dh))
-	if _legs != null and _w.act > 0.001:
+	if _shot_stick != null:
+		_shot_stick.apply(s, dt)
+		if _real and _shot_stick.weight > 0.0:
+			_legs.onto_stick("", true)      # (an arm too short for how far the blade goes: its hand slides along the shaft)
+	if _legs != null and _real and _w.act > 0.001:
 		_legs.onto_stick(_slot_clip[_slot])
 	if _clear != null and not no_clear:
 		_clear.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt, _cross.weight if _cross != null else 0.0)      # (CrossCheck holds the stick out itself) #511: round his body, not through it
 	if _two != null and not no_two:
-		_two.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt, _w.act <= 0.001 and (_deke_hands == null or _deke_hands.weight <= 0.001))
+		_two.apply(TwoHands.held(_slot_clip, _w.slot, _w.act), dt, _w.act <= 0.001 and (_deke_hands == null or _deke_hands.weight <= 0.001) \
+				and (_shot_stick == null or _shot_stick.weight <= 0.001))
 	if _cross != null:
 		_cross.apply(s, dt, self)   # #505: the body check's cross-check, both hands on the stick
 	if s.has_puck:
@@ -398,6 +412,8 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.STOP:
 			action = "hockey_stop"
 			at = s.state_t
+		Skater.State.SHOOT when _shot_stick != null and ShotStick.going(s) and s.shot_way != Vector3.ZERO:
+			action = ""        # #443: he skates on, ShotStick has the stick
 		Skater.State.SHOOT when _len.has("wrist_release") and _shot != "slap" and s.swing_t < 0.0 and s.whiff <= 0.0:
 			action = RELEASES[_shot]
 			at = SWEEP_FROM + s.state_t * (_clip_len(action) - SWEEP_FROM) / Match.SHOOT_TIME
@@ -504,6 +520,10 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 				# #217: the slap's wind-up: from the wrist shot's draw up to the full wind-up, held there (the stick high)
 				action = "shoot_windup"
 				at = lerpf(WRIST_DRAW, 0.999, clampf(s.slap_t / Match.SLAP_WINDUP, 0.0, 1.0)) * _clip_len("shoot_windup")
+			elif s.charge >= 0.0 and s.has_puck and _shot_stick != null and s.shot_way != Vector3.ZERO:
+				if s.square_up():      # #443: past the GREAT band: the slap's wind-up begins as he squares up to it
+					action = "shoot_windup"
+					at = WRIST_DRAW * clampf((s.charge_t - (Match.PERFECT[Match.WRIST] as Vector2).y) / (Match.FILL - (Match.PERFECT[Match.WRIST] as Vector2).y), 0.0, 1.0) * _clip_len("shoot_windup")
 			elif s.charge >= 0.0 and s.has_puck and _len.has("wrist_windup"):
 				action = "wrist_windup"
 				# (a bot's snap: drawn back as little as a person's tap of LT)
@@ -596,6 +616,14 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		_back_legs = false
 	elif absf(along) > BACK_LEGS:
 		_back_legs = along < 0.0
+	if _legs != null:
+		var slapping := s.square_up() and s.has_puck or s.one_timer or s.swing_t >= 0.0 \
+				or s.state == Skater.State.SHOOT and s.shot_kind in [Match.SLAP, "one_timer"]
+		var on := s.state in [Skater.State.SKATE, Skater.State.SHOOT] and not s.backward \
+				and (slapping or s.charge >= 0.0 or s.pass_charge >= 0.0 or s.state == Skater.State.SHOOT)
+		_legs.track(s, on, slapping, dt)
+		if on:
+			_back_legs = _legs.backwards      # (his skates' way, not his body's)
 	if _back_legs and not _real:
 		phase = -phase
 	if _real:
@@ -623,10 +651,15 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		_tree.advance(0.0)
 		var Xi := _legs._rig._skel.global_transform.affine_inverse()
 		_legs.apply(Xi * s.pos, (Xi.basis * Vector3.UP).normalized(), Xi.basis.y.length(), _slot_clip[_slot])
+		_legs.turn_under(s)
 		return
 	_tree.set(p + "out/blend_amount", _w.act)
 	_tree.advance(0.0)
-	if _legs != null and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.SHOOT]:
+	if _legs != null and _real and _w.act <= 0.001:
+		_legs.read()
+	if _legs != null:
+		_legs.turn_under(s)
+	if _legs != null and _real and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.SHOOT]:
 		_legs.on_ice()
 
 

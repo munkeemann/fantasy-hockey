@@ -46,7 +46,9 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   the meter's top a slap (a wind-up of at least 0.3 s that slows the skater, 15% over the class's shot speed, the
   fastest; #228, the owner: "snap shots are not fast, but they come out quick ... slap shots are telegraphed but very
   fast": `SNAP_POWER`, `wrist_power`, `SLAP_BOOST`), the goalie reading it
-  from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
+  from the wind-up's start unless a skater screens it). Till the GREAT band ends he shoots across his body as he skates on,
+  forehand or backhand, the stick drawn back opposite the shot; past it he squares up for the slap (#443; `Skater.square_up`,
+  `shot_stick.gd`, `skate_legs.gd`; `docs/DESIGN.md`, "Which way he faces to shoot"). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
   from one button (#217)". Online version 33.
   Two bands on the meter (#329, Sean: "make a small zone on the shooting bar"; the owner: "add one for wrist shots in
   addition to slap shots"): LT let go 0.50-0.55 s in, the GREAT shot (a wrist shot as fast as a slap; a bronze band, #370,

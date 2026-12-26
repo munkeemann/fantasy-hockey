@@ -229,7 +229,8 @@ extends Node
 ## the Steam "name", the join screen's people and START's theirs, TOUR "names".
 ## 73 (#542): the join screen can be a party (Party): LOBBY carries "party" (ranked, unranked) and "queued", PRESS can be
 ## "party_ready" and "party_start", and a party of three turns a fourth PC away.
-const PROTO := 73
+## 74: the skater field shot_way (#443).
+const PROTO := 74
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
