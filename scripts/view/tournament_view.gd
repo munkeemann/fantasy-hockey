@@ -263,6 +263,7 @@ func _build_start() -> void:
 	row.add_child(menus._button("tour_start_back", "BACK", 320, true, "tour_menu"))
 	inner.add_child(row)
 	v.add_child(menus._panel(inner))
+	Menus.side_by_side(row.get_children())   # (#539: right from BEGIN went to a lord)
 	for i in _lords.size():
 		_lords[i].focus_neighbor_left = _lords[i].get_path_to(_lords[maxi(i - 1, 0)])
 		_lords[i].focus_neighbor_right = _lords[i].get_path_to(_lords[mini(i + 1, _lords.size() - 1)])
@@ -413,6 +414,7 @@ func _show_bracket() -> void:
 	box.custom_minimum_size.x = 376
 	panel.add_child(box)
 	var first: Control
+	var buttons := []
 	if t.over():
 		var champ := t.lord_of(t.champion())
 		box.add_child(Heraldry.crest(champ, 110.0, false, t.won()))
@@ -459,6 +461,7 @@ func _show_bracket() -> void:
 		if guest:
 			first = out
 		box.add_child(row)
+		buttons = row.get_children()
 		# #330: the class of the skater played from here (a guest's once it has a teammate), kept for the matches after.
 		var spot: int = game.tour_my_spot()
 		if spot >= 0:
@@ -485,6 +488,7 @@ func _show_bracket() -> void:
 				if game.net.steam.on:
 					box.add_child(menus._button("tour_friends", "INVITE STEAM FRIENDS", 376))   # #532
 	_board.add_child(panel)
+	Menus.side_by_side(buttons)   # (#539: right from PLAY went to the row under it)
 	panel.reset_size()
 	panel.position = Vector2(800.0 - panel.size.x * 0.5, minf(252.0, 834.0 - panel.size.y))
 	menus._first["tour_bracket"] = first

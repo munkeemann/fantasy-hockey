@@ -38,9 +38,10 @@ REMOVING IT
   (paste that line into the File Explorer address bar). Delete that folder too if you like.
 
 PLAYING
-  - PLAY: the keyboard + mouse and every gamepad that joins play one skater each (the screen
+  - PLAY, then BOTS: the keyboard + mouse and every gamepad that joins play one skater each (the screen
     splits); bots fill the rest. On the join screen Space / A joins. Then left / right picks and
     Space / A goes on: your side, your spot, your class. Enter / Start starts the game.
+    Q / E (LB / RB) steps through the bots, left / right changes their class.
     One of the spots is the goal. It has buttons of its own: pause (Esc / Start) to see them.
   - PRACTICE: alone on the ice with the puck and both goalies, no clock.
   - Eight classes, each with its own fantasy move on Y / V: the Barbarian and the Paladin (heavy:

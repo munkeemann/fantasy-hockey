@@ -406,9 +406,13 @@ Bots' classes (#200, the owner: "I want to be able to change the classes of bots
 own."): every bot's plank has small < > arrows (the mouse), and a person's cursor goes up from the button row onto the
 bots (their side's nearest the camera, else the other side's): left / right step its class through `UiText.classes()` (no
 goalie), up / down walk the side's bots (up past the last: their own skater; down past the first: START), LB / RB (Q / E)
-jump to the other side's, A back to START, B to their skater; a lit plank and "<  P2: BOT  >" over its head say whose
+go on to the next bot (#539), A back to START, B to their skater; a lit plank and "<  P2: BOT  >" over its head say whose
 cursor it is. The picks are `Game.bot_picks` by place, and each is its own (#251: no other bot changes with it, or with
-who joins). Practice ignores the picks; they last the session, never saved. Online version 28: LOBBY and START carry
+who joins). Shorter (#539, Sean: "I can't change which players
+I'm against in a bot match"): LB / RB (Q / E) from a person's own skater at the class step or ready, or from the button
+row, step through every bot of both sides, left to right as they stand and round again (`Game._bot_along`: "It should cycle
+through all of them from left to right using the buttons"), B back; their panel and the strip along the
+bottom say "Change bots". Practice ignores the picks; they last the session, never saved. Online version 28: LOBBY and START carry
 `bots`, PRESS `bot00_prev` ... `bot12_next` (team, place); `--bot-classes=A,B,C/D,E,F` sets them (net_check's host).
 Pictures: `docs/ui/lobby_*.jpg` (ui_shot's `lobby`, `lobby_one`, `lobby_empty`, `lobby_bots` with `--stage`, rendered by
 `tools/rink/render_shot.py`). See "The join screen at centre ice" in `docs/DESIGN.md`.
@@ -431,6 +435,11 @@ is skipped. Online version 56: PRESS "skins", LOBBY's people's picks, START's pe
 `--net-skin=<look>:<skin>`, and `--factions=A,B` for a run's sides (net_check's B). A new skin: a `LOOKS` entry, then
 a row in `Skins.TABLE`. Picture: ui_shot's `lobby_skin`. `docs/DESIGN.md`, "Skins".
 Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE / TUTORIAL (#398, side by side), HOST / JOIN, WATCH A MATCH, COMPENDIUM, SETTINGS / QUIT.
+PLAY opens a choice (#540, Sean: "I want to add an option for ranked, unranked, and bots. Bots is what happens now when
+the player selects play."; Menus screen "play"): BOTS, in focus as it opens, is the join screen; RANKED and UNRANKED
+(`UiText.TO_COME`) are tagged SOON and only say so. BACK on the join screen comes back to it (`Game.leave_lobby`).
+Every menu works with a gamepad alone (#539): `tools/pad_check.gd` walks each with the D-pad. Buttons side by side get
+their left and right from `Menus.side_by_side` (left to itself, right from PLAY on the bracket passed BACK by).
 Settings (#465) are short pages, GAME / CONTROLS / SOUND / ONLINE (`Settings.PAGES`), turned with LB / RB, Q / E or a click on a
 name (`Menus._show_page`); DEVELOPER is still its own screen. A new row: `SPEC`, `ORDER` and one of `PAGES` (at most
 `PAGE_ROWS` a page). "Practice controls" (`practice_keys`: fade, stay, off) is for practice's columns on the HUD.

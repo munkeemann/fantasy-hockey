@@ -247,7 +247,7 @@ and X became the stick check, which freed RB.
 
 ### Menus
 
-- **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
+- **Front menu:** UPDATE (only when a newer build is out), PLAY (then ranked and unranked, both to come, or bots), PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
 - **Compendium** (ticket 284; since ticket 286 the open pages of an ancient tome): Classes shows each class in 3D (either faction's body, turned with the right stick or a
   drag), a spider chart against the average class, its two abilities and its passive with their numbers, what it is good
   against and what to watch out for. How to play explains the game in 14 short topics with the buttons of the device in

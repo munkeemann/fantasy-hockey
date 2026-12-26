@@ -408,6 +408,7 @@ func _device_word_checks(menus: Menus) -> void:
 		texts.append(UiText.CLASSES[role].line)
 	for id in UiText.MENU_TEXT:
 		texts.append(UiText.MENU_TEXT[id])
+	texts.append_array(UiText.PLAY_TEXT.values())
 	for id in Camp.CARDS:
 		texts.append(Camp.CARDS[id].brief)
 		texts.append(Camp.CARDS[id].line)
@@ -1695,7 +1696,7 @@ func _checking_checks(menus: Menus, hud: Hud) -> void:
 ## practice's Goalie drill.
 func _goalie_checks(menus: Menus, hud: Hud) -> void:
 	game.enter_menu()
-	menus.press("play")
+	menus.press("play_bots")
 	_press("kb1", ["join"])
 	_press("kb1", ["join"])   # the side step: team 0, A on
 	_press("kb1", ["left"])   # the spot step: left of the side's outer skater is its goal (#251)
@@ -2286,7 +2287,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 ## SOON!) and again just after it lands (still locked out): the bot centre wins it.
 func _faceoff_checks(menus: Menus, hud: Hud) -> void:
 	game.enter_menu()
-	menus.press("play")
+	menus.press("play_bots")
 	_press("pad0", ["join"])
 	_press("pad0", ["join"])    # the team step: team 0, A on
 	_press("pad0", ["right"])   # the class step: from the Barbarian to the Ranger (the centre)
@@ -3553,7 +3554,7 @@ func _skin_checks(menus: Menus) -> void:
 	game.bot_picks = [["", "", "rogue"], ["", "", ""]]   # team 0's third place: a bot Rogue
 	var now_was: bool = game.stage_now
 	game.stage_now = true
-	menus.press("play")
+	menus.press("play_bots")
 	_press("kb1", ["join"])
 	_press("pad0", ["join"])
 	var me: Dictionary = game._person("kb1")
@@ -3695,14 +3696,15 @@ func _bot_class_checks(menus: Menus) -> void:
 	var want_01: String = after.call("ranger", 1)
 	_press("pad0", ["down"])
 	var back_row: bool = p2.btn == 0 and menus.state().marks.lobby_start == ["P2"]
-	_ok("the pad: up from the buttons onto the bots, left / right their class, up / down along them, LB the other "
-			+ "side's, down back to START (#200)", on_near and on_back and on_other and on_low and back_row
+	_ok("the pad: up from the buttons onto the bots, left / right their class, up / down along them, LB the next "
+			+ "to the left, down back to START (#200)", on_near and on_back and on_other and on_low and back_row
 			and game.bot_picks == [["", want_01, ""], ["", want_11, want_12]], "nearest %s, behind %s, team 0's %s, nearer %s, "
 			% [on_near, on_back, on_other, on_low] + "START %s; picks %s" % [back_row, str(game.bot_picks)])
 	# A third person joins (team 0 on a tie), on its first free spot, place 1, as the bot there was; P2's cursor on that
 	# bot moves on to the one left. They change class, leave, and the bot is back as it was picked.
 	_press("pad0", ["up"])
-	_press("pad0", ["team_prev"])
+	for i in 3:   # (their own side's other one, then across: #539)
+		_press("pad0", ["team_prev"])
 	var on_01: bool = p2.btn == GAME.bot_cursor(0, 1)
 	_press("pad1", ["join"])
 	var p3: Dictionary = game._person("pad1")
@@ -3738,7 +3740,7 @@ func _bot_class_checks(menus: Menus) -> void:
 	game.enter_menu()
 	# #242: a whole round of a bot's and a person's class never lands on the Sniper or the Dangler, and a line-up asked
 	# for (a command line, a host) with one of them gets the usual fill there.
-	menus.press("play")
+	menus.press("play_bots")
 	if game._person("kb1").is_empty():
 		_press("kb1", ["join"])
 	while GAME.step_of(game._person("kb1")) != "class":
@@ -3758,13 +3760,66 @@ func _bot_class_checks(menus: Menus) -> void:
 	game.enter_menu()
 
 
+## #540: PLAY's choice with a real gamepad: it opens on BOTS; RANKED and UNRANKED say they're to come and go nowhere; B is the
+## front menu, on PLAY; BOTS the join screen, whose B comes back here. #539: LB / RB from a person's own skater through
+## every bot, left to right and round, while they choose their class and once they're ready.
+func _play_checks(menus: Menus) -> void:
+	game.enter_menu()
+	menus.last_dev = "pad0"
+	menus.focus_on("play")
+	await _tap_ui(JOY_BUTTON_A)
+	var opens := "%s %s" % [menus.screen, menus.state().focus]
+	var said := []
+	for k in 2:
+		await _tap_ui(JOY_BUTTON_DPAD_UP)
+		await _tap_ui(JOY_BUTTON_A)
+		said.append([menus.state().focus, menus.screen, menus._play_text.text])
+	await _tap_ui(JOY_BUTTON_B)
+	var back := "%s %s" % [menus.screen, menus.state().focus]
+	_ok("PLAY opens on BOTS; RANKED and UNRANKED say they are coming and go nowhere; B is the front menu, on PLAY (#540)",
+			opens == "play play_bots" and back == "front play" and said == [["play_unranked", "play", UiText.PLAY_TEXT.play_unranked],
+			["play_ranked", "play", UiText.PLAY_TEXT.play_ranked]], "%s; %s; %s" % [opens, said, back])
+	await _tap_ui(JOY_BUTTON_A)
+	await _tap_ui(JOY_BUTTON_A)
+	var lobby: bool = menus.screen == "lobby" and game.mode == game.Mode.LOBBY
+	await _tap_ui(JOY_BUTTON_B)
+	_ok("BOTS is the join screen, and B there comes back to the choice (#540)", lobby and menus.screen == "play"
+			and game.mode == game.Mode.MENU and menus.state().focus == "play_bots", "%s, then %s" % [lobby, menus.screen])
+	menus.press("play_bots")
+	for k in 3:
+		_press("pad0", ["join"])
+	var me: Dictionary = game._person("pad0")
+	var at_class: bool = GAME.step_of(me) == "class"
+	var trip := []
+	for k in 6:
+		_press("pad0", ["team_next"])
+		trip.append(GAME.bot_at(me.btn))
+	var all := trip == [Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 1)]
+	_press("pad0", ["team_prev"])
+	var on_foe: bool = me.btn == GAME.bot_cursor(1, 0) and menus.state().slots[4].step.contains("P1")
+	var was: String = game.bot_role(1, 0)
+	_press("pad0", ["right"])
+	var changed: bool = game.bot_role(1, 0) != was and me.role == "heavy"
+	_press("pad0", ["cancel"])
+	var home: bool = me.btn == -1 and GAME.step_of(me) == "class"
+	_press("pad0", ["join"])
+	_press("pad0", ["team_prev"])
+	var on_mate: bool = GAME.step_of(me) == "ready" and me.btn == GAME.bot_cursor(1, 0)
+	_ok("RB while choosing a class: through all five bots, left to right and round; LB back; left / right its class, B back to the "
+			+ "class; LB when ready too (#539)", at_class and all and on_foe and changed and home and on_mate, "%s %s %s %s %s %s"
+			% [at_class, trip, on_foe, changed, home, on_mate])
+	game.bot_picks = [["", "", ""], ["", "", ""]]
+	game.joined.clear()
+	game.enter_menu()
+
+
 ## #251: the join screen with the mouse, four people at once, spots somebody has, and the stage itself: its models come
 ## in from the background, one built a frame, and are kept; nothing of it is left once the match is on.
 func _stage_checks(menus: Menus) -> void:
 	game.enter_menu()
 	game.joined.clear()
 	game.stage_now = false
-	menus.press("play")
+	menus.press("play_bots")
 	var st: JoinStage = game.stage
 	_ok("stage: eight spots, the camera its own, nobody built before the first frame (#251)", st != null and st.spots.size() == 8
 			and st.cam.current and st.builds == 0, "%d spots" % (st.spots.size() if st != null else 0))
@@ -3797,7 +3852,7 @@ func _stage_checks(menus: Menus) -> void:
 	for pass_no in 3:
 		SkaterView._uniform_pics.clear()
 		game.enter_menu()
-		menus.press("play")
+		menus.press("play_bots")
 		var busy: JoinStage = game.stage
 		for i in 400:
 			if (pass_no == 0 and i == 1) or (pass_no > 0 and not busy._painting.is_empty()):
@@ -3812,7 +3867,7 @@ func _stage_checks(menus: Menus) -> void:
 	await process_frame
 	_ok("stage: the screen can be left while it's loading", game.stage == null, str(left))
 	game.joined.clear()   # (START with nobody in puts whoever pressed it on a spot)
-	menus.press("play")
+	menus.press("play_bots")
 	st = game.stage
 	frames = 0
 	while frames < 3000 and not _all_up(st):
@@ -4391,7 +4446,7 @@ func _tournament_checks(menus: Menus) -> void:
 	menus.press("tournament")
 	_ok("tournament: a finished run is over: TOURNAMENT starts a new one", menus.screen == "tour_start", menus.screen)
 	menus.back()
-	menus.press("play")
+	menus.press("play_bots")
 	menus.press("lobby_back") if menus._buttons.has("lobby_back") else game.enter_menu()
 	var file_now := FileAccess.get_modified_time(Tournament.PATH) if FileAccess.file_exists(Tournament.PATH) else 0
 	_ok("tournament: left as it was found: the factions, the arena, nothing written", game.factions == factions_was and _arena_kind() == arena_was
@@ -4743,7 +4798,8 @@ func _main() -> void:
 	_easy_pass_checks(menus)
 	_arena_settings_checks(menus)
 	_share_checks(menus)
-	menus.press("play")
+	await _play_checks(menus)
+	menus.press("play_bots")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
 	# #251, the owner: "let players enter the game, choose a side, select a spot, then cycle between classes". Two devices
 	# at once (the keyboard and a gamepad), each on its own step.
@@ -5048,7 +5104,7 @@ func _main() -> void:
 	# The join screen once more (#114), two people on one side, both Rogues (any mix, two the same too): both cursors on
 	# the row at once, B a step back at a time (the row, then the card's class), and down + A on START starts the match.
 	game.enter_menu()
-	menus.press("play")
+	menus.press("play_bots")
 	_press("kb1", ["join"])
 	_press("pad0", ["join"])
 	# #44 for real: H on the keyboard and X on the gamepad (in a match X is the check) switch each person's side, both
@@ -5208,7 +5264,7 @@ func _main() -> void:
 	# left) and between runs (the settings file's [hands] section reads back the same, in memory: with user args no file
 	# is written, which stays true).
 	game.enter_menu()
-	menus.press("play")
+	menus.press("play_bots")
 	for dev in ["kb1", "pad0"]:
 		for i in 4:
 			_press(dev, ["back"])   # ready > class > spot > side > gone: the side comes from what was kept

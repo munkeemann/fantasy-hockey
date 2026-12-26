@@ -540,6 +540,12 @@ func enter_menu(screen: String = "front") -> void:
 	_update_mouse()
 
 
+## Out of the join screen: to PLAY's choices, where it was opened from (#540); hosting or joined, online play ends and
+## it's the front menu.
+func leave_lobby() -> void:
+	enter_menu("front" if net.online() else "play")
+
+
 func quit_game() -> void:
 	net.stop("The host closed the game.")
 	get_tree().quit()
@@ -612,7 +618,7 @@ func steam_changed() -> void:
 ## Steam: a friend asks us in. On the front menu or the JOIN screen it's one press away; in the middle of something else a
 ## word, and it waits on the JOIN screen.
 func steam_invited(who: String) -> void:
-	if mode == Mode.MENU and menus.screen in ["front", "join"]:
+	if mode == Mode.MENU and menus.screen in ["front", "play", "join"]:
 		menus.show_screen("join")
 	elif m != null:
 		hud.toast("%s INVITES YOU  -  SEE JOIN ON THE MENU" % who, UiTheme.GOLD, 4.0)
@@ -1922,9 +1928,11 @@ func lineups() -> Dictionary:
 ## Up from a skater goes to its side's faction (left / right steps it), up again to the arena (left / right, or A; not for
 ## another PC's person: the host picks); down comes back down, B straight to the skater.
 ## Enter / Start starts at once from anywhere; X / H switches the hand at any step.
+## #539: LB / RB (Q / E) at the class step, ready, or on the button row go onto the next bot to the left / right of the
+## person's skater, and from bot to bot through both sides' as the picture has them, round and round.
 ## #200: up from the button row goes onto the bots (the nearest of their side, else of the other side; a side full of
 ## people has none): left / right step that bot's class, up / down walk the side's bots (up past the last: their own
-## skater; down past the first: the buttons), LB / RB (Q / E) jump to team 0's / team 1's, A to the buttons, B to their
+## skater; down past the first: the buttons), A to the buttons, B to their
 ## skater.
 func _lobby_input(presses: Dictionary) -> void:
 	for dev in presses:
@@ -1944,7 +1952,7 @@ func _lobby_input(presses: Dictionary) -> void:
 			continue
 		if me.is_empty():
 			if "back" in p or "cancel" in p:
-				enter_menu()
+				leave_lobby()
 				return
 			if "join" in p or _spot_press(p).x >= 0:
 				join(dev)
@@ -1966,17 +1974,21 @@ func _lobby_input(presses: Dictionary) -> void:
 		var btn := int(me.get("btn", -1))
 		var back := "back" in p or "cancel" in p
 		var at := bot_at(btn)
+		if at.x < 0 and btn > -3 and (btn > -1 or step_of(me) in ["class", "ready"]) and ("team_prev" in p or "team_next" in p):
+			# #539, Sean: "I can't change which players I'm against": LB / RB (Q / E) from their own skater, once the side
+			# and the spot are theirs, its faction or the buttons: onto the next bot to the left / right of them.
+			me["btn"] = _bot_along(Vector2i(int(me.team), spot_of(me)), -1 if "team_prev" in p else 1, btn)
+			continue
 		if at.x >= 0:
-			# #200: on a bot: left / right its class; up / down along the side's bots; LB / RB the other side's.
+			# #200: on a bot: left / right its class; up / down along the side's bots; LB / RB (#539) the next to the left / right.
 			if "left" in p:
 				step_bot(at.x, at.y, -1, dev)
 			elif "right" in p:
 				step_bot(at.x, at.y, 1, dev)
 			var lu := lineups()
 			var side: Array = lu.bots[at.x]
-			var to_side := 0 if "team_prev" in p else (1 if "team_next" in p else -1)
-			if to_side >= 0 and to_side != at.x and _near_bot(to_side, at.y, lu) >= 0:
-				me["btn"] = bot_cursor(to_side, _near_bot(to_side, at.y, lu))
+			if "team_prev" in p or "team_next" in p:
+				me["btn"] = _bot_along(at, -1 if "team_prev" in p else 1, btn)
 			elif "up" in p:
 				me["btn"] = _next_bot(at, 1, side, -1)    # (place 0 is the nearest the camera: up is further back)
 			elif "down" in p:
@@ -2122,6 +2134,23 @@ func _next_bot(at: Vector2i, dir: int, side: Array, off: int) -> int:
 		if k in side:
 			return bot_cursor(at.x, k)
 		k += dir
+	return off
+
+
+## #539, Sean: "It should cycle through all of them from left to right using the buttons": the cursor of the next bot of
+## either side, left (dir -1) or right (+1) of the spot `from` (team, place) as they stand in the picture, round past the
+## ends; `off` with no bots at all.
+func _bot_along(from: Vector2i, dir: int, off: int) -> int:
+	var bots: Array = lineups().bots
+	var row: Array[Vector2i] = []
+	for t in 2:
+		for k: int in SPOT_ORDER[t]:
+			row.append(Vector2i(t, k))
+	var i := row.find(from)
+	for n in row.size() - 1:
+		i = wrapi(i + dir, 0, row.size())
+		if row[i].y in (bots[row[i].x] as Array):
+			return bot_cursor(row[i].x, row[i].y)
 	return off
 
 

@@ -64,7 +64,7 @@ const RECHECK := 1200.0        # s since the last check before the front menu as
 const ASK_GAP := 120.0         # s between checks at least when a join was turned away
 const FRESH := 300.0           # s: an answer older than this is asked again as UPDATE is pressed (its files may be gone
 							   # since: a newer release out, the old one deleted)
-const ASK_ON := ["front", "join", "lobby", "notice"]   # the menu screens a put-off check may be asked on
+const ASK_ON := ["front", "play", "join", "lobby", "notice"]   # the menu screens a put-off check may be asked on
 const CLEANUP_AT := [1.0, 3.0, 6.0, 12.0, 20.0]   # s: tries again while the old game is still closing
 
 var state := "off"

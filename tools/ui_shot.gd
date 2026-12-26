@@ -34,7 +34,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_sound", "settings_online", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
+const SCENES := ["front", "play", "play_ranked", "lobby_foe", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_sound", "settings_online", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck", "cd_none", "cd_far",   # (#464)
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
@@ -180,6 +180,17 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	match scene:
 		"front":
 			game.step_frame(DT)
+		"play", "play_ranked":
+			# #540: PLAY's choice, as it opens and on one that's to come
+			menus.press("play")
+			if scene == "play_ranked":
+				menus.focus_on("play_ranked")
+			game.step_frame(DT)
+		"lobby_foe":
+			# #539: one gamepad, on a bot of the other side after LB
+			_lobby(game, 1)
+			_lobby_press(game, [["pad0", "join"], ["pad0", "join"], ["pad0", "join"], ["pad0", "right"], ["pad0", "team_prev"]])
+			game.step_frame(DT)
 		"front_watch":
 			menus.focus_on("watch")
 			game.step_frame(DT)
@@ -289,7 +300,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.step_bot(1, 2, 1)
 			_lobby_press(game, [["kb1", "join"], ["pad0", "join"], ["kb1", "join"], ["kb1", "join"], ["kb1", "join"],
 					["pad0", "join"], ["pad0", "join"], ["pad0", "join"], ["kb1", "down"], ["pad0", "down"], ["kb1", "up"],
-					["kb1", "team_next"], ["pad0", "up"], ["pad0", "team_prev"], ["pad0", "up"]])
+					["kb1", "team_next"], ["kb1", "team_next"], ["kb1", "team_next"], ["pad0", "up"], ["pad0", "team_prev"],
+					["pad0", "team_prev"]])
 			if scene == "lobby_host":
 				menus.update_online({"role": "host", "line": "HOSTING   %s" % "192.168.1.20 (home network), port 7777",
 						"sub": "1 PC joined.   Read your address out to whoever joins."})
@@ -631,7 +643,7 @@ func _lobby(game, pads: int) -> void:
 	for k in pads:
 		game.controls["pad%d" % k] = Controls.new("pad%d" % k)
 	game.stage_now = true
-	game.menus.press("play")
+	game.menus.press("play_bots")
 
 
 ## The people's presses, one at a time: [[device, press], ...].

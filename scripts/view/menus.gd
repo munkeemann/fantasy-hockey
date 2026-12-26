@@ -22,11 +22,13 @@ extends CanvasLayer
 ## under the Drill row (X / H switch it too, from anywhere on the screen). Until a person picks, they shoot their
 ## card's usual side (Match.class_hand).
 ##
+## PLAY opens a choice (#540, "play"): RANKED and UNRANKED, which only say they're coming, and BOTS, the join screen.
+##
 ## The compendium (scripts/view/compendium.gd): the classes and how to play, over Game's ClassStage.
 ##
 ## For tools: show_screen(name), press(id), state().
 
-const SCREENS := ["front", "practice", "tutorial", "compendium", "lobby", "settings", "developer", "pause", "over", "join",
+const SCREENS := ["front", "play", "practice", "tutorial", "compendium", "lobby", "settings", "developer", "pause", "over", "join",
 		"invite",   # (#532: Steam friends to ask in, over the join screen or the bracket)
 		"notice",
 		"tour_home", "tour_start", "tour_bracket", "tour_end",   # (#306: TournamentView)
@@ -50,6 +52,7 @@ var _first := {}               # name -> the Control that gets focus when the sc
 var _buttons := {}             # id -> Button
 var _from := "front"           # where settings goes back to
 var _front_text: Label
+var _play_text: Label          # #540: the line under PLAY's three choices
 var _practice_text: Label
 var _practice_dev: Label
 var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shooting (#35) or Checking (#87)
@@ -126,6 +129,7 @@ func _ready() -> void:
 	_root.theme = UiTheme.make()
 	add_child(_root)
 	_build_front()
+	_build_play()
 	_build_practice()
 	_build_tutorial()
 	_build_compendium()
@@ -206,8 +210,13 @@ func back() -> bool:
 		"developer":
 			show_screen("settings")
 			return true
+		"play":
+			show_screen("front")
+			focus_on("play")
+			return true
 		"practice":
 			show_screen("front")
+			focus_on("practice")   # (#539: back on the button it was opened from, as the others)
 			return true
 		"tutorial":
 			show_screen("front")
@@ -240,10 +249,14 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "join_back", "comp_back", "tour_menu", "invite_back"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "join_back", "comp_back", "tour_menu", "invite_back", "play_back"] else "select")
 	match id:
 		"play":
+			show_screen("play")
+		"play_bots":
 			game.enter_lobby()
+		"play_ranked", "play_unranked":
+			_play_focus(id)   # (#540: not made yet; the line says so)
 		"host":
 			game.host_game()
 		"join":
@@ -251,7 +264,7 @@ func press(id: String) -> void:
 		"join_connect":
 			game.join_game(_addr.text, int(_port.text) if _port.text.strip_edges().is_valid_int() else -1)
 			_refresh_join()
-		"join_back", "invite_back":
+		"join_back", "invite_back", "play_back":
 			back()
 		"lobby_invite":
 			show_screen("invite")
@@ -300,7 +313,9 @@ func press(id: String) -> void:
 			_refresh_settings()
 		"resume":
 			game.resume()
-		"leave", "over_menu", "lobby_back":
+		"lobby_back":
+			game.leave_lobby()
+		"leave", "over_menu":
 			game.enter_menu()
 		"rematch":
 			game.rematch()
@@ -526,18 +541,20 @@ func _panel(inner: Control) -> PanelContainer:
 const FRONT_H := 54            # a plank of the front menu
 const LOGO := "res://assets/ui/logo.png"   # #379
 const LOGO_W := 500.0          # px wide the logo is drawn (at 720 high)
+const COLUMN_RIGHT := 0.375    # the dark column's right edge, of the canvas's width
 
 
-func _build_front() -> void:
+## The dark column with the logo and the subtitle, for a screen's planks to hang under (the front menu's, PLAY's).
+func _oak_column(name: String) -> VBoxContainer:
 	# #219 (the owner's pick of the mock-ups, docs/ui/concepts/front_oak.jpg): a dark column down the left with the
 	# title on an icy beam and the menu's planks, the arena left in view on the right.
-	var v := _screen("front", 0.12)
+	var v := _screen(name, 0.12)
 	var c := v.get_parent() as Control
 	var strip := ColorRect.new()
 	strip.color = UiTheme.SPRUCE
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.anchor_left = 0.035
-	strip.anchor_right = 0.375
+	strip.anchor_right = COLUMN_RIGHT
 	strip.anchor_top = 0.0
 	strip.anchor_bottom = 1.0
 	c.get_parent().add_child(strip)
@@ -567,6 +584,22 @@ func _build_front() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 4
 	v.add_child(gap)
+	return v
+
+
+## The line under a column's planks. Always three lines' room (the longest words), so the logo and the buttons stay put
+## as the focus moves (#458).
+func _column_text(col: Control, text: String) -> Label:
+	var l := _title(text, "Dim")
+	l.custom_minimum_size = Vector2(500, 100)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
+	col.add_child(l)
+	return l
+
+
+func _build_front() -> void:
+	var v := _oak_column("front")
 	var col := UiTheme.vbox(5)
 	for it in [["play", "PLAY"], ["tournament", "TOURNAMENT"], ["learn", ""], ["online", ""], ["watch", "WATCH A MATCH"],
 			["compendium", "COMPENDIUM"], ["settings", ""]]:
@@ -585,10 +618,7 @@ func _build_front() -> void:
 				row.add_child(ob)
 			var lb: Button = _buttons[pair[0][0]]
 			var rb: Button = _buttons[pair[1][0]]
-			lb.focus_neighbor_right = lb.get_path_to(rb)
-			lb.focus_neighbor_left = lb.get_path_to(lb)
-			rb.focus_neighbor_left = rb.get_path_to(lb)
-			rb.focus_neighbor_right = rb.get_path_to(rb)
+			side_by_side([lb, rb])
 			col.add_child(row)
 			continue
 		var b := _button(it[0], it[1])
@@ -596,13 +626,7 @@ func _build_front() -> void:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.focus_entered.connect(_front_focus.bind(it[0]))
 		col.add_child(b)
-	_front_text = _title(UiText.MENU_TEXT.play, "Dim")
-	_front_text.custom_minimum_size = Vector2(500, 0)
-	_front_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_front_text.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
-	col.add_child(_front_text)
-	# Always three lines' room (the longest words), so the logo and the buttons stay put as the focus moves (#458).
-	_front_text.custom_minimum_size.y = 100
+	_front_text = _column_text(col, UiText.MENU_TEXT.play)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(col)
 	_first["front"] = _buttons["play"]
@@ -617,7 +641,7 @@ func _build_front() -> void:
 	_update.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	(_screens["front"] as Control).add_child(_update)
 	_footer("front", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Full screen", "F11", ""]])
-	(_footers["front"] as Control).anchor_left = strip.anchor_right   # (beside the column: seven rows come down to them, #306)
+	(_footers["front"] as Control).anchor_left = COLUMN_RIGHT   # (beside the column: seven rows come down to them, #306)
 
 
 ## The way between PLAY and the front menu's UPDATE, for the keys and a gamepad: only while it has a button (a neighbour
@@ -639,6 +663,53 @@ func _front_focus(id: String) -> void:
 	_front_text.text = UiText.MENU_TEXT.get(id, "")
 	if id == "play" and bool(Settings.val("tut_hint")):
 		_front_text.text = UiText.TUT_HINT   # #398: till the tutorial has been opened once
+
+
+# --- PLAY: ranked, unranked or bots ---
+
+## #540, Sean: "I want to add an option for ranked, unranked, and bots. Bots is what happens now when the player selects
+## play. I will work on the other two options after this." The two to come can be looked at, not entered. It opens on BOTS, so
+## A twice is still the way into a match.
+func _build_play() -> void:
+	var v := _oak_column("play")
+	var col := UiTheme.vbox(5)
+	for it in [["play_ranked", "RANKED"], ["play_unranked", "UNRANKED"], ["play_bots", "BOTS"], ["play_back", "BACK"]]:
+		var b := _button(it[0], it[1])
+		b.custom_minimum_size.y = FRONT_H
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.focus_entered.connect(_play_focus.bind(it[0]))
+		col.add_child(b)
+		if it[0] in UiText.TO_COME:
+			b.self_modulate = Color(0.62, 0.62, 0.66)
+			for st in ["font_color", "font_focus_color", "font_hover_color"]:
+				b.add_theme_color_override(st, Color(UiTheme.WOOD_TEXT, 0.6))
+			var soon := UiTheme.tag("SOON", 16)
+			soon.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+			soon.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			soon.grow_vertical = Control.GROW_DIRECTION_BOTH
+			soon.offset_left = -40
+			soon.offset_right = -40
+			b.add_child(soon)
+	_play_text = _column_text(col, UiText.PLAY_TEXT.play_bots)
+	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(col)
+	_first["play"] = _buttons["play_bots"]
+	_footer("play", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Back", "Esc", "B"]])
+	(_footers["play"] as Control).anchor_left = COLUMN_RIGHT
+
+
+func _play_focus(id: String) -> void:
+	_play_text.text = UiText.PLAY_TEXT.get(id, "")
+	_play_text.add_theme_color_override("font_color", UiTheme.GOLD if id in UiText.TO_COME else UiTheme.WOOD_TEXT)
+
+
+## Left and right along buttons in a row, the ends staying put (#539): on their own they can go past the next one, to
+## something on another row.
+static func side_by_side(row: Array) -> void:
+	for i in row.size():
+		var b: Control = row[i]
+		b.focus_neighbor_left = b.get_path_to(row[maxi(i - 1, 0)])
+		b.focus_neighbor_right = b.get_path_to(row[mini(i + 1, row.size() - 1)])
 
 
 # --- the compendium ---
@@ -1123,7 +1194,7 @@ func _build_lobby() -> void:
 	strip.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	strip.offset_top = -38
 	s.add_child(strip)
-	_footer("lobby", [["Faction, arena, bots", "W", "D-pad up"], ["START, bots", "S", "D-pad down"], ["Shooting hand", "H", "X"], ["Look", "L", "Y"],
+	_footer("lobby", [["Change bots", "Q|E", "LB|RB"], ["Faction, arena", "W", "D-pad up"], ["Shooting hand", "H", "X"], ["Look", "L", "Y"],
 			["Start now", "Enter", "Start"], ["Back", "Esc", "B"]])
 	var foot: Control = _footers["lobby"]
 	foot.offset_top = -36
@@ -1350,7 +1421,7 @@ func _show_cells(mine: Array) -> void:
 				_words("to join", UiTheme.F_H2)]:
 			h.add_child(c)
 		v.add_child(h)
-		var bots := _title("Bots play every spot nobody takes. Their  <  >  pick their class.", "Small")
+		var bots := _title("Bots play every spot nobody takes. Join, then pick their classes: Q / E on the keyboard, LB / RB on a gamepad.", "Small")
 		bots.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
 		v.add_child(bots)
 		p.add_child(v)
@@ -1479,7 +1550,7 @@ func _keys_for(q: Dictionary) -> Array:
 	var btn := int(q.btn)
 	var lr := ["A|D", "D-pad"]
 	if btn >= 0:
-		return [["Choose", lr[0], lr[1]], ["Press", "Space", "A"], ["Bots", "W", "Up"], ["Back", "Esc", "B"]]
+		return [["Choose", lr[0], lr[1]], ["Press", "Space", "A"], ["Change bots", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	if btn == -2:
 		return [["Faction", lr[0], lr[1]], ["Back", "S", "B"], ["Arena", "W", "Up"]]
 	if btn == -3:
@@ -1487,17 +1558,17 @@ func _keys_for(q: Dictionary) -> Array:
 	if btn == -4:
 		return [["Bots' level", lr[0], lr[1]], ["Arena", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	if btn <= -10:
-		return [["Bot's class", lr[0], lr[1]], ["Back", "Esc", "B"], ["Next bot", "W|S", "Up|Down"], ["Other side", "Q|E", "LB|RB"]]
+		return [["Bot's class", lr[0], lr[1]], ["Next bot", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	match String(q.step):
 		"side":
 			return [["Side", lr[0], lr[1]], ["OK", "Space", "A"], ["Leave", "Esc", "B"]]
 		"spot":
 			return [["Spot", lr[0], lr[1]], ["OK", "Space", "A"], ["Back", "Esc", "B"]]
 		"class":
-			return [["Class", lr[0], lr[1]], ["OK", "Space", "A"], ["Back", "Esc", "B"]]
+			return [["Class", lr[0], lr[1]], ["OK", "Space", "A"], ["Change bots", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	if String(_online.get("role", "")) == "client":
-		return [["Ready: the host starts", "", ""], ["Back", "Esc", "B"]]
-	return [["Ready: to START", "Space", "A"], ["Back", "Esc", "B"]]
+		return [["Ready: the host starts", "", ""], ["Change bots", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
+	return [["Ready: to START", "Space", "A"], ["Change bots", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 
 
 ## The join screen's arena plank (#51): arena `a` (Settings "arena": 1 Castle, 2 Tavern, 3 Elven). A client's shows the host's
@@ -1612,6 +1683,7 @@ func _build_settings() -> void:
 	btns.add_child(_button("settings_reset", "DEFAULTS", 220))
 	btns.add_child(_button("settings_dev", "DEVELOPER", 220))   # #33: its own page
 	btns.add_child(_button("settings_back", "BACK", 220))
+	side_by_side(btns.get_children())
 	inner.add_child(btns)
 	v.add_child(_panel(inner))
 	_show_page(0)
