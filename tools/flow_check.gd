@@ -3760,8 +3760,102 @@ func _bot_class_checks(menus: Menus) -> void:
 	game.enter_menu()
 
 
-## #540: PLAY's choice with a real gamepad: it opens on BOTS; RANKED and UNRANKED say they're to come and go nowhere; B is the
-## front menu, on PLAY; BOTS the join screen, whose B comes back here. #539: LB / RB from a person's own skater through
+## #542: the party for RANKED and UNRANKED: one person alone, then with friends from other PCs (their presses as Net hands
+## them over).
+func _party_checks(menus: Menus) -> void:
+	game.enter_menu("play")
+	menus.last_dev = "pad0"
+	menus.press("play_ranked")
+	game._refresh_lobby()
+	var st: Dictionary = menus.state().party
+	var names: Array = st.slots.map(func(s: Dictionary) -> String: return s.name)
+	_ok("party: RANKED is your character in the middle, two open slots, INVITE there and START waiting for you (#542)",
+			names == ["RANGER", "OPEN SLOT", "OPEN SLOT"] and st.slots[0].step == "CHOOSING" and st.buttons.party_invite.up and st.buttons.party_start.up
+			and st.buttons.party_start.off and not game.net.online(), "%s, %s" % [names, st.buttons])
+	var me: Dictionary = game._person("pad0")
+	_press("pad0", ["right"])
+	var changed: String = me.role
+	_press("pad0", ["join"])
+	_press("pad0", ["cancel"])
+	var on_start: bool = me.step == "ready" and me.btn == -1
+	_press("pad0", ["right"])
+	var locked: bool = me.role == changed
+	_press("pad0", ["cancel"])
+	var again: bool = me.step == "class"
+	_press("pad0", ["left"])
+	_ok("party: left / right change your character, A readies up (then it's locked), B takes that back", changed != "ranger" and on_start and locked
+			and again and me.role == "ranger", "%s %s %s %s %s" % [changed, on_start, locked, again, me.role])
+	_press("pad0", ["join"])
+	_press("pad0", ["join"])
+	var q := "%s %s" % [game.party.queued, menus.state().party.buttons.party_start.text]
+	for i in 70:
+		game.party.tick(1.0 / 60.0)
+	st = menus.state().party
+	_ok("party: ready, A on START puts you in the queue: the time runs, START is CANCEL, and the screen says there's no finding matches yet",
+			q == "true CANCEL" and st.sub == "LOOKING FOR A MATCH   0:01" and st.hint == UiText.NO_MATCHES_YET and not st.buttons.party_back.up, "%s; %s; %s" % [q, st.sub, st.hint])
+	_press("pad0", ["cancel"])
+	st = menus.state().party
+	_ok("party: B leaves the queue, not the party", not game.party.queued and menus.screen == "party" and st.hint == "" and me.step == "ready", str(st.sub))
+	# Friends: INVITE opens it; two PCs come in, each changing its own character.
+	var bind: String = game.net.bind_ip
+	game.net.bind_ip = "127.0.0.1"
+	var port: int = Settings.val("net_port")
+	Settings.put("net_port", 21000 + OS.get_process_id() % 9000)
+	menus.press("party_invite")
+	var shown := "%s %s" % [menus.screen, game.net.is_host()]
+	menus.back()
+	var home := menus.screen
+	for id in [7, 8]:
+		game.net._peers[id] = {"ok": false, "build": {}, "kick": -1, "who": "w%d" % id, "run": "", "devs": [], "name": ["Max", "Brunhilda"][id - 7]}
+		_press("net%d:pad0" % id, ["join"])
+	_press("net7:pad0", ["right"])
+	st = menus.state().party
+	var max_: Dictionary = game._person("net7:pad0")
+	_ok("party: INVITE opens it to friends and comes back; they stand in the open slots with their names and change their character",
+			shown == "invite true" and home == "party" and game.joined.size() == 3 and st.slots[1].who == "Max" and st.slots[2].who == "Brunhilda"
+			and max_.role != Party.FIRST[1] and me.step == "ready" and st.net.contains("OPEN TO FRIENDS"), "%s, %s, %s" % [shown, home, st.slots.map(func(s: Dictionary) -> String: return "%s %s" % [s.name, s.who])])
+	_press("pad1", ["join"])
+	_press("kb1", ["join"])
+	_ok("party: three is all of it", game.party.full() and game.joined.size() == 3)
+	me["btn"] = Party.BUTTONS.find("party_start")
+	_press("pad0", ["join"])
+	_press("net7:pad0", ["party_start"])
+	var early: bool = game.party.queued
+	st = menus.state().party
+	_press("net7:pad0", ["join"])
+	_press("net8:pad0", ["join"])
+	var ready: bool = game.party.all_ready() and not game.party.queued
+	_press("net7:pad0", ["join"])
+	_press("net7:pad0", ["party_start"])
+	var theirs: bool = game.party.queued
+	_press("pad0", ["join"])
+	_ok("party: START waits for everyone, and only the leader's starts", not early and st.sub.contains("Max") and st.sub.contains("Brunhilda") and ready and not theirs
+			and game.party.queued, "%s %s %s %s; %s" % [early, ready, theirs, game.party.queued, st.sub])
+	_press("net8:pad0", ["back"])
+	var stopped: bool = not game.party.queued and game._person("net8:pad0").step == "class" and max_.step == "ready"
+	_press("net8:pad0", ["join"])
+	_press("pad0", ["join"])
+	var on_again: bool = game.party.queued
+	game.net._on_disconnected(8)
+	game.net._seats.clear()   # (it dropped: its place was kept)
+	_ok("party: a friend's B takes everyone out of the queue, and so does one who leaves", stopped and on_again and not game.party.queued and game.joined.size() == 2,
+			"%s %s %s" % [stopped, on_again, game.joined.size()])
+	_press("pad0", ["cancel"])
+	_press("pad0", ["cancel"])
+	_press("pad0", ["cancel"])
+	var held: bool = game.mode == game.Mode.LOBBY and int(me.btn) == Party.BUTTONS.find("party_back")
+	_press("pad0", ["join"])
+	_ok("party: with friends in it, the leader's B goes to LEAVE first; A there ends it", held and menus.screen == "play" and not game.net.online()
+			and game.joined.is_empty() and not game.party.on(), "%s %s" % [held, menus.screen])
+	menus.press("play_bots")
+	_ok("party: the bots' join screen after it is its own again", menus.screen == "lobby" and not game.stage is PartyStage and game.joined.is_empty())
+	game.enter_menu()
+	Settings.put("net_port", port)
+	game.net.bind_ip = bind
+
+
+## #540: PLAY's choice with a real gamepad: it opens on BOTS; RANKED and UNRANKED open a party (#542), whose B comes back onto
+## them; B is the front menu, on PLAY; BOTS the join screen, whose B comes back here. #539: LB / RB from a person's own skater through
 ## every bot, left to right and round, while they choose their class and once they're ready.
 func _play_checks(menus: Menus) -> void:
 	game.enter_menu()
@@ -3772,13 +3866,16 @@ func _play_checks(menus: Menus) -> void:
 	var said := []
 	for k in 2:
 		await _tap_ui(JOY_BUTTON_DPAD_UP)
+		var line: String = menus._play_text.text
 		await _tap_ui(JOY_BUTTON_A)
-		said.append([menus.state().focus, menus.screen, menus._play_text.text])
+		var there := [menus.screen, menus.state().party.title, line == UiText.PLAY_TEXT[["play_unranked", "play_ranked"][k]]]
+		await _tap_ui(JOY_BUTTON_B)
+		said.append(there + [menus.screen, menus.state().focus, game.joined.size()])
 	await _tap_ui(JOY_BUTTON_B)
 	var back := "%s %s" % [menus.screen, menus.state().focus]
-	_ok("PLAY opens on BOTS; RANKED and UNRANKED say they are coming and go nowhere; B is the front menu, on PLAY (#540)",
-			opens == "play play_bots" and back == "front play" and said == [["play_unranked", "play", UiText.PLAY_TEXT.play_unranked],
-			["play_ranked", "play", UiText.PLAY_TEXT.play_ranked]], "%s; %s; %s" % [opens, said, back])
+	_ok("PLAY opens on BOTS; RANKED and UNRANKED open their party and B there comes back onto them; B is the front menu, on PLAY (#540)",
+			opens == "play play_bots" and back == "front play" and said == [["party", "UNRANKED PARTY", true, "play", "play_unranked", 0],
+			["party", "RANKED PARTY", true, "play", "play_ranked", 0]], "%s; %s; %s" % [opens, said, back])
 	await _tap_ui(JOY_BUTTON_A)
 	await _tap_ui(JOY_BUTTON_A)
 	var lobby: bool = menus.screen == "lobby" and game.mode == game.Mode.LOBBY
@@ -4799,6 +4896,7 @@ func _main() -> void:
 	_arena_settings_checks(menus)
 	_share_checks(menus)
 	await _play_checks(menus)
+	_party_checks(menus)
 	menus.press("play_bots")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
 	# #251, the owner: "let players enter the game, choose a side, select a spot, then cycle between classes". Two devices

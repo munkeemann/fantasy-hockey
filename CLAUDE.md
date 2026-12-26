@@ -167,7 +167,7 @@ with a timeout (a parse error hangs instead of exiting).
 |---|---|---|
 | sim | `python tools/run_sim_tests.py` (four Godots side by side, about 3 min; the same in one process, 6 to 8 min: `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check`) | `1383 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
-| every menu with a gamepad alone (#539; after changes to a menu) | `$GODOT --headless --path . --script res://tools/pad_check.gd -- --check` (and `--size=1280x800`, the Deck's) | `PAD 113 checks, 0 failed` |
+| every menu with a gamepad alone (#539; after changes to a menu) | `$GODOT --headless --path . --script res://tools/pad_check.gd -- --check` (and `--size=1280x800`, the Deck's) | `PAD 117 checks, 0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` (`--part=1/6` for a sixth, all six at once: about a minute) | `CHECK ok (0 failures)` |
 | a look in motion (real skating: the Monk) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --look=realm_monk` | `MOTION realm_monk ok` |
 | every look keeps its shape (after changes to the layers over the clips) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --sizes` (`--part=1/3` for a third) | `SIZES 66 looks ok` (the parts add up) |
@@ -179,7 +179,7 @@ with a timeout (a parse error hangs instead of exiting).
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 9 min, or `--rejoin` for just the drop and rejoin part, under 2, `--steam` for just the Steam part, 1, and `--main` for the rest: the three at once, each with its own `--port`, are the whole check; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (44 of 44); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 9 min, or `--rejoin` for just the drop and rejoin part, under 2, `--steam` for just the Steam part, 1, `--party` for just RANKED's party (#542), 1, and `--main` for the rest: the four at once, each with its own `--port`, are the whole check; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (46 of 46); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
 | Steam (#532; after changes to online play or its menus, and after a new GodotSteam) | `$GODOT --headless --path . --script res://tools/steam_check.gd -- --check` (never starts Steam: a stand-in) | `83 checks, 0 failed` |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `64 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
@@ -249,7 +249,8 @@ Godot gotchas that cost time here:
   the host must end in `_tour_tell()`); `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd` (read a
   device only through `Controls`: `Controls.muted` is on while the developer chat is open).
 - `scripts/net/`: online play (`net.gd`, `snap.gd`, `own_skater.gd`: a client's own skater drawn at once, `match_file.gd` for
-  recorded matches, `steam_link.gd`: the only script that talks to Steam, by `addons/godotsteam/`). Two games play together
+  recorded matches, `steam_link.gd`: the only script that talks to Steam, by `addons/godotsteam/`,
+  `party.gd`: RANKED / UNRANKED's party and its queue). Two games play together
   when `Net.PROTO` and the rules' fingerprint match: a new file both ends must agree on goes into `Net.RULES`; a change
   to what's sent needs a new `PROTO`. `docs/DESIGN.md`, "Who can play with whom".
 - `scripts/updater.gd`, `update_install.gd`, `view/update_button.gd`: the in-game updater. `scripts/play_log.gd`: the

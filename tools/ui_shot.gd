@@ -34,7 +34,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "play", "play_ranked", "lobby_foe", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_sound", "settings_online", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
+const SCENES := ["front", "play", "play_ranked", "party", "party3", "party_queue", "party_client", "party_invite", "lobby_foe", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_sound", "settings_online", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck", "cd_none", "cd_far",   # (#464)
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
@@ -181,11 +181,38 @@ func _shoot(scene: String, size: Vector2i) -> void:
 		"front":
 			game.step_frame(DT)
 		"play", "play_ranked":
-			# #540: PLAY's choice, as it opens and on one that's to come
+			# #540: PLAY's choice, as it opens and on RANKED
 			menus.press("play")
 			if scene == "play_ranked":
 				menus.focus_on("play_ranked")
 			game.step_frame(DT)
+		"party", "party3", "party_queue", "party_client", "party_invite":
+			# #542: alone; with two friends, one ready; everyone in the queue; as a friend sees it; INVITE without Steam
+			game.stage_now = true
+			game.controls["pad0"] = Controls.new("pad0")
+			menus.last_dev = "kb1" if scene == "party" else "pad0"
+			menus.press("play_unranked" if scene == "party_queue" else "play_ranked")
+			if scene != "party":
+				game.net.bind_ip = "127.0.0.1"
+				Settings.put("net_port", 20000 + OS.get_process_id() % 9000)
+				menus.press("party_invite")
+			if scene in ["party3", "party_queue", "party_client"]:
+				menus.back()
+				for k in 2:
+					game.net._peers[7 + k] = {"ok": false, "build": {}, "kick": -1, "who": "", "run": "", "devs": [], "name": ["Max", "Brunhilda of th…"][k]}
+					_lobby_press(game, [["net%d:pad0" % (7 + k), "join"]])
+				_lobby_press(game, [["net7:pad0", "right"], ["net7:pad0", "join"], ["pad0", "join"]])
+			if scene == "party_queue":
+				_lobby_press(game, [["net8:pad0", "join"], ["pad0", "join"]])
+				game.party.tick(75.0)
+			elif scene == "party_client":
+				var list: Array = game.joined.duplicate(true)
+				game.net.role = Net.Role.CLIENT
+				game.net.my_id = 7
+				game.net_lobby({"joined": list, "factions": ["greenskins", "realm"], "party": "ranked", "queued": false})
+			game._refresh_lobby()
+			for k in 3:
+				game.step_frame(DT)
 		"lobby_foe":
 			# #539: one gamepad, on a bot of the other side after LB
 			_lobby(game, 1)

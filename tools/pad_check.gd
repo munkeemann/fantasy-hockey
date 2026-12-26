@@ -177,6 +177,34 @@ func _lobby() -> void:
 	me["step"] = "ready"
 
 
+## #542: the party's buttons from the person's own character, choosing and ready, alone and as a friend on another PC.
+func _party() -> void:
+	game.open_party("ranked", "pad0")
+	game.net._peers[7] = {"ok": false, "build": {}, "kick": -1, "who": "", "run": "", "devs": [], "name": ""}
+	for dev in ["pad0", "net7:pad0"]:
+		game._lobby_input({dev: ["join"] as Array[String]})
+		var me: Dictionary = game._person(dev)
+		for step in ["class", "ready"]:
+			var far := {-1: 0}
+			var next := [-1]
+			while not next.is_empty():
+				var at: int = next.pop_front()
+				for d in ["up", "down", "left", "right"]:
+					me["btn"] = at
+					me["step"] = step
+					game._lobby_input({dev: [d] as Array[String]})
+					if not far.has(int(me.btn)):
+						far[int(me.btn)] = int(far[at]) + 1
+						next.append(int(me.btn))
+			var want: Array = Party.BUTTONS if dev == "pad0" else ["party_ready", "party_back"]
+			var said := want.map(func(id: String) -> String: return "%s %d" % [id, far.get(Party.BUTTONS.find(id), 99)])
+			_ok("party, %s, %s: every button within %d presses of your character" % ["leading" if dev == "pad0" else "a friend", step, MOST_LOBBY + 1],
+					want.all(func(id: String) -> bool: return int(far.get(Party.BUTTONS.find(id), 99)) <= MOST_LOBBY + 1), ", ".join(PackedStringArray(said)))
+		me["btn"] = -1
+	game.net._peers.erase(7)
+	game.enter_menu()
+
+
 ## The Steam friends list, with a stand-in for Steam (tools/steam_check.gd's): two pages of friends.
 func _invite() -> void:
 	var dir := OS.get_cache_dir().path_join("frostbreak_pad_%d" % OS.get_process_id())
@@ -296,6 +324,7 @@ func _main() -> void:
 	await _walk("tournament, end")
 	game.enter_menu()
 	game.tour = null
+	_party()
 	_lobby()
 	_press("start")
 	game.step_tick(DT)

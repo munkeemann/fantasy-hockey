@@ -437,7 +437,22 @@ a row in `Skins.TABLE`. Picture: ui_shot's `lobby_skin`. `docs/DESIGN.md`, "Skin
 Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE / TUTORIAL (#398, side by side), HOST / JOIN, WATCH A MATCH, COMPENDIUM, SETTINGS / QUIT.
 PLAY opens a choice (#540, Sean: "I want to add an option for ranked, unranked, and bots. Bots is what happens now when
 the player selects play."; Menus screen "play"): BOTS, in focus as it opens, is the join screen; RANKED and UNRANKED
-(`UiText.TO_COME`) are tagged SOON and only say so. BACK on the join screen comes back to it (`Game.leave_lobby`).
+open a party. BACK on either comes back to it (`Game.leave_lobby`).
+The party (#542, Sean: "add a "lobby" screen with your character and two empty slots and an invite button. When people
+join they should show up in the lobby and be able to change their character. When everyone ready up the start button will
+put your party into a queue where they find a match. Don't worry about making the actual find match logic yet"):
+`scripts/net/party.gd` (`Party`, the rules), `scripts/view/party_view.gd` (Menus screen "party"), `party_stage.gd` (three
+slots at centre ice; this PC's person in the middle). It is the join screen's other kind (`Mode.LOBBY` with `Party.kind`
+set), so names, drops and other PCs' presses work as there. Left / right the class, X / H the hand, Y / L the look, A ready
+(locked till B), down to READY / START / INVITE / LEAVE. The first person on the PC that opened it leads: START, INVITE and
+the faction (LB / RB) are theirs. A second gamepad on one PC may take a slot (A). INVITE starts hosting (`Net.host`), then
+shows the Steam friends, or without Steam the address to type on JOIN. A PC that comes in joins by itself; a fourth is told
+"That party is full." START with everyone ready queues the party; anybody's B (or CANCEL) ends that, and so does somebody
+coming, leaving or dropping. Nobody is looked for yet: the screen says so (`UiText.NO_MATCHES_YET`), and matchmaking goes
+in `Party.search`, called every tick on the leader's PC. Online version 73 (LOBBY "party" and "queued"). Flags:
+`--party=ranked` or `unranked`, with `--host` open to friends at once. Checks: flow_check, pad_check, net_check `--party`.
+Pictures: ui_shot's `party`, `party3`, `party_queue`, `party_client`, `party_invite` (these show this PC's addresses: only
+`party` goes in the repo, `docs/ui/party_1600x900.jpg`).
 Every menu works with a gamepad alone (#539): `tools/pad_check.gd` walks each with the D-pad. Buttons side by side get
 their left and right from `Menus.side_by_side` (left to itself, right from PLAY on the bracket passed BACK by).
 Settings (#465) are short pages, GAME / CONTROLS / SOUND / ONLINE (`Settings.PAGES`), turned with LB / RB, Q / E or a click on a

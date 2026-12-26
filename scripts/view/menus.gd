@@ -28,7 +28,7 @@ extends CanvasLayer
 ##
 ## For tools: show_screen(name), press(id), state().
 
-const SCREENS := ["front", "play", "practice", "tutorial", "compendium", "lobby", "settings", "developer", "pause", "over", "join",
+const SCREENS := ["front", "play", "practice", "tutorial", "compendium", "lobby", "party", "settings", "developer", "pause", "over", "join",
 		"invite",   # (#532: Steam friends to ask in, over the join screen or the bracket)
 		"notice",
 		"tour_home", "tour_start", "tour_bracket", "tour_end",   # (#306: TournamentView)
@@ -107,6 +107,7 @@ var _update: UpdateButton      # the front menu's
 var _compendium: Compendium
 var _tour_on := false            # #306: the final score and the pause menu are a tournament match's (tour_labels)
 var _watched := false            # #349: the final score's words are a recorded match's (watch_labels)
+var party_view: PartyView          # #542: RANKED / UNRANKED's party
 var tour_view: TournamentView      # #306: the tournament's screens
 var _friends_row: HBoxContainer    # #532: the JOIN screen: friends' games to join
 var _friends_box: GridContainer    # the invite screen's friends
@@ -134,6 +135,8 @@ func _ready() -> void:
 	_build_tutorial()
 	_build_compendium()
 	_build_lobby()
+	party_view = PartyView.new(self)
+	party_view.build()
 	_build_settings()
 	_build_developer()
 	_build_pause()
@@ -249,14 +252,23 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "join_back", "comp_back", "tour_menu", "invite_back", "play_back"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "party_back", "join_back", "comp_back", "tour_menu", "invite_back", "play_back"] else "select")
 	match id:
 		"play":
 			show_screen("play")
 		"play_bots":
 			game.enter_lobby()
 		"play_ranked", "play_unranked":
-			_play_focus(id)   # (#540: not made yet; the line says so)
+			game.open_party(id.substr(5), last_dev)   # #542
+		"party_ready", "party_start":
+			game.mouse_press(id)
+		"party_invite":
+			game.party.invite()
+		"party_back":
+			game.leave_lobby()
+		"party_side_prev", "party_side_next":
+			if game.party.leads_here():
+				game.step_faction(0, 1 if id.ends_with("_next") else -1)
 		"host":
 			game.host_game()
 		"join":
@@ -333,6 +345,8 @@ func press(id: String) -> void:
 					game.step_bot(i / 4, int(_slots[i].bot), 1 if id.ends_with("_next") else -1)
 				elif i >= 0 and i < _slots.size() and bool(_slots[i].get("mine", false)):
 					game.mouse_press("class_next" if id.ends_with("_next") else "class_prev")   # #251: the person's own
+			elif id.begins_with("party"):   # (the arrows on their own plank, "party<slot>_prev")
+				game.mouse_press("class_next" if id.ends_with("_next") else "class_prev")
 			elif id.begins_with("settings_page"):
 				_show_page(int(id.substr(13)))   # #465: a click on a page's name
 			elif id.begins_with("spot"):
@@ -387,7 +401,7 @@ func state() -> Dictionary:
 	var devices := []
 	for d in (_lobby_devices.get_children() if _lobby_devices != null else []):
 		devices.append(" ".join(PackedStringArray(_texts(d))))
-	return {"screen": screen, "compendium": _compendium.state(), "focus": focus, "from": _from, "slots": slots, "marks": marks, "cells": _cells.duplicate(true), "devices": devices,
+	return {"screen": screen, "party": party_view.state(), "compendium": _compendium.state(), "focus": focus, "from": _from, "slots": slots, "marks": marks, "cells": _cells.duplicate(true), "devices": devices,
 			"practice_hand": _hand_row.value_text(), "practice_spot": _spot_row.value_text() if _spot_row.visible else "", "practice_side": _side_row.value_text(), "practice_skin": _skin_row.value_text(), "practice_text": _practice_text.text,
 			"factions": [_faction_heads[0].text, _faction_heads[1].text], "over": _over_title.text,
 			"over_score": _over_score.text, "online": _online.duplicate(),
@@ -679,17 +693,6 @@ func _build_play() -> void:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.focus_entered.connect(_play_focus.bind(it[0]))
 		col.add_child(b)
-		if it[0] in UiText.TO_COME:
-			b.self_modulate = Color(0.62, 0.62, 0.66)
-			for st in ["font_color", "font_focus_color", "font_hover_color"]:
-				b.add_theme_color_override(st, Color(UiTheme.WOOD_TEXT, 0.6))
-			var soon := UiTheme.tag("SOON", 16)
-			soon.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-			soon.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-			soon.grow_vertical = Control.GROW_DIRECTION_BOTH
-			soon.offset_left = -40
-			soon.offset_right = -40
-			b.add_child(soon)
 	_play_text = _column_text(col, UiText.PLAY_TEXT.play_bots)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(col)
@@ -700,7 +703,6 @@ func _build_play() -> void:
 
 func _play_focus(id: String) -> void:
 	_play_text.text = UiText.PLAY_TEXT.get(id, "")
-	_play_text.add_theme_color_override("font_color", UiTheme.GOLD if id in UiText.TO_COME else UiTheme.WOOD_TEXT)
 
 
 ## Left and right along buttons in a row, the ends staying put (#539): on their own they can go past the next one, to
@@ -1301,6 +1303,9 @@ func _spot_click(e: InputEvent, team: int, place: int) -> void:
 ## Every drawn frame of the join screen: the planks at the skaters' feet and the tags over their heads, wherever the
 ## stage's camera has them.
 func lay_stage(stage: JoinStage) -> void:
+	if stage is PartyStage:
+		party_view.lay(stage)
+		return
 	for i in _slots.size():
 		var s: Dictionary = _slots[i]
 		var feet := stage.feet(i / 4, i % 4)
@@ -1362,8 +1367,9 @@ func update_lobby(d: Dictionary) -> void:
 
 ## The join screen's line over the bottom row ("": none).
 func join_hint(text: String) -> void:
-	_lobby_hint.text = text
-	_lobby_hint.visible = text != ""
+	for l: Label in [_lobby_hint, party_view.hint]:
+		l.text = text
+		l.visible = text != ""
 
 
 func _show_spot(i: int, r: Dictionary) -> void:
@@ -1549,6 +1555,15 @@ func _look_of(q: Dictionary) -> String:
 func _keys_for(q: Dictionary) -> Array:
 	var btn := int(q.btn)
 	var lr := ["A|D", "D-pad"]
+	match String(q.get("party", "")):   # #542
+		"queued":
+			return [["Cancel", "Esc", "B"]]
+		"leader", "member":
+			if btn >= 0:
+				return [["Choose", lr[0], lr[1]], ["Press", "Space", "A"], ["Back", "Esc", "B"]]
+			if String(q.step) == "ready":
+				return [["To START", "Space", "A"], ["Change", "Esc", "B"]] if q.party == "leader" else [["Change", "Esc", "B"]]
+			return [["Class", lr[0], lr[1]], ["Ready", "Space", "A"], ["Leave", "Esc", "B"]]
 	if btn >= 0:
 		return [["Choose", lr[0], lr[1]], ["Press", "Space", "A"], ["Change bots", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	if btn == -2:
@@ -1620,8 +1635,8 @@ func lobby_buttons(remote: bool) -> int:
 func _mark_button(id: String, on_it: Array) -> void:
 	_set_tags(_lobby_marks[id], on_it)
 	var b := _buttons[id] as Button
-	var lit := not on_it.is_empty() or (id == "lobby_start" and not b.disabled)
-	if id == "lobby_start":
+	var lit := not on_it.is_empty() or (id in ["lobby_start", "party_start"] and not b.disabled)
+	if id in ["lobby_start", "party_start"]:
 		b.icon = UiTheme.lantern() if lit else null
 	if not lit:
 		for st in ["normal", "hover"]:
@@ -2214,6 +2229,8 @@ func _process(_dt: float) -> void:
 		_offer_update()
 	elif screen == "front":
 		_link_update()
+	elif screen == "party" and game != null and game.net != null and game.net.is_host():
+		party_view._say_away()
 	elif screen == "lobby" and game != null and game.net != null and game.net.is_host() and not game.net.turned_away.is_empty():
 		_lobby_online_sub.text = host_words(game.net.turned_away, _update.updater())   # (as the look for an update goes on)
 
@@ -2295,6 +2312,8 @@ func _show_invite() -> void:
 				else "None of your Steam friends are online right now."
 	elif link == null or not link.on:
 		said = "Steam isn't running."
+		if screen == "invite" and _invite_from == "party":   # #542: by address instead
+			said = "Your party is open. Friends press JOIN on the front menu and type:\n\n%s\n\nFor invitations through Steam, turn on \"Steam invites\" in Settings, Online." % Net.address_line(game.net.port)
 	_invite_text.text = said
 	(_buttons["invite_more"] as Button).visible = pages > 1
 	var now := str([open, rows])
