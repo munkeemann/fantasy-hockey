@@ -68,7 +68,7 @@ const FACTIONS := {
 
 ## What the front menu says under the button in focus.
 const MENU_TEXT := {
-	"play": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
+	"play": "Into a match: ranked, unranked or with bots.",
 	"tournament": "32 lords, five rounds, one crown. Pick your three and a lord; lose once and you are out.",
 	"practice": "Alone on the ice with the goalies, no clock: skate free, or pick a drill.",
 	"tutorial": "Six short lessons, a minute each: skating, shooting, passing, checking, defense, faceoffs.",
@@ -79,6 +79,15 @@ const MENU_TEXT := {
 	"settings": "Display, arena and bots; the controls; the sound; playing online. Developer: ways of playing being tried out.",
 	"quit": "Close the game.",
 }
+
+## What PLAY's screen says under the choice in focus (#540), and the ones that aren't made yet.
+const PLAY_TEXT := {
+	"play_ranked": "Coming in a later version.",
+	"play_unranked": "Coming in a later version.",
+	"play_bots": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
+	"play_back": "Back to the front menu.",
+}
+const TO_COME := ["play_ranked", "play_unranked"]
 
 ## #398: PLAY's line on the front menu till the tutorial has been opened once (Settings "tut_hint").
 const TUT_HINT := "New here? Try the TUTORIAL first: six lessons, a minute each."

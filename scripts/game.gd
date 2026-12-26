@@ -540,6 +540,12 @@ func enter_menu(screen: String = "front") -> void:
 	_update_mouse()
 
 
+## Out of the join screen: to PLAY's choices, where it was opened from (#540); hosting or joined, online play ends and
+## it's the front menu.
+func leave_lobby() -> void:
+	enter_menu("front" if net.online() else "play")
+
+
 func quit_game() -> void:
 	net.stop("The host closed the game.")
 	get_tree().quit()
@@ -612,7 +618,7 @@ func steam_changed() -> void:
 ## Steam: a friend asks us in. On the front menu or the JOIN screen it's one press away; in the middle of something else a
 ## word, and it waits on the JOIN screen.
 func steam_invited(who: String) -> void:
-	if mode == Mode.MENU and menus.screen in ["front", "join"]:
+	if mode == Mode.MENU and menus.screen in ["front", "play", "join"]:
 		menus.show_screen("join")
 	elif m != null:
 		hud.toast("%s INVITES YOU  -  SEE JOIN ON THE MENU" % who, UiTheme.GOLD, 4.0)
@@ -1922,6 +1928,7 @@ func lineups() -> Dictionary:
 ## Up from a skater goes to its side's faction (left / right steps it), up again to the arena (left / right, or A; not for
 ## another PC's person: the host picks); down comes back down, B straight to the skater.
 ## Enter / Start starts at once from anywhere; X / H switches the hand at any step.
+## #539: LB / RB (Q / E) at the class step, ready, or on the button row go onto team 0's / team 1's bots.
 ## #200: up from the button row goes onto the bots (the nearest of their side, else of the other side; a side full of
 ## people has none): left / right step that bot's class, up / down walk the side's bots (up past the last: their own
 ## skater; down past the first: the buttons), LB / RB (Q / E) jump to team 0's / team 1's, A to the buttons, B to their
@@ -1944,7 +1951,7 @@ func _lobby_input(presses: Dictionary) -> void:
 			continue
 		if me.is_empty():
 			if "back" in p or "cancel" in p:
-				enter_menu()
+				leave_lobby()
 				return
 			if "join" in p or _spot_press(p).x >= 0:
 				join(dev)
@@ -1966,6 +1973,14 @@ func _lobby_input(presses: Dictionary) -> void:
 		var btn := int(me.get("btn", -1))
 		var back := "back" in p or "cancel" in p
 		var at := bot_at(btn)
+		if at.x < 0 and btn > -3 and (btn > -1 or step_of(me) in ["class", "ready"]) and ("team_prev" in p or "team_next" in p):
+			# #539, Sean: "I can't change which players I'm against": LB / RB (Q / E) from their own skater, once the side
+			# and the spot are theirs, its faction or the buttons: onto team 0's / team 1's bots, as from bot to bot.
+			var to := 0 if "team_prev" in p else 1
+			var k := _near_bot(to, mini(spot_of(me), 2))
+			if k >= 0:
+				me["btn"] = bot_cursor(to, k)
+			continue
 		if at.x >= 0:
 			# #200: on a bot: left / right its class; up / down along the side's bots; LB / RB the other side's.
 			if "left" in p:
