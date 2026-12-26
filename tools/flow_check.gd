@@ -3865,17 +3865,26 @@ func _play_checks(menus: Menus) -> void:
 	var opens := "%s %s" % [menus.screen, menus.state().focus]
 	var said := []
 	for k in 2:
-		await _tap_ui(JOY_BUTTON_DPAD_UP)
+		await _tap_ui(JOY_BUTTON_DPAD_DOWN)
 		var line: String = menus._play_text.text
 		await _tap_ui(JOY_BUTTON_A)
-		var there := [menus.screen, menus.state().party.title, line == UiText.PLAY_TEXT[["play_unranked", "play_ranked"][k]]]
+		var there := [menus.screen, menus.state().party.title, line == UiText.PLAY_TEXT[["play_ranked", "play_unranked"][k]]]
 		await _tap_ui(JOY_BUTTON_B)
 		said.append(there + [menus.screen, menus.state().focus, game.joined.size()])
 	await _tap_ui(JOY_BUTTON_B)
 	var back := "%s %s" % [menus.screen, menus.state().focus]
 	_ok("PLAY opens on BOTS; RANKED and UNRANKED open their party and B there comes back onto them; B is the front menu, on PLAY (#540)",
-			opens == "play play_bots" and back == "front play" and said == [["party", "UNRANKED PARTY", true, "play", "play_unranked", 0],
-			["party", "RANKED PARTY", true, "play", "play_ranked", 0]], "%s; %s; %s" % [opens, said, back])
+			opens == "play play_bots" and back == "front play" and said == [["party", "RANKED PARTY", true, "play", "play_ranked", 0],
+			["party", "UNRANKED PARTY", true, "play", "play_unranked", 0]], "%s; %s; %s" % [opens, said, back])
+	await _tap_ui(JOY_BUTTON_A)
+	menus._process(0.0)
+	var box: Rect2 = menus._play_box.get_global_rect()
+	var play: Rect2 = menus._buttons["play"].get_global_rect()
+	var beside: bool = menus._screens["front"].visible and box.position.x > play.end.x and box.position.y < play.end.y and box.end.y > play.position.y \
+			and menus._root.get_global_rect().encloses(box)
+	await _tap_ui(JOY_BUTTON_DPAD_LEFT)
+	_ok("PLAY's choice is a window to the right of PLAY with the front menu still up, and left closes it onto PLAY (#543)", beside
+			and menus.screen == "front" and menus.state().focus == "play" and not menus._screens["play"].visible, "%s beside %s; %s" % [box, play, menus.state().focus])
 	await _tap_ui(JOY_BUTTON_A)
 	await _tap_ui(JOY_BUTTON_A)
 	var lobby: bool = menus.screen == "lobby" and game.mode == game.Mode.LOBBY

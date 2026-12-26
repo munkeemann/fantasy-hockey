@@ -436,8 +436,10 @@ is skipped. Online version 56: PRESS "skins", LOBBY's people's picks, START's pe
 a row in `Skins.TABLE`. Picture: ui_shot's `lobby_skin`. `docs/DESIGN.md`, "Skins".
 Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE / TUTORIAL (#398, side by side), HOST / JOIN, WATCH A MATCH, COMPENDIUM, SETTINGS / QUIT.
 PLAY opens a choice (#540, Sean: "I want to add an option for ranked, unranked, and bots. Bots is what happens now when
-the player selects play."; Menus screen "play"): BOTS, in focus as it opens, is the join screen; RANKED and UNRANKED
-open a party. BACK on either comes back to it (`Game.leave_lobby`).
+the player selects play."; Menus screen "play"), in a window to the right of the button (#543, Sean: "Instead of going to a
+whole new screen to select play mode, a window should pop out to the right of the play button"): the front menu stays up
+behind it with PLAY lit (`Menus._lay_play`). BOTS, in focus as it opens, is the join screen; RANKED and UNRANKED open a
+party. BACK on either comes back to it (`Game.leave_lobby`); B, left or a click beside the window closes it.
 The party (#542, Sean: "add a "lobby" screen with your character and two empty slots and an invite button. When people
 join they should show up in the lobby and be able to change their character. When everyone ready up the start button will
 put your party into a queue where they find a match. Don't worry about making the actual find match logic yet"):

@@ -85,7 +85,6 @@ const PLAY_TEXT := {
 	"play_ranked": "You and up to two friends look for a match that counts.",
 	"play_unranked": "You and up to two friends look for a match, just for fun.",
 	"play_bots": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
-	"play_back": "Back to the front menu.",
 }
 const NO_MATCHES_YET := "Finding matches comes in a later version: this only waits for now."   # #542, in the queue
 

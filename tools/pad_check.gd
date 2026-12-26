@@ -96,6 +96,9 @@ func _walk(what: String, back := "") -> void:
 				continue   # (they change the row)
 			at.grab_focus()
 			_tap(d)
+			if name == "play" and menus.screen == "front" and d == JOY_BUTTON_DPAD_LEFT:
+				menus.show_screen(name)   # (#543: left closes the window beside PLAY)
+				continue
 			var to := root.gui_get_focus_owner()
 			if to != null and not far.has(to):
 				far[to] = int(far[at]) + 1

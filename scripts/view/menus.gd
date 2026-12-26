@@ -22,7 +22,7 @@ extends CanvasLayer
 ## under the Drill row (X / H switch it too, from anywhere on the screen). Until a person picks, they shoot their
 ## card's usual side (Match.class_hand).
 ##
-## PLAY opens a choice (#540, "play"): RANKED and UNRANKED, which only say they're coming, and BOTS, the join screen.
+## PLAY opens a choice in a window beside it (#540, #543, "play"): BOTS, the join screen, or RANKED and UNRANKED, a party.
 ##
 ## The compendium (scripts/view/compendium.gd): the classes and how to play, over Game's ClassStage.
 ##
@@ -52,6 +52,7 @@ var _first := {}               # name -> the Control that gets focus when the sc
 var _buttons := {}             # id -> Button
 var _from := "front"           # where settings goes back to
 var _front_text: Label
+var _play_box: PanelContainer    # #543: the window beside PLAY
 var _play_text: Label          # #540: the line under PLAY's three choices
 var _practice_text: Label
 var _practice_dev: Label
@@ -168,7 +169,8 @@ func show_screen(name: String) -> void:
 	if game != null:
 		game.show_class_stage(name == "compendium")
 	for k in _screens:
-		(_screens[k] as Control).visible = k == name
+		(_screens[k] as Control).visible = k == name or (k == "front" and name == "play")   # (#543: it pops out over it)
+	_lay_play(name == "play")
 	if name in ["settings", "developer"]:
 		_refresh_settings()
 	elif name == "practice":
@@ -252,7 +254,7 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "party_back", "join_back", "comp_back", "tour_menu", "invite_back", "play_back"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "party_back", "join_back", "comp_back", "tour_menu", "invite_back"] else "select")
 	match id:
 		"play":
 			show_screen("play")
@@ -276,7 +278,7 @@ func press(id: String) -> void:
 		"join_connect":
 			game.join_game(_addr.text, int(_port.text) if _port.text.strip_edges().is_valid_int() else -1)
 			_refresh_join()
-		"join_back", "invite_back", "play_back":
+		"join_back", "invite_back":
 			back()
 		"lobby_invite":
 			show_screen("invite")
@@ -457,6 +459,11 @@ func _input(e: InputEvent) -> void:
 			_show_page(posmod(_page + way, _pages.size()))
 			get_viewport().set_input_as_handled()
 			return
+	if screen == "play" and not Controls.muted and e.is_action_pressed("ui_left"):
+		Audio.ui("back")
+		back()   # #543: back onto PLAY, where it came out of
+		get_viewport().set_input_as_handled()
+		return
 	# Nothing in focus (a click on empty space dropped it): the first move or accept picks the screen's first button.
 	var first: Control = _first.get(screen)
 	if first != null and get_viewport().gui_get_focus_owner() == null:
@@ -558,7 +565,7 @@ const LOGO_W := 500.0          # px wide the logo is drawn (at 720 high)
 const COLUMN_RIGHT := 0.375    # the dark column's right edge, of the canvas's width
 
 
-## The dark column with the logo and the subtitle, for a screen's planks to hang under (the front menu's, PLAY's).
+## The dark column with the logo, for a screen's planks to hang under (the front menu's).
 func _oak_column(name: String) -> VBoxContainer:
 	# #219 (the owner's pick of the mock-ups, docs/ui/concepts/front_oak.jpg): a dark column down the left with the
 	# title on an icy beam and the menu's planks, the arena left in view on the right.
@@ -585,16 +592,6 @@ func _oak_column(name: String) -> VBoxContainer:
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(logo)
-	var sp := PanelContainer.new()
-	sp.theme_type_variation = "Plank"
-	sp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sub := _title("3v3 arcade fantasy hockey", "H2")
-	sub.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
-	sub.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02, 0.85))
-	sub.add_theme_constant_override("outline_size", 6)
-	sp.add_child(sub)
-	v.add_child(sp)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 4
 	v.add_child(gap)
@@ -679,26 +676,65 @@ func _front_focus(id: String) -> void:
 		_front_text.text = UiText.TUT_HINT   # #398: till the tutorial has been opened once
 
 
-# --- PLAY: ranked, unranked or bots ---
+# --- PLAY: bots, ranked or unranked ---
 
-## #540, Sean: "I want to add an option for ranked, unranked, and bots. Bots is what happens now when the player selects
-## play. I will work on the other two options after this." The two to come can be looked at, not entered. It opens on BOTS, so
-## A twice is still the way into a match.
+## #540, Sean: "I want to add an option for ranked, unranked, and bots"; #543, Sean: "Instead of going to a whole new screen
+## to select play mode, a window should pop out to the right of the play button". The front menu stays up behind it (show_screen)
+## with PLAY lit; the order is Sean's. It opens on BOTS, so A twice is still the way into a match; B, left or a click beside it closes it.
 func _build_play() -> void:
-	var v := _oak_column("play")
+	var s := Control.new()
+	s.set_anchors_preset(Control.PRESET_FULL_RECT)
+	s.mouse_filter = Control.MOUSE_FILTER_STOP   # (the menu behind can't be hovered or clicked: that would take the focus)
+	s.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			Audio.ui("back")
+			back())
+	_root.add_child(s)
+	_screens["play"] = s
 	var col := UiTheme.vbox(5)
-	for it in [["play_ranked", "RANKED"], ["play_unranked", "UNRANKED"], ["play_bots", "BOTS"], ["play_back", "BACK"]]:
-		var b := _button(it[0], it[1])
+	for it in [["play_bots", "BOTS"], ["play_ranked", "RANKED"], ["play_unranked", "UNRANKED"]]:
+		var b := _button(it[0], it[1], 320)
 		b.custom_minimum_size.y = FRONT_H
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.focus_entered.connect(_play_focus.bind(it[0]))
 		col.add_child(b)
 	_play_text = _column_text(col, UiText.PLAY_TEXT.play_bots)
-	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(col)
+	_play_text.custom_minimum_size = Vector2(340, 96)
+	var three: Array = ["play_bots", "play_ranked", "play_unranked"].map(func(id: String) -> Button: return _buttons[id])
+	for i in 3:   # (the focus stays in the window: the menu behind has buttons too)
+		var b: Button = three[i]
+		var up := b.get_path_to(three[maxi(i - 1, 0)])
+		var down := b.get_path_to(three[mini(i + 1, 2)])
+		b.focus_neighbor_top = up
+		b.focus_neighbor_bottom = down
+		b.focus_previous = up
+		b.focus_next = down
+		b.focus_neighbor_left = NodePath(".")
+		b.focus_neighbor_right = NodePath(".")
+	var room := MarginContainer.new()   # (clear of the frame's painted wood)
+	for it in [["left", 14], ["right", 14], ["top", 20], ["bottom", 26]]:
+		room.add_theme_constant_override("margin_" + String(it[0]), it[1])
+	room.add_child(col)
+	_play_box = _panel(room)
+	s.add_child(_play_box)
 	_first["play"] = _buttons["play_bots"]
-	_footer("play", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Back", "Esc", "B"]])
+	_footer("play", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Close", "Esc", "B"]])
 	(_footers["play"] as Control).anchor_left = COLUMN_RIGHT
+
+
+## The window beside PLAY, its top level with the button's; PLAY stays lit while it's open.
+func _lay_play(open: bool) -> void:
+	var play := _buttons["play"] as Button
+	(_footers["front"] as Control).visible = not open
+	if not open:
+		play.remove_theme_stylebox_override("normal")
+		play.icon = UiTheme.lantern() if play.has_focus() else null
+		return
+	play.add_theme_stylebox_override("normal", _root.theme.get_stylebox("focus", "Button"))
+	play.icon = null   # (the lantern hangs on the one in focus)
+	var at := play.get_global_rect()
+	_play_box.reset_size()
+	_play_box.position = Vector2(at.end.x + 26.0, clampf(at.position.y - 40.0, 8.0, _root.size.y - _play_box.size.y - 70.0)).round()
 
 
 func _play_focus(id: String) -> void:
@@ -2229,6 +2265,8 @@ func _process(_dt: float) -> void:
 		_offer_update()
 	elif screen == "front":
 		_link_update()
+	elif screen == "play":
+		_lay_play(true)   # (the column settles a frame after the menu opens; the window can change size)
 	elif screen == "party" and game != null and game.net != null and game.net.is_host():
 		party_view._say_away()
 	elif screen == "lobby" and game != null and game.net != null and game.net.is_host() and not game.net.turned_away.is_empty():
