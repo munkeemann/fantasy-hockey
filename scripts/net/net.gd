@@ -27,6 +27,8 @@ extends Node
 ##     scripts/net/own_skater.gd: `own`), so they answer the stick at once: each SNAP says which intent the host last used
 ##     for each remote person's skater. Only drawn: the mirror stays the host's, and so does every decision. Everybody
 ##     else, the puck off that person's stick and the meters are drawn those few ticks behind, as ever.
+## What a client sends goes through NetGuard first (#547, scripts/net/net_guard.gd): a new message needs its row there. FairWatch and
+## HostWatch (#548) take notes for the play log. The --net- flags below do nothing in an exported game (LaunchFlags).
 ## Both ends must play by the same rules (#350): HELLO carries PROTO and the build (build_id(): an exported game's stamp,
 ## or what the project's folder says), and the host turns a game away when the online version or the rules' fingerprint
 ## (RULES) differs. Two builds with the same fingerprint play together whatever their commits. Both people are told in
@@ -67,6 +69,8 @@ extends Node
 ## plays the faceoffs as a person: the left stick back, X as the puck has landed),
 ## --net-lag=MS[,JITTER[,LOSS]] (#448: a line this slow. Each end holds what it sends for half of MS, the round trip, and
 ## up to JITTER ms more, and loses LOSS % of its unreliable packets; give both ends the same),
+## --net-remove-at=S (#551: a host removes the first other PC S s into its first match, or into the party), --net-block=ID (that Steam id is
+## blocked here, this run),
 ## --net-own (#448: a client's stand-in stands, starts, turns, stops, backs off and winds up in a loop (OWN_LOOP), aiming
 ## with its camera, and both ends log its skater every tick), --net-feed=S (#448: a host puts the puck on the first
 ## online person's stick every S s of play), --net-no-own (a client draws its people's skaters as before #448).
@@ -230,7 +234,11 @@ extends Node
 ## 73 (#542): the join screen can be a party (Party): LOBBY carries "party" (ranked, unranked) and "queued", PRESS can be
 ## "party_ready" and "party_start", and a party of three turns a fourth PC away.
 ## 74: the skater field shot_way (#443).
-const PROTO := 74
+## 75 (#551): PEOPLE, from the host: the PCs in its game, each with its name, its people's tags and its Steam id; REFUSE's "final"
+## (don't try again) and BYE's "removed".
+## Also 75 (#553): MOVE (a party's leader sends its people to another host's match), HELLO's "match", "of", "people" and "quit" (who comes along to
+## it, or back home), BYE's "again", LOBBY's "search" (MatchSearch).
+const PROTO := 75
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
@@ -271,10 +279,11 @@ const PERSON_BYTES := 33         # INTENT: one person's (u8 id, u8 flags, PRESSE
                                  # 64 backwards (RB / Z held, #216)
 
 enum Role { OFF, HOST, CLIENT }
-enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE, TOUR, TOUR_ASK }
+enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE, TOUR, TOUR_ASK, PEOPLE, MOVE }
 ## What a joining PC's devices may press on the host's join screen (Game._lobby_input does them as it does a local
 ## device's, but START on the button row does nothing for them and BACK there only gives up their spot: the host starts,
 ## and only the host leaves the screen).
+## A new message from a client: NetGuard's header says what it needs there (#547).
 const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "hand", "back", "cancel",
 		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next", "skin", "gone",   # (gone, #530: that device was unplugged)
 		"bot00_prev", "bot00_next", "bot01_prev", "bot01_next", "bot02_prev", "bot02_next",   # #200: team, place
@@ -300,6 +309,7 @@ var verbose := false             # print what happens (command-line host / join,
 var test := false                # --net-test
 
 var steam: SteamLink             # #532: names, invitations, and lines that need no address
+var people := People.new(self)   # #551: who is on the other PCs; removing one
 var _peer: MultiplayerPeer       # the port (ENet); a client's: its line to the host, ENet or Steam's
 var _steam_peer: MultiplayerPeer # the host's other door: friends who come through Steam (null: none)
 var _by_steam := {}              # host: peer id -> true: that PC came through Steam
@@ -308,6 +318,9 @@ var names := {}                  # client: the PCs' Steam names in the host's to
 var _connecting := -1.0          # client: seconds spent connecting (-1: not connecting)
 var _match_n := 0                # which match (both ends count: START carries it)
 var _snap := NetSnap.new()
+var guard := NetGuard.new()      # host: what other PCs send, looked at before it counts (#547)
+var watch := FairWatch.new()     # host: notes for a person to look at, on how other PCs' people play (#548)
+var host_watch := HostWatch.new()   # client: ... and on what the host sends
 var own := OwnSkater.new()       # client: this PC's people's skaters as drawn (#448)
 
 var _who := ""                   # #529: this game's own id, so a host knows it again after a drop (HELLO only: no one else sees it)
@@ -319,7 +332,7 @@ var _mute_secs := 12.0           # ... and how long nothing gets through, either
 var _mute_until := -1.0
 
 # host
-var _peers := {}                 # peer id -> {ok, build, kick: msec or -1, who, run, devs (its devices)}
+var _peers := {}                 # peer id -> {ok, build, kick: msec or -1, who, run, devs (its devices), guest (#553: only for the match)}
 var _seats := {}                 # who -> {device there: {j: its joined entry or {}, hand, skins, mate}}: PCs that dropped (#529)
 var _presses := {}               # remote device -> Array of press batches (the join screen; one batch a tick)
 var _hands := {}                 # remote device -> the side its person picked (+1.0 / -1.0; #44), from its PRESS
@@ -333,6 +346,7 @@ var _paused := false
 var _done := false
 var _last_lobby := ""
 var _goal_at := -1.0             # --net-goal-at
+var _remove_at := -1.0           # --net-remove-at
 
 # client
 var _known: Array = []           # the latest snapshot, decoded (NetSnap.grab's shape)
@@ -387,7 +401,8 @@ static var fake_recent: Array = []   # tools: stand-in recent hosts
 
 func _ready() -> void:
 	build = build_id()
-	for a in OS.get_cmdline_user_args():
+	guard.stand_ins = LaunchFlags.stand_ins()
+	for a in LaunchFlags.user():   # (#547: an exported game has none of the --net- ones)
 		if a.begins_with("--net-build="):
 			build = {"commit": a.substr(12), "build": ""}
 		elif a.begins_with("--net-stamp="):
@@ -422,6 +437,10 @@ func _ready() -> void:
 			own.on = false
 		elif a.begins_with("--net-feed="):
 			_feed = float(a.substr(11))
+		elif a.begins_with("--net-remove-at="):
+			_remove_at = float(a.substr(16))
+		elif a.begins_with("--net-block="):
+			Blocked.add(int(a.substr(12)), "")
 		elif a == "--net-goalie":
 			test_goalie = true
 		elif a == "--net-draw":
@@ -489,6 +508,9 @@ func host(p: int) -> String:
 	_skins.clear()
 	_remote.clear()
 	_seats.clear()
+	guard.clear()
+	watch.clear()
+	people.opened()
 	_last_lobby = ""
 	_hold = true
 	_match_n = 0
@@ -573,6 +595,7 @@ func join(addr: String, p: int, again := false) -> String:
 	_match_n = 0
 	_fakes_sent = false
 	_clear_mirror()
+	people.opened()
 	host_hold = false
 	host_paused = false
 	host_done = false
@@ -585,6 +608,7 @@ func join(addr: String, p: int, again := false) -> String:
 ## Leaves online play (both ends; nothing when off). A host tells its clients why first.
 func stop(why: String = "The host left the game.") -> void:
 	_retry = {}
+	_host_notes()
 	steam.cancel()
 	if _peer == null:
 		role = Role.OFF
@@ -611,6 +635,7 @@ func stop(why: String = "The host left the game.") -> void:
 	_peer = null
 	_steam_peer = null
 	_by_steam.clear()
+	people.closed()
 	names.clear()
 	role = Role.OFF
 	my_id = 0
@@ -687,8 +712,9 @@ func begin_tick(dt: float) -> void:
 				var pp := (_peer as ENetMultiplayerPeer).get_peer(1) if _peer is ENetMultiplayerPeer else null
 				if pp != null:   # (as the host does: both ends know of a drop within seconds, #529)
 					pp.set_timeout(PEER_TIMEOUT[0], PEER_TIMEOUT[1], PEER_TIMEOUT[2])
-				_send(1, Msg.HELLO, {"proto": proto, "build": build, "who": _who, "run": _run, "devs": game.own_devices(),
-						"name": steam.my_name})
+				var hello := {"proto": proto, "build": build, "who": _who, "run": _run, "devs": game.own_devices(), "name": steam.my_name}
+				hello.merge(game.party.seek.hello())   # #553
+				_send(1, Msg.HELLO, hello)
 				_log("connected, hello sent")
 			elif st == MultiplayerPeer.CONNECTION_DISCONNECTED or _connecting > (STEAM_CONNECT_SECS if over_steam() else CONNECT_SECS):
 				if over_steam():
@@ -716,8 +742,11 @@ func begin_tick(dt: float) -> void:
 			return
 	if role == Role.HOST:
 		_host_status()
+		people.tick(dt)
 		var now := Time.get_ticks_msec()
 		for id in _peers.keys():
+			if not _peers[id].ok and int(_peers[id].kick) < 0 and now - int(_peers[id].get("at", now)) > NetGuard.HELLO_SECS * 1000.0:
+				_peers[id].kick = now   # (#547: it never said who it is)
 			var kick: int = _peers[id].kick
 			if kick >= 0 and now >= kick and _peer != null:
 				_peers[id].kick = -1
@@ -763,6 +792,8 @@ func _fail(why: String) -> void:
 		_retry = back
 		return
 	stop()
+	if game != null and game.party.seek.lost(why, true):   # #553: a party on its way goes home
+		return
 	_set_status(why, true)
 	if test:
 		game.quit_soon(TEST_QUIT)
@@ -773,8 +804,8 @@ func _fail(why: String) -> void:
 ## Client: the line dropped with no goodbye (#529). Back to the join screen, which says so while this keeps trying to get
 ## back in: the host still has this PC's people's places. Leaving that screen (stop) gives up.
 func _dropped() -> void:
-	if my_id == 0:
-		_lost("The connection to the host dropped.")
+	if my_id == 0 or game.party.seek.before_match():
+		_lost("The connection to the host dropped.", "DISCONNECTED", true)
 		return
 	var addr := address
 	var p := port
@@ -785,13 +816,15 @@ func _dropped() -> void:
 	_set_status("The connection dropped. Getting you back into the game ...   (BACK gives up)", false)
 
 
-func _lost(why: String) -> void:
+func _lost(why: String, title := "DISCONNECTED", again := false) -> void:
 	_log("lost: " + why)
 	stop()
+	if game != null and game.party.seek.lost(why, again):   # #553
+		return
 	if test:
 		game.quit_soon(TEST_QUIT)
 	if game != null:
-		game.net_lost(why)
+		game.net_lost(why, title)
 
 
 # --- messages ---
@@ -857,51 +890,17 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 	if pkt.is_empty():
 		return
 	var type := pkt[0]
+	if role == Role.HOST:
+		_from_client(from, type, pkt)
+		return
 	if type == Msg.SNAP:
 		if role == Role.CLIENT and from == 1:
 			_on_snap(pkt)
 		return
-	if type == Msg.INTENT:
-		if role == Role.HOST and _peers.has(from) and _peers[from].ok:
-			_on_intent(from, pkt)
-		return
 	var d: Variant = bytes_to_var(pkt.slice(1))
 	if not (d is Dictionary):
 		return
-	if role == Role.HOST:
-		match type:
-			Msg.HELLO:
-				_on_hello(from, d)
-			Msg.PRESS:
-				if _peers.has(from) and _peers[from].ok:
-					var dev := "net%d:%s" % [from, String(d.get("dev", ""))]
-					var h: Variant = d.get("hand", 0.0)
-					if (h is float or h is int) and absf(float(h)) > 0.5:
-						_hands[dev] = signf(float(h))   # (with a join: the side its person picked last time)
-					if d.has("skins"):
-						_skins[dev] = Skins.clean(d["skins"])   # #361: and the skins (whatever was sent, only real ones)
-					var p := []
-					for x in d.get("p", []):
-						if String(x) in LOBBY_PRESSES:
-							p.append(String(x))
-					if not game.in_lobby():
-						return   # #530: one that lands as a match starts would be played on the next join screen
-					if not _presses.has(dev):
-						_presses[dev] = []
-					(_presses[dev] as Array).append(p)
-			Msg.TOUR_ASK:
-				if _peers.has(from) and _peers[from].ok:
-					var who := "net%d:%s" % [from, String(d.get("dev", ""))]
-					var side: Variant = d.get("hand", 0.0)
-					if (side is float or side is int) and absf(float(side)) > 0.5:
-						_hands[who] = signf(float(side))
-					if d.has("skins"):
-						_skins[who] = Skins.clean(d["skins"])   # #361
-					game.tour_asked(who, d)
-			Msg.BYE:
-				_on_disconnected(from, true)
-				_cut(from)
-	elif role == Role.CLIENT and from == 1:
+	if role == Role.CLIENT and from == 1:
 		match type:
 			Msg.WELCOME:
 				_retry = {}
@@ -945,8 +944,68 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 				host_paused = bool(d.get("paused", false))
 				host_done = bool(d.get("done", false))
 				_on_status_key(d)
+			Msg.PEOPLE:
+				people.told(d)
+			Msg.MOVE:
+				game.party.seek.told(NetGuard.read_move(d))   # #553
 			Msg.BYE:
-				_lost(String(d.get("why", "The host left the game.")))
+				_lost(str(d.get("why", "The host left the game.")).left(300), "REMOVED FROM THE GAME" if d.get("removed") is bool else "DISCONNECTED",
+						d.get("again") is bool and d.again)
+
+
+## Host: a message from another PC. NetGuard says whether it may be read, and what of it is fit to use (#547).
+func _from_client(from: int, type: int, pkt: PackedByteArray) -> void:
+	if not _peers.has(from):
+		return   # (hung up on: the rest of what it sent)
+	if guard.lets(from, type, pkt.size(), _now()):
+		if type == Msg.HELLO or _peers[from].ok:
+			_read_client(from, type, pkt)
+	if guard.out(from) and _peers.has(from):
+		var c := guard.counts(from)
+		_log("dropped peer %d: %s (%d that didn't fit, %d too many)" % [from, c.why, c.bad, c.over])
+		PlayLog.note({"kind": "fair", "side": "host", "flags": {"messages": "a PC was dropped: %s (%d that didn't fit, %d too many)" % [c.why, c.bad, c.over]}})
+		_on_disconnected(from)
+		_cut(from, true)
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+func _read_client(from: int, type: int, pkt: PackedByteArray) -> void:
+	if type == Msg.INTENT:
+		_on_intent(from, pkt)
+		return
+	var got: Variant = guard.read(from, type, pkt.slice(1))
+	if got == null:
+		return
+	var d: Dictionary = got
+	match type:
+		Msg.HELLO:
+			_on_hello(from, d)
+		Msg.PRESS:
+			var dev := _picks_of(from, d)
+			if not game.in_lobby():
+				return   # #530: one that lands as a match starts would be played on the next join screen
+			if not _presses.has(dev):
+				_presses[dev] = []
+			if (_presses[dev] as Array).size() < NetGuard.BATCHES:
+				(_presses[dev] as Array).append(d.p)
+		Msg.TOUR_ASK:
+			game.tour_asked(_picks_of(from, d), d)
+		Msg.BYE:
+			_on_disconnected(from, true)
+			_cut(from)
+
+
+## Host: the side and the skins that came with a device's message are kept (#44, #361). Its name here.
+func _picks_of(from: int, d: Dictionary) -> String:
+	var dev := "net%d:%s" % [from, d.dev]
+	if float(d.get("hand", 0.0)) != 0.0:
+		_hands[dev] = float(d.hand)   # (with a join: the side its person picked last time)
+	if d.has("skins"):
+		_skins[dev] = d.skins
+	return dev
 
 
 ## Tools: this PC's --humans=N stand-ins ("fake0" ...) join the first time the host's join screen shows.
@@ -972,7 +1031,7 @@ func _test_join(list: Array) -> void:
 # --- host: joining ---
 
 func _on_connected(id: int, by_steam: bool) -> void:
-	_peers[id] = {"ok": false, "build": {}, "kick": -1, "who": "", "run": "", "devs": [], "name": ""}
+	_peers[id] = {"ok": false, "build": {}, "kick": -1, "who": "", "run": "", "devs": [], "name": "", "at": Time.get_ticks_msec()}
 	if by_steam:
 		_by_steam[id] = true
 		_log("peer %d connected through Steam" % id)
@@ -984,8 +1043,8 @@ func _on_connected(id: int, by_steam: bool) -> void:
 
 
 func _on_hello(from: int, d: Dictionary) -> void:
-	if not _peers.has(from):
-		return
+	if not _peers.has(from) or _peers[from].get("ok", false) or int(_peers[from].get("kick", -1)) >= 0:
+		return   # (said once)
 	var theirs := read_build(d.get("build"))
 	var their_proto := _proto_of(d)
 	if their_proto != proto or not same_rules(build, theirs):
@@ -1003,6 +1062,13 @@ func _on_hello(from: int, d: Dictionary) -> void:
 	if not turned_away.is_empty():
 		turned_away = {}
 		_say_turned_away()
+	var no := people.refuses(from, d)   # #551
+	if no != "":
+		_send(from, Msg.REFUSE, {"why": no, "final": true})
+		game.party.seek.refused(d)   # #553
+		_peers[from].kick = Time.get_ticks_msec() + 1500
+		_log("peer %d isn't let in: %s" % [from, no])
+		return
 	var run := str(d.get("run", "")).left(64)
 	var others := _peers.keys().filter(func(id: int) -> bool: return id != from and _peers[id].ok and (run == "" or _peers[id].run != run))
 	if others.size() >= MAX_PEERS:   # (two doors, so neither counts for both)
@@ -1011,8 +1077,9 @@ func _on_hello(from: int, d: Dictionary) -> void:
 		return
 	var back := func(id: int) -> bool:   # (that PC itself, back before its old line was seen to be gone)
 		return id != from and _peers[id].ok and ((run != "" and _peers[id].run == run) or (d.has("who") and _peers[id].who == str(d.who).left(64)))
-	if game.party.on() and game.party.full() and not _peers.keys().any(back):   # #542
-		_send(from, Msg.REFUSE, {"why": "That party is full."})
+	no = game.party.seek.turns_away(from, d, _peers.keys().any(back) or _seats.has(str(d.get("who", "")).left(64)))   # #542, #553
+	if no != "":
+		_send(from, Msg.REFUSE, {"why": no})
 		_peers[from].kick = Time.get_ticks_msec() + 1500
 		return
 	_peers[from].ok = true
@@ -1029,6 +1096,7 @@ func _on_hello(from: int, d: Dictionary) -> void:
 	_peers[from].name = SteamLink.clean_name(str(d.get("name", "")))
 	_send(from, Msg.WELCOME, {"id": from, "build": build, "name": steam.my_name})
 	_log("peer %d ok (build %s)" % [from, build_text(theirs)])
+	game.party.seek.arrived(from, d)
 	_welcome_in(from)
 
 
@@ -1053,6 +1121,8 @@ func _welcome_in(from: int) -> void:
 ## know more: Menus.join_words), and a look whether there's an update. Anything else: the host's own words.
 func _on_refused(d: Dictionary) -> void:
 	var why := str(d.get("why", "The host refused.")).left(300)
+	if d.get("final") is bool:   # (#551: trying again by itself is no use)
+		_retry = {}
 	if d.get("version") is bool or why.begins_with("Update your game"):   # (the second: a host from before #350)
 		host_build = read_build(d.get("build"))
 		var theirs := _proto_of(d)
@@ -1086,17 +1156,30 @@ func _say_turned_away() -> void:
 				0: "DIFFERENT VERSIONS"}[int(turned_away.side)], UiTheme.GOLD, 2.0)
 
 
-func _on_disconnected(id: int, bye := false) -> void:
+## Host (#551): a PC is out: told why, its people's skaters the bots', their places not kept; the line goes a moment later.
+func hang_up(id: int, why: String) -> void:
+	if role != Role.HOST or not _peers.has(id):
+		return
+	_send(id, Msg.BYE, {"why": why, "removed": true})
+	_on_disconnected(id, false, true)
+	_peers[id] = {"ok": false, "build": {}, "kick": Time.get_ticks_msec() + 1500, "who": "", "run": "", "devs": [], "name": ""}
+	_log("peer %d is removed" % id)
+
+
+func _on_disconnected(id: int, bye := false, removed := false) -> void:
 	if not _peers.has(id):
 		return
 	var was_ok: bool = _peers[id].ok
 	var who: String = _peers[id].who
 	var called := String(_peers[id].get("name", ""))
 	_peers.erase(id)
+	guard.forget(id)
 	if role != Role.HOST:
 		return
 	var pre := "net%d:" % id
-	if who != "":
+	if removed:
+		_seats.erase(who)
+	elif who != "":
 		_keep_seat(who, pre, bye)
 	for j in game.joined.duplicate():
 		if String(j.device).begins_with(pre):
@@ -1118,10 +1201,12 @@ func _on_disconnected(id: int, bye := false) -> void:
 			gone.append(sid)
 	_log("peer %d left%s" % [id, (": skaters %s -> bot" % str(gone)) if not gone.is_empty() else ""])
 	game.tour_peer_left(pre)
+	if game.party.on():
+		game.party.seek.peer_left(id, bye)
 	if game.in_lobby():
 		game.refresh_lobby()
 	elif not gone.is_empty() and was_ok:
-		game.hud.toast("%s LEFT  -  A BOT PLAYS ON" % (called if called != "" else "ONLINE PLAYER"), UiTheme.GOLD, 2.0)
+		game.hud.toast("%s %s  -  A BOT PLAYS ON" % [called if called != "" else "ONLINE PLAYER", "REMOVED" if removed else "LEFT"], UiTheme.GOLD, 2.0)
 	if _seats.has(who):   # (its game was started again, and got in before the old line was seen to be gone)
 		for p in _peers:
 			if _peers[p].ok and _peers[p].who == who and not _has_people(p):
@@ -1163,6 +1248,8 @@ func _keep_seat(who: String, pre: String, bye: bool) -> void:
 		seat[dev]["hand"] = remote_hand(pre + dev)
 		seat[dev]["skins"] = remote_skins(pre + dev)
 	if not seat.is_empty():   # (one that dropped again before it got anything back keeps what it had)
+		if not _seats.has(who) and _seats.size() >= NetGuard.SEATS:
+			_seats.erase(_seats.keys()[0])
 		_seats[who] = seat
 
 
@@ -1189,7 +1276,7 @@ func _give_back(peer: int) -> void:
 				# A bot plays on till this PC's first intents come (got long ago: quiet).
 				r.merge({"peer": peer, "dev": dev, "gone": false, "away": false, "has": true, "got": Time.get_ticks_msec() - 60000,
 						"seq": -1, "cnt": PackedByteArray([0, 0, 0, 0, 0]), "pend": PackedInt32Array([0, 0, 0, 0, 0]),
-						"drawn": -1, "lag": -1.0, "used": 0}, true)
+						"drawn": -1, "lag": -1.0, "used": 0, "base": 0.0, "jitter": 0.0, "let": {}, "fair": _fair_key(peer, dev)}, true)
 				game.match_people[sid].device = dev
 				_log("skater %d <- %s again (%s)" % [sid, dev, game.tags.get(sid, "")])
 				game.hud.toast("%s IS BACK" % game.names.get(sid, "A PLAYER"), UiTheme.GOLD, 2.0)
@@ -1227,12 +1314,32 @@ func lobby_changed() -> void:
 	var d := {"joined": game.joined.duplicate(true), "factions": (game.factions as Array).duplicate(),
 			"arena": int(game.arena), "ice": int(Settings.val("ice")), "bots": (game.bot_picks as Array).duplicate(true),
 			"difficulty": int(Settings.val("difficulty")),   # #271
-			"party": game.party.kind, "queued": game.party.queued}   # #542
+			"party": game.party.kind, "queued": game.party.queued, "search": game.party.search_says()}   # #542, #553
 	var key := var_to_str(d)
 	if key == _last_lobby:
 		return
 	_last_lobby = key
-	_broadcast(Msg.LOBBY, d)
+	for id in _peers:
+		if _peers[id].ok and not _peers[id].get("guest", false):   # (#553: another party's keep their own on the screen)
+			_send(id, Msg.LOBBY, d)
+
+
+## Host: the party's people are to go to another host's match (#553).
+func send_move(d: Dictionary) -> void:
+	if role == Role.HOST:
+		_broadcast(Msg.MOVE, d)
+
+
+## Host: a PC has to go, told why; again: it wasn't its people's doing (MatchSearch.go_home).
+func send_off(id: int, why: String, again: bool) -> void:
+	if _peers.has(id):
+		_send(id, Msg.BYE, {"why": why, "again": again})
+		_peers[id].kick = Time.get_ticks_msec() + 300
+
+
+## Host: another party's PCs, here for the match (#553).
+func guests() -> Array:
+	return _peers.keys().filter(func(id: int) -> bool: return _peers[id].get("guest", false))
 
 
 ## Host: the join screen opened again: the next lobby_changed goes out even if nothing changed.
@@ -1381,7 +1488,39 @@ func remote_player(id: int, dev: String) -> void:
 			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0, 0]),
 			"pend": PackedInt32Array([0, 0, 0, 0, 0]), "botted": false, "gone": not _peers.has(peer),
 			"pass": false, "easy": false, "backward": false, "save": 0, "drawn": -1, "lag": -1.0,
-			"used": 0}   # (used, #448: the number of the intent its skater was last stepped with, 0 a bot's)
+			"used": 0,   # (used, #448: the number of the intent its skater was last stepped with, 0 a bot's)
+			# #547: the last aim it had; how evenly its intents come (base, jitter: ticks); let: as LT was let go, {behind,
+			# usual, jitter, gap}; #548: its person in `watch`
+			"aimed": Vector3.ZERO, "base": 0.0, "jitter": 0.0, "let": {}, "fair": _fair_key(peer, dev)}
+
+
+## Host: a person on another PC as FairWatch knows them: their game and their device there.
+func _fair_key(peer: int, dev: String) -> String:
+	var who := String((_peers.get(peer, {}) as Dictionary).get("who", ""))
+	return "%s:%s" % [who if who != "" else str(peer), dev.get_slice(":", 1)]
+
+
+## Host, as a match ends (PlayLog): a line for each person on another PC, what `watch` has of them so far (#548).
+func fair_lines() -> Array:
+	var out := []
+	if role == Role.HOST:
+		for id in _remote:
+			var d := {"kind": "fair", "side": "host", "who": id}
+			d.merge(FairWatch.say(watch.one(_remote[id].fair)))
+			d["rtt"] = _rtt(int(_remote[id].peer))
+			d["behind"] = maxf(float(_remote[id].lag), 0.0) * Match.DT
+			out.append(d)
+	return out
+
+
+## Client: the match shown here is over or left: what about it can't have happened goes into this PC's play log (#548).
+func _host_notes() -> void:
+	var d := host_watch.finish()
+	if d.is_empty():
+		return
+	_log("notes on the host's match: %s" % str(d))
+	d.merge({"kind": "fair", "side": "client", "match": _match_n})
+	PlayLog.note(d)
 
 
 ## Host: whether another PC plays skater id.
@@ -1503,11 +1642,24 @@ func host_intent(id: int) -> Intent:
 	it.stop = r.stop
 	it.aim = r.aim
 	it.aim_from = r.from
-	it.target = r.target
-	if it.aim == Vector3.ZERO:
-		it.power = r.power
-	else:
+	var s: Skater = game.m.skaters[id]
+	if it.aim != Vector3.ZERO:
 		it.held = unpack_held(float(r.power))      # #329
+	elif guard.stand_ins and String(r.dev).contains(":fake"):
+		it.target = r.target                       # (a check's stand-in: a bot plays for its person there)
+		it.power = r.power
+	elif r.has:
+		# #547: a person always aims (their camera does); a game that doesn't say where gets no bot's shots for it: the last
+		# aim it said, else straight ahead. (Before its first intent, a goalie is still the AI's.)
+		it.aim = r.aimed if r.aimed != Vector3.ZERO else s.forward()
+		watch.one(r.fair).no_aim += 1
+	if it.aim != Vector3.ZERO and not NetGuard.camera_fits(it.aim_from, s.pos):
+		it.aim_from = NetGuard.camera_for(s.pos, it.aim)
+		watch.one(r.fair).cams += 1
+	if it.held >= 0.0 and not it.shoot and s.charge_t >= 0.0 and not (r.let as Dictionary).is_empty():
+		var said := it.held
+		it.held = NetGuard.fair_held(said, s.charge_t, r.let.behind, r.let.usual, _rtt(int(r.peer)), r.let.jitter, r.let.gap)
+		watch.hold(r.fair, absf(said - it.held) < 0.5 * Match.DT)
 	it.pass_held = r.pass
 	it.easy_pass = r.easy             # #212: that person's own Easy passing
 	it.backward = r.backward          # #216: skating backwards (RB / Z held)
@@ -1521,6 +1673,9 @@ func host_intent(id: int) -> Intent:
 	for k in PRESSES:
 		pend[k] = maxi(pend[k] - 1, 0)
 	r.pend = pend
+	if r.aim != Vector3.ZERO:
+		watch.used(r.fair, game.m, s, it, maxf(_tick + 1 - int(r.drawn), 0.0))
+	r.it = it
 	return it
 
 
@@ -1577,12 +1732,15 @@ func host_step(evs: Array[Dictionary]) -> void:
 		_over_logged = m.phase == Match.Phase.OVER
 		_log_pos(m, _tick)
 	for e in evs:
+		var by := int(e.get("who", -1)) if e.get("kind", "") == "shot" else -1
+		if _remote.has(by) and _remote[by].aim != Vector3.ZERO and _remote[by].get("it") != null and int(_remote[by].used) > 0:
+			watch.shot(_remote[by].fair, m.skaters[by], _remote[by].it)
 		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) in ["kneel", "save_move", "draw"]):
 			_log("event %s at host tick %d: %s" % [e.kind, _tick, str(e)])
 			if e.kind == "draw":   # (#299: where each client's person's stick points as it's decided, won or not)
 				for id in _remote:
 					_log("draw stick of skater %d: %s" % [id, game.m.draw_aim(m.skaters[id], m.stick_way(m.skaters[id], host_stick(id)))["way"]])
-	if test and m.phase == Match.Phase.OVER and not game.tour_on:
+	if test and m.phase == Match.Phase.OVER and not game.tour_on and not game.party.on():
 		game.quit_soon(TEST_QUIT)
 	if peer_count() == 0:
 		return
@@ -1629,42 +1787,36 @@ func _host_status() -> void:
 
 
 func _on_intent(from: int, pkt: PackedByteArray) -> void:
-	var b := StreamPeerBuffer.new()
-	b.data_array = pkt
-	b.seek(1)
-	if b.get_available_bytes() < 10:
+	var got := NetGuard.read_intent(pkt)
+	if got.is_empty():
+		guard.bad(from, "input that is none")
 		return
-	var n := b.get_u8()
-	var seq := b.get_u32()
-	var drawn := b.get_u32()
-	var count := b.get_u8()
-	if n != _match_n % 256:
+	if got.n != _match_n % 256:
 		return
-	for i in count:
-		if b.get_available_bytes() < PERSON_BYTES:
-			return
-		var id := b.get_u8()
-		var flags := b.get_u8()
-		var cnt: PackedByteArray = b.get_data(PRESSES)[1]
-		var mv := Vector3(b.get_16() / 10000.0, 0.0, b.get_16() / 10000.0)
-		var aim := Vector3(b.get_16() / 30000.0, b.get_16() / 30000.0, b.get_16() / 30000.0)
-		var from_v := NetSnap.get_v3(b)
-		var target := NetSnap.get_v3(b)
-		var power := b.get_u8() / 255.0
-		var save_mv := clampi(b.get_u8(), 0, Goalie.Move.FIVE)
-		var r: Dictionary = _remote.get(id, {})
+	var seq: int = got.seq
+	for p: Dictionary in got.people:
+		var flags: int = p.flags
+		var cnt: PackedByteArray = p.cnt
+		var r: Dictionary = _remote.get(p.id, {})
 		if r.is_empty() or r.peer != from or r.gone or seq <= int(r.seq):
 			continue
+		var gap := seq - int(r.seq) - 1 if int(r.seq) >= 0 else 0
+		var late := float(_tick - seq)   # (its number against the match's: the same all along on an even line)
+		r.base = late if int(r.seq) < 0 else minf(float(r.base) + 0.05, late)
+		r.jitter = maxf(late - float(r.base), float(r.jitter) * NetGuard.JITTER_FADES)
+		var held: bool = r.shoot
 		r.seq = seq
 		r.got = Time.get_ticks_msec()
 		r.has = true
-		r.move = mv.limit_length(1.0)
-		r.aim = aim.normalized() if aim.length_squared() > 0.25 else Vector3.ZERO
-		r.from = from_v
-		r.target = target
-		r.power = power
-		if save_mv > 0:
-			r.save = save_mv
+		r.move = p.move
+		r.aim = p.aim
+		if r.aim != Vector3.ZERO:
+			r.aimed = r.aim
+		r.from = p.from
+		r.target = p.target
+		r.power = p.power
+		if p.save > 0:
+			r.save = p.save
 		r.sprint = flags & 1 != 0
 		r.shoot = flags & 2 != 0
 		r.stop = flags & 4 != 0
@@ -1672,9 +1824,12 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.pass = flags & 16 != 0
 		r.easy = flags & 32 != 0
 		r.backward = flags & 64 != 0
-		r.drawn = clampi(drawn, int(r.drawn), _tick + 1)     # #348: never back, never ahead of the match
+		r.drawn = clampi(int(got.drawn), int(r.drawn), _tick + 1)     # #348: never back, never ahead of the match
 		var behind := float(_tick + 1 - int(r.drawn))
 		r.lag = behind if float(r.lag) < 0.0 else lerpf(float(r.lag), behind, 0.1)
+		if held and not r.shoot:
+			r.let = {"behind": behind, "usual": float(r.lag), "jitter": float(r.jitter), "gap": float(gap)}
+		watch.aim_of(r.fair, seq, Vector3.ZERO if r.away else r.aim)
 		var last: PackedByteArray = r.cnt
 		var pend: PackedInt32Array = r.pend
 		for k in PRESSES:
@@ -1726,6 +1881,7 @@ func _test_feed() -> void:
 # --- client: the mirror ---
 
 func _on_start(d: Dictionary) -> void:
+	_host_notes()   # (of the match before)
 	var early := _early   # (snapshots of this match that beat its START here)
 	_early = []
 	_clear_mirror()
@@ -1752,6 +1908,7 @@ func _on_start(d: Dictionary) -> void:
 	for p in game.players:
 		mine.append(p.id)
 	own.begin(game.m, mine)
+	host_watch.begin(game.m, first)
 	_log("match %d start at tick %d, my skaters %s, line-ups %s, factions %s, arena %s, ice %s, difficulty %s, clock %.0f, rules %s" % [
 			_match_n, first, str(mine), lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)),
 			arena_text(game.arena), ice_text(), difficulty_text(game.m.difficulty), game.m.clock, rules_text(game.m)])
@@ -1821,6 +1978,8 @@ func client_advance() -> Array[Dictionary]:
 		return out
 	var ahead := _latest - _rt
 	if ahead <= 0:
+		if host_done:
+			_host_notes()
 		if not host_hold and not _filling:
 			# Nothing new while the host plays: a stall. Draw further behind from now on.
 			stalls += 1
@@ -1855,6 +2014,7 @@ func client_advance() -> Array[Dictionary]:
 		if kind in ["goal", "over", "faceoff"] or (test and kind == "draw"):
 			_log("event %s at host tick %d: %s" % [kind, next, str(e)])
 	NetSnap.apply(game.m, _state_at(next))
+	host_watch.step(next, out)
 	_rt = next
 	advanced = true
 	for k in _buf.keys():
@@ -2086,7 +2246,10 @@ static func stamp_build(text: String) -> Dictionary:
 	var st := Updater.parse_stamp(text)
 	if st.is_empty():
 		return {}
-	return {"commit": String(st.commit), "build": str(st.build), "rules": String(st.get("rules", "")), "dev": false}
+	var b := {"commit": String(st.commit), "build": str(st.build), "rules": String(st.get("rules", "")), "dev": false}
+	if st.has("steam"):
+		b["steam"] = true   # (#559: no UPDATE there, away_words)
+	return b
 
 
 ## The fingerprint of the rules (RULES) in the project's files: the word tools/rules_print.py gives a build's stamp (how
@@ -2124,6 +2287,8 @@ static func read_build(v: Variant) -> Dictionary:
 		var w: Variant = v.get(k)
 		out[k] = (w as String).strip_edges().left(64) if w is String else ""
 	out["dev"] = v.get("dev") is bool and bool(v.get("dev"))
+	if v.get("steam") is bool and bool(v.get("steam")):
+		out["steam"] = true
 	var n := String(out.commit)
 	if n.is_valid_int() and n.length() < 8 and String(out.build).length() >= 7:
 		out.commit = out.build
@@ -2155,26 +2320,28 @@ static func older(mine: Dictionary, my_proto: int, theirs: Dictionary, their_pro
 
 ## What a person is told when a join fails for the version. side: older(), seen from their PC; hosting: they're the host,
 ## and it was somebody else who couldn't join; the two builds say who has an UPDATE button (dev: the project's folder
-## has none).
+## has none; steam: Steam updates it, #559).
 static func away_words(side: int, hosting: bool, mine: Dictionary, theirs: Dictionary) -> String:
-	var fix_me := "get the newest version of the project and start it again" if mine.get("dev", false) \
-			else "go back to the front menu and press UPDATE"
-	var fix_them := "get the newest version of the project and start it again" if theirs.get("dev", false) \
-			else "go back to the front menu and press UPDATE"
+	var fix := func(b: Dictionary) -> String:
+		return "get the newest version of the project and start it again" if b.get("dev", false) \
+				else "quit, let Steam update the game and start it again" if b.get("steam", false) \
+				else "go back to the front menu and press UPDATE"
+	var fix_me: String = fix.call(mine)
+	var fix_them: String = fix.call(theirs)
 	if hosting:
 		if side < 0:
 			return "Somebody couldn't join: your game is older than theirs. %s, then host again." % _cap(fix_me)
 		if side > 0:
 			return "Somebody couldn't join: their game is older than yours. Ask them to %s.%s" % [fix_them,
 					" (No UPDATE there? Then your version isn't out yet.)" if mine.get("dev", false)
-					and not theirs.get("dev", false) else ""]
+					and not theirs.get("dev", false) and not theirs.get("steam", false) else ""]
 		return "Somebody couldn't join: your game and theirs are different versions. Both of you need the newest one."
 	if side < 0:
 		return "Your game is older than the host's. %s." % _cap(fix_me)
 	if side > 0:
 		return "The host's game is older than yours. Ask the host to %s, then join again.%s" % [fix_them,
 				" (No UPDATE there? Then your version isn't out yet: join with the installed game instead.)"
-				if mine.get("dev", false) and not theirs.get("dev", false) else ""]
+				if mine.get("dev", false) and not theirs.get("dev", false) and not theirs.get("steam", false) else ""]
 	return "Your game and the host's are different versions. Both of you need the newest one: %s." % fix_me
 
 

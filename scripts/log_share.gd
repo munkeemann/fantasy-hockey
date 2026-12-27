@@ -23,6 +23,14 @@ extends Node
 ## without that file (dev runs, forks, a build without the secret) nothing is ever queued or sent and nobody is asked.
 ## Nothing prints or logs the address: messages say "the log upload".
 ##
+## A collector instead (#555): when the file's text is "collector <https address>", each file goes to a small service of
+## our own (docs/launch/log-collection.md; tools/log_collector.py is one to test against) as it is: a POST of the gzip,
+## its name and message in headers. That address is no secret: the service only takes match logs, checks them and shows
+## nobody anything. It can refuse one file for good (REFUSED: dropped) or say it's closed (410: the queue is emptied).
+##
+## Only this PC's own people (#555): in an online match the host's log also has the others' controls; those lines
+## (own_line) stay in the host's log on its PC and are never sent.
+##
 ## Never in tests and tool runs (anything after `--`): tests set `testing` and point `outbox` and `hook_override`
 ## somewhere of their own (tests/sim_tests.gd, _log_share).
 
@@ -31,8 +39,14 @@ const OUTBOX := "user://log_outbox"
 const ID_FILE := "user://install_id.txt"
 const PART_MAX := 8000000       # bytes a file (Discord takes 10 MB from a webhook)
 const OUTBOX_MAX := 50000000    # bytes the queue keeps at most (oldest dropped)
+const KEEP_DAYS := 30           # a file waiting longer than this is dropped, not sent
+const COLLECTOR := "collector " # the address file's text begins with this: a service of our own, not a webhook
+const REFUSED := [400, 413, 415, 422]   # a collector's answers for "never this file"
+const GONE := 410               # ... and for "no more logs, thank you"
+## The lines that hold a person's controls or say how they play, by whose they are (own_line).
+const PERSONAL := {"in": "who", "ls": "who", "fake": "who", "release": "who", "p": "id"}
 const ASK_TITLE := "MATCH LOGS"
-const ASK_TEXT := "Send match logs to the developers to help balance the game? They hold your inputs and what happened in matches, never your name or files."
+const ASK_TEXT := "Send match logs to the developers to help balance the game? They hold your inputs, game settings and what happened in matches, never your name or files."
 ## Names that aren't a person's (a Steam Deck's user is "deck"): never scrubbed as one.
 const NOBODY := ["deck", "user", "users", "admin", "public", "default", "runner", "root", "steam", "home", "player"]
 
@@ -61,11 +75,31 @@ static func plain_launch() -> bool:
 ## The webhook's address, "" when this build hasn't one (or this isn't a plain launch). Never print it.
 static func hook() -> String:
 	if hook_override != "":
-		return hook_override
+		return hook_override.trim_prefix(COLLECTOR)
+	var url := _hook_text().trim_prefix(COLLECTOR).strip_edges()
+	return url if url.begins_with("https://") else ""
+
+
+## Whether the address is a collector's (#555), not a webhook's.
+static func to_collector() -> bool:
+	return (hook_override if hook_override != "" else _hook_text()).begins_with(COLLECTOR)
+
+
+static func _hook_text() -> String:
 	if not plain_launch() or not FileAccess.file_exists(HOOK_FILE):
 		return ""
-	var url := FileAccess.get_file_as_string(HOOK_FILE).strip_edges()
-	return url if url.begins_with("https://") else ""
+	return FileAccess.get_file_as_string(HOOK_FILE).strip_edges()
+
+
+## Whether a line of the log may be sent: not another PC's person's controls (they said yes or no on their own PC).
+## people: {skater id: device name}, as PlayLog has them ("net...": another PC's).
+static func own_line(d: Dictionary, people: Dictionary) -> bool:
+	var k := String(d.get("kind", ""))
+	if k == "fair" and String(d.get("side", "")) == "host":
+		return false   # (#548's notes on how the others play are for the host's own PC)
+	if not PERSONAL.has(k):
+		return true
+	return not String(people.get(int(d.get(PERSONAL[k], -1)), "")).begins_with("net")
 
 
 ## Whether this build can upload at all (it has the address, and this is a plain launch).
@@ -256,8 +290,12 @@ static func outbox_size() -> int:
 	return n
 
 
-## Drops the oldest files until the outbox is under outbox_max.
+## Drops the files older than KEEP_DAYS, then the oldest until the outbox is under outbox_max.
 static func trim() -> void:
+	var oldest := Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()) - KEEP_DAYS * 86400).left(10)
+	for n in waiting():
+		if n.left(10) < oldest:
+			_remove(n)
 	var names := waiting()
 	var size := outbox_size()
 	var i := 0
@@ -343,6 +381,7 @@ static func safe_args(args: Variant) -> Array:
 func kick() -> void:
 	if _busy != "" or _stopped or not on():
 		return
+	trim()
 	var list := waiting()
 	if list.is_empty():
 		return
@@ -362,6 +401,13 @@ func kick() -> void:
 		_http.timeout = 60.0
 		add_child(_http)
 		_http.request_completed.connect(_done)
+	if to_collector():
+		var e := _http.request_raw(hook(), collector_headers(msg, name + ".jsonl.gz"), HTTPClient.METHOD_POST, gz)
+		if e != OK:
+			_fail("couldn't start (%d)" % e)
+			return
+		_busy = name
+		return
 	var boundary := "frostbreak" + Crypto.new().generate_random_bytes(12).hex_encode()
 	var body := body_for(msg, name + ".jsonl.gz", gz, boundary)
 	var err := _http.request_raw(hook(), ["Content-Type: multipart/form-data; boundary=" + boundary,
@@ -370,6 +416,12 @@ func kick() -> void:
 		_fail("couldn't start (%d)" % err)
 		return
 	_busy = name
+
+
+## A collector's post: the file is the body; its name and the one-line message go along as headers.
+static func collector_headers(msg: String, file: String) -> PackedStringArray:
+	return PackedStringArray(["Content-Type: application/gzip", "User-Agent: Frostbreak (match logs)",
+			"X-Frostbreak-File: " + file, "X-Frostbreak-Note: " + msg.replace("\r", " ").replace("\n", " ").left(200)])
 
 
 ## A Discord webhook post: payload_json (the message, no mentions) and the file.
@@ -392,6 +444,14 @@ func _done(result: int, code: int, _headers: PackedStringArray, _body: PackedByt
 		_remove(name)
 		sent += 1
 		status = "the log upload: sent %d" % sent
+		kick()
+	elif result == HTTPRequest.RESULT_SUCCESS and to_collector() and code == GONE:
+		clear_outbox()
+		_fail("closed; nothing more is sent")
+	elif result == HTTPRequest.RESULT_SUCCESS and to_collector() and code in REFUSED:
+		_remove(name)
+		failed += 1
+		status = "the log upload: one file refused (HTTP %d), dropped" % code
 		kick()
 	else:
 		_fail("failed (result %d, HTTP %d); kept for the next launch" % [result, code])

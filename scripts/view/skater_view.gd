@@ -3,7 +3,7 @@ extends Node3D
 ## A skater (or goalie) on the ice: the Spoken Realms character on skates with its stick, gloves and shoulder pads
 ## in the team colour, a coloured ring under it, its clips driven from the sim's VIEW fields (scripts/sim/skater.gd).
 ##
-## The models are built by tools/skaters/build_all.py (assets/skaters/<look>.glb): every clip is authored with the
+## The models are built by tools/skaters/build_all.py (Skins.file): every clip is authored with the
 ## stick on the character's left (+x in model space) and the blade at Skater.blade(); a skater whose blade is on the
 ## other side is drawn mirrored. Missing asset: a capsule in the team colour, so the game never breaks.
 ##
@@ -36,7 +36,6 @@ extends Node3D
 ## look (Skater.drawn_look: realm_penguin, greenskins_penguin; _shape), and back after; a puff of leaves and feathers
 ## shows each way (ShiftPuffFx, from shift_t). `base_look` stays his own.
 
-const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
 const CROSS_OUT := 6.0                 # ... a turn's crossover out of the way of the other one's (#513; the real skating's 10: his lean less) ...
 const CROSS_IN := 4.0                  # ... and in (and out into straight skating)
@@ -195,8 +194,8 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	asked = p_look
 	look = Settings.model_of(p_look)
 	var alt := Settings.model_of(String(Skater.PENGUIN_LOOKS.get(base_look, "")))
-	if alt != "" and not _shapes.has(alt) and ResourceLoader.exists(DIR + alt + ".glb"):
-		_shapes[alt] = load(DIR + alt + ".glb")
+	if alt != "" and not _shapes.has(alt) and Skins.built(alt):
+		_shapes[alt] = load(Skins.file(alt))
 	team = p_team
 	color = p_color
 	_goalie = asked.contains("goalie")
@@ -249,7 +248,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_lean_node.add_child(_mirror_node)
 	_build_ring()
 	_build_spray()
-	var path := DIR + ClassArt.model(look) + ".glb"   # (#386 on: a December class's stand-in till its model is built)
+	var path := Skins.file(ClassArt.model(look))   # (#386 on: a December class's stand-in till its model is built)
 	var scene: PackedScene = _shapes.get(ClassArt.model(look), null)
 	if scene == null:
 		scene = load(path) if ResourceLoader.exists(path) else null
@@ -1478,7 +1477,7 @@ static func uniform_image(p_look: String, side: int) -> Image:
 
 
 static func uniform_path(p_look: String, side: int) -> String:
-	var path := "%s%s_team%d.jpg" % [DIR, p_look, side]
+	var path := Skins.file(p_look, "_team%d.jpg" % side)
 	return path if ResourceLoader.exists(path) else ""
 
 

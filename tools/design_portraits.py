@@ -52,7 +52,7 @@ def browser():
 
 
 def main():
-    looks = sys.argv[1:] or sorted(p.stem for p in (ROOT / "assets" / "skaters").glob("*.glb"))
+    looks = sys.argv[1:] or sorted(p.stem for p in (ROOT / "assets" / "skaters_original").glob("*.glb"))
     OUT.mkdir(parents=True, exist_ok=True)
     done, bad = threading.Event(), []
 
@@ -83,11 +83,11 @@ def main():
         # The models go inside the page: some antivirus programs stall a GLB over plain local http.
         def data(path, kind):
             return "data:%s;base64,%s" % (kind, base64.b64encode(path.read_bytes()).decode())
-        skaters, files = ROOT / "assets" / "skaters", {}
+        skaters, files = ROOT / "assets" / "skaters_original", {}
         for look in looks:
             team = int(look.startswith("greenskins"))
-            files["assets/skaters/%s.glb" % look] = data(skaters / (look + ".glb"), "model/gltf-binary")
-            files["assets/skaters/%s_team%d.jpg" % (look, team)] = data(skaters / ("%s_team%d.jpg" % (look, team)), "image/jpeg")
+            files["assets/skaters_original/%s.glb" % look] = data(skaters / (look + ".glb"), "model/gltf-binary")
+            files["assets/skaters_original/%s_team%d.jpg" % (look, team)] = data(skaters / ("%s_team%d.jpg" % (look, team)), "image/jpeg")
         page = Path(home) / "portraits.html"
         design = (ROOT / "docs" / "design" / "index.html").read_text(encoding="utf-8")
         importmap = design[design.index('<script type="importmap">'):].split("</script>")[0] + "</script>"

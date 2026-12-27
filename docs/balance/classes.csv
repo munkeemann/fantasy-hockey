@@ -1,242 +1,419 @@
 part,what,class,value,low,high,n
-shoot,"shots scored, goalie on the move",barbarian,0.2953,0.2710,0.3209,1280
-shoot,"shots scored, goalie on the move",paladin,0.2945,0.2702,0.3201,1280
-shoot,"shots scored, goalie on the move",monk,0.3281,0.3030,0.3543,1280
-shoot,"shots scored, goalie on the move",ranger,0.3797,0.3535,0.4066,1280
-shoot,"shots scored, goalie on the move",druid,0.3555,0.3297,0.3821,1280
-shoot,"shots scored, goalie on the move",sorcerer,0.2719,0.2482,0.2969,1280
-shoot,"shots scored, goalie on the move",cleric,0.2727,0.2490,0.2977,1280
-shoot,"shots scored, goalie on the move",rogue,0.3031,0.2786,0.3289,1280
-shoot,"shots scored, goalie on the move",orc,0.2953,0.2710,0.3209,1280
-shoot,the same with Y first,ranger,0.5078,0.4804,0.5351,1280
-shoot,the same with Y first,druid,0.4375,0.4106,0.4648,1280
-shoot,the same with Y first,cleric,0.4422,0.4152,0.4695,1280
-shoot,"save % against him, on the move",barbarian,0.7047,0.6791,0.7290,1280
-shoot,"save % against him, on the move",paladin,0.7055,0.6799,0.7298,1280
-shoot,"save % against him, on the move",monk,0.6719,0.6457,0.6970,1280
-shoot,"save % against him, on the move",ranger,0.6203,0.5934,0.6465,1280
-shoot,"save % against him, on the move",druid,0.6445,0.6179,0.6703,1280
-shoot,"save % against him, on the move",sorcerer,0.7281,0.7031,0.7518,1280
-shoot,"save % against him, on the move",cleric,0.7273,0.7023,0.7510,1280
-shoot,"save % against him, on the move",rogue,0.6969,0.6711,0.7214,1280
-shoot,"save % against him, on the move",orc,0.7047,0.6791,0.7290,1280
-shoot,"shots scored, goalie set",barbarian,0.0708,0.0447,0.1105,240
-shoot,"shots scored, goalie set",paladin,0.0708,0.0447,0.1105,240
-shoot,"shots scored, goalie set",monk,0.0750,0.0480,0.1154,240
-shoot,"shots scored, goalie set",ranger,0.0792,0.0513,0.1203,240
-shoot,"shots scored, goalie set",druid,0.0750,0.0480,0.1154,240
-shoot,"shots scored, goalie set",sorcerer,0.0708,0.0447,0.1105,240
-shoot,"shots scored, goalie set",cleric,0.0708,0.0447,0.1105,240
-shoot,"shots scored, goalie set",rogue,0.0708,0.0447,0.1105,240
-shoot,"shots scored, goalie set",orc,0.0708,0.0447,0.1105,240
-shoot,"goalie set, with Y first",ranger,0.1750,0.1322,0.2281,240
-shoot,"goalie set, with Y first",druid,0.1000,0.0681,0.1445,240
-shoot,"goalie set, with Y first",sorcerer,0.2208,0.1730,0.2775,240
-shoot,"goalie set, with Y first",cleric,0.0625,0.0382,0.1005,240
-shoot,slaps scored,barbarian,0.0000,0.0000,0.0234,160
-shoot,slaps scored,paladin,0.0000,0.0000,0.0234,160
-shoot,slaps scored,monk,0.0000,0.0000,0.0234,160
-shoot,slaps scored,ranger,0.0125,0.0034,0.0444,160
-shoot,slaps scored,druid,0.0000,0.0000,0.0234,160
-shoot,slaps scored,sorcerer,0.0000,0.0000,0.0234,160
-shoot,slaps scored,cleric,0.0000,0.0000,0.0234,160
-shoot,slaps scored,rogue,0.0000,0.0000,0.0234,160
-shoot,slaps scored,orc,0.0000,0.0000,0.0234,160
-shoot,a person's aim,barbarian,0.1250,0.0932,0.1657,320
-shoot,a person's aim,paladin,0.1281,0.0959,0.1692,320
-shoot,a person's aim,monk,0.1344,0.1013,0.1761,320
-shoot,a person's aim,ranger,0.1406,0.1068,0.1830,320
-shoot,a person's aim,druid,0.1406,0.1068,0.1830,320
-shoot,a person's aim,sorcerer,0.1313,0.0986,0.1727,320
-shoot,a person's aim,cleric,0.1313,0.0986,0.1727,320
-shoot,a person's aim,rogue,0.1313,0.0986,0.1727,320
-shoot,a person's aim,orc,0.1250,0.0932,0.1657,320
-shoot,"a person's aim, with Y first",ranger,0.2031,0.1627,0.2506,320
-shoot,"a person's aim, with Y first",druid,0.1750,0.1373,0.2204,320
-shoot,"a person's aim, with Y first",cleric,0.3094,0.2612,0.3620,320
-shoot,"through a defender, with Y first",barbarian,0.2133,0.1554,0.2856,150
+shoot,"shots scored, goalie on the move",barbarian,0.4977,0.4703,0.5250,1280
+shoot,"shots scored, goalie on the move",paladin,0.4945,0.4672,0.5219,1280
+shoot,"shots scored, goalie on the move",monk,0.5180,0.4906,0.5452,1280
+shoot,"shots scored, goalie on the move",ranger,0.5305,0.5031,0.5577,1280
+shoot,"shots scored, goalie on the move",druid,0.5289,0.5015,0.5561,1280
+shoot,"shots scored, goalie on the move",sorcerer,0.4953,0.4680,0.5227,1280
+shoot,"shots scored, goalie on the move",cleric,0.4969,0.4695,0.5242,1280
+shoot,"shots scored, goalie on the move",rogue,0.5062,0.4789,0.5336,1280
+shoot,"shots scored, goalie on the move",orc,0.4977,0.4703,0.5250,1280
+shoot,"shots scored, goalie on the move",dragon,0.4953,0.4680,0.5227,1280
+shoot,"shots scored, goalie on the move",bulwark,0.4883,0.4610,0.5157,1280
+shoot,"shots scored, goalie on the move",riftweaver,0.5070,0.4797,0.5344,1280
+shoot,"shots scored, goalie on the move",bard,0.5062,0.4789,0.5336,1280
+shoot,the same with Y first,barbarian,0.4977,0.4703,0.5250,1280
+shoot,the same with Y first,ranger,0.5797,0.5524,0.6065,1280
+shoot,the same with Y first,druid,0.6133,0.5863,0.6396,1280
+shoot,the same with Y first,sorcerer,0.6609,0.6234,0.6966,640
+shoot,the same with Y first,cleric,0.7047,0.6791,0.7290,1280
+shoot,the same with Y first,dragon,0.4953,0.4680,0.5227,1280
+shoot,the same with Y first,riftweaver,0.6750,0.6378,0.7102,640
+shoot,"save % against him, on the move",barbarian,0.5023,0.4750,0.5297,1280
+shoot,"save % against him, on the move",paladin,0.5055,0.4781,0.5328,1280
+shoot,"save % against him, on the move",monk,0.4820,0.4548,0.5094,1280
+shoot,"save % against him, on the move",ranger,0.4695,0.4423,0.4969,1280
+shoot,"save % against him, on the move",druid,0.4711,0.4439,0.4985,1280
+shoot,"save % against him, on the move",sorcerer,0.5047,0.4773,0.5320,1280
+shoot,"save % against him, on the move",cleric,0.5031,0.4758,0.5305,1280
+shoot,"save % against him, on the move",rogue,0.4938,0.4664,0.5211,1280
+shoot,"save % against him, on the move",orc,0.5023,0.4750,0.5297,1280
+shoot,"save % against him, on the move",dragon,0.5047,0.4773,0.5320,1280
+shoot,"save % against him, on the move",bulwark,0.5117,0.4843,0.5390,1280
+shoot,"save % against him, on the move",riftweaver,0.4930,0.4656,0.5203,1280
+shoot,"save % against him, on the move",bard,0.4938,0.4664,0.5211,1280
+shoot,"shots scored, goalie set",barbarian,0.3208,0.2650,0.3823,240
+shoot,"shots scored, goalie set",paladin,0.3208,0.2650,0.3823,240
+shoot,"shots scored, goalie set",monk,0.3333,0.2767,0.3952,240
+shoot,"shots scored, goalie set",ranger,0.3208,0.2650,0.3823,240
+shoot,"shots scored, goalie set",druid,0.3417,0.2846,0.4037,240
+shoot,"shots scored, goalie set",sorcerer,0.3458,0.2885,0.4080,240
+shoot,"shots scored, goalie set",cleric,0.3458,0.2885,0.4080,240
+shoot,"shots scored, goalie set",rogue,0.3375,0.2807,0.3995,240
+shoot,"shots scored, goalie set",orc,0.3208,0.2650,0.3823,240
+shoot,"shots scored, goalie set",dragon,0.3333,0.2767,0.3952,240
+shoot,"shots scored, goalie set",bulwark,0.3250,0.2689,0.3866,240
+shoot,"shots scored, goalie set",riftweaver,0.3333,0.2767,0.3952,240
+shoot,"shots scored, goalie set",bard,0.3458,0.2885,0.4080,240
+shoot,"goalie set, with Y first",barbarian,0.3208,0.2650,0.3823,240
+shoot,"goalie set, with Y first",ranger,0.4250,0.3641,0.4882,240
+shoot,"goalie set, with Y first",druid,0.3250,0.2689,0.3866,240
+shoot,"goalie set, with Y first",sorcerer,0.4833,0.4209,0.5463,240
+shoot,"goalie set, with Y first",cleric,0.5458,0.4826,0.6076,240
+shoot,"goalie set, with Y first",dragon,0.3333,0.2767,0.3952,240
+shoot,"goalie set, with Y first",riftweaver,0.5333,0.4702,0.5954,240
+shoot,a teammate's shot through her smoke,rogue,0.7138,0.6906,0.7360,1520
+shoot,"every spot and opening, goalie set",barbarian,0.0820,0.0692,0.0970,1500
+shoot,"every spot and opening, goalie set",paladin,0.0820,0.0692,0.0970,1500
+shoot,"every spot and opening, goalie set",monk,0.0767,0.0643,0.0912,1500
+shoot,"every spot and opening, goalie set",ranger,0.0760,0.0636,0.0905,1500
+shoot,"every spot and opening, goalie set",druid,0.0800,0.0673,0.0948,1500
+shoot,"every spot and opening, goalie set",sorcerer,0.0907,0.0772,0.1063,1500
+shoot,"every spot and opening, goalie set",cleric,0.0907,0.0772,0.1063,1500
+shoot,"every spot and opening, goalie set",rogue,0.0847,0.0716,0.0998,1500
+shoot,"every spot and opening, goalie set",orc,0.0820,0.0692,0.0970,1500
+shoot,"every spot and opening, goalie set",dragon,0.0793,0.0667,0.0941,1500
+shoot,"every spot and opening, goalie set",bulwark,0.0793,0.0667,0.0941,1500
+shoot,"every spot and opening, goalie set",riftweaver,0.0873,0.0741,0.1027,1500
+shoot,"every spot and opening, goalie set",bard,0.0840,0.0710,0.0991,1500
+shoot,... with Y first,barbarian,0.0820,0.0692,0.0970,1500
+shoot,... with Y first,ranger,0.1873,0.1684,0.2079,1500
+shoot,... with Y first,druid,0.0840,0.0710,0.0991,1500
+shoot,... with Y first,sorcerer,0.1927,0.1735,0.2134,1500
+shoot,... with Y first,cleric,0.2600,0.2384,0.2828,1500
+shoot,... with Y first,rogue,0.3533,0.3295,0.3779,1500
+shoot,... with Y first,dragon,0.0793,0.0667,0.0941,1500
+shoot,... with Y first,riftweaver,0.0420,0.0330,0.0534,1500
+shoot,"every spot and opening, skating across",barbarian,0.0853,0.0722,0.1006,1500
+shoot,"every spot and opening, skating across",paladin,0.0827,0.0698,0.0977,1500
+shoot,"every spot and opening, skating across",monk,0.0940,0.0803,0.1098,1500
+shoot,"every spot and opening, skating across",ranger,0.0967,0.0827,0.1127,1500
+shoot,"every spot and opening, skating across",druid,0.0887,0.0753,0.1041,1500
+shoot,"every spot and opening, skating across",sorcerer,0.0960,0.0821,0.1120,1500
+shoot,"every spot and opening, skating across",cleric,0.0953,0.0815,0.1112,1500
+shoot,"every spot and opening, skating across",rogue,0.1000,0.0858,0.1162,1500
+shoot,"every spot and opening, skating across",orc,0.0853,0.0722,0.1006,1500
+shoot,"every spot and opening, skating across",dragon,0.0827,0.0698,0.0977,1500
+shoot,"every spot and opening, skating across",bulwark,0.0787,0.0661,0.0934,1500
+shoot,"every spot and opening, skating across",riftweaver,0.0987,0.0846,0.1148,1500
+shoot,"every spot and opening, skating across",bard,0.0940,0.0803,0.1098,1500
+shoot,... with Y first,barbarian,0.0853,0.0722,0.1006,1500
+shoot,... with Y first,ranger,0.2100,0.1901,0.2313,1500
+shoot,... with Y first,druid,0.1220,0.1064,0.1395,1500
+shoot,... with Y first,sorcerer,0.1600,0.1423,0.1794,1500
+shoot,... with Y first,cleric,0.1353,0.1190,0.1536,1500
+shoot,... with Y first,rogue,0.3340,0.3106,0.3583,1500
+shoot,... with Y first,dragon,0.0820,0.0692,0.0970,1500
+shoot,... with Y first,riftweaver,0.0913,0.0778,0.1070,1500
+shoot,"every spot and opening, skating in",barbarian,0.1120,0.0970,0.1290,1500
+shoot,"every spot and opening, skating in",paladin,0.1120,0.0970,0.1290,1500
+shoot,"every spot and opening, skating in",monk,0.1020,0.0877,0.1183,1500
+shoot,"every spot and opening, skating in",ranger,0.1027,0.0883,0.1191,1500
+shoot,"every spot and opening, skating in",druid,0.1033,0.0889,0.1198,1500
+shoot,"every spot and opening, skating in",sorcerer,0.1133,0.0983,0.1304,1500
+shoot,"every spot and opening, skating in",cleric,0.1187,0.1033,0.1360,1500
+shoot,"every spot and opening, skating in",rogue,0.1093,0.0945,0.1261,1500
+shoot,"every spot and opening, skating in",orc,0.1120,0.0970,0.1290,1500
+shoot,"every spot and opening, skating in",dragon,0.1133,0.0983,0.1304,1500
+shoot,"every spot and opening, skating in",bulwark,0.1100,0.0952,0.1268,1500
+shoot,"every spot and opening, skating in",riftweaver,0.1127,0.0976,0.1297,1500
+shoot,"every spot and opening, skating in",bard,0.1180,0.1026,0.1353,1500
+shoot,... with Y first,barbarian,0.1120,0.0970,0.1290,1500
+shoot,... with Y first,ranger,0.2173,0.1972,0.2389,1500
+shoot,... with Y first,druid,0.1053,0.0908,0.1219,1500
+shoot,... with Y first,sorcerer,0.1720,0.1537,0.1919,1500
+shoot,... with Y first,cleric,0.1720,0.1537,0.1919,1500
+shoot,... with Y first,rogue,0.3387,0.3152,0.3630,1500
+shoot,... with Y first,dragon,0.1133,0.0983,0.1304,1500
+shoot,... with Y first,riftweaver,0.1107,0.0958,0.1275,1500
+shoot,slaps scored,barbarian,0.0875,0.0528,0.1415,160
+shoot,slaps scored,paladin,0.0875,0.0528,0.1415,160
+shoot,slaps scored,monk,0.1062,0.0674,0.1636,160
+shoot,slaps scored,ranger,0.2125,0.1562,0.2822,160
+shoot,slaps scored,druid,0.1062,0.0674,0.1636,160
+shoot,slaps scored,sorcerer,0.0813,0.0481,0.1340,160
+shoot,slaps scored,cleric,0.0813,0.0481,0.1340,160
+shoot,slaps scored,rogue,0.0938,0.0576,0.1489,160
+shoot,slaps scored,orc,0.0875,0.0528,0.1415,160
+shoot,slaps scored,dragon,0.0750,0.0434,0.1265,160
+shoot,slaps scored,bulwark,0.0813,0.0481,0.1340,160
+shoot,slaps scored,riftweaver,0.0813,0.0481,0.1340,160
+shoot,slaps scored,bard,0.0813,0.0481,0.1340,160
+shoot,a person's aim,barbarian,0.2250,0.1827,0.2739,320
+shoot,a person's aim,paladin,0.2250,0.1827,0.2739,320
+shoot,a person's aim,monk,0.2250,0.1827,0.2739,320
+shoot,a person's aim,ranger,0.2344,0.1913,0.2838,320
+shoot,a person's aim,druid,0.2281,0.1855,0.2772,320
+shoot,a person's aim,sorcerer,0.2313,0.1884,0.2805,320
+shoot,a person's aim,cleric,0.2313,0.1884,0.2805,320
+shoot,a person's aim,rogue,0.2375,0.1942,0.2871,320
+shoot,a person's aim,orc,0.2250,0.1827,0.2739,320
+shoot,a person's aim,dragon,0.2281,0.1855,0.2772,320
+shoot,a person's aim,bulwark,0.2281,0.1855,0.2772,320
+shoot,a person's aim,riftweaver,0.2313,0.1884,0.2805,320
+shoot,a person's aim,bard,0.2219,0.1798,0.2705,320
+shoot,"a person's aim, with Y first",barbarian,0.2250,0.1827,0.2739,320
+shoot,"a person's aim, with Y first",ranger,0.2344,0.1913,0.2838,320
+shoot,"a person's aim, with Y first",druid,0.2625,0.2173,0.3133,320
+shoot,"a person's aim, with Y first",sorcerer,0.3438,0.2746,0.4202,160
+shoot,"a person's aim, with Y first",cleric,0.5563,0.5015,0.6097,320
+shoot,"a person's aim, with Y first",dragon,0.2281,0.1855,0.2772,320
+shoot,"a person's aim, with Y first",riftweaver,0.1938,0.1400,0.2619,160
+shoot,"through a defender, with Y first",barbarian,0.2800,0.2143,0.3567,150
 shoot,"through a defender, with Y first",ranger,0.0000,0.0000,0.0250,150
 shoot,"through a defender, with Y first",druid,0.0000,0.0000,0.0250,150
-shoot,"through a defender, with Y first",cleric,0.0000,0.0000,0.0250,150
-tips,tip-ins touched,barbarian,0.6867,0.6485,0.7225,600
-tips,tip-ins touched,paladin,0.6867,0.6485,0.7225,600
-tips,tip-ins touched,monk,0.8183,0.7855,0.8471,600
-tips,tip-ins touched,ranger,0.6867,0.6485,0.7225,600
-tips,tip-ins touched,druid,0.6867,0.6485,0.7225,600
-tips,tip-ins touched,sorcerer,0.6867,0.6485,0.7225,600
-tips,tip-ins touched,cleric,0.6867,0.6485,0.7225,600
-tips,tip-ins touched,rogue,0.6867,0.6485,0.7225,600
-tips,tip-ins touched,orc,0.6867,0.6485,0.7225,600
-tips,tip-ins scored,barbarian,0.6117,0.5721,0.6498,600
-tips,tip-ins scored,paladin,0.6117,0.5721,0.6498,600
-tips,tip-ins scored,monk,0.6633,0.6246,0.7000,600
-tips,tip-ins scored,ranger,0.6233,0.5839,0.6612,600
-tips,tip-ins scored,druid,0.6200,0.5805,0.6580,600
-tips,tip-ins scored,sorcerer,0.6117,0.5721,0.6498,600
-tips,tip-ins scored,cleric,0.6117,0.5721,0.6498,600
-tips,tip-ins scored,rogue,0.6100,0.5704,0.6482,600
-tips,tip-ins scored,orc,0.6117,0.5721,0.6498,600
-tips,"one-timers scored, full meter",barbarian,0.6091,0.5677,0.6490,550
-tips,"one-timers scored, full meter",paladin,0.6091,0.5677,0.6490,550
-tips,"one-timers scored, full meter",monk,0.7073,0.6679,0.7438,550
-tips,"one-timers scored, full meter",ranger,0.9127,0.8862,0.9335,550
-tips,"one-timers scored, full meter",druid,0.7545,0.7169,0.7887,550
-tips,"one-timers scored, full meter",sorcerer,0.6091,0.5677,0.6490,550
-tips,"one-timers scored, full meter",cleric,0.6091,0.5677,0.6490,550
-tips,"one-timers scored, full meter",rogue,0.6673,0.6269,0.7054,550
-tips,"one-timers scored, full meter",orc,0.6091,0.5677,0.6490,550
-tips,"one-timers scored, middling meter",barbarian,0.2655,0.2303,0.3039,550
-tips,"one-timers scored, middling meter",paladin,0.2655,0.2303,0.3039,550
-tips,"one-timers scored, middling meter",monk,0.3382,0.2999,0.3787,550
-tips,"one-timers scored, middling meter",ranger,0.4091,0.3688,0.4507,550
-tips,"one-timers scored, middling meter",druid,0.3745,0.3351,0.4157,550
-tips,"one-timers scored, middling meter",sorcerer,0.2655,0.2303,0.3039,550
-tips,"one-timers scored, middling meter",cleric,0.2655,0.2303,0.3039,550
-tips,"one-timers scored, middling meter",rogue,0.2982,0.2615,0.3377,550
-tips,"one-timers scored, middling meter",orc,0.2655,0.2303,0.3039,550
-pass,"passes caught, skating",barbarian,0.8220,0.7861,0.8530,500
-pass,"passes caught, skating",paladin,0.8200,0.7839,0.8512,500
-pass,"passes caught, skating",monk,0.8440,0.8096,0.8732,500
-pass,"passes caught, skating",ranger,0.8400,0.8053,0.8695,500
-pass,"passes caught, skating",druid,0.8440,0.8096,0.8732,500
-pass,"passes caught, skating",sorcerer,0.8420,0.8074,0.8713,500
+shoot,"through a defender, with Y first",cleric,0.1800,0.1268,0.2492,150
+tips,tip-ins touched,barbarian,0.4683,0.4287,0.5083,600
+tips,tip-ins touched,paladin,0.4683,0.4287,0.5083,600
+tips,tip-ins touched,monk,0.7317,0.6948,0.7656,600
+tips,tip-ins touched,ranger,0.4883,0.4485,0.5283,600
+tips,tip-ins touched,druid,0.4883,0.4485,0.5283,600
+tips,tip-ins touched,sorcerer,0.5033,0.4634,0.5432,600
+tips,tip-ins touched,cleric,0.5017,0.4618,0.5415,600
+tips,tip-ins touched,rogue,0.5017,0.4618,0.5415,600
+tips,tip-ins touched,orc,0.4683,0.4287,0.5083,600
+tips,tip-ins touched,dragon,0.4683,0.4287,0.5083,600
+tips,tip-ins touched,bulwark,0.1117,0.0889,0.1394,600
+tips,tip-ins touched,riftweaver,0.4383,0.3991,0.4783,600
+tips,tip-ins touched,bard,0.5017,0.4618,0.5415,600
+tips,tip-ins scored,barbarian,0.4033,0.3648,0.4431,600
+tips,tip-ins scored,paladin,0.4033,0.3648,0.4431,600
+tips,tip-ins scored,monk,0.5983,0.5586,0.6368,600
+tips,tip-ins scored,ranger,0.4267,0.3877,0.4666,600
+tips,tip-ins scored,druid,0.4233,0.3844,0.4632,600
+tips,tip-ins scored,sorcerer,0.4467,0.4074,0.4867,600
+tips,tip-ins scored,cleric,0.4450,0.4057,0.4850,600
+tips,tip-ins scored,rogue,0.4450,0.4057,0.4850,600
+tips,tip-ins scored,orc,0.4033,0.3648,0.4431,600
+tips,tip-ins scored,dragon,0.4033,0.3648,0.4431,600
+tips,tip-ins scored,bulwark,0.0967,0.0755,0.1229,600
+tips,tip-ins scored,riftweaver,0.4117,0.3730,0.4515,600
+tips,tip-ins scored,bard,0.4467,0.4074,0.4867,600
+tips,"one-timers scored, full meter",barbarian,0.9291,0.9045,0.9477,550
+tips,"one-timers scored, full meter",paladin,0.9291,0.9045,0.9477,550
+tips,"one-timers scored, full meter",monk,0.9400,0.9169,0.9570,550
+tips,"one-timers scored, full meter",ranger,0.9491,0.9274,0.9645,550
+tips,"one-timers scored, full meter",druid,0.9382,0.9149,0.9554,550
+tips,"one-timers scored, full meter",sorcerer,0.9400,0.9169,0.9570,550
+tips,"one-timers scored, full meter",cleric,0.9400,0.9169,0.9570,550
+tips,"one-timers scored, full meter",rogue,0.9345,0.9107,0.9523,550
+tips,"one-timers scored, full meter",orc,0.9291,0.9045,0.9477,550
+tips,"one-timers scored, full meter",dragon,0.9291,0.9045,0.9477,550
+tips,"one-timers scored, full meter",bulwark,0.7836,0.7473,0.8160,550
+tips,"one-timers scored, full meter",riftweaver,0.9327,0.9086,0.9508,550
+tips,"one-timers scored, full meter",bard,0.9345,0.9107,0.9523,550
+tips,"one-timers scored, middling meter",barbarian,0.8455,0.8129,0.8733,550
+tips,"one-timers scored, middling meter",paladin,0.8455,0.8129,0.8733,550
+tips,"one-timers scored, middling meter",monk,0.9000,0.8721,0.9224,550
+tips,"one-timers scored, middling meter",ranger,0.9073,0.8801,0.9288,550
+tips,"one-timers scored, middling meter",druid,0.9055,0.8781,0.9272,550
+tips,"one-timers scored, middling meter",sorcerer,0.7927,0.7569,0.8245,550
+tips,"one-timers scored, middling meter",cleric,0.7927,0.7569,0.8245,550
+tips,"one-timers scored, middling meter",rogue,0.8236,0.7896,0.8532,550
+tips,"one-timers scored, middling meter",orc,0.8455,0.8129,0.8733,550
+tips,"one-timers scored, middling meter",dragon,0.8691,0.8383,0.8947,550
+tips,"one-timers scored, middling meter",bulwark,0.7000,0.6604,0.7368,550
+tips,"one-timers scored, middling meter",riftweaver,0.8091,0.7741,0.8397,550
+tips,"one-timers scored, middling meter",bard,0.7727,0.7359,0.8058,550
+pass,"passes caught, skating",barbarian,0.8460,0.8117,0.8750,500
+pass,"passes caught, skating",paladin,0.8500,0.8160,0.8786,500
+pass,"passes caught, skating",monk,0.8460,0.8117,0.8750,500
+pass,"passes caught, skating",ranger,0.8500,0.8160,0.8786,500
+pass,"passes caught, skating",druid,0.8460,0.8117,0.8750,500
+pass,"passes caught, skating",sorcerer,0.8340,0.7989,0.8640,500
 pass,"passes caught, skating",cleric,0.8360,0.8010,0.8659,500
-pass,"passes caught, skating",rogue,0.8380,0.8031,0.8677,500
-pass,"passes caught, skating",orc,0.8220,0.7861,0.8530,500
-pass,"passes caught, pressed",barbarian,0.5933,0.5536,0.6319,600
-pass,"passes caught, pressed",paladin,0.6183,0.5788,0.6563,600
-pass,"passes caught, pressed",monk,0.5783,0.5384,0.6172,600
-pass,"passes caught, pressed",ranger,0.6333,0.5940,0.6709,600
-pass,"passes caught, pressed",druid,0.5800,0.5401,0.6189,600
-pass,"passes caught, pressed",sorcerer,0.6083,0.5687,0.6466,600
-pass,"passes caught, pressed",cleric,0.6100,0.5704,0.6482,600
-pass,"passes caught, pressed",rogue,0.6117,0.5721,0.6498,600
-pass,"passes caught, pressed",orc,0.5933,0.5536,0.6319,600
-pass,"pressed, with Y",paladin,0.6983,0.6604,0.7337,600
-pass,"pressed, with Y",monk,0.6167,0.5771,0.6547,600
-pass,"pressed, with Y",druid,0.5867,0.5468,0.6254,600
-pass,"pressed, with Y",sorcerer,0.6350,0.5957,0.6726,600
-pass,"pressed, with Y",cleric,0.6633,0.6246,0.7000,600
-check,"body checks that free the puck, open ice",barbarian,0.6917,0.6512,0.7295,532
-check,"body checks that free the puck, open ice",paladin,0.7143,0.6742,0.7513,525
-check,"body checks that free the puck, open ice",monk,0.5164,0.4757,0.5569,579
-check,"body checks that free the puck, open ice",ranger,0.5077,0.4673,0.5480,585
-check,"body checks that free the puck, open ice",druid,0.5165,0.4757,0.5571,575
-check,"body checks that free the puck, open ice",sorcerer,0.4276,0.3884,0.4677,594
-check,"body checks that free the puck, open ice",cleric,0.4216,0.3825,0.4617,593
+pass,"passes caught, skating",rogue,0.8240,0.7882,0.8549,500
+pass,"passes caught, skating",orc,0.8460,0.8117,0.8750,500
+pass,"passes caught, skating",dragon,0.8440,0.8096,0.8732,500
+pass,"passes caught, skating",bulwark,0.8440,0.8096,0.8732,500
+pass,"passes caught, skating",riftweaver,0.8320,0.7967,0.8622,500
+pass,"passes caught, skating",bard,0.8380,0.8031,0.8677,500
+pass,"passes caught, pressed",barbarian,0.5150,0.4750,0.5548,600
+pass,"passes caught, pressed",paladin,0.5200,0.4800,0.5597,600
+pass,"passes caught, pressed",monk,0.5717,0.5317,0.6107,600
+pass,"passes caught, pressed",ranger,0.6600,0.6212,0.6968,600
+pass,"passes caught, pressed",druid,0.5650,0.5250,0.6041,600
+pass,"passes caught, pressed",sorcerer,0.6067,0.5670,0.6450,600
+pass,"passes caught, pressed",cleric,0.6017,0.5620,0.6401,600
+pass,"passes caught, pressed",rogue,0.5733,0.5334,0.6123,600
+pass,"passes caught, pressed",orc,0.5150,0.4750,0.5548,600
+pass,"passes caught, pressed",dragon,0.5300,0.4900,0.5696,600
+pass,"passes caught, pressed",bulwark,0.5367,0.4967,0.5762,600
+pass,"passes caught, pressed",riftweaver,0.5717,0.5317,0.6107,600
+pass,"passes caught, pressed",bard,0.6100,0.5704,0.6482,600
+pass,"pressed, with Y",paladin,0.6350,0.5957,0.6726,600
+pass,"pressed, with Y",monk,0.6250,0.5856,0.6628,600
+pass,"pressed, with Y",druid,0.5783,0.5384,0.6172,600
+pass,"pressed, with Y",sorcerer,0.6133,0.5738,0.6515,600
+pass,"pressed, with Y",cleric,0.6667,0.6280,0.7032,600
+pass,"pressed, with Y",bulwark,0.5633,0.5234,0.6025,600
+pass,"pressed, with Y",riftweaver,0.5817,0.5418,0.6205,600
+check,"body checks that free the puck, open ice",barbarian,0.7015,0.6618,0.7383,546
+check,"body checks that free the puck, open ice",paladin,0.7137,0.6736,0.7508,524
+check,"body checks that free the puck, open ice",monk,0.5199,0.4792,0.5603,579
+check,"body checks that free the puck, open ice",ranger,0.5060,0.4656,0.5463,585
+check,"body checks that free the puck, open ice",druid,0.5139,0.4731,0.5546,574
+check,"body checks that free the puck, open ice",sorcerer,0.4293,0.3901,0.4694,594
+check,"body checks that free the puck, open ice",cleric,0.4250,0.3858,0.4651,593
 check,"body checks that free the puck, open ice",rogue,0.4403,0.4010,0.4805,595
-check,"body checks that free the puck, open ice",orc,0.6961,0.6557,0.7336,533
-check,... along the boards,barbarian,0.7193,0.6776,0.7576,481
-check,... along the boards,paladin,0.7240,0.6819,0.7624,471
-check,... along the boards,monk,0.5875,0.5469,0.6270,577
+check,"body checks that free the puck, open ice",orc,0.7046,0.6650,0.7414,545
+check,"body checks that free the puck, open ice",dragon,0.6971,0.6565,0.7349,525
+check,"body checks that free the puck, open ice",bulwark,0.7264,0.6860,0.7633,508
+check,"body checks that free the puck, open ice",riftweaver,0.4329,0.3937,0.4730,596
+check,"body checks that free the puck, open ice",bard,0.4370,0.3976,0.4771,595
+check,... along the boards,barbarian,0.7120,0.6711,0.7497,507
+check,... along the boards,paladin,0.7296,0.6875,0.7679,466
+check,... along the boards,monk,0.5826,0.5419,0.6222,575
 check,... along the boards,ranger,0.5808,0.5403,0.6202,582
-check,... along the boards,druid,0.5789,0.5380,0.6188,570
+check,... along the boards,druid,0.5737,0.5327,0.6137,570
 check,... along the boards,sorcerer,0.5649,0.5247,0.6043,593
-check,... along the boards,cleric,0.5714,0.5313,0.6106,595
-check,... along the boards,rogue,0.5963,0.5565,0.6349,597
-check,... along the boards,orc,0.6899,0.6475,0.7294,487
-check,body checks that floor the carrier,barbarian,0.3252,0.2868,0.3661,532
-check,body checks that floor the carrier,paladin,0.3257,0.2870,0.3669,525
+check,... along the boards,cleric,0.5681,0.5280,0.6073,595
+check,... along the boards,rogue,0.5946,0.5548,0.6333,597
+check,... along the boards,orc,0.6796,0.6381,0.7185,515
+check,... along the boards,dragon,0.7221,0.6802,0.7605,475
+check,... along the boards,bulwark,0.7455,0.7027,0.7839,440
+check,... along the boards,riftweaver,0.5791,0.5390,0.6182,594
+check,... along the boards,bard,0.5762,0.5362,0.6152,597
+check,body checks that floor the carrier,barbarian,0.3278,0.2898,0.3683,546
+check,body checks that floor the carrier,paladin,0.3244,0.2857,0.3657,524
 check,body checks that floor the carrier,monk,0.1399,0.1140,0.1705,579
 check,body checks that floor the carrier,ranger,0.1265,0.1020,0.1559,585
-check,body checks that floor the carrier,druid,0.1583,0.1307,0.1903,575
+check,body checks that floor the carrier,druid,0.1585,0.1309,0.1907,574
 check,body checks that floor the carrier,sorcerer,0.0825,0.0630,0.1074,594
 check,body checks that floor the carrier,cleric,0.0843,0.0645,0.1094,593
 check,body checks that floor the carrier,rogue,0.0941,0.0732,0.1203,595
-check,body checks that floor the carrier,orc,0.3265,0.2880,0.3674,533
-check,"puck lost to a body check, open ice",barbarian,0.3396,0.3025,0.3787,589
-check,"puck lost to a body check, open ice",paladin,0.3272,0.2906,0.3659,593
-check,"puck lost to a body check, open ice",monk,0.5627,0.5219,0.6027,574
-check,"puck lost to a body check, open ice",ranger,0.5671,0.5260,0.6074,566
-check,"puck lost to a body check, open ice",druid,0.5279,0.4870,0.5684,574
-check,"puck lost to a body check, open ice",sorcerer,0.6288,0.5881,0.6677,563
-check,"puck lost to a body check, open ice",cleric,0.6168,0.5759,0.6561,561
-check,"puck lost to a body check, open ice",rogue,0.6470,0.6064,0.6855,558
-check,"puck lost to a body check, open ice",orc,0.3475,0.3101,0.3869,587
-check,... lost along the boards,barbarian,0.6951,0.6566,0.7309,587
-check,... lost along the boards,paladin,0.0017,0.0003,0.0096,588
-check,... lost along the boards,monk,0.7064,0.6675,0.7426,562
-check,... lost along the boards,ranger,0.6935,0.6541,0.7304,558
-check,... lost along the boards,druid,0.7069,0.6680,0.7430,563
-check,... lost along the boards,sorcerer,0.7201,0.6807,0.7565,536
-check,... lost along the boards,cleric,0.6987,0.6588,0.7359,541
-check,... lost along the boards,rogue,0.6968,0.6564,0.7344,531
-check,... lost along the boards,orc,0.6661,0.6270,0.7031,587
-check,"puck lost to a body check, with Y",paladin,0.0034,0.0009,0.0122,593
-check,"puck lost to a body check, with Y",druid,0.5018,0.4603,0.5433,554
-stick,stick checks that free the puck,barbarian,0.7443,0.7037,0.7811,485
-stick,stick checks that free the puck,paladin,0.7489,0.7080,0.7859,474
-stick,stick checks that free the puck,monk,0.6407,0.5959,0.6831,462
-stick,stick checks that free the puck,ranger,0.5991,0.5539,0.6427,464
-stick,stick checks that free the puck,druid,0.6093,0.5636,0.6531,453
-stick,stick checks that free the puck,sorcerer,0.5907,0.5423,0.6373,408
-stick,stick checks that free the puck,cleric,0.5906,0.5419,0.6375,403
-stick,stick checks that free the puck,rogue,0.5815,0.5333,0.6282,411
-stick,stick checks that free the puck,orc,0.7350,0.6939,0.7724,483
-stick,puck lost to a stick check,barbarian,0.6323,0.5875,0.6748,465
-stick,puck lost to a stick check,paladin,0.6421,0.5980,0.6839,475
-stick,puck lost to a stick check,monk,0.6599,0.6146,0.7024,444
-stick,puck lost to a stick check,ranger,0.6484,0.6026,0.6917,438
-stick,puck lost to a stick check,druid,0.6562,0.6109,0.6988,445
-stick,puck lost to a stick check,sorcerer,0.6318,0.5858,0.6756,440
-stick,puck lost to a stick check,cleric,0.6308,0.5841,0.6752,428
-stick,puck lost to a stick check,rogue,0.6306,0.5837,0.6751,425
-stick,puck lost to a stick check,orc,0.6407,0.5959,0.6831,462
-block,"shots blocked, racing into the lane",barbarian,0.7786,0.7364,0.8157,420
-block,"shots blocked, racing into the lane",paladin,0.7762,0.7339,0.8134,420
-block,"shots blocked, racing into the lane",monk,0.8690,0.8334,0.8980,420
-block,"shots blocked, racing into the lane",ranger,0.8738,0.8386,0.9022,420
-block,"shots blocked, racing into the lane",druid,0.8500,0.8127,0.8810,420
-block,"shots blocked, racing into the lane",sorcerer,0.8857,0.8517,0.9127,420
-block,"shots blocked, racing into the lane",cleric,0.8857,0.8517,0.9127,420
-block,"shots blocked, racing into the lane",rogue,0.8881,0.8544,0.9148,420
-block,"shots blocked, racing into the lane",orc,0.7786,0.7364,0.8157,420
-duel,one-on-one rushes scored,barbarian,0.1701,0.1312,0.2178,288
-duel,one-on-one rushes scored,paladin,0.2639,0.2163,0.3177,288
-duel,one-on-one rushes scored,monk,0.2292,0.1844,0.2811,288
-duel,one-on-one rushes scored,ranger,0.1528,0.1158,0.1989,288
-duel,one-on-one rushes scored,druid,0.2639,0.2163,0.3177,288
-duel,one-on-one rushes scored,sorcerer,0.2465,0.2003,0.2994,288
-duel,one-on-one rushes scored,cleric,0.1910,0.1498,0.2403,288
-duel,one-on-one rushes scored,rogue,0.2326,0.1876,0.2848,288
-duel,one-on-one rushes scored,orc,0.1701,0.1312,0.2178,288
-duel,"... scored, nobody using Y",barbarian,0.2535,0.2067,0.3067,288
-duel,"... scored, nobody using Y",paladin,0.2535,0.2067,0.3067,288
-duel,"... scored, nobody using Y",monk,0.2431,0.1971,0.2958,288
-duel,"... scored, nobody using Y",ranger,0.3090,0.2585,0.3646,288
-duel,"... scored, nobody using Y",druid,0.2708,0.2228,0.3249,288
-duel,"... scored, nobody using Y",sorcerer,0.2188,0.1749,0.2700,288
-duel,"... scored, nobody using Y",cleric,0.2361,0.1907,0.2884,288
-duel,"... scored, nobody using Y",rogue,0.2118,0.1686,0.2626,288
-duel,"... scored, nobody using Y",orc,0.2535,0.2067,0.3067,288
-duel,one-on-one rushes let in,barbarian,0.2917,0.2422,0.3466,288
-duel,one-on-one rushes let in,paladin,0.0799,0.0538,0.1170,288
-duel,one-on-one rushes let in,monk,0.2569,0.2099,0.3104,288
-duel,one-on-one rushes let in,ranger,0.2188,0.1749,0.2700,288
-duel,one-on-one rushes let in,druid,0.2014,0.1591,0.2515,288
-duel,one-on-one rushes let in,sorcerer,0.1667,0.1281,0.2140,288
-duel,one-on-one rushes let in,cleric,0.2708,0.2228,0.3249,288
-duel,one-on-one rushes let in,rogue,0.2639,0.2163,0.3177,288
-duel,one-on-one rushes let in,orc,0.2917,0.2422,0.3466,288
-duel,"... let in, nobody using Y",barbarian,0.2153,0.1717,0.2663,288
-duel,"... let in, nobody using Y",paladin,0.2118,0.1686,0.2626,288
-duel,"... let in, nobody using Y",monk,0.2847,0.2357,0.3394,288
-duel,"... let in, nobody using Y",ranger,0.2465,0.2003,0.2994,288
-duel,"... let in, nobody using Y",druid,0.2674,0.2196,0.3213,288
-duel,"... let in, nobody using Y",sorcerer,0.2604,0.2131,0.3140,288
-duel,"... let in, nobody using Y",cleric,0.2847,0.2357,0.3394,288
-duel,"... let in, nobody using Y",rogue,0.2257,0.1812,0.2774,288
-duel,"... let in, nobody using Y",orc,0.2153,0.1717,0.2663,288
-loose,loose pucks won,barbarian,0.2033,0.1617,0.2525,300
+check,body checks that floor the carrier,orc,0.3229,0.2850,0.3633,545
+check,body checks that floor the carrier,dragon,0.3276,0.2888,0.3689,525
+check,body checks that floor the carrier,bulwark,0.3228,0.2836,0.3647,508
+check,body checks that floor the carrier,riftweaver,0.0738,0.0555,0.0977,596
+check,body checks that floor the carrier,bard,0.0655,0.0483,0.0884,595
+check,"puck lost to a body check, open ice",barbarian,0.3441,0.3068,0.3835,587
+check,"puck lost to a body check, open ice",paladin,0.3283,0.2917,0.3670,594
+check,"puck lost to a body check, open ice",monk,0.5650,0.5242,0.6049,577
+check,"puck lost to a body check, open ice",ranger,0.5689,0.5278,0.6091,566
+check,"puck lost to a body check, open ice",druid,0.5311,0.4904,0.5715,578
+check,"puck lost to a body check, open ice",sorcerer,0.6277,0.5870,0.6666,564
+check,"puck lost to a body check, open ice",cleric,0.6188,0.5780,0.6579,564
+check,"puck lost to a body check, open ice",rogue,0.6482,0.6078,0.6866,560
+check,"puck lost to a body check, open ice",orc,0.3453,0.3079,0.3847,585
+check,"puck lost to a body check, open ice",dragon,0.3880,0.3481,0.4294,549
+check,"puck lost to a body check, open ice",bulwark,0.3277,0.2912,0.3664,595
+check,"puck lost to a body check, open ice",riftweaver,0.6320,0.5916,0.6707,568
+check,"puck lost to a body check, open ice",bard,0.6250,0.5842,0.6641,560
+check,... lost along the boards,barbarian,0.6821,0.6432,0.7187,582
+check,... lost along the boards,paladin,0.0017,0.0003,0.0095,591
+check,... lost along the boards,monk,0.7062,0.6673,0.7423,565
+check,... lost along the boards,ranger,0.6898,0.6504,0.7267,561
+check,... lost along the boards,druid,0.7072,0.6685,0.7432,567
+check,... lost along the boards,sorcerer,0.7177,0.6784,0.7540,542
+check,... lost along the boards,cleric,0.7053,0.6657,0.7421,543
+check,... lost along the boards,rogue,0.6966,0.6563,0.7341,534
+check,... lost along the boards,orc,0.6627,0.6234,0.6998,584
+check,... lost along the boards,dragon,0.7255,0.6875,0.7605,572
+check,... lost along the boards,bulwark,0.7085,0.6705,0.7437,590
+check,... lost along the boards,riftweaver,0.7051,0.6656,0.7418,546
+check,... lost along the boards,bard,0.7138,0.6741,0.7503,538
+check,"puck lost to a body check, with Y",paladin,0.0303,0.0193,0.0474,594
+check,"puck lost to a body check, with Y",druid,0.5099,0.4684,0.5512,557
+check,"puck lost to a body check, with Y",riftweaver,0.6673,0.6259,0.7062,526
+check,carriers caught for a body check in 2.5 s,riftweaver,0.9467,0.9257,0.9620,600
+check,"... caught, with Y (the blink)",riftweaver,0.8767,0.8479,0.9006,600
+stick,stick checks that free the puck,barbarian,0.5851,0.5419,0.6271,511
+stick,stick checks that free the puck,paladin,0.5837,0.5395,0.6265,490
+stick,stick checks that free the puck,monk,0.6328,0.5915,0.6724,542
+stick,stick checks that free the puck,ranger,0.6093,0.5675,0.6495,540
+stick,stick checks that free the puck,druid,0.5906,0.5482,0.6316,530
+stick,stick checks that free the puck,sorcerer,0.5925,0.5493,0.6344,508
+stick,stick checks that free the puck,cleric,0.6020,0.5585,0.6440,500
+stick,stick checks that free the puck,rogue,0.5996,0.5566,0.6412,512
+stick,stick checks that free the puck,orc,0.5938,0.5507,0.6354,512
+stick,stick checks that free the puck,dragon,0.6061,0.5624,0.6481,495
+stick,stick checks that free the puck,bulwark,0.5874,0.5426,0.6308,475
+stick,stick checks that free the puck,riftweaver,0.5924,0.5487,0.6347,498
+stick,stick checks that free the puck,bard,0.5842,0.5407,0.6264,505
+stick,puck lost to a stick check,barbarian,0.5069,0.4635,0.5502,507
+stick,puck lost to a stick check,paladin,0.5802,0.5380,0.6213,536
+stick,puck lost to a stick check,monk,0.5972,0.5541,0.6390,509
+stick,puck lost to a stick check,ranger,0.5749,0.5312,0.6174,501
+stick,puck lost to a stick check,druid,0.5393,0.4964,0.5817,521
+stick,puck lost to a stick check,sorcerer,0.6717,0.6305,0.7105,527
+stick,puck lost to a stick check,cleric,0.6673,0.6256,0.7066,517
+stick,puck lost to a stick check,rogue,0.6583,0.6163,0.6979,515
+stick,puck lost to a stick check,orc,0.4853,0.4423,0.5286,511
+stick,puck lost to a stick check,dragon,0.6042,0.5596,0.6472,475
+stick,puck lost to a stick check,bulwark,0.5896,0.5477,0.6303,541
+stick,puck lost to a stick check,riftweaver,0.6761,0.6351,0.7147,528
+stick,puck lost to a stick check,bard,0.6634,0.6215,0.7029,514
+block,"shots blocked, racing into the lane",barbarian,0.7810,0.7389,0.8179,420
+block,"shots blocked, racing into the lane",paladin,0.7714,0.7289,0.8090,420
+block,"shots blocked, racing into the lane",monk,0.8452,0.8075,0.8767,420
+block,"shots blocked, racing into the lane",ranger,0.8476,0.8101,0.8788,420
+block,"shots blocked, racing into the lane",druid,0.8333,0.7947,0.8659,420
+block,"shots blocked, racing into the lane",sorcerer,0.8667,0.8308,0.8959,420
+block,"shots blocked, racing into the lane",cleric,0.8690,0.8334,0.8980,420
+block,"shots blocked, racing into the lane",rogue,0.8714,0.8360,0.9001,420
+block,"shots blocked, racing into the lane",orc,0.7810,0.7389,0.8179,420
+block,"shots blocked, racing into the lane",dragon,0.7714,0.7289,0.8090,420
+block,"shots blocked, racing into the lane",bulwark,0.7500,0.7064,0.7890,420
+block,"shots blocked, racing into the lane",riftweaver,0.3595,0.3151,0.4065,420
+block,"shots blocked, racing into the lane",bard,0.8690,0.8334,0.8980,420
+block,"shots blocked, his ward up in the lane",bulwark,0.8786,0.8439,0.9064,420
+duel,one-on-one rushes scored,barbarian,0.1215,0.0887,0.1643,288
+duel,one-on-one rushes scored,paladin,0.1562,0.1189,0.2027,288
+duel,one-on-one rushes scored,monk,0.2674,0.2196,0.3213,288
+duel,one-on-one rushes scored,ranger,0.2118,0.1686,0.2626,288
+duel,one-on-one rushes scored,druid,0.2083,0.1654,0.2589,288
+duel,one-on-one rushes scored,sorcerer,0.2083,0.1654,0.2589,288
+duel,one-on-one rushes scored,cleric,0.3958,0.3411,0.4533,288
+duel,one-on-one rushes scored,rogue,0.1736,0.1342,0.2216,288
+duel,one-on-one rushes scored,orc,0.1215,0.0887,0.1643,288
+duel,one-on-one rushes scored,dragon,0.1146,0.0828,0.1566,288
+duel,one-on-one rushes scored,bulwark,0.1493,0.1128,0.1951,288
+duel,one-on-one rushes scored,riftweaver,0.1562,0.1189,0.2027,288
+duel,one-on-one rushes scored,bard,0.1910,0.1498,0.2403,288
+duel,"... scored, nobody using Y",barbarian,0.1354,0.1007,0.1798,288
+duel,"... scored, nobody using Y",paladin,0.1042,0.0739,0.1448,288
+duel,"... scored, nobody using Y",monk,0.2188,0.1749,0.2700,288
+duel,"... scored, nobody using Y",ranger,0.0972,0.0681,0.1369,288
+duel,"... scored, nobody using Y",druid,0.1667,0.1281,0.2140,288
+duel,"... scored, nobody using Y",sorcerer,0.2326,0.1876,0.2848,288
+duel,"... scored, nobody using Y",cleric,0.2222,0.1780,0.2737,288
+duel,"... scored, nobody using Y",rogue,0.2535,0.2067,0.3067,288
+duel,"... scored, nobody using Y",orc,0.1354,0.1007,0.1798,288
+duel,"... scored, nobody using Y",dragon,0.1111,0.0798,0.1526,288
+duel,"... scored, nobody using Y",bulwark,0.0764,0.0510,0.1129,288
+duel,"... scored, nobody using Y",riftweaver,0.2743,0.2260,0.3286,288
+duel,"... scored, nobody using Y",bard,0.2188,0.1749,0.2700,288
+duel,one-on-one rushes let in,barbarian,0.2812,0.2325,0.3358,288
+duel,one-on-one rushes let in,paladin,0.1285,0.0947,0.1721,288
+duel,one-on-one rushes let in,monk,0.2917,0.2422,0.3466,288
+duel,one-on-one rushes let in,ranger,0.2535,0.2067,0.3067,288
+duel,one-on-one rushes let in,druid,0.2222,0.1780,0.2737,288
+duel,one-on-one rushes let in,sorcerer,0.1146,0.0828,0.1566,288
+duel,one-on-one rushes let in,cleric,0.1771,0.1373,0.2253,288
+duel,one-on-one rushes let in,rogue,0.2743,0.2260,0.3286,288
+duel,one-on-one rushes let in,orc,0.2812,0.2325,0.3358,288
+duel,one-on-one rushes let in,dragon,0.1528,0.1158,0.1989,288
+duel,one-on-one rushes let in,bulwark,0.2951,0.2454,0.3502,288
+duel,one-on-one rushes let in,riftweaver,0.2118,0.1686,0.2626,288
+duel,one-on-one rushes let in,bard,0.2951,0.2454,0.3502,288
+duel,"... let in, nobody using Y",barbarian,0.1944,0.1529,0.2441,288
+duel,"... let in, nobody using Y",paladin,0.1910,0.1498,0.2403,288
+duel,"... let in, nobody using Y",monk,0.1771,0.1373,0.2253,288
+duel,"... let in, nobody using Y",ranger,0.1944,0.1529,0.2441,288
+duel,"... let in, nobody using Y",druid,0.1910,0.1498,0.2403,288
+duel,"... let in, nobody using Y",sorcerer,0.1736,0.1342,0.2216,288
+duel,"... let in, nobody using Y",cleric,0.1528,0.1158,0.1989,288
+duel,"... let in, nobody using Y",rogue,0.1562,0.1189,0.2027,288
+duel,"... let in, nobody using Y",orc,0.1944,0.1529,0.2441,288
+duel,"... let in, nobody using Y",dragon,0.2153,0.1717,0.2663,288
+duel,"... let in, nobody using Y",bulwark,0.2049,0.1623,0.2552,288
+duel,"... let in, nobody using Y",riftweaver,0.1458,0.1097,0.1913,288
+duel,"... let in, nobody using Y",bard,0.1528,0.1158,0.1989,288
+loose,loose pucks won,barbarian,0.2467,0.2013,0.2984,300
 loose,loose pucks won,paladin,0.3133,0.2635,0.3679,300
-loose,loose pucks won,monk,0.5767,0.5201,0.6313,300
-loose,loose pucks won,ranger,0.5800,0.5235,0.6345,300
+loose,loose pucks won,monk,0.5833,0.5268,0.6377,300
+loose,loose pucks won,ranger,0.5833,0.5268,0.6377,300
 loose,loose pucks won,druid,0.5400,0.4835,0.5955,300
-loose,loose pucks won,sorcerer,0.4867,0.4306,0.5430,300
-loose,loose pucks won,cleric,0.6400,0.5842,0.6922,300
-loose,loose pucks won,rogue,0.6533,0.5978,0.7049,300
-loose,loose pucks won,orc,0.2033,0.1617,0.2525,300
-skate,end to end,barbarian,6.4000,6.4000,6.4000,1
+loose,loose pucks won,sorcerer,0.4700,0.4143,0.5265,300
+loose,loose pucks won,cleric,0.6100,0.5537,0.6635,300
+loose,loose pucks won,rogue,0.6367,0.5808,0.6890,300
+loose,loose pucks won,orc,0.2467,0.2013,0.2984,300
+loose,loose pucks won,dragon,0.2667,0.2198,0.3194,300
+loose,loose pucks won,bulwark,0.2567,0.2105,0.3090,300
+loose,loose pucks won,riftweaver,0.9300,0.8954,0.9538,300
+loose,loose pucks won,bard,0.6100,0.5537,0.6635,300
+skate,end to end,barbarian,6.2667,6.2667,6.2667,1
 skate,end to end,paladin,6.4500,6.4500,6.4500,1
 skate,end to end,monk,5.5333,5.4945,5.5721,1
 skate,end to end,ranger,5.5000,5.5000,5.5000,1
@@ -244,8 +421,12 @@ skate,end to end,druid,5.7000,5.7000,5.7000,1
 skate,end to end,sorcerer,5.1833,5.1493,5.2173,1
 skate,end to end,cleric,5.1500,5.1500,5.1500,1
 skate,end to end,rogue,5.1167,5.1167,5.1167,1
-skate,end to end,orc,6.4000,6.4000,6.4000,1
-skate,end to end with the puck,barbarian,6.7500,6.7500,6.7500,1
+skate,end to end,orc,6.2667,6.2667,6.2667,1
+skate,end to end,dragon,6.4333,6.3917,6.4749,1
+skate,end to end,bulwark,6.6833,6.6440,6.7226,1
+skate,end to end,riftweaver,5.2167,5.2167,5.2167,1
+skate,end to end,bard,5.1500,5.1500,5.1500,1
+skate,end to end with the puck,barbarian,6.6000,6.6000,6.6000,1
 skate,end to end with the puck,paladin,6.7833,6.7421,6.8245,1
 skate,end to end with the puck,monk,5.9000,5.9000,5.9000,1
 skate,end to end with the puck,ranger,5.8500,5.8500,5.8500,1
@@ -253,54 +434,79 @@ skate,end to end with the puck,druid,6.0667,6.0667,6.0667,1
 skate,end to end with the puck,sorcerer,5.4500,5.4500,5.4500,1
 skate,end to end with the puck,cleric,5.4167,5.4167,5.4167,1
 skate,end to end with the puck,rogue,5.3833,5.3450,5.4216,1
-skate,end to end with the puck,orc,6.7500,6.7500,6.7500,1
+skate,end to end with the puck,orc,6.6000,6.6000,6.6000,1
+skate,end to end with the puck,dragon,6.8000,6.8000,6.8000,1
+skate,end to end with the puck,bulwark,7.0833,7.0412,7.1254,1
+skate,end to end with the puck,riftweaver,5.4833,5.4482,5.5184,1
+skate,end to end with the puck,bard,5.4167,5.4167,5.4167,1
 skate,end to end with the puck and Y,monk,4.5500,4.5500,4.5500,1
 skate,end to end with the puck and Y,druid,5.1333,5.0976,5.1690,1
-uses,swing: does its job,barbarian,0.6063,0.5406,0.6684,221
-uses,swing: net goals a use,barbarian,0.0271,-0.0405,0.0948,221
-uses,swing: opponents' seconds out a use,barbarian,1.5613,1.3247,1.7979,221
-uses,smite: does its job,paladin,0.9741,0.9447,0.9881,232
-uses,smite: net goals a use,paladin,0.0991,0.0290,0.1693,232
-uses,smite: opponents' seconds out a use,paladin,1.3277,1.1333,1.5220,232
-uses,flurry: does its job,monk,0.5065,0.3972,0.6152,77
-uses,flurry: net goals a use,monk,-0.0519,-0.1600,0.0561,77
-uses,flurry: opponents' seconds out a use,monk,0.0197,-0.0579,0.0973,77
-uses,freeze: does its job,sorcerer,1.0000,0.9715,1.0000,131
-uses,freeze: net goals a use,sorcerer,0.1450,0.0474,0.2427,131
-uses,freeze: opponents' seconds out a use,sorcerer,-0.0308,-0.0663,0.0047,131
-uses,arrow: does its job,ranger,0.3289,0.2832,0.3780,374
-uses,arrow: net goals a use,ranger,0.0882,0.0357,0.1407,374
-uses,arrow: opponents' seconds out a use,ranger,0.4927,0.3924,0.5929,374
-uses,roots: does its job,druid,0.9836,0.9691,0.9914,549
-uses,roots: net goals a use,druid,0.1257,0.0769,0.1745,549
-uses,roots: opponents' seconds out a use,druid,0.1266,0.0812,0.1721,549
-uses,smoke: does its job,rogue,0.0867,0.0598,0.1240,300
-uses,smoke: net goals a use,rogue,0.0267,-0.0009,0.0543,300
-uses,smoke: opponents' seconds out a use,rogue,0.0036,-0.0134,0.0207,300
-uses,shield: does its job,cleric,0.6733,0.6184,0.7239,300
-uses,shield: net goals a use,cleric,0.1833,0.1237,0.2429,300
-uses,shield: opponents' seconds out a use,cleric,-0.0018,-0.0270,0.0234,300
-uses,blast: does its job,barbarian,0.2000,0.1587,0.2489,300
-uses,blast: net goals a use,barbarian,-0.0533,-0.1223,0.0157,300
-uses,blast: opponents' seconds out a use,barbarian,0.4928,0.3649,0.6207,300
-uses,holy light: does its job,paladin,0.6700,0.6149,0.7208,300
-uses,holy light: net goals a use,paladin,0.1100,0.0461,0.1739,300
-uses,holy light: opponents' seconds out a use,paladin,0.0387,-0.0342,0.1117,300
+uses,swing: does its job,barbarian,0.5183,0.4619,0.5741,301
+uses,swing: net goals a use,barbarian,0.0233,-0.0250,0.0716,301
+uses,swing: opponents' seconds out a use,barbarian,1.2849,1.1009,1.4690,301
+uses,smite: does its job,paladin,0.8870,0.8455,0.9184,292
+uses,smite: net goals a use,paladin,0.0205,-0.0348,0.0759,292
+uses,smite: opponents' seconds out a use,paladin,0.8869,0.7388,1.0351,292
+uses,flurry: does its job,monk,0.2241,0.1866,0.2666,415
+uses,flurry: net goals a use,monk,0.0265,-0.0170,0.0700,415
+uses,flurry: opponents' seconds out a use,monk,-0.0060,-0.0406,0.0285,415
+uses,freeze: does its job,sorcerer,1.0000,0.9711,1.0000,129
+uses,freeze: net goals a use,sorcerer,0.2171,0.1336,0.3005,129
+uses,freeze: opponents' seconds out a use,sorcerer,-0.0247,-0.0529,0.0035,129
+uses,arrow: does its job,ranger,0.4164,0.3678,0.4668,377
+uses,arrow: net goals a use,ranger,0.0159,-0.0312,0.0630,377
+uses,arrow: opponents' seconds out a use,ranger,0.5865,0.4802,0.6928,377
+uses,roots: does its job,druid,0.9847,0.9711,0.9919,587
+uses,roots: net goals a use,druid,0.1210,0.0805,0.1614,587
+uses,roots: opponents' seconds out a use,druid,0.0710,0.0387,0.1033,587
+uses,smoke: does its job,rogue,0.0767,0.0516,0.1124,300
+uses,smoke: net goals a use,rogue,0.0000,-0.0334,0.0334,300
+uses,smoke: opponents' seconds out a use,rogue,0.0061,-0.0117,0.0238,300
+uses,shield: does its job,cleric,0.3733,0.3205,0.4293,300
+uses,shield: net goals a use,cleric,0.1100,0.0539,0.1661,300
+uses,shield: opponents' seconds out a use,cleric,0.0200,-0.0002,0.0402,300
+uses,blast: does its job,barbarian,0.6667,0.6115,0.7176,300
+uses,blast: net goals a use,barbarian,-0.0533,-0.1265,0.0199,300
+uses,blast: opponents' seconds out a use,barbarian,1.2022,1.0324,1.3719,300
+uses,holy light: does its job,paladin,0.3200,0.2698,0.3748,300
+uses,holy light: net goals a use,paladin,0.0333,-0.0320,0.0987,300
+uses,holy light: opponents' seconds out a use,paladin,-0.0333,-0.1030,0.0363,300
 uses,burst: does its job,monk,1.0000,0.9874,1.0000,300
-uses,burst: net goals a use,monk,0.0133,-0.0508,0.0774,300
-uses,burst: opponents' seconds out a use,monk,0.0424,0.0086,0.0762,300
+uses,burst: net goals a use,monk,-0.2267,-0.2967,-0.1566,300
+uses,burst: opponents' seconds out a use,monk,-0.0227,-0.0421,-0.0032,300
 uses,rocket: does its job,ranger,1.0000,0.9874,1.0000,300
-uses,rocket: net goals a use,ranger,0.1200,0.0405,0.1995,300
-uses,rocket: opponents' seconds out a use,ranger,0.0462,0.0021,0.0902,300
+uses,rocket: net goals a use,ranger,-0.0167,-0.0824,0.0491,300
+uses,rocket: opponents' seconds out a use,ranger,0.0295,-0.0060,0.0650,300
 uses,penguin: does its job,druid,1.0000,0.9874,1.0000,300
-uses,penguin: net goals a use,druid,0.0667,0.0149,0.1185,300
-uses,penguin: opponents' seconds out a use,druid,0.0031,-0.0279,0.0340,300
-uses,mirrors: does its job,sorcerer,0.4767,0.4208,0.5331,300
-uses,mirrors: net goals a use,sorcerer,0.0400,-0.0259,0.1059,300
-uses,mirrors: opponents' seconds out a use,sorcerer,0.0146,-0.0003,0.0294,300
-uses,sneak: does its job,rogue,0.6633,0.6081,0.7144,300
-uses,sneak: net goals a use,rogue,0.2100,0.1446,0.2754,300
-uses,sneak: opponents' seconds out a use,rogue,-0.0052,-0.0370,0.0265,300
-uses,guided: does its job,cleric,1.0000,0.9874,1.0000,300
-uses,guided: net goals a use,cleric,0.0300,-0.0330,0.0930,300
-uses,guided: opponents' seconds out a use,cleric,0.0100,-0.0187,0.0387,300
+uses,penguin: net goals a use,druid,0.0300,-0.0266,0.0866,300
+uses,penguin: opponents' seconds out a use,druid,0.0478,-0.0038,0.0995,300
+uses,mirrors: does its job,sorcerer,0.0900,0.0626,0.1278,300
+uses,mirrors: net goals a use,sorcerer,0.0400,-0.0130,0.0930,300
+uses,mirrors: opponents' seconds out a use,sorcerer,0.0016,-0.0177,0.0208,300
+uses,sneak: does its job,rogue,0.6667,0.6115,0.7176,300
+uses,sneak: net goals a use,rogue,0.0767,0.0184,0.1349,300
+uses,sneak: opponents' seconds out a use,rogue,-0.0172,-0.0346,0.0002,300
+uses,guided: does its job,cleric,0.9567,0.9273,0.9745,300
+uses,guided: net goals a use,cleric,-0.0267,-0.0946,0.0413,300
+uses,guided: opponents' seconds out a use,cleric,0.0189,-0.0085,0.0464,300
+uses,breath: does its job,dragon,1.0000,0.9916,1.0000,452
+uses,breath: net goals a use,dragon,0.0354,-0.0100,0.0808,452
+uses,breath: opponents' seconds out a use,dragon,0.0660,0.0125,0.1194,452
+uses,fire puck: does its job,dragon,0.8367,0.7906,0.8742,300
+uses,fire puck: net goals a use,dragon,-0.0533,-0.1078,0.0011,300
+uses,fire puck: opponents' seconds out a use,dragon,0.0216,-0.0354,0.0786,300
+uses,ward: does its job,bulwark,0.0982,0.0708,0.1347,336
+uses,ward: net goals a use,bulwark,-0.0030,-0.0404,0.0344,336
+uses,ward: opponents' seconds out a use,bulwark,0.0535,-0.0010,0.1079,336
+uses,storm: does its job,bulwark,1.0000,0.9874,1.0000,300
+uses,storm: net goals a use,bulwark,0.0733,0.0111,0.1356,300
+uses,storm: opponents' seconds out a use,bulwark,0.0631,-0.0118,0.1381,300
+uses,blink: does its job,riftweaver,1.0000,0.9874,1.0000,300
+uses,blink: net goals a use,riftweaver,0.2100,0.1427,0.2773,300
+uses,blink: opponents' seconds out a use,riftweaver,0.0357,0.0038,0.0677,300
+uses,blink loose: does its job,riftweaver,1.0000,0.9874,1.0000,300
+uses,blink loose: net goals a use,riftweaver,0.1500,0.0892,0.2108,300
+uses,blink loose: opponents' seconds out a use,riftweaver,-0.0078,-0.0231,0.0076,300
+uses,chord: does its job,bard,1.0000,0.9874,1.0000,300
+uses,chord: net goals a use,bard,0.0567,-0.0068,0.1201,300
+uses,chord: opponents' seconds out a use,bard,-0.0065,-0.0292,0.0162,300

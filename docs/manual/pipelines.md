@@ -5,10 +5,13 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
 
 ## Pipelines
 
+- **Where a built skater goes** (#546, `skater_files.py`): a `<look>_lowpoly` into `assets/skaters/`, which is what the game and
+  its releases draw; a `<look>` into `assets/skaters_original/`, which only the project has (and the design page). So a new class
+  needs its low-poly model before it can go out: flow_check says so when it is missing.
 - **New or changed skater**: add or edit a look in `LOOKS` in `tools/skaters/build_all.py` (character, height on
   the ice, goalie or not, an optional `tools/skaters/recolor.py` rule), run `python tools/skaters/build_all.py <look>`
   (background Blender), then `--import` and the skater check. At the end the build runs
-  `tools/skaters/team_shade.py`, which writes each look's uniform in both team colours (`assets/skaters/<look>_team0.jpg`
+  `tools/skaters/team_shade.py`, which writes each look's uniform in both team colours (`<look>_team0.jpg`
   blue, `_team1.jpg` orange; #50): it finds the uniform in the character's painted texture by colour (a rule per look in
   its `UNIFORM`: the fighter's tabard, the rogue's cloak, the orc's trousers, the warlord's plate...) and shades it
   toward the team colour, keeping the painted light and dark; cloth the same colour as the skin (the barbarian's fur
@@ -360,7 +363,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
 - **Low-poly models** (#501, #503; Sean: "a fantasy, a bit cartoony, and low poly", "Keep her the same size and using the same
   skeleton", "Start doing the same thing for all of the characters"): `<look>_lowpoly`, one for every look, drawn for everybody at
   once by the Developer page's Character models (`Settings.MODELS`, `model_of`; the low-poly ones are the default since #527,
-  and a settings file from before gets them once). A script each,
+  and a settings file from before gets them once; a release has only these, #546). A script each,
   `tools/skaters/make_<look>_lowpoly.py`, body and stick, from the parts in `lowpoly_people.py` (`Person`: legs, boots, arms,
   hands, face, hair, hood, cape, skirt, plate, fitted to any skeleton; `Stick`) on `lowpoly_kit.py` (`Low`: flat facets, one
   colour a facet). The body goes on the original's own armature, 2,500 to 6,000 triangles. `$BLENDER -b --factory-startup --python
@@ -480,6 +483,9 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   On the Deck UPDATE installs and then asks to quit (QUIT TO FINISH): the game is started again from Steam. Try the
   Linux build headless in WSL (`./Frostbreak.x86_64 --headless -- --update-check`). `docs/DESIGN.md`, "Releases and
   updates".
+- **The build for Steam** (#559): `python tools/build_win.py --steam` and `python tools/build_deck.py --steam` write
+  `build/frostbreak-steam/` and `build/frostbreak-deck-steam/`, the folders to hand to Steam, with our own updater off. No zip and no
+  `frostbreak-build.json`: never put one on a release. What is still to do before one can go up: `docs/DESIGN.md`, "The Steam build".
 - **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): the Frostbreak Theme, the default
   (#250, the owner's own track: kept whole, "whole" in `make_music.py`'s TRACKS, looping back to
   `Audio.MUSIC_LOOP_AT`), and four soundtrack options

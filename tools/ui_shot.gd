@@ -34,7 +34,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "play", "play_ranked", "party", "party3", "party_queue", "party_client", "party_invite", "lobby_foe", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_sound", "settings_online", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
+const SCENES := ["front", "play", "play_ranked", "party", "party3", "party_queue", "party_client", "party_invite", "party_unranked", "party_found", "party_over", "party_players", "people", "people_one", "people_remove", "people_report", "people_saved", "people_blocked", "people_warn", "lobby_people", "lobby_people_steam", "pause_people", "join_people", "lobby_foe", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_video", "settings_video_low", "settings_sound", "settings_online", "settings_ice", "buttons", "buttons_pad", "buttons_ask", "buttons_swap", "pause_moved", "practice_moved", "credits", "credits_fonts", "credits_steam", "credits_godot", "credits_parts", "credits_licenses", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck", "cd_none", "cd_far",   # (#464)
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
@@ -51,6 +51,60 @@ var _layouts := 0
 var stage := false             # --stage: also export the join screen's 3D (#251)
 var _staged: Array[String] = []   # the scenes whose 3D has been written
 var icons := false             # --icons: also write icons.json (the symbols' sheet, #165)
+
+
+## #551: somebody on another PC, as Net has them (their person joins as well with `press`).
+func _other(game: Node, id: int, called: String, sid := 0) -> void:
+	game.net._peers[id] = {"ok": false, "build": {}, "kick": -1, "who": "w%d" % id, "run": "", "devs": [], "name": called}
+	game.net.people.list.append({"pc": "net%d" % id, "name": called, "tags": "P%d" % (id - 5), "sid": sid, "who": "w%d" % id, "run": "", "here": true, "removed": false,
+			"round": game.net.people._round})
+	_lobby_press(game, [["net%d:pad0" % id, "join"]])
+
+
+## PLAYERS (#551): its pages, and the screens it is opened from.
+func _people(game: Node, scene: String) -> void:
+	var menus: Menus = game.menus
+	Blocked.again()
+	for n in ["Old Tom", "Trickster", "Brunhilda of th…"]:
+		Blocked.add(1000 + n.length(), n)
+	if scene == "lobby_people_steam":
+		_steam(game, "lobby_steam4")
+	else:
+		game.net.bind_ip = "127.0.0.1"
+		game.host_game(20000 + OS.get_process_id() % 9000)
+		_lobby_press(game, [["kb1", "join"], ["kb1", "join"], ["kb1", "join"], ["kb1", "join"], ["kb1", "down"], ["kb1", "right"]])
+	if scene == "party_players":
+		game.enter_menu()
+		game.stage_now = true
+		menus.press("play_ranked")
+		game.net.host(20000 + OS.get_process_id() % 9000)
+	_other(game, 7, "Max", 22)
+	if scene != "lobby_people_steam":
+		_other(game, 8, "")
+	game.refresh_lobby()
+	if scene == "pause_people":
+		game._start_match()
+		game.step_tick(DT)
+		game.pause()
+		menus.focus_on("pause_people")
+	elif scene == "join_people":
+		game.enter_menu()
+		menus.show_screen("join")
+		menus.focus_on("join_people")
+	elif scene.begins_with("people"):
+		var view := menus.people_view
+		var gone: Dictionary = game.net.people.list[0].duplicate()
+		gone.merge({"pc": "net5", "name": "Brunhilda of th…", "here": false, "removed": true}, true)
+		game.net.people.list.append(gone)
+		menus.show_screen("people")
+		if scene != "people":
+			view.press("people_p0")
+			view._saved = "report_2026-12-26_19-30-05.txt"
+			if scene == "people_warn":
+				view.warn(1007)
+			elif scene != "people_one":
+				view._go(scene.substr(7))
+	game.step_frame(DT)
 
 
 ## #532: hosting with Steam (tools/steam_fake.gd): the join screen with names and INVITE, its friends list, and JOIN with an
@@ -166,6 +220,9 @@ func _spread(game) -> void:
 func _shoot(scene: String, size: Vector2i) -> void:
 	root.size = size
 	await process_frame
+	Binds.clear()   # (#550: nor practice_moved's buttons)
+	for k in Graphics.KEYS:   # (#549: nor settings_video_low's)
+		Settings.put(k, Settings.default_of(k))
 	Settings.put("ice", 1)   # (#185: settings_ice's lake doesn't stay for the scenes after it)
 	Settings.put("difficulty", 1)   # (#271: nor lobby_difficulty's level)
 	Settings.put("drill", 1)   # (#378: nor practice_spot's drill and spot)
@@ -186,25 +243,35 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			if scene == "play_ranked":
 				menus.focus_on("play_ranked")
 			game.step_frame(DT)
-		"party", "party3", "party_queue", "party_client", "party_invite":
+		"party", "party3", "party_queue", "party_client", "party_invite", "party_unranked", "party_found", "party_over":
 			# #542: alone; with two friends, one ready; everyone in the queue; as a friend sees it; INVITE without Steam
+			# #553: UNRANKED today, with two friends; a match found (the words only: nobody is looked for here); its final score
 			game.stage_now = true
 			game.controls["pad0"] = Controls.new("pad0")
 			menus.last_dev = "kb1" if scene == "party" else "pad0"
-			menus.press("play_unranked" if scene == "party_queue" else "play_ranked")
-			if scene != "party":
+			menus.press("play_unranked" if scene in ["party_queue", "party_unranked", "party_found", "party_over"] else "play_ranked")
+			if not scene in ["party", "party_over"]:
 				game.net.bind_ip = "127.0.0.1"
 				Settings.put("net_port", 20000 + OS.get_process_id() % 9000)
 				menus.press("party_invite")
-			if scene in ["party3", "party_queue", "party_client"]:
+			if scene in ["party3", "party_queue", "party_client", "party_unranked", "party_found"]:
 				menus.back()
 				for k in 2:
 					game.net._peers[7 + k] = {"ok": false, "build": {}, "kick": -1, "who": "", "run": "", "devs": [], "name": ["Max", "Brunhilda of th…"][k]}
 					_lobby_press(game, [["net%d:pad0" % (7 + k), "join"]])
 				_lobby_press(game, [["net7:pad0", "right"], ["net7:pad0", "join"], ["pad0", "join"]])
 			if scene == "party_queue":
-				_lobby_press(game, [["net8:pad0", "join"], ["pad0", "join"]])
-				game.party.tick(75.0)
+				_lobby_press(game, [["net8:pad0", "join"]])
+				game.party.queued = true
+				game.party.queue_t = 75.0
+				game.party.seek.at = MatchSearch.At.LOOKING
+			elif scene == "party_found":
+				_lobby_press(game, [["net8:pad0", "join"]])
+				game.party.queued = true
+				game.party.seek.at = MatchSearch.At.GATHER
+			elif scene == "party_over":
+				_lobby_press(game, [["pad0", "join"], ["pad0", "join"], ["pad0", "join"]])
+				game._show_over()
 			elif scene == "party_client":
 				var list: Array = game.joined.duplicate(true)
 				game.net.role = Net.Role.CLIENT
@@ -213,6 +280,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game._refresh_lobby()
 			for k in 3:
 				game.step_frame(DT)
+		"party_players", "people", "people_one", "people_remove", "people_report", "people_saved", "people_blocked", "people_warn", "lobby_people", "lobby_people_steam", "pause_people", "join_people":
+			_people(game, scene)
 		"lobby_foe":
 			# #539: one gamepad, on a bot of the other side after LB
 			_lobby(game, 1)
@@ -343,16 +412,51 @@ func _shoot(scene: String, size: Vector2i) -> void:
 					["kb1", "up"], ["kb1", "team_next"], ["kb1", "join"], ["kb1", "join"]])
 		"settings":
 			menus.press("settings")
-		"settings_controls", "settings_controls_pad", "settings_sound", "settings_online":   # #465: the other pages
+		"settings_controls", "settings_controls_pad", "settings_video", "settings_video_low", "settings_sound", "settings_online":   # #465: the other pages; #549
 			if scene.ends_with("_pad"):
 				menus.last_dev = "pad0"
+			if scene == "settings_video_low":
+				for it in [["quality", 1], ["render_scale", 0.65], ["fps_cap", "144"], ["vsync", false]]:
+					Settings.put(it[0], it[1])
 			menus.press("settings")
-			menus.press("settings_page%d" % (["controls", "sound", "online"].find(scene.get_slice("_", 1)) + 1))
+			menus.press("settings_page%d" % (["controls", "video", "sound", "online"].find(scene.get_slice("_", 1)) + 1))
+		"buttons", "buttons_pad", "buttons_ask", "buttons_swap":   # #550: a device's buttons; waiting for a press; after one
+			if scene != "buttons":
+				menus.last_dev = "pad0"
+			if scene == "buttons_ask":
+				menus.last_dev = "kb1"
+			menus.press("settings")
+			menus.press("settings_buttons")
+			if scene == "buttons_ask":
+				(menus._buttons["bind_shoot/1"] as Button).grab_focus()
+				menus.press("bind_shoot/1")
+			elif scene == "buttons_swap":
+				(menus._buttons["bind_sprint/0"] as Button).grab_focus()
+				menus.press("bind_sprint/0")
+				var e := InputEventJoypadButton.new()
+				e.button_index = JOY_BUTTON_X
+				e.pressed = true
+				menus.buttons_view.take(e)
+		"pause_moved", "practice_moved":   # #550: the longest names there are, in practice's columns and on the pause card
+			for it in [["kb1", "shoot", "k%d" % KEY_KP_ENTER], ["kb1", "ability", "k%d" % KEY_BACKSPACE], ["kb1", "skate_up", "k%d" % KEY_UP],
+					["kb1", "skate_left", "k%d" % KEY_LEFT], ["kb1", "skate_down", "k%d" % KEY_DOWN], ["kb1", "skate_right", "k%d" % KEY_RIGHT],
+					["pad0", "shoot", "b13"], ["pad0", "ability", "b12"], ["pad0", "stop", "b14"], ["pad0", "body", "b20"]]:
+				Binds.assign(it[0], it[1], 0, it[2])
+			game.controls["pad0"] = Controls.new("pad0")
+			game.start_practice("pad0" if scene == "practice_moved" else "kb1", "ranger")
+			_run(game, 0.3)
+			if scene == "pause_moved":
+				game.pause()
 		"settings_ice":
 			# #185: the Ice row on Frozen lake (the lake laid behind the menus too)
 			Settings.put("ice", 4)
 			game.setting_changed("ice")
 			menus.press("settings")
+		"credits", "credits_fonts", "credits_steam", "credits_godot", "credits_parts", "credits_licenses":   # #554
+			menus.press("settings")
+			menus.press("settings_credits")
+			if scene != "credits":
+				menus.focus_on(scene)
 		"developer":
 			menus.press("settings")
 			menus.press("settings_dev")
@@ -687,7 +791,7 @@ func _export_stage(game, scene: String, path: String, size: Vector2i) -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	# The exporter draws the first skinned character wrong: a spare one far below goes first.
-	var spare := (load("res://assets/skaters/realm_heavy.glb") as PackedScene).instantiate() as Node3D
+	var spare := (load(Skins.file("realm_heavy_lowpoly")) as PackedScene).instantiate() as Node3D
 	spare.position = Vector3(0.0, -200.0, 0.0)
 	world.add_child(spare)
 	var st: JoinStage = game.stage if game.stage != null else game.class_stage

@@ -395,7 +395,7 @@ func _size_off(root: Node3D, look: String, side: float) -> Array:
 
 func _looks(one: String, part: String) -> Array[String]:
 	var all: Array[String] = []
-	for f in DirAccess.get_files_at("res://assets/skaters"):
+	for f in DirAccess.get_files_at(Skins.ORIGINAL_DIR) + DirAccess.get_files_at(Skins.DIR):
 		if f.ends_with(".json") and f.get_basename().get_slice("_", 0) in ["realm", "greenskins"] and (one == "" or f.get_basename() == one):
 			all.append(f.get_basename())
 	var out: Array[String] = []

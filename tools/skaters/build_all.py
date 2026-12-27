@@ -3,7 +3,7 @@ three at a time), then the KayKit mannequin the clips are authored on.
 
   python tools/skaters/build_all.py [looks...] [--kaykit] [--sheet <clips>]
 
-Writes assets/skaters/<look>.glb (+ .json: height, stick length, clips). Run Godot --import afterwards.
+Writes assets/skaters_original/<look>.glb, or assets/skaters/<look>_lowpoly.glb (+ .json: height, stick length, clips): skater_files.py. Run Godot --import afterwards.
 """
 import os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -14,7 +14,8 @@ BLENDER = os.environ.get("BLENDER") or shutil.which("blender") or r"E:\Blender\b
 SR = os.path.join(ROOT, "assets", "characters")             # every character of the D&D game (see its README)
 KAYKIT = os.path.join(SR, "kaykit", "Rig_Medium_General.glb")
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(ROOT, "assets", "skaters")
+sys.path.insert(0, HERE)
+from skater_files import skater_file      # noqa: E402
 
 # Both goalies are built one height (#102, Sean: "the greenskin team goalie is significantly larger than the realm goalie"):
 # in their stance the top of the head stands about 1.2 times the crossbar, as in his photo (2.3 and 2.55 m before).
@@ -335,11 +336,11 @@ def carry_z(look):
 def build(look):
     name, h, goalie, rule = LOOKS[look]
     src = os.path.join(SR, name + "_anims.glb")
-    out = os.path.join(OUT, look + ".glb")
+    out = skater_file(look)
     cmd = [BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "build_skater.py"), "--", src, out,
            "--height", str(h), "--carry-z", str(carry_z(look))] + (["--goalie", "--goalie-style", look.split("_")[0]] if goalie else []) + (["--recolor", rule] if rule else []) + \
         (["--stick-model", os.path.join(ROOT, "assets", "sticks", STICK_MODELS[look])] if look in STICK_MODELS else []) + \
-        (["--like", os.path.join(OUT, look[:-len(LOW)] + ".json")] if look.endswith(LOW) else []) + \
+        (["--like", skater_file(look[:-len(LOW)], ".json")] if look.endswith(LOW) else []) + \
         (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \
         (["--carry", CARRY[look]] if look in CARRY else []) + \
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \

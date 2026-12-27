@@ -97,6 +97,7 @@ var _r := Bulwark.STORM_R
 var _small := false
 var _mm: MultiMeshInstance3D
 var _n := 0
+var _flakes := FLAKES           # ... of them flakes, the rest gusts
 var _seed := PackedVector4Array()       # each flake: how far out (0..1), its place round, its height (0..1), its own pace
 var _wind: Array[MeshInstance3D] = []
 var _ice: MeshInstance3D
@@ -123,7 +124,8 @@ func build(id: int, chill := false) -> void:
 	_small = chill
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7411 + id
-	_n = CHILL_FLAKES if chill else FLAKES + GUSTS
+	_flakes = roundi(FLAKES * SnowSpray.share)   # (#549: fewer on a lower quality)
+	_n = CHILL_FLAKES if chill else _flakes + GUSTS
 	for i in _n:
 		_seed.append(Vector4(sqrt(rng.randf()), rng.randf() * TAU, rng.randf(), rng.randf_range(0.8, 1.25)))
 	if _quad == null:
@@ -191,7 +193,7 @@ func _plain(c: Color, verts: bool) -> StandardMaterial3D:
 
 ## Whether piece `i` is a gust of mist (else a flake).
 func _gust(i: int) -> bool:
-	return i >= FLAKES and not _small
+	return i >= _flakes and not _small
 
 
 ## Its picture on SnowSpray's sheet: two flakes, then two puffs.

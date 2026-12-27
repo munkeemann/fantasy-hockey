@@ -1,7 +1,7 @@
 class_name PartyView
 extends RefCounted
 ## The party screen for RANKED and UNRANKED (#542): planks over PartyStage's three slots, the person's own panel (Menus'
-## _cell) and READY, START, INVITE, LEAVE along the bottom. Party (scripts/net/party.gd) says what's on it (update) and
+## _cell) and READY, START, INVITE, LEAVE, PLAYERS along the bottom. Party (scripts/net/party.gd) says what's on it (update) and
 ## Game lays the planks at the skaters' feet each frame (lay).
 
 const NAMES := {"ranked": "RANKED PARTY", "unranked": "UNRANKED PARTY"}
@@ -16,10 +16,13 @@ var _arrows: Array[Button] = []
 var _net: PanelContainer
 var _net_line: Label
 var _net_sub: Label
+var _note: PanelContainer        # #553: what START does, or doesn't
+var _note_line: Label
 var _slots: Array[Dictionary] = []
 var _cells: GridContainer
 var _d := {}
-var _secs := -1
+var _secs := -1                   # (the queue's words as they were last shown, a hash of them)
+var _said := ""                   # the queue's hint
 
 
 func _init(menus: Menus) -> void:
@@ -81,6 +84,14 @@ func build() -> void:
 	nv.add_child(_net_sub)
 	_net.add_child(nv)
 	top.add_child(mn._centered(_net))
+	_note = PanelContainer.new()
+	_note.theme_type_variation = "HudPanel"
+	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_note_line = mn._title("", "Head")
+	_note_line.add_theme_font_size_override("font_size", UiTheme.F_BODY)
+	_note_line.add_theme_color_override("font_color", UiTheme.GOLD)
+	_note.add_child(_note_line)
+	top.add_child(mn._centered(_note))
 	var bottom := UiTheme.hbox(12)
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_left = 14
@@ -93,7 +104,7 @@ func build() -> void:
 	_cells.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cells.add_theme_constant_override("h_separation", 8)
 	bottom.add_child(_cells)
-	for it in [["party_ready", "READY", 176, 84], ["party_start", "START", 200, 92], ["party_invite", "INVITE", 176, 84], ["party_back", "LEAVE", 176, 84]]:
+	for it in [["party_ready", "READY", 176, 84], ["party_start", "START", 200, 92], ["party_invite", "INVITE", 176, 84], ["party_back", "LEAVE", 176, 84], ["party_people", "PLAYERS", 176, 84]]:
 		var b := mn._button(it[0], it[1], it[2], false)
 		b.custom_minimum_size = Vector2(it[2], it[3])
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -158,7 +169,7 @@ func update(d: Dictionary) -> void:
 	_net.visible = String(o.get("role", "")) != "" and not bool(d.queued)
 	if o.get("role", "") == "client":
 		_net_line.text = "IN THE PARTY OF %s" % _leader_name()
-		_net_sub.text = "They start the search once everyone is ready."
+		_net_sub.text = "They start once everyone is ready." if d.kind != "ranked" else "Friends can stay together here."
 	else:
 		_net_line.text = "OPEN TO FRIENDS"
 		_net_sub.text = "The party is full." if int(d.n) >= Party.SIZE else ("INVITE asks a Steam friend in." if bool(o.get("steam", false))
@@ -189,13 +200,16 @@ func update(d: Dictionary) -> void:
 	var start: Button = mn._buttons["party_start"]
 	start.text = "CANCEL" if queued else "START"
 	start.visible = bool(d.leads) or queued
-	start.disabled = not queued and not bool(d.all)
+	start.disabled = not queued and (not bool(d.all) or d.kind == "ranked")
+	_note_line.text = UiText.RANKED_CLOSED if d.kind == "ranked" else String(UiText.PARTY_WHY.get(d.search, ""))
+	_note.visible = _note_line.text != "" and not queued
 	start.modulate = Color(0.6, 0.6, 0.64) if start.disabled else Color.WHITE
 	var rdy: Button = mn._buttons["party_ready"]
 	rdy.text = "NOT READY" if d.ready else "READY"
 	rdy.visible = not queued
 	(mn._buttons["party_invite"] as Button).visible = bool(d.leads) and not queued
 	(mn._buttons["party_back"] as Button).visible = not queued
+	(mn._buttons["party_people"] as Button).visible = bool(d.people) and not queued   # #551
 	for id in Party.BUTTONS:
 		mn._mark_button(id, d.marks[id])
 	var foot := [["Class", "A D", "D-pad"], ["Shooting hand", "H", "X"], ["Look", "L", "Y"]]
@@ -205,7 +219,7 @@ func update(d: Dictionary) -> void:
 	var bar: Control = mn._footers["party"]
 	bar.offset_top = -36
 	bar.offset_bottom = -2
-	show_queue(queued, 0.0)
+	show_queue(queued)
 
 
 func _leader_name() -> String:
@@ -254,23 +268,25 @@ func _show_slot(s: Dictionary, r: Dictionary) -> void:
 
 
 ## Every tick: the line under the title, the time in the queue.
-func show_queue(queued: bool, t: float) -> void:
+func show_queue(queued: bool) -> void:
 	if _d.is_empty():
 		return
-	var s := int(t) if queued else 0
-	if s == _secs:
+	var said: Array = mn.game.party.words() if queued else []
+	var now := hash(said) if queued else 0
+	if now == _secs:
 		return
-	_secs = s
+	_secs = now
 	_sub.add_theme_color_override("font_color", UiTheme.GOLD if queued else UiTheme.WOOD_TEXT)
 	if queued:
-		_sub.text = "LOOKING FOR A MATCH   %d:%02d" % [s / 60, s % 60]
-		mn.join_hint(UiText.NO_MATCHES_YET)
+		_sub.text = said[0]
+		mn.join_hint(said[1])
+		_said = said[1]
 		return
-	if hint.text == UiText.NO_MATCHES_YET:
+	if hint.text == _said:
 		mn.join_hint("")
 	var waits: Array = _d.waits
 	if waits.is_empty() and int(_d.n) > 0:
-		_sub.text = "Everyone is ready: START" if _d.leads else "Everyone is ready"
+		_sub.text = "Everyone is ready: START" if _d.leads and _d.kind != "ranked" else "Everyone is ready"
 	elif int(_d.n) <= 1:
 		_sub.text = "Pick your character, then ready up"
 	else:
@@ -300,4 +316,4 @@ func state() -> Dictionary:
 		var b: Button = mn._buttons[id]
 		buttons[id] = {"text": b.text, "up": b.visible, "off": b.disabled, "marks": Menus._texts(mn._lobby_marks[id])}
 	return {"title": _title.text, "sub": _sub.text, "faction": _faction.text, "slots": out, "buttons": buttons, "hint": hint.text if hint.visible else "",
-			"net": "%s / %s" % [_net_line.text, _net_sub.text] if _net.visible else ""}
+			"note": _note_line.text if _note.visible else "", "net": "%s / %s" % [_net_line.text, _net_sub.text] if _net.visible else ""}

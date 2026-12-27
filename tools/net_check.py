@@ -3,7 +3,7 @@ so no firewall question comes up), then games with other rules and another onlin
 Never more than two games at once (three in D). Prints PASS or FAIL for each thing online play has to do and exits 1 when anything
 failed. Adapted from Slampipe's tools/net_check.py.
 
-    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F] [--steam: only part G] [--party: only part H] [--main: all but those three]     (or set GODOT to the Godot console exe)
+    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F] [--steam: only part G] [--party: only part H] [--guard: only part I] [--people: only part J] [--match: only part K] [--main: all but those six]     (or set GODOT to the Godot console exe)
 
 What runs (about nine minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
@@ -126,14 +126,30 @@ Checks:
   steam       (G, #532) with tools/steam_fake.gd for Steam: no address given; the client takes an invitation as from Steam,
               gets in, plays, and both PCs have both people's Steam names
   steam drops (G) that line goes dead for 11 s in the match: it gets back in by itself, onto the same skater
-  party       (H, #542) a ranked party: the friend's person shows up in it on both PCs, each changes its own character, both
-              ready up and the leader's START puts both PCs in the queue; the friend takes it out and it starts again; the
-              leader closing its game sends the friend back to its menu
+  party       (H, #542, #553) an unranked party without Steam: the friend's person shows up in it on both PCs, START waits for somebody who
+              isn't ready; once they have left it plays at once, the whole party on one side and nobody queued
+  party home  (H, #553) after the final score both are in the party again
   party full  (H) a fourth is turned away
+  guard       (I, #547) PCs that don't behave as a game does (tests/net_guard_client.gd: noise, a flood, nothing but messages before
+              its HELLO, silence) come to a host in the middle of a match: it hangs up on each, and its friend plays on to
+              the final score, never dropped
+  fair notes  (I, #548) the host's play log has a line of numbers for the friend, and the PCs hung up on; session_report shows them
+  removed     (J, #551) the host removes its friend in a match: told so, a bot takes the skater, and it doesn't try again by itself
+  stays out   (J) its game started again is turned away, and gets nothing back; somebody else gets in
+  removed 2   (J) the same in a ranked party
+  blocked     (J) a blocked Steam friend (tools/steam_fake.gd) is turned away at the host's door, not told why
+  match       (K, #553) with tools/steam_fake.gd: two parties of two, four PCs, find each other and play one match, each on its side
+  match home  (K) after it each party is in its own lobby again
+  match cancel (K) one of the four presses B on the way there: its party goes home, looks again, and still gets the match
+  nobody      (K) nobody else looking, but one of another version: they never meet, each plays with bots
+  cancels     (K) B while looking, while gathering the others, and on the way there; then the match all the same
+  host gone   (K) the host vanishes as the others come: they are home again, look on, and end up with bots
+  leader gone (K) a party's leader vanishes on the way: its friend is back on its menu, in no match
   errors      no engine or script errors in any of the games
   bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
 """
 import datetime
+import json
 import os
 import re
 import shutil
@@ -175,11 +191,11 @@ def find_godot():
     return name
 
 
-def launch(godot, args, log_path):
+def launch(godot, args, log_path, script=""):
     """Starts a headless game with these user args, its output going to log_path."""
     f = open(log_path, "w", encoding="utf-8", errors="replace")
-    flags = LOW if os.name == "nt" else 0
-    p = subprocess.Popen([godot, "--headless", "--path", ROOT, "--"] + args, stdout=f, stderr=subprocess.STDOUT,
+    flags = LOW if os.name == "nt" and "--normal" not in sys.argv else 0   # (--normal: on a PC so busy that they would hardly run)
+    p = subprocess.Popen([godot, "--headless", "--path", ROOT] + (["--script", script] if script else []) + ["--"] + args, stdout=f, stderr=subprocess.STDOUT,
                          cwd=ROOT, creationflags=flags)
     p._log = f
     p._path = log_path
@@ -380,6 +396,9 @@ def own_numbers(H, C):
     return out
 
 
+MATCH = tuple("seek_%d" % n for n in (711, 712, 713, 714, 721, 722, 731, 732, 741, 742, 751, 752, 753))   # part K's games, by Steam id
+
+
 def main():
     godot = find_godot()
     port = int(arg("port", "7795"))
@@ -388,7 +407,9 @@ def main():
     os.makedirs(out, exist_ok=True)
     logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "older", "newer", "build", "proto",
                                                              "host_c", "client_c", "host_d", "client_d", "client_e", "host_e", "client_f", "host_g", "client_g", "client_h", "client_i",
-                                                             "host_s", "client_s", "host_p", "client_p", "third_p", "fourth_p"))
+                                                             "host_i", "client_i2", "noise", "flood", "early", "silent",
+                                                             "host_s", "client_s", "host_p", "client_p", "third_p", "fourth_p",
+                                                             "host_j", "client_j", "again_j", "other_j", "host_k", "client_k", "again_k", "host_l", "client_l") + MATCH)
     common = ["--bind=127.0.0.1", "--port=%d" % port]
     day = datetime.date.today().isoformat()
 
@@ -406,7 +427,7 @@ def main():
 
     # --- F: a line that drops, and a game started again (#529) ---
     def rejoin():
-        host_g = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=85"] + common, logs["host_g"])
+        host_g = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=115"] + common, logs["host_g"])
         wait_for(logs["host_g"], "hosting on port", 30)
         me = ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-who=somebody"]
         client_g = launch(godot, me + ["--drop-after=5,11", "--quit-after=45"] + common, logs["client_g"])
@@ -416,7 +437,7 @@ def main():
         client_i = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-who=another", "--quit-after=8"] + common,
                           logs["client_i"])
         finish(client_i, 30)
-        finish(host_g, 60)
+        finish(host_g, 90)
         HG, CG, CJ, CI = (lines(logs[n], t) for n, t in (("host_g", "H"), ("client_g", "C"), ("client_h", "C"), ("client_i", "C")))
         mine = lambda ls: [m.group(1) for m in find_all(ls, r"match 1 start at tick \d+, my skaters \[([\d, ]*)\]")]
         first = find(HG, r"skater (\d+) <- net\d+:fake0 \((P\d)")
@@ -469,32 +490,219 @@ def main():
 
     # --- H: a party for RANKED (#542) ---
     def party():
-        host_p = launch(godot, ["--party=ranked", "--host", "--humans=1", "--net-test", "--quit-after=55"] + common, logs["host_p"])
-        wait_for(logs["host_p"], "hosting on port", 30)
-        client_p = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--quit-after=85"] + common, logs["client_p"])
-        wait_for(logs["client_p"], ", queued", 30)
-        time.sleep(6)   # (out of the queue, and in it again)
-        # Two more: the first fills it, the second finds it full.
-        third = launch(godot, ["--join=127.0.0.1", "--humans=1", "--quit-after=20"] + common, logs["third_p"])
-        wait_for(logs["host_p"], "P3 ", 20)
+        test = ["--humans=1", "--net-test", "--length=6", "--net-goal-at=3", "--party-size=2"] + common
+        host_p = launch(godot, ["--party=unranked", "--host", "--quit-after=175"] + test, logs["host_p"])
+        wait_for(logs["host_p"], "hosting on port", 60)
+        # One who never readies up, so nothing starts until they go; the friend; and a fourth, who finds it full.
+        third = launch(godot, ["--join=127.0.0.1", "--humans=1", "--quit-after=60"] + common, logs["third_p"])
+        wait_for(logs["host_p"], "P2 ", 60)
+        client_p = launch(godot, ["--join=127.0.0.1", "--quit-after=175"] + test, logs["client_p"])
+        wait_for(logs["host_p"], "P3 ", 60)
         fourth = launch(godot, ["--join=127.0.0.1", "--humans=1", "--quit-after=8"] + common, logs["fourth_p"])
-        finish(fourth, 25)
-        finish(third, 30)
-        finish(host_p, 60)
+        finish(fourth, 60)
+        early = "match 1" in open(logs["host_p"], encoding="utf-8", errors="replace").read()
+        finish(third, 90)
+        finish(host_p, 175)
         time.sleep(2)
         HP, CP = lines(logs["host_p"], "H"), lines(logs["client_p"], "C")
-        said = [[m.group(1) for m in find_all(ls, r"party (ranked: .*)")] for ls in (HP, CP)]
-        two = [[s for s in x if "P2 " in s and "P3 " not in s] for x in said]
-        queued = [[s for s in x if s.endswith(", queued")] for x in said]
-        roles = re.findall(r"P\d (\w+) ready", queued[0][0]) if queued[0] else []
-        check("party", len(roles) == 2 and roles != ["ranger", "heavy"] and all(len(q) >= 2 for q in queued) and queued[0][0] == queued[1][0]
-              and set(two[1]) <= set(two[0]) and any("class" in s for s in two[1][two[1].index(queued[1][0]):])
-              and any("closed the game" in l or "left the game" in l for l in open(logs["client_p"], encoding="utf-8", errors="replace")),
-              "queued %s times; %s" % ([len(q) for q in queued], queued[0][:1]))
+        said = [[m.group(1) for m in find_all(ls, r"party (unranked: .*)")] for ls in (HP, CP)]
+        # (Whatever they chose: on the first side of the same line-up on both PCs.)
+        theirs = re.findall(r"P\d (\w+) ready", ([x for x in said[0] if x.count(" ready") == 2] or [""])[0])
+        first = [[m.group(1).split(",") for m in find_all(ls, r"match 1 start.*? line-ups (\S+) v ")] for ls in (HP, CP)]
+        again = [find_all(ls, r"together again: (.*)") for ls in (HP, CP)]
+        check("party", not early and all(any("P3 " in x for x in y) for y in said) and len(theirs) == 2 and first[0] and first[0] == first[1]
+              and all(r in first[0][0] for r in theirs) and not any("queued" in x for y in said for x in y) and any("party plays: 2 people, 0 of" in l for l in HP),
+              "nobody can be looked for: START played at once, %s on one side (%s), the rest bots" % (" and ".join(theirs), first))
+        check("party home", all(again) and all(", P" in a[0].group(1) for a in again), "after it: %s" % [a[0].group(1) if a else "-" for a in again])
         full = open(logs["fourth_p"], encoding="utf-8", errors="replace").read()
         check("party full", "That party is full" in full, "the fourth was told so" if "That party is full" in full else full[-300:])
         for p in (client_p, third, fourth):
             finish(p, 1)
+
+    # --- I: PCs that don't behave (#547), and the notes in the play log (#548) ---
+    def guard():
+        there = os.path.join(out, "log_i")
+        shutil.rmtree(there, ignore_errors=True)
+        host_i = launch(godot, ["--host", "--start-when=1", "--length=45", "--net-test", "--quit-after=220", "--log-dir=" + there] + common, logs["host_i"])
+        wait_for(logs["host_i"], "hosting on port", 30)
+        friend = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--quit-after=220"] + common, logs["client_i2"])
+        wait_for(logs["client_i2"], "match 1 start", 90)
+        ways = ["noise", "flood", "early", "silent"]
+        odd = [launch(godot, ["--port=%d" % port, "--way=" + w], logs[w], "res://tests/net_guard_client.gd") for w in ways]
+        for p in odd:
+            finish(p, 80)
+        finish(host_i, 220)
+        finish(friend, 30)
+        HI, CI = lines(logs["host_i"], "H"), lines(logs["client_i2"], "C")
+        said = []
+        for w in ways:
+            m = re.search(r"guard: \w+: (.*)", open(logs[w], encoding="utf-8", errors="replace").read())
+            said.append(m.group(1) if m else "nothing said")
+        dropped = len(find_all(HI, r"dropped peer \d+: "))
+        final = [positions(ls) for ls in (HI, CI)]
+        last = [(max(p), p[max(p)][3]) if p else None for p in final]
+        check("guard", all("hung up on" in s for s in said) and dropped == 3 and last[0] is not None and last[0][1] == (last[1] or [0, 0])[1]
+              and final[1][max(final[1])][0] == 3 and find(CI, "dropped: trying") is None,
+              "%s; %d hung up on for what they sent; the match at its end: host %s, the friend %s" % (
+                  "; ".join("%s: %s" % x for x in zip(ways, said)), dropped, last[0], last[1]))
+        files = [os.path.join(d, f) for d, _, fs in os.walk(there) for f in fs if f == "log.jsonl"]
+        got = []
+        for f in files:
+            with open(f, encoding="utf-8") as h:
+                got += [json.loads(l) for l in h if '"fair"' in l]
+        told = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "session_report.py")] + files[:1], capture_output=True, text=True).stdout
+        people = [d for d in got if "draws" in d]
+        check("fair notes", len(people) == 1 and len([d for d in got if "messages" in d.get("flags", {})]) == dropped and "FAIR PLAY" in told
+              and not files[1:], "%s; in the report: %s" % (people, [l.strip()[:90] for l in told.splitlines() if ">>" in l]))
+
+    # --- K: UNRANKED's parties find each other (#553), over Steam's stand-in ---
+    def match():
+        there = os.path.join(out, "seek")
+        shutil.rmtree(there, ignore_errors=True)
+        os.makedirs(there)
+        names = {711: "Ann", 712: "Abe", 713: "Bo", 714: "Bea"}
+
+        def seek(who, k, args, fill=30):
+            return launch(godot, ["--humans=1", "--net-test", "--length=6", "--net-goal-at=3", "--party-fill=%d" % fill, "--quit-after=230", "--bind=127.0.0.1",
+                                  "--port=%d" % (port + 1 + k), "--steam-fake=%s,%d,%s" % (there, who, names.get(who, "N%d" % who))] + args, logs["seek_%d" % who])
+
+        def said(who):
+            with open(logs["seek_%d" % who], encoding="utf-8", errors="replace") as f:
+                return f.read()
+
+        def states(who):
+            return re.findall(r"seek ([A-Z]+)$", said(who), re.M)
+
+        def played(who):
+            """The names in its first match, {skater: name}."""
+            m = re.search(r"match 1 names (.*)", said(who))
+            return dict((int(x.split(" ", 1)[0]), x.split(" ", 1)[1]) for x in m.group(1).strip().split(", ")) if m else {}
+
+        def over(who, words):
+            return words in said(who)
+
+        # Two parties of two, four PCs. One of the second party leaves the queue on the way, so all go back and look again; then
+        # the match, and each party in its own lobby after it.
+        # (They wait longer for each other than players do: one of these PCs may take long to load.)
+        pairs = ["--party=unranked", "--host", "--party-size=2"]
+        games = [seek(711, 0, pairs, 45), seek(713, 2, pairs, 45)]
+        for who in (711, 713):
+            wait_for(logs["seek_%d" % who], "hosting on port", 60)
+        games.append(seek(712, 1, ["--join=steam:711", "--party-size=2"]))
+        wait_for(logs["seek_711"], "seek LOOKING", 90)   # (it has waited longest then: it hosts)
+        games.append(seek(714, 3, ["--join=steam:713", "--party-size=2", "--party-cancel=going"]))
+        for p in games:
+            finish(p, 240)
+        four = (711, 712, 713, 714)
+        who = [played(w) for w in four]
+        sides = sorted(sorted(n for k, n in who[0].items() if k // 3 == t) for t in (0, 1))
+        check("match", all(w == who[0] for w in who) and sides == [["Abe", "Ann"], ["Bea", "Bo"]],
+              "two parties of two on four PCs: %s, the same on all: %s" % (who[0], all(w == who[0] for w in who)))
+        home = [re.search(r"together again: (.*)", said(w)) for w in four]
+        check("match home", all(home) and all("P2 " in m.group(1) for m in home) and all("test: final score shown" in said(w) for w in four),
+              "after it each party is in its own lobby: %s" % [m.group(1).strip() if m else "-" for m in home])
+        seen = states(714)
+        turned = [w for w in (711, 712, 713, 714) if over(w, "test: B while going")]
+        check("match cancel", turned == [714] and states(714)[:3] == ["GOING", "HOME", "OFF"] and "PLAYING" in states(714),
+              "one PC's B on the way: its party went %s and %s" % (states(713), seen))
+
+        # Nobody there, and one whose game is another version.
+        games = [seek(721, 0, ["--party=unranked", "--party-size=1"], 12), seek(722, 1, ["--party=unranked", "--party-size=1", "--net-proto=99"], 12)]
+        for p in games:
+            finish(p, 240)
+        check("nobody", all(over(w, "nobody found, bots") and states(w)[:2] == ["LOOKING", "OFF"] and over(w, "party plays: 1 people, 0 of") and over(w, "together again") for w in (721, 722)),
+              "two versions looking at once never meet (%s, %s): each plays with bots" % (states(721), states(722)))
+
+        # B while looking and while the others come in (the host, two people on one PC), and on the way there.
+        games = [seek(731, 0, ["--party=unranked", "--humans=2", "--party-size=2", "--party-cancel=looking,gather"]),
+                 seek(732, 1, ["--party=unranked", "--party-size=1", "--party-cancel=going"])]
+        for p in games:
+            finish(p, 240)
+        cancels = [re.findall(r"test: B while (\w+)", said(w)) for w in (731, 732)]
+        check("cancels", cancels == [["looking", "gather"], ["going"]] and played(731) == played(732) and len(played(731)) == 3
+              and all(over(w, "together again") for w in (731, 732)),
+              "B while %s; the host's PC went %s, the other %s; then the match: %s" % (cancels, states(731), states(732), played(731)))
+
+        # A host gone as the others come; a leader gone while its party is on the way.
+        games = [seek(741, 0, ["--party=unranked", "--humans=2", "--party-size=2", "--party-vanish=gather"]), seek(742, 1, ["--party=unranked", "--party-size=1"])]
+        wait_for(logs["seek_742"], "seek GOING", 60)
+        finish(games[0], 60)
+        for f in os.listdir(there):   # (Steam takes a while too, then it's gone)
+            if f.startswith(("l_741", "p_741")):
+                os.remove(os.path.join(there, f))
+        finish(games[1], 240)
+        check("host gone", over(741, "test: gone") and "HOME" in states(742) and over(742, "nobody found, bots") and over(742, "party plays: 1 people, 0 of"),
+              "it went %s: with bots in the end" % states(742))
+        games = [seek(752, 1, pairs + ["--party-vanish=going"])]
+        wait_for(logs["seek_752"], "hosting on port", 60)
+        games.append(seek(751, 0, ["--party=unranked", "--humans=2", "--party-size=2"]))
+        wait_for(logs["seek_751"], "seek LOOKING", 60)
+        games.append(seek(753, 2, ["--join=steam:752", "--party-size=2"]))
+        for p in games:
+            finish(p, 240)
+        check("leader gone", over(752, "test: gone") and over(753, "the party is gone") and "PLAYING" not in states(753) and over(753, "mode MENU"),
+              "their friend's PC went %s and is on its menu; the host's %s" % (states(753), states(751)))
+
+    if "--match" in sys.argv:
+        logs = dict((n, logs[n]) for n in MATCH)
+        match()
+        bad = [l.strip() for p in logs.values() for l in open(p, encoding="utf-8", errors="replace") if "SCRIPT ERROR" in l or l.startswith("ERROR")]
+        check("errors", not bad, "none" if not bad else "%d, the first: %s" % (len(bad), bad[0]))
+        print("net_check --match: %d of %d passed in %.0f s (logs in %s)" % (sum(results), len(results), time.time() - t0, out))
+        return 0 if all(results) else 1
+
+    # --- J: a PC the host removes, and a blocked one (#551) ---
+    def people():
+        said = lambda n: open(logs[n], encoding="utf-8", errors="replace").read()
+        me = ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-who=somebody"]
+        host_j = launch(godot, ["--host", "--start-when=1", "--net-test", "--net-remove-at=12", "--quit-after=100"] + common, logs["host_j"])
+        wait_for(logs["host_j"], "hosting on port", 60)
+        finish(launch(godot, me + ["--quit-after=60"] + common, logs["client_j"]), 90)
+        finish(launch(godot, me + ["--quit-after=20"] + common, logs["again_j"]), 60)
+        finish(launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-who=another", "--quit-after=12"] + common, logs["other_j"]), 60)
+        finish(host_j, 120)
+        H, C = lines(logs["host_j"], "H"), lines(logs["client_j"], "C")
+        first = find(H, r"skater (\d+) <- net(\d+):fake0")
+        sid, peer = first.groups() if first else ("?", "?")
+        check("removed", find(H, "peer %s is removed" % peer) is not None and find(H, r"peer %s left: skaters \[%s\] -> bot" % (peer, sid)) is not None
+              and find(C, "match 1 start") is not None and "The host removed you from this game." in said("client_j") and "trying to get back" not in said("client_j"),
+              "skater %s was peer %s's; the friend's game: %s" % (sid, peer, (find(lines(logs["client_j"], "C"), "lost: (.*)") or [None, "nothing"])[1]))
+        check("stays out", "The host removed you from this game, so" in said("again_j") and "welcome" not in said("again_j") and find(H, "again \\(P") is None
+              and "welcome" in said("other_j"), "started again: %s; somebody else in: %s" % ("turned away" if "welcome" not in said("again_j") else "got in", "welcome" in said("other_j")))
+        host_k = launch(godot, ["--party=ranked", "--host", "--humans=1", "--net-test", "--net-remove-at=8", "--quit-after=60"] + common, logs["host_k"])
+        wait_for(logs["host_k"], "hosting on port", 60)
+        finish(launch(godot, me + ["--quit-after=40"] + common, logs["client_k"]), 70)
+        finish(launch(godot, me + ["--quit-after=15"] + common, logs["again_k"]), 50)
+        finish(host_k, 90)
+        party = [m.group(1) for m in find_all(lines(logs["host_k"], "H"), r"party (ranked: .*)")]
+        check("removed 2", any("P2 " in s for s in party) and "P2 " not in party[-1] and "The host removed you from this game." in said("client_k")
+              and "The host removed you from this game, so" in said("again_k"), "the party at the end: %s" % party[-1:])
+        there = os.path.join(out, "steam_l")
+        shutil.rmtree(there, ignore_errors=True)
+        os.makedirs(there)
+        host_l = launch(godot, ["--host", "--net-test", "--net-block=704", "--quit-after=45", "--steam-fake=%s,703,Sean" % there] + common, logs["host_l"])
+        wait_for(logs["host_l"], "hosting on port", 60)
+        client_l = launch(godot, ["--join=steam:703", "--humans=1", "--net-test", "--quit-after=30", "--steam-fake=%s,704,Max" % there], logs["client_l"])
+        finish(client_l, 60)
+        finish(host_l, 60)
+        check("blocked", "connected through Steam" in said("host_l") and "That game isn't open to you." in said("client_l") and "welcome" not in said("client_l"),
+              "through Steam %s; told: %s" % ("connected through Steam" in said("host_l"), (find(lines(logs["client_l"], "C") + lines(logs["client_l"], "-"), "failed: (.*)") or [None, "nothing"])[1]))
+
+    if "--people" in sys.argv:
+        logs = dict((n, logs[n]) for n in ("host_j", "client_j", "again_j", "other_j", "host_k", "client_k", "again_k", "host_l", "client_l"))
+        people()
+        bad = [l.strip() for p in logs.values() for l in open(p, encoding="utf-8", errors="replace") if "SCRIPT ERROR" in l or l.startswith("ERROR")]
+        check("errors", not bad, "none" if not bad else "%d, the first: %s" % (len(bad), bad[0]))
+        print("net_check --people: %d of %d passed in %.0f s (logs in %s)" % (sum(results), len(results), time.time() - t0, out))
+        return 0 if all(results) else 1
+
+    if "--guard" in sys.argv:
+        logs = dict((n, logs[n]) for n in ("host_i", "client_i2", "noise", "flood", "early", "silent"))
+        guard()
+        bad = [l.strip() for p in logs.values() for l in open(p, encoding="utf-8", errors="replace") if "SCRIPT ERROR" in l or l.startswith("ERROR")]
+        check("errors", not bad, "none" if not bad else "%d, the first: %s" % (len(bad), bad[0]))
+        print("net_check --guard: %d of %d passed in %.0f s (logs in %s)" % (sum(results), len(results), time.time() - t0, out))
+        return 0 if all(results) else 1
 
     if "--party" in sys.argv:
         logs = dict((n, logs[n]) for n in ("host_p", "client_p", "third_p", "fourth_p"))
@@ -552,7 +760,7 @@ def main():
     mine = [int(x) for l in H for x in re.findall(r"skater (\d+) <- net%s:fake0" % my_id, l)]
     cmine = find(C, r"match 1 start at tick \d+, my skaters \[([\d, ]*)\]")
     cl = [int(x) for x in cmine.group(1).split(",")] if cmine and cmine.group(1).strip() else []
-    hl = find(H, r"match 1 start, line-ups (\S+ v \S+), factions (\S+)")
+    hl = find(H, r"match 1 start.*? line-ups (\S+ v \S+), factions (\S+)")
     cl2 = find(C, r"match 1 start at tick \d+, my skaters \[[\d, ]*\], line-ups (\S+ v \S+), factions (\S+)")
     check("card", len(mine) == 1 and mine == cl and hl is not None and cl2 is not None and hl.groups() == cl2.groups(),
           "host: skater %s plays for the client; client: its skaters %s; line-ups and factions host %s, client %s"
@@ -778,10 +986,13 @@ def main():
     client_f = launch(godot, ["--join=127.0.0.1", "--humans=1"] + slow + common, logs["client_f"])
     finish(host_e, 130)
     finish(client_f, 30)
-    if "--main" not in sys.argv:   # (--main, --rejoin, --steam and --party, each with its own --port: the whole check side by side)
+    if "--main" not in sys.argv:   # (--main, --rejoin, --steam, --party, --guard, --people and --match, each with its own --port: the whole check side by side)
         rejoin()
         steam()
         party()
+        guard()
+        people()
+        match()
     else:
         logs = dict((n, p) for n, p in logs.items() if os.path.exists(p))
     secs = time.time() - t0

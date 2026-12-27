@@ -29,7 +29,7 @@ const NAMES := ["Skating", "Shooting", "Passing", "Checking", "Defense", "Faceof
 const ABOUT := [
 	"Sprint, stop hard, and skate backwards.",
 	"Aim with the crosshair; {tap, hold or fill {shoot}|tap or hold {shoot}} for snap, wrist and slap.",
-	"{Point the left stick at|Hold W A S D toward} a teammate and pass. Take one back.",
+	"{Point the left stick at|Hold {skate} toward} a teammate and pass. Take one back.",
 	"Body check, knock the puck loose, and deke past a defender.",
 	"Stay in front of a carrier, block a shot, and take the puck back.",
 	"Tap the moment the puck lands to win the draw.",
@@ -38,10 +38,10 @@ const ABOUT := [
 const LINES := [
 	["Hold sprint to go fast; it uses stamina.", "Stop hard to turn on a dime. Skate backwards to face the play."],
 	["The puck goes exactly where the crosshair is.", "Tap for a snap, hold for a wrist shot, fill it for a slap. Close in scores."],
-	["Pass goes the way {the left stick points|you hold W A S D}.", "A pass to you is taken by your stick: just be there."],
-	["Body check {where the left stick points|the way you hold W A S D}.", "Stick check to knock a puck loose. With the puck, deke past a defender."],
+	["Pass goes the way {the left stick points|you hold {skate}}.", "A pass to you is taken by your stick: just be there."],
+	["Body check {where the left stick points|the way you hold {skate}}.", "Stick check to knock a puck loose. With the puck, deke past a defender."],
 	["Skate backwards in front of a carrier: keep the gap.", "Hold pass without the puck to kneel and block a shot."],
-	["The centre who taps first after the puck lands wins it.", "Too soon locks you out. {Left stick back|Holding S} sends it to your defender."],
+	["The centre who taps first after the puck lands wins it.", "Too soon locks you out. {Left stick back|Holding {back}} sends it to your defender."],
 ]
 ## Each lesson's goals: id, the words, the controls rows it uses (UiText.CONTROLS names; "Shoot" is LT's row), how many
 ## (or seconds, unit "s"), and its stage.
@@ -514,7 +514,7 @@ func _passing(m: Match, p: Skater, ev: Dictionary, dt: float) -> void:
 			var pk := m.puck
 			if t >= FLY_MAX or (pk.holder < 0 and not pk.airborne() and pk.vel.length() < SLOW and t > 0.3):
 				if _state == "pass":
-					_say("MISSED: {POINT THE LEFT STICK AT|HOLD W A S D TOWARD} HIM")
+					_say("MISSED: {POINT THE LEFT STICK AT|HOLD {skate} TOWARD} HIM")
 				_state = "wait"
 				t = 0.0
 		"wait":

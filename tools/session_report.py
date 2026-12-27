@@ -20,7 +20,8 @@ sprinting, speed; the classes side by side; every release by a person: what the 
 directional-passing release that went the crosshair's way with the stick pushed and why), the stick against the puck
 ("pushed X, went Y"); the inputs (presses, wind-ups lost, A's passes and blocks, the left stick); every goal with the possession that led to it; possessions; how the rink was used (zones by
 the blue lines, lanes across, spread, pass directions); each goalie's save % on on-target shots (#55, the owner's
-target: about 75%). Version 1 logs (before #68) are read too, with what they can't
+target: about 75%); and online (#548) FAIR PLAY: the numbers of people on other PCs, and what a guest's game noticed about the
+host's match. Version 1 logs (before #68) are read too, with what they can't
 tell said so.
 """
 import bisect
@@ -1371,6 +1372,45 @@ class Match:
 
 # --- the session ---
 
+FAIR = {"draws": "faceoffs", "perfect": "gold shots", "same_spot": "aim", "twitch": "aim", "holds": "holds", "no_aim": "input", "messages": "messages"}
+
+
+def fair_text(d, names):
+    """A "fair" line (#548; the play log's header has its fields) as text lines: a person's numbers and what stands out."""
+    flags = d.get("flags") or {}
+    if d.get("side") == "client":
+        first = d.get("first") or {}
+        sc, seen = d.get("score") or ["?", "?"], d.get("counted") or ["?", "?"]
+        out = ["the match shown by the host, number %s: final score %s - %s, goals seen %s - %s" % (d.get("match", "?"), sc[0], sc[1], seen[0], seen[1])]
+        return out + ["  >> %s (%s%s)" % (k, v, ", first at tick %s" % first[k] if k in first else "") for k, v in flags.items()]
+    out = []
+    if "draws" in d:
+        dr, pf, am, ho = d["draws"], d.get("perfect", {}), d.get("aim", {}), d.get("holds", {})
+        out.append("%s: %d draws (%.2f s after the landing, spread %.3f, %d too soon); %d of %d shots gold (spread %.3f); %d at the net, "
+                   "%d through one spot; %d of %d holds put right; %.0f ms there and back" % (
+                       names.get(d.get("who"), "skater %s" % d.get("who")), dr.get("n", 0), dr.get("mean", 0), dr.get("spread", 0), dr.get("jumps", 0),
+                       pf.get("in", 0), pf.get("n", 0), pf.get("spread", 0), am.get("n", 0), am.get("same", 0), ho.get("cut", 0), ho.get("n", 0),
+                       1000 * d.get("rtt", 0)))
+    return out + ["  >> %s: %s" % (FAIR.get(k, k), v) for k, v in flags.items()]
+
+
+def fair_play(lines):
+    """Online (#548): the newest numbers of each person on another PC, match by match, and what stands out."""
+    names, n, shown = {}, 0, []
+    for d in lines:
+        if d.get("kind") == "start":
+            n = d.get("n", n + 1)
+            names = dict((p.get("id"), "%s %s" % (p.get("tag") or p.get("person"), CLASS.get(p.get("role"), p.get("role"))))
+                         for p in d.get("lineup", []) if p.get("person"))
+        elif d.get("kind") == "fair":
+            shown += [("match %s  " % n if n and not l.startswith("  ") and d.get("side") != "client" else "") + l for l in fair_text(d, names)]
+    if shown:
+        print()
+        print("  FAIR PLAY, people on other PCs since the host began (>> is worth a look, not proof: lag, luck and skill all look odd at times)")
+        for l in shown:
+            print("    " + l)
+
+
 def report(path, show_all=False):
     lines = load(path)
     head, matches, before = split_matches(lines)
@@ -1395,6 +1435,7 @@ def report(path, show_all=False):
         print("  no matches recorded")
     for start, rest in matches:
         Match(head, start, rest).report(show_all)
+    fair_play(lines)
     quit_line = next((d for d in lines if d.get("kind") == "quit"), None)
     print()
     if head:

@@ -134,3 +134,12 @@ intents, `Aim.resolve` (re-run with the skaters where they stood as the tick beg
 went the left stick's way (`"stick": true` on the event, the pass on A, #86), the release record says so (`how`
 "stick"; "ahead" with the stick centred; "crosshair" for shoot). The records are listed in the script's header; `tools/session_report.py` reads them (and version 1 logs) and
 `tools/log_check.gd -- --check` checks them.
+
+## Finding a match (scripts/net/match_maker.gd, match_search.gd, #553)
+
+`MatchMaker.plan(parties, now, fill)` is pure: parties `{id, n, key, since, ids, blocked, ...}` in, `[{host, sides, n, go}]` out, the same whatever the order
+they come in. `MatchSearch` (`Party.seek`) is the only one that talks to Steam about it. Its lobby's data: `game`, `mode`, `key` (online version and rules), `n`,
+`since`, `host`, `ids`, and once it wants a match `pick`, `go` (`token;ids`), `with`. All of that is written by strangers: `MatchSearch._read` checks it.
+Messages (online version 75): MOVE, a leader to its own party's PCs, `{to, token}` (`NetGuard.read_move`); HELLO `match`, `of`, `people`, `quit`; BYE `again`;
+LOBBY `search`. `MatchSearch.blocked(steam_id)`: `Blocked.has`
+or removed from this party (`People.is_out`).

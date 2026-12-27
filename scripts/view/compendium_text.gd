@@ -7,7 +7,7 @@ extends RefCounted
 ## one changes the page. Cooldowns: cooldown() (Match.ability_cooldown where it knows the ability); flow_check uses
 ## every with-the-puck ability in a match and compares what it cost with the page.
 ##
-## Buttons are named for the device in use (`pad`: a gamepad, else keyboard and mouse), from UiText.CONTROLS.
+## Buttons are named for the device in use as its person has them (`dev`: UiText.device_of, UiText.keys).
 
 ## The spider chart's corners, round from the top: [name, unit]. axis_value() says what each is.
 const AXES := [["Speed", "mph"], ["Quickness", "mph/s"], ["Turning", ""], ["Stamina", "s"], ["Toughness", ""],
@@ -143,9 +143,10 @@ static func axis_text(i: int, role: String) -> String:
 
 ## A class's page: {line, moves: [without the puck, with it, the passive], good: [...], watch: [...]}; {} for a class
 ## with no page. A move: {name, text, facts: [...], ability ("" the passive: no icon, no button), wait (s, -1 none)}.
-static func page(role: String, pad: bool) -> Dictionary:
+static func page(role: String, dev: Variant) -> Dictionary:
+	var pad := UiText.is_pad(dev)
 	var r: Dictionary = Skater.ROLES.get(role, {})
-	var lt := button(UiText.SHOOT_ROW, pad)
+	var lt := button(UiText.SHOOT_ROW, dev)
 	match role:
 		"heavy":
 			return {"line": "Hard to stop, and hard to turn. He clears the ice with the biggest hits in the game.",
@@ -272,7 +273,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"moves": [
 					move("POWER CHORD", "chord", "Strums a power chord: for %s his song reaches %s further and lifts his teammates %s more." % [secs(Bard.CHORD_TIME), feet(Bard.CHORD_R), pct(Bard.CHORD_K)],
 						["Reach " + feet(Bard.INSPIRE_R + Bard.CHORD_R), "Lift " + pct(Bard.INSPIRE_K + Bard.CHORD_K)]),
-					move("NOTHING YET", "", "With the puck his %s does nothing for now." % button(UiText.ABILITY_ROW, pad), []),
+					move("NOTHING YET", "", "With the puck his %s does nothing for now." % button(UiText.ABILITY_ROW, dev), []),
 					move("INSPIRE", "", "Teammates near him skate, turn, shoot and pass %s better, and hit %s harder." % [pct(Bard.INSPIRE_K), pct(Bard.INSPIRE_K)],
 						["Within " + feet(Bard.INSPIRE_R)])],
 				"good": ["Rushes with a teammate beside him", "Crowds in front of the net", "Making an average team better"],
@@ -287,21 +288,22 @@ static func move(name: String, ability: String, text: String, facts: Array) -> D
 # --- how to play ---
 
 ## A control's buttons on this device, as words: "LT", "Left mouse or Q".
-static func button(row: String, pad: bool) -> String:
+static func button(row: String, dev: Variant) -> String:
 	var c := UiText.control(row)
 	if c.is_empty():
 		return ""
 	var out := PackedStringArray()
-	for k in String(c[2] if pad else c[1]).split("|"):
+	for k in UiText.keys(c, dev).split("|"):
 		out.append(String(UiText.MOUSE_WORDS.get(k, k)))
 	return " or ".join(out)
 
 
 ## A topic's lines: [a UiText control row whose buttons go beside it ("": none), the words].
-static func topic(id: String, pad: bool) -> Array:
-	var ls := "the left stick" if pad else "W A S D"
-	var points := "the left stick points" if pad else "you hold W A S D"
-	var shoot := button(UiText.SHOOT_ROW, pad)
+static func topic(id: String, dev: Variant) -> Array:
+	var pad := UiText.is_pad(dev)
+	var ls := "the left stick" if pad else UiText.keys(UiText.control("Skate"), dev)
+	var points := "the left stick points" if pad else "you hold " + ls
+	var shoot := button(UiText.SHOOT_ROW, dev)
 	match id:
 		"match":
 			return [["", "Three skaters and a goalie on each side. Most goals after %s minutes wins." % num(Match.LENGTH / 60.0)],
@@ -318,12 +320,12 @@ static func topic(id: String, pad: bool) -> Array:
 				["Hockey stop", "Dig in and stop hard."],
 				["Backwards (no puck)", "Hold it without the puck to back off facing the other team's end, at %s of your speed. Checks still go out in front of you." % pct(Skater.BACK_TOP)],
 				["Quick turn", "Swing the camera round behind you."],
-				["Puck cam", "Keep the camera on the puck. Press again to let go." if UiText.pad_keys(UiText.control("Puck cam")) != "" or not pad
+				["Puck cam", "Keep the camera on the puck. Press again to let go." if UiText.keys(UiText.control("Puck cam"), dev) != ""
 					else "Keeps the camera on the puck. The button is off: turn it on in Settings."]]
 		"passing":
 			return [["Pass (hold) / Block", "Hold with the puck, then let go. The puck slides along the ice the way %s, or straight ahead." % points],
 				["", "A tap is a soft pass. Hold it for %s for the hardest, %s." % [secs(Match.FILL), speed(Match.PASS_MAX)]],
-				["", "DROP PASS: tap it with %s and the puck stays there for a teammate behind you." % ("the left stick pulled straight back" if pad else "S held")],
+				["", "DROP PASS: tap it with %s and the puck stays there for a teammate behind you." % ("the left stick pulled straight back" if pad else UiText.by_device("{back} held", dev))],
 				["", "Passes follow %s, never the crosshair, so you can look one way and pass the other." % ls],
 				["", "The puck is quicker than any skater. Pass around a defender instead of skating through one."]]
 		"shooting":

@@ -11,14 +11,21 @@ extends RefCounted
 const PATH := "user://settings.cfg"
 const DISPLAYS := ["windowed", "borderless"]
 const DISPLAY_NAMES := {"windowed": "Window", "borderless": "Full screen"}
+## #549, the VIDEO page (Graphics does what they say). "window_size": the window's, in pixels (full screen is the screen's own; the
+## 3D picture's resolution there is "render_scale"). "fps_cap": frames a second at most.
+const WINDOW_SIZES := ["1280x720", "1280x800", "1600x900", "1920x1080", "2560x1440"]
+const FPS_CAPS := ["off", "30", "40", "60", "90", "120", "144", "165", "240"]
+## What a Steam Deck starts with (on_deck) where a PC starts with SPEC's: its own chip is a small one and its screen shows 60 (or 90)
+## frames a second, so anything over that only drains the battery. Claude's picks.
+const DECK := {"quality": 2, "fps_cap": "60"}
 ## Practice's columns of controls on the HUD, "practice_keys" (#465): they fade a while after practice starts (the
 ## default), stay up, or are off. The HUD reads it.
 const PRACTICE_KEYS := ["fade", "stay", "off"]
 const PRACTICE_KEYS_NAMES := {"fade": "Fade away", "stay": "Stay", "off": "Off"}
 ## How the characters are drawn (#501, #503, Sean: "Make one option in the developer menu that switches out all of the skins at one
-## time, instead of one button per character"): the low-poly models (assets/skaters/<look>_lowpoly.glb; a look without one keeps
-## its own), the default since #527 (Sean: "Switch the default models from the original to low poly. Keep the option in the
-## developer menu to swap them"), or the originals. It is how this PC draws everybody; nothing of it reaches the sim or another PC. (A person's own
+## time, instead of one button per character"): the low-poly models (Skins.DIR), the default since #527 (Sean: "Switch the default models from the original to low poly. Keep the option in the
+## developer menu to swap them"), or the originals (Skins.ORIGINAL_DIR), which
+## only the project has (#546): a release has no such row and draws low poly whatever its file says. It is how this PC draws everybody; nothing of it reaches the sim or another PC. (A person's own
 ## choice of clothes is a skin, Skins.TABLE.)
 const MODELS := ["lowpoly", "original"]
 const MODELS_MARK := "lowpoly_first"     # in the settings file: written since the low-poly models are the default (_models_of)
@@ -71,14 +78,19 @@ const DIFFICULTY_KEYS := ["expert", "hard", "normal", "easy"]
 ## (made up, nobody understands it), 3 a random pack each match, 4 Off. A match keeps its pack to the end; online the
 ## host's pick (scripts/announcer.gd). Its volume is the Voices volume.
 const ANNOUNCER_NAMES := ["Medieval English", "Elvish", "Random each match", "Off"]
-const SHOT_MODE_TEXT := ["{The right stick aims at the same speed, LT held or not.|A gamepad setting: its aim keeps its speed while a shot is held. The mouse never changes.}",
-		"{Hold LT and the right stick aims slower, for small adjustments before you let go.|A gamepad setting: its aim slows while a shot is held. The mouse never changes.}"]
+const SHOT_MODE_TEXT := ["{The right stick aims at the same speed, {shoot} held or not.|A gamepad setting: its aim keeps its speed while a shot is held. The mouse never changes.}",
+		"{Hold {shoot} and the right stick aims slower, for small adjustments before you let go.|A gamepad setting: its aim slows while a shot is held. The mouse never changes.}"]
 ## (Directional passing, "dir_pass", #52, went with #86: passing is A's now, always by the left stick, and LT only
 ## shoots. An old settings file's dir_pass is left alone and never read.)
 
 ## key -> {section, def, for numbers: lo, hi, step, for words: of (the choices)}. An int is a choice among lo..hi that wraps (music, sound set).
 const SPEC := {
 	"display": {"section": "video", "def": "windowed", "of": DISPLAYS},
+	"window_size": {"section": "video", "def": "1600x900", "of": WINDOW_SIZES},   # #549, with the four under it
+	"quality": {"section": "video", "def": 3, "lo": 1, "hi": 3},   # Graphics.LEVELS: Low, Medium, High (the game's look before #549)
+	"render_scale": {"section": "video", "def": 1.0, "lo": 0.5, "hi": 1.0, "step": 0.05},
+	"fps_cap": {"section": "video", "def": "off", "of": FPS_CAPS},
+	"vsync": {"section": "video", "def": true},
 	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 3},   # ARENA_NAMES: which arena the matches are played in
 	"ice": {"section": "video", "def": 1, "lo": 1, "hi": 4},     # ICE_NAMES: the ice's look (#185)
 	"difficulty": {"section": "gameplay", "def": 3, "lo": 1, "hi": 4},   # Bot.LEVEL_NAMES: the bots' level (#271; Normal, #392)
@@ -129,8 +141,10 @@ const SPEC := {
 }
 ## Kept by DEFAULTS (reset): the person's answer about sharing match logs (#399).
 const KEEP := ["share_logs", "share_asked"]
-const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
-		["l3_puck_cam", "Puck cam on {L3|gamepad L3}"], ["rumble", "Rumble"], ["hit_stop", "Freeze on big hits"], ["practice_keys", "Practice controls"],
+const ORDER := [["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
+		["display", "Display"], ["window_size", "Window size"], ["quality", "Quality"], ["render_scale", "3D resolution"], ["fps_cap", "Frame limit"],
+		["vsync", "V-sync"],   # #549
+		["l3_puck_cam", "Puck cam on {{puck_cam}|gamepad {puck_cam}}"], ["rumble", "Rumble"], ["hit_stop", "Freeze on big hits"], ["practice_keys", "Practice controls"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["announcer", "Announcer"], ["net_port", "Online port (host and join)"],
 		["steam", "Steam invites"],   # #536
@@ -138,8 +152,9 @@ const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["di
 ## The settings screen's pages (#465: 17 rows on one screen left them 30 units each, the words over their borders): the
 ## name on its tab and ORDER's rows on it. Every ORDER row is on one page (the flow check makes sure); PAGE_ROWS is the
 ## most a page may have.
-const PAGES := [["GAME", ["display", "arena", "ice", "difficulty"]],
+const PAGES := [["GAME", ["arena", "ice", "difficulty"]],
 		["CONTROLS", ["cam_sens", "invert_y", "l3_puck_cam", "rumble", "hit_stop", "practice_keys"]],
+		["VIDEO", ["display", "window_size", "quality", "render_scale", "fps_cap", "vsync"]],
 		["SOUND", ["master_vol", "music", "music_vol", "sound_set", "sfx_vol", "voices_vol", "announcer"]],
 		["ONLINE", ["net_port", "steam", "share_logs"]]]
 const PAGE_ROWS := 7
@@ -147,7 +162,7 @@ const PAGE_ROWS := 7
 const PAGE_TEXT := "Saved as you change them.   F11 or Alt+Enter switches full screen at any time."
 const STEAM_TEXT := "Steam invites can stop your gamepad. To get it back: off, then restart."
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
-const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim {speed (LT held)|(gamepad)}"], ["icing", "Icing"],
+const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim {speed ({shoot} held)|(gamepad)}"], ["icing", "Icing"],
 		["offside", "Offside"], ["easy_pass", "Easy passing"], ["dev_overlays", "Developer overlays"],
 		["models", "Character models"]]
 ## What the Developer page says under its rows about icing and offside (#107), as set.
@@ -165,6 +180,7 @@ const HANDS := "hands"
 const SKINS := "skins"
 
 static var values := {}
+static var deck_test := -1               # tools: 1 as on a Steam Deck, 0 as not (-1: as it is)
 static var hands := {}                   # device -> +1.0 / -1.0
 static var skin_picks := {}              # device -> {look: skin} (#361)
 static var saves := 0                    # how many times the file was written (for tools)
@@ -180,13 +196,18 @@ static func begin() -> void:
 	values.clear()
 	hands.clear()
 	skin_picks.clear()
+	Binds.clear()
 	for k in SPEC:
-		values[k] = SPEC[k].def
+		values[k] = default_of(k)
 	if not keeps_file():
 		return
 	var cf := ConfigFile.new()
-	if cf.load(PATH) != OK:
-		return
+	if cf.load(PATH) == OK:
+		read(cf)
+
+
+## The values from a settings file; what it doesn't have (one of before the setting) keeps its default.
+static func read(cf: ConfigFile) -> void:
 	for k in SPEC:
 		var s: Dictionary = SPEC[k]
 		if cf.has_section_key(s.section, k):
@@ -196,6 +217,21 @@ static func begin() -> void:
 	values.models = _models_of(cf)
 	read_hands(cf)
 	read_skins(cf)
+	Binds.read(cf)   # #550
+
+
+## A Steam Deck (#549)? Steam says so to every game it starts there; else by its chip's name (the LCD one's, the OLED one's).
+static func on_deck() -> bool:
+	if deck_test >= 0:
+		return deck_test == 1
+	if OS.get_environment("SteamDeck") == "1":
+		return true
+	return OS.get_name() == "Linux" and (OS.get_processor_name().contains("Custom APU 0405")
+			or OS.get_processor_name().contains("Custom APU 0932"))
+
+
+static func default_of(key: String) -> Variant:
+	return DECK[key] if DECK.has(key) and on_deck() else SPEC[key].def
 
 
 ## "music" from a settings file of before the theme (#250): 1 was the default and becomes the new one, the theme; a track
@@ -215,14 +251,14 @@ static func _models_of(cf: ConfigFile) -> String:
 static func val(key: String) -> Variant:
 	if values.is_empty():
 		for k in SPEC:
-			values[k] = SPEC[k].def
+			values[k] = default_of(k)
 	return values[key]
 
 
 ## A value of the key's type, inside its range (a bad one becomes the default).
 static func _fit(key: String, v: Variant) -> Variant:
 	var s: Dictionary = SPEC[key]
-	var def: Variant = s.def
+	var def: Variant = default_of(key)
 	if def is bool:
 		return bool(v) if (v is bool or v is int) else def
 	if def is int:
@@ -261,6 +297,7 @@ static func save() -> bool:
 	cf.set_value("developer", MODELS_MARK, true)
 	write_hands(cf)
 	write_skins(cf)
+	Binds.write(cf)
 	if cf.save(PATH) != OK:
 		push_warning("settings: can't write %s" % PATH)
 		return false
@@ -271,7 +308,29 @@ static func save() -> bool:
 static func reset() -> void:
 	for k in SPEC:
 		if not k in KEEP:
-			put(k, SPEC[k].def)
+			put(k, default_of(k))
+	save()
+
+
+# --- each device's buttons (#550) ---
+
+## A person put `code` on an action (ButtonsView): Binds.assign's answer, saved. cam_on: that was the gamepad's puck cam, which is off
+## till somebody wants it (#109), so picking its button turns it on.
+static func set_button(dev: String, action: String, slot: int, code: String) -> Dictionary:
+	var got := Binds.assign(dev, action, slot, code)
+	got["cam_on"] = bool(got.ok) and action == "puck_cam" and Binds.is_pad(dev) and put("l3_puck_cam", true)
+	if got.ok:
+		save()
+	return got
+
+
+static func clear_button(dev: String, action: String) -> void:
+	if Binds.clear_second(dev, action):
+		save()
+
+
+static func reset_buttons(dev: String) -> void:
+	Binds.reset(dev)
 	save()
 
 
@@ -369,13 +428,30 @@ static func window_mode_for(display: String) -> int:
 	return DisplayServer.WINDOW_MODE_FULLSCREEN if display == "borderless" else DisplayServer.WINDOW_MODE_WINDOWED
 
 
-## Puts the window in the saved mode (nothing under the headless display).
-static func apply_display() -> void:
+## Puts the window in the saved mode (nothing under the headless display). sized: a person just picked the window's size; without
+## it a window of the usual size is left as it stands (it may have been dragged larger).
+static func apply_display(sized := false) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var mode := window_mode_for(val("display"))
 	if DisplayServer.window_get_mode() != mode:
 		DisplayServer.window_set_mode(mode)
+	if mode == DisplayServer.WINDOW_MODE_WINDOWED and (sized or val("window_size") != SPEC.window_size.def):
+		var room := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+		var box := window_box(window_size(), room)
+		DisplayServer.window_set_size(box.size)
+		DisplayServer.window_set_position(box.position)
+
+
+static func window_size() -> Vector2i:
+	var s := String(val("window_size"))
+	return Vector2i(int(s.get_slice("x", 0)), int(s.get_slice("x", 1)))
+
+
+## Where a window of `want` goes on a screen with `room` (without the task bar): in the middle, and no larger than it.
+static func window_box(want: Vector2i, room: Rect2i) -> Rect2i:
+	var s := Vector2i(mini(want.x, room.size.x), mini(want.y, room.size.y))
+	return Rect2i(room.position + (room.size - s) / 2, s)
 
 
 ## F11 / Alt+Enter.
@@ -394,6 +470,14 @@ static func text_of(key: String) -> String:
 			return MODELS_NAMES.get(v, str(v))
 		"display":
 			return DISPLAY_NAMES.get(v, str(v))
+		"window_size":
+			return String(v).replace("x", " x ")
+		"quality":
+			return String(Graphics.LEVELS[clampi(int(v) - 1, 0, Graphics.LEVELS.size() - 1)].name)
+		"render_scale":
+			return "%d%%" % roundi(v * 100.0)
+		"fps_cap":
+			return "None" if v == "off" else "%s a second" % v
 		"practice_keys":
 			return PRACTICE_KEYS_NAMES.get(v, str(v))
 		"cam_sens":
@@ -425,13 +509,18 @@ static func text_of(key: String) -> String:
 	return "On" if v else "Off"
 
 
-## The model this PC draws a look (or a skin) with: its low-poly one when the Developer page says so (MODELS) and this build has
-## it, else its own.
+## The model this PC draws a look (or a skin) with: its original when the Developer page says so (MODELS) and it is here, else
+## its low-poly one (always, in a release: #546).
 static func model_of(look: String) -> String:
-	if val("models") != "lowpoly":
+	if val("models") != "lowpoly" and Skins.built(look):
 		return look
-	var low := look + "_lowpoly"
-	return low if Skins.exists(low) else look
+	var low := look + Skins.LOW
+	return low if Skins.built(low) else look
+
+
+## DEVELOPER's rows here: without Character models where there is only one kind of them (a release, #546).
+static func developer_rows() -> Array:
+	return DEVELOPER.filter(func(r): return r[0] != "models" or Skins.has_originals())
 
 
 ## The next value up or down (choices wrap, numbers stop at their ends).

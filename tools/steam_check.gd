@@ -6,8 +6,8 @@ extends SceneTree
 ## change to online play or its menus, and after a new version of the library:
 ##   $GODOT --headless --path . --script res://tools/steam_check.gd -- --check
 
-const LINK := "res://scripts/net/steam_link.gd"
-const LINES := {"create_host": 1, "create_client": 2, "get_peer": 1}   # SteamMultiplayerPeer's, and how many arguments
+const LINKS := ["res://scripts/net/steam_link.gd", "res://scripts/net/match_search.gd"]
+const LINES := {"create_host": 1, "create_client": 2, "get_peer": 1, "get_steam_id_for_peer_id": 1}   # SteamMultiplayerPeer's, and how many arguments
 var _bad := 0
 var _n := 0
 var game: Node
@@ -57,7 +57,7 @@ func _screens() -> void:
 	_ok("off unless the person turns it on: never even looked for (#536)", not bool(Settings.SPEC["steam"].def) and not link.wanted()
 			and link.api == null and link._next_begin == 0.0)
 	menus.press("settings")
-	menus._show_page(3)
+	menus._show_page(Settings.PAGES.size() - 1)   # (ONLINE, the last)
 	_ok("... Settings, ONLINE, says what it does to a gamepad", menus._page_text.text == Settings.STEAM_TEXT
 			and (menus._setting_rows["steam"] as UiOption).value_text() == "Off", menus._page_text.text)
 	menus._setting_step(1, "steam")
@@ -95,7 +95,7 @@ func _screens() -> void:
 	_ok("the line says Steam, the address under it", "STEAM" in menus.state().online_line and "Port 7991" in menus._lobby_online_sub.text, menus.state().online_line)
 	var me: Dictionary = game._person("pad0")
 	me["btn"] = 0
-	for i in 4:
+	for i in 2:
 		game._lobby_input({"pad0": ["right"] as Array[String]})
 	var last: int = me.btn
 	game._lobby_input({"pad0": ["join"] as Array[String]})
@@ -182,12 +182,90 @@ func _screens() -> void:
 	_ok("the invitation Steam starts the game with is read", SteamLink.lobby_in(["--x", "+connect_lobby", "123456789012345678"]) == 123456789012345678
 			and SteamLink.lobby_in(["+connect_lobby"]) == 0 and SteamLink.lobby_in([]) == 0)
 	_ok("a long name is cut", SteamLink.clean_name("The Very Longest Name On Steam").length() <= SteamLink.NAME_MAX, SteamLink.clean_name("The Very Longest Name On Steam"))
+	_search(fake, link)
 	game.queue_free()
 	await process_frame
 	_ok("closing the game lets go of Steam", not FileAccess.file_exists(dir.path_join("p_1")))
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(f))
 	DirAccess.remove_absolute(dir)
+
+
+## #553: what UNRANKED's search makes of others' lobbies, which anybody can write anything in. (Two games finding each other: net_check --match.)
+func _search(fake: Object, link: SteamLink) -> void:
+	var seek: MatchSearch = game.party.seek
+	var was := link.fake
+	link.fake = ""
+	var shut := [seek.why(), link.own_number()]
+	link.fake = was
+	link.on = false
+	shut.append(seek.why())
+	link.on = true
+	_ok("on Valve's number nobody is looked for; without Steam neither", shut == ["closed", false, "steam"] and seek.why() == "", str(shut))
+	game.open_party("unranked")
+	game.party.input({"kb1": ["party_ready"]})
+	game.party.input({"kb1": ["party_start"]})
+	_tick(0.5)
+	var ours := link.search_lobby
+	var l: Dictionary = fake.take("l_%d" % ours)
+	_ok("START looks: a lobby friends don't see, with only what others need in it", game.party.queued and ours != 0 and int(l.type) == MatchSearch.INVISIBLE
+			and l.data.size() == 7 and l.data.has_all(["game", "mode", "key", "n", "since", "host", "ids"]) and int(fake.take("p_1").lobby) != ours, str(l))
+	var good := {"game": "frostbreak", "mode": "unranked", "key": seek._key(), "n": "1", "since": "0", "host": "9", "ids": "9"}
+	var no := [{"game": "x"}, {"mode": "ranked"}, {"key": "74-x"}, {"n": "0"}, {"n": "4"}, {"n": "-1"}, {"host": "0", "ids": "0"}, {"host": "8"}, {"ids": "9,10"}, {"ids": ""}]
+	var at := 9000
+	seek.blocks = func(id: int) -> bool: return id == 55
+	for d in no + [{"n": "2", "ids": "9,55"}]:
+		at += 1
+		_lobby(at, good.merged(d, true))
+	var none := range(9001, at + 1).filter(func(id: int) -> bool: return not seek._read(id).is_empty())
+	_lobby(9900, good)
+	var there := seek._read(9900)
+	_ok("others' lobbies: another game, version, mode, or nonsense is none; nor one with somebody blocked in it", none.is_empty() and there.get("id") == 9
+			and seek._now() - float(there.get("since", 0)) <= MatchSearch.LONGEST + 1.0, "%s %s" % [none, there])
+	seek.blocks = Blocked.has
+	Blocked.add(9, "Nine")
+	var shut_out := seek._read(9900).is_empty()
+	Blocked.remove(9)
+	game.net.people._out.append({"sid": 9, "who": "", "run": ""})
+	shut_out = shut_out and seek._read(9900).is_empty()
+	game.net.people._out.clear()
+	_ok("nor one with somebody on PLAYERS' blocked list, or removed from this party (#551)", shut_out and not seek._read(9900).is_empty())
+	# A party of two on its way here, one of them refused at the door.
+	seek._token = "t"
+	seek._expect = {9: {"n": 2, "side": 1, "ids": [9, 10], "got": 1}}
+	seek._guests = [{"device": "net44:pad0", "of": 9}]
+	seek.at = MatchSearch.At.GATHER
+	seek.refused({"match": "other", "of": 9})
+	var still := seek._expect.size() == 1
+	seek.refused({"match": "t", "of": 9})
+	_ok("one of a party isn't let in: none of it plays, and it isn't asked again at once", still and seek._expect.is_empty() and seek._guests.is_empty() and seek._skip.has(9))
+	seek._look_on()
+	seek._skip = {}
+	_lobby(9900, good.merged({"go": "%s;1" % "a".repeat(32)}))
+	seek._seen = {9900: seek._read(9900)}
+	seek._decide()
+	var stayed := seek.at == MatchSearch.At.LOOKING
+	seek.told({"to": 9, "token": "a".repeat(32)})
+	_ok("a host nobody here picked can't call us, nor can MOVE without a leader", stayed and seek.at == MatchSearch.At.LOOKING, str(seek.at))
+	seek._look_on()
+	_ok("looking on starts from a fresh list, not from what a party said before it went", seek._seen.is_empty() and seek._lists == 0)
+	game.party.input({"kb1": ["cancel"]})
+	_tick()
+	_ok("CANCEL takes the lobby away", not game.party.queued and link.search_lobby == 0 and not FileAccess.file_exists(dir.path_join("l_%d" % ours))
+			and game.menus.screen == "party", game.menus.screen)
+	fake.deaf = true
+	game.party.input({"kb1": ["party_start"]})
+	_tick(1.0)
+	var looks: bool = game.party.queued and link.search_lobby == 0
+	seek._since -= MatchSearch.MOST
+	_tick(1.1)
+	_ok("Steam that never answers: a match with bots all the same", looks and game.mode == game.Mode.MATCH and game.humans.size() == 1 and not game.net.online(), str(game.mode))
+	fake.deaf = false
+	seek.blocks = Blocked.has
+	game.enter_lobby()
+	_ok("after it the party is back in its lobby", game.menus.screen == "party" and game.party.on() and not game.party.playing and game.joined.size() == 1
+			and int(game.joined[0].spot) == 0 and game.joined[0].step == "class", game.party.text())
+	game.enter_menu()
 
 
 func _library() -> void:
@@ -197,18 +275,18 @@ func _library() -> void:
 	var real := _methods(Engine.get_singleton("Steam"))
 	var fake: Object = (load("res://tools/steam_fake.gd") as GDScript).new("", 1, "x")
 	var stand := _methods(fake)
-	var src := FileAccess.get_file_as_string(LINK)
+	var src := "\n".join(PackedStringArray(LINKS.map(func(f: String) -> String: return FileAccess.get_file_as_string(f))))
 	var seen := {}
 	var re := RegEx.create_from_string("api\\.call\\(\"(\\w+)\"")
 	for hit in re.search_all(src):
 		var f := hit.get_string(1)
 		var given := _args(src, hit.get_end())
-		if f == "fake_host" or f == "fake_join":
+		if f.begins_with("fake_") or seen.get(f, -1) == given:
 			continue
 		seen[f] = given
 		_ok("%s(%d)" % [f, given], real.has(f) and stand.has(f) and _takes(real[f], given) and _takes(stand[f], given)
 				and real[f].return.type == stand[f].return.type, "library %s, stand-in %s" % [_say(real.get(f)), _say(stand.get(f))])
-	_ok("found the calls", seen.size() >= 18, str(seen.size()))
+	_ok("found the calls", seen.size() >= 24, str(seen.size()))
 	var sig := RegEx.create_from_string("api\\.connect\\(\"(\\w+)\"")
 	var real_s := _signals(Engine.get_singleton("Steam"))
 	var stand_s := _signals(fake)
@@ -222,7 +300,8 @@ func _library() -> void:
 		_ok("line %s(%d)" % [f, LINES[f]], has.has(f) and _takes(has[f], LINES[f]), _say(has.get(f)))
 	_ok("line no_nagle", "no_nagle" in line)
 	_ok("SteamPacketPeer get_connection_handle", ClassDB.class_has_method("SteamPacketPeer", "get_connection_handle"))
-	for c in [["LOBBY_TYPE_FRIENDS_ONLY", SteamLink.LOBBY_FRIENDS], ["FRIEND_FLAG_IMMEDIATE", SteamLink.FRIENDS], ["PERSONA_STATE_OFFLINE", 0],
+	for c in [["LOBBY_TYPE_FRIENDS_ONLY", SteamLink.LOBBY_FRIENDS], ["LOBBY_TYPE_INVISIBLE", MatchSearch.INVISIBLE],
+			["LOBBY_COMPARISON_EQUAL", 0], ["LOBBY_DISTANCE_FILTER_DEFAULT", MatchSearch.NEARBY], ["LOBBY_DISTANCE_FILTER_FAR", MatchSearch.FARTHER], ["FRIEND_FLAG_IMMEDIATE", SteamLink.FRIENDS], ["PERSONA_STATE_OFFLINE", 0],
 			["PERSONA_STATE_INVISIBLE", 7], ["STEAM_API_INIT_RESULT_OK", 0], ["CHAT_ROOM_ENTER_RESPONSE_SUCCESS", 1],
 			["CHAT_ROOM_ENTER_RESPONSE_DOESNT_EXIST", 2], ["CHAT_ROOM_ENTER_RESPONSE_FULL", 4]]:
 		_ok(c[0], ClassDB.class_get_integer_constant("Steam", c[0]) == c[1])

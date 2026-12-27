@@ -23,10 +23,14 @@ extends Node
 ## controller layout over the pad whenever our window is in front, and the game gets nothing from it, menus or match, till it
 ## is closed. A number of our own (its layout "Gamepad") ends that.
 ##
+## Finding strangers to play (#553) is MatchSearch's (match_search.gd), which talks to Steam through `api` here; it stays shut as long as
+## the number is Valve's (own_number).
+##
 ## Flags: --no-steam (leave it alone), --steam-fake=DIR,ID,NAME (tools/steam_fake.gd stands in for Steam, in tests). A
 ## headless run never touches the real one.
 
 const APP_ID := 480
+const VALVES := 480              # Valve's example's: a number everybody's tests share, so nobody is looked for on it (own_number)
 const GAME := "frostbreak"       # what our lobbies say they are
 const FAKE := "res://tools/steam_fake.gd"
 const LOBBY_FRIENDS := 1         # Steam's LOBBY_TYPE_FRIENDS_ONLY
@@ -46,6 +50,8 @@ var lobby := 0                   # the host's lobby (0: none yet)
 var invite := {}                 # the last invitation that came: {lobby, name}
 var _t := 0.0
 var _opening := -1.0             # when a lobby was asked for (_t; -1: none on its way)
+var _opened := Callable()        # ... for whom (open_lobby); none: the host's own
+var search_lobby := 0            # MatchSearch's lobby (0: none): not one to leave as it is entered
 var _next := 0.0                 # not before this (_t) again
 var _next_begin := 0.0
 var fake := ""                   # --steam-fake's DIR,ID,NAME (flow_check sets it)
@@ -84,7 +90,12 @@ func begin() -> void:
 
 ## Whether Steam may be started: the person's setting (the tests' stand-in always).
 func wanted() -> bool:
-	return bool(Settings.val("steam")) or fake != "" or Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--steam-fake="))
+	return bool(Settings.val("steam")) or fake != "" or Array(LaunchFlags.user()).any(func(a: String) -> bool: return a.begins_with("--steam-fake="))
+
+
+## Whether the game goes by a number of its own on Steam (the tests' stand-in counts as one).
+func own_number() -> bool:
+	return APP_ID != VALVES or fake != ""
 
 
 ## Settings' "Steam invites" was changed.
@@ -97,15 +108,17 @@ func wanted_changed() -> void:
 func end() -> void:
 	if not on:
 		return
-	if lobby != 0:
-		api.call("leaveLobby", lobby)
-		lobby = 0
+	for id in [lobby, search_lobby]:
+		if id != 0:
+			api.call("leaveLobby", id)
+	lobby = 0
+	search_lobby = 0
 	on = false
 	api.call("steamShutdown")
 
 
 func _find() -> Object:
-	for a in OS.get_cmdline_user_args():
+	for a in LaunchFlags.user():
 		if a == "--no-steam":
 			return null
 		if a.begins_with("--steam-fake="):
@@ -144,11 +157,28 @@ func _tend() -> void:
 	if _opening >= 0.0 and _t < _opening + ANSWER_SECS:
 		return
 	_opening = _t
+	_opened = Callable()
 	api.call("createLobby", LOBBY_FRIENDS, LOBBY_SLOTS)
+
+
+## MatchSearch's: a lobby of another type. `then` gets (how, id) as from Steam. One is made at a time, since Steam doesn't say
+## which of them it made; false: another is on its way.
+func open_lobby(type: int, slots: int, then: Callable) -> bool:
+	if not on or (_opening >= 0.0 and _t < _opening + ANSWER_SECS):
+		return false
+	_opening = _t
+	_opened = then
+	api.call("createLobby", type, slots)
+	return true
 
 
 func _on_created(how: int, id: int) -> void:
 	_opening = -1.0
+	if _opened.is_valid():
+		var then := _opened
+		_opened = Callable()
+		then.call(how, id)
+		return
 	if how != 1:
 		_next = _t + AGAIN_SECS
 		return
@@ -156,6 +186,7 @@ func _on_created(how: int, id: int) -> void:
 		api.call("leaveLobby", id)   # (it stopped hosting meanwhile, or an earlier one came after all)
 		return
 	lobby = id
+	api.call("setLobbyType", id, LOBBY_FRIENDS)   # (should it be one asked for by open_lobby that came late)
 	api.call("setLobbyData", id, "game", GAME)
 	api.call("setLobbyData", id, "host", str(api.call("getSteamID")))
 	api.call("setLobbyData", id, "name", my_name)
@@ -201,6 +232,18 @@ func _new_peer() -> MultiplayerPeer:
 	return p
 
 
+## This PC's person's Steam id (0: no Steam).
+func my_id() -> int:
+	return int(api.call("getSteamID")) if on else 0
+
+
+## Whose Steam account is at the other end of a host's Steam line (0: not known): Steam's own word, not the other game's.
+func id_of(line: MultiplayerPeer, peer: int) -> int:
+	if not on or line == null:
+		return 0
+	return int(api.call("fake_id", line, peer) if api.has_method("fake_id") else line.call("get_steam_id_for_peer_id", peer))
+
+
 ## The round trip to somebody on the other end of a Steam line, s.
 func rtt(peer: MultiplayerPeer, id: int) -> float:
 	var one: Object = peer.call("get_peer", id)
@@ -220,7 +263,7 @@ func friends() -> Array:
 		return out
 	for i in int(api.call("getFriendCount", FRIENDS)):
 		var id := int(api.call("getFriendByIndex", i, FRIENDS))
-		if id <= 0 or int(api.call("getFriendPersonaState", id)) in [0, 7]:   # (offline, invisible)
+		if id <= 0 or Blocked.has(id) or int(api.call("getFriendPersonaState", id)) in [0, 7]:   # (#551; offline, invisible)
 			continue
 		var plays: Dictionary = api.call("getFriendGamePlayed", id)
 		var here := int(plays.get("id", 0)) == APP_ID
@@ -257,9 +300,9 @@ func ask(friend: int) -> bool:
 
 
 func _on_invite(who: int, id: int, _game: int) -> void:
-	if id == 0 or id == lobby:
+	if id == 0 or id == lobby or Blocked.has(who):
 		return
-	invite = {"lobby": id, "name": _friend_name(who)}
+	invite = {"lobby": id, "name": _friend_name(who), "from": who}
 	net.game.steam_invited(String(invite.name))
 
 
@@ -286,7 +329,7 @@ func joining() -> bool:
 
 
 func _on_joined(id: int, _permissions: int, _locked: bool, how: int) -> void:
-	if id == lobby or (_want != id and _opening >= 0.0):
+	if id == lobby or id == search_lobby or (_want != id and _opening >= 0.0):
 		return   # (the one we just made)
 	var wanted := id == _want
 	var ours := how == 1 and str(api.call("getLobbyData", id, "game")) == GAME
@@ -302,6 +345,8 @@ func _on_joined(id: int, _permissions: int, _locked: bool, how: int) -> void:
 		_give_up("That isn't a Frostbreak game any more. Ask for a new invite.")
 	elif host == int(api.call("getSteamID")):
 		_give_up("That's your own game.")
+	elif Blocked.has(host):
+		net.game.steam_blocked_host(host)   # (#551: they're asked first)
 	else:
 		var err: String = net.game.join_game("%s%d" % [Net.STEAM, host], 0)
 		if err != "":

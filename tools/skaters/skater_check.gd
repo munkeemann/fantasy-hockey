@@ -84,7 +84,7 @@ func _looks(all: Array) -> Array:
 	var out := []
 	for look in all:
 		out.append(look)
-		if ResourceLoader.exists("res://assets/skaters/%s.glb" % (look + LOW)):
+		if Skins.built(look + LOW):
 			out.append(look + LOW)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
@@ -111,7 +111,7 @@ func _check_carry(root: Node3D) -> void:
 			continue
 		var skel := v._model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 		var stick := skel.find_bone("fb_stick")
-		var info: Dictionary = JSON.parse_string(FileAccess.open("res://assets/skaters/%s.json" % look, FileAccess.READ).get_as_text())
+		var info: Dictionary = JSON.parse_string(FileAccess.open(Skins.file(look, ".json"), FileAccess.READ).get_as_text())
 		var stick_len: float = info.get("stick_len", 1.0)
 		var size: float = float(info.get("height", 1.8)) / 1.8
 		var blade := _blade_points(v._model, skel, stick, stick_len)
@@ -1097,7 +1097,7 @@ func _check_look(root: Node3D, look: String) -> void:
 	var stick := skel.find_bone("fb_stick")
 	_expect(stick >= 0, look + " has the fb_stick bone")
 	var info := {}
-	var f := FileAccess.open("res://assets/skaters/%s.json" % look, FileAccess.READ)
+	var f := FileAccess.open(Skins.file(look, ".json"), FileAccess.READ)
 	if f:
 		info = JSON.parse_string(f.get_as_text())
 	var stick_len: float = info.get("stick_len", 1.0)

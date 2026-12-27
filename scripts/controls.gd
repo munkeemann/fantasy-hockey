@@ -2,7 +2,7 @@ class_name Controls
 extends RefCounted
 ## Reads one input device (the keyboard and mouse, or a gamepad) into an Intent each physics tick, its menu presses,
 ## and how far its player turned their camera. Devices: "kb1" (keyboard + mouse: one player), "pad0", "pad1", ...
-## The controls are docs/DESIGN.md's:
+## The usual controls, docs/DESIGN.md's (each device's person can change a match's buttons, #550: Binds; the menus' are fixed):
 ##
 ##             keyboard + mouse        gamepad
 ##   skate     W A S D                 left stick          (camera-relative)
@@ -80,6 +80,7 @@ const SAVE_FIRE := 0.6         # #103, in goal: the right stick pushed this far 
 const SAVE_REARM := 0.3        # ... and it must come back inside this before the next one fires
 
 static var muted := false       # the developer chat is open (#337, scripts/dev/dev_chat.gd): every control reads as let go
+static var listening := false  # the buttons screen waits for a press (#550, ButtonsView): the same
 var device := "kb1"
 var pad := -1
 var invert_y := false
@@ -93,6 +94,8 @@ var _hold_off := {}            # controls held when a menu button was used: igno
 var back_pauses := true        # the pad's Back pauses as Start does; not in a match (the scoreboard, #295) or practice (the puck, #85; Game)
 var captured_for_tests := false   # tools/flow_check.gd: headless Godot can't capture the mouse; read its buttons anyway
 var goalie := false            # #103: this device's person plays a goalie (Game sets it): fill() reads the goalie's controls
+var _codes := {}               # action -> its buttons, [[kind, number], ...] (Binds; again when they change)
+var _codes_ver := -1
 var _save_armed := true        # #103: the right stick is back near the middle, so the next flick fires a save move
 
 
@@ -110,39 +113,58 @@ static func label_for(dev: String) -> String:
 	return "Bot"
 
 
+static func _deaf() -> bool:
+	return muted or listening
+
+
 func _key(k: Key) -> bool:
-	return not muted and Input.is_physical_key_pressed(k)
+	return not _deaf() and Input.is_physical_key_pressed(k)
 
 
 func _btn(b: JoyButton) -> bool:
-	return not muted and Input.is_joy_button_pressed(pad, b)
+	return not _deaf() and Input.is_joy_button_pressed(pad, b)
 
 
 func _trigger(axis: JoyAxis) -> bool:
-	return not muted and Input.get_joy_axis(pad, axis) > TRIGGER_ON
+	return not _deaf() and Input.get_joy_axis(pad, axis) > TRIGGER_ON
 
 
 func _mouse_btn(b: MouseButton) -> bool:
-	return not muted and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or captured_for_tests) and Input.is_mouse_button_pressed(b)
+	return not _deaf() and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or captured_for_tests) and Input.is_mouse_button_pressed(b)
 
 
-## Raw held state of each named control.
+## One of a match's actions held, on whichever buttons its person has it (#550). A trigger counts as a button from TRIGGER_ON, so
+## the shot's meter runs the same from any button: it fills by time, not by how far a trigger is pulled.
+func _down(action: String) -> bool:
+	if _codes_ver != Binds.version:
+		_codes_ver = Binds.version
+		_codes.clear()
+	if not _codes.has(action):
+		_codes[action] = Binds.codes(device, action).map(func(c: String) -> Array: return [c[0], int(c.substr(1))])
+	for c in _codes[action]:
+		var on := false
+		match c[0]:
+			"k":
+				on = _key(c[1]) and not (c[1] == KEY_TAB and _key(KEY_ALT))   # (Alt+Tab leaves the window)
+			"m":
+				on = _mouse_btn(c[1])
+			"b":
+				on = _btn(c[1])
+			"t":
+				on = _trigger(c[1])
+		if on:
+			return true
+	return false
+
+
+## Raw held state of each named control: a match's actions by their person's buttons (Binds.ACTIONS says what each is), then the
+## menus' own, which never change.
 func held() -> Dictionary:
 	var h := {}
+	for a in Binds.actions(device):
+		h[a] = _down(a)
 	if device == "kb1":
-		h.shoot = _key(KEY_Q) or _mouse_btn(MOUSE_BUTTON_LEFT)
-		h.sprint = _key(KEY_SHIFT)
-		h.body = _key(KEY_E)                        # #75: the body check (E was Sean's hit)
-		h.check = _mouse_btn(MOUSE_BUTTON_RIGHT)    # as X: the deke with the puck, the stick check without it (#77)
-		h.stop = _key(KEY_CTRL) or _key(KEY_C)
-		# #216: skate backwards. Z: free for a skater (a goalie's left pad), under Shift beside the WASD hand; the mouse's
-		# back side button too (Claude's picks)
-		h.backward = _key(KEY_Z) or _mouse_btn(MOUSE_BUTTON_XBUTTON1)
-		h.pass_btn = _key(KEY_SPACE)   # #86: the pass (Space was the Dash)
-		h.ability = _key(KEY_V)    # #62: free, between C (stop) and Space; V is melee in many games
 		h.pause = _key(KEY_ESCAPE)
-		h.fetch = _key(KEY_G)   # #85: practice's puck back. G: free, by F (puck cam) and R (turn); "get the puck"
-		h.scores = _key(KEY_TAB) and not _key(KEY_ALT)   # #295, held: the scoreboard (Alt+Tab leaves the window)
 		h.back = _key(KEY_ESCAPE)
 		h.start = _key(KEY_ENTER) or _key(KEY_KP_ENTER)
 		h.join = _key(KEY_SPACE)
@@ -155,30 +177,11 @@ func held() -> Dictionary:
 		h.factions = _key(KEY_F)
 		h.hand = _key(KEY_H)
 		h.skin = _key(KEY_L)   # #361: free on every screen; L for "look"
-		h.quick_turn = _key(KEY_R) or _mouse_btn(MOUSE_BUTTON_MIDDLE)
-		h.puck_cam = _key(KEY_F)
-		# #103, in goal (Q / E / Z / C / X: the corners of the net as they sit on the keyboard, X the middle):
-		h.g_glove = _key(KEY_Q)
-		h.g_blocker = _key(KEY_E)
-		h.g_pad_l = _key(KEY_Z)
-		h.g_pad_r = _key(KEY_C)
-		h.g_five = _key(KEY_X)
-		h.g_cover = _key(KEY_F)
-		h.g_clear = _mouse_btn(MOUSE_BUTTON_LEFT) or _key(KEY_R)
 	else:
 		var st := _stick()
-		h.shoot = _trigger(JOY_AXIS_TRIGGER_LEFT)
-		h.sprint = _trigger(JOY_AXIS_TRIGGER_RIGHT)
-		h.body = _btn(JOY_BUTTON_LEFT_SHOULDER)     # #75, the owner: "change LB to body check"
-		h.check = _btn(JOY_BUTTON_X)                # the deke with the puck; without it the stick check (#77)
-		h.stop = _btn(JOY_BUTTON_B)
-		h.backward = _btn(JOY_BUTTON_RIGHT_SHOULDER)   # #216, held: skate backwards (on the join screen RB is team_next)
-		h.pass_btn = _btn(JOY_BUTTON_A)   # #86, the owner: "get rid of the dash and switch it with pass"
-		h.ability = _btn(JOY_BUTTON_Y)   # #62, the owner: ""Class ability" will go to Y". On the join screen Y is factions.
+		h.puck_cam = l3_cam and h.puck_cam   # #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident."
+		h.g_five = h.g_clear and h.sprint    # #103, in goal: the two triggers together (the right stick's flicks: fill)
 		h.pause = _btn(JOY_BUTTON_START) or (back_pauses and _btn(JOY_BUTTON_BACK))
-		# #85, the owner: "in practice tool, pressing select brings the puck back to you" (Select is Back).
-		h.fetch = _btn(JOY_BUTTON_BACK)
-		h.scores = _btn(JOY_BUTTON_BACK)   # #295: in a match, held: the scoreboard
 		h.start = _btn(JOY_BUTTON_START)
 		h.back = _btn(JOY_BUTTON_BACK)
 		h.cancel = _btn(JOY_BUTTON_B)
@@ -190,16 +193,8 @@ func held() -> Dictionary:
 		h.team_prev = _btn(JOY_BUTTON_LEFT_SHOULDER)
 		h.team_next = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.factions = _btn(JOY_BUTTON_Y)
-		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X: the stick
+		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44)
 		h.skin = _btn(JOY_BUTTON_Y)   # #361: the join screen and practice: the next skin (factions went to the up step, #114)
-		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
-		# L3 only (#62, the owner: "remove focus on puck from Y, keep it on L3"; Y had it since #15).
-		# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Off: L3 does nothing.
-		h.puck_cam = l3_cam and _btn(JOY_BUTTON_LEFT_STICK)
-		# #103, in goal: X covers / freezes, LT clears, LT + RT together the five-hole (the right stick's flicks: fill).
-		h.g_cover = _btn(JOY_BUTTON_X)
-		h.g_clear = h.shoot
-		h.g_five = h.shoot and h.sprint
 	for k in _hold_off.keys():
 		if h.get(k, false):
 			h[k] = false
@@ -216,15 +211,18 @@ func hold_off() -> void:
 	for k in h:
 		if h[k]:
 			_hold_off[k] = true
-	if device == "kb1" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		_hold_off["shoot"] = true
+	if device == "kb1":   # (a mouse button counts from when the mouse is the match's: the click on START must not shoot then)
+		for a in Binds.actions(device):
+			for c: String in Binds.codes(device, a):
+				if c[0] == "m" and Input.is_mouse_button_pressed(int(c.substr(1)) as MouseButton):
+					_hold_off[a] = true
 	_was = h
 
 
 ## Radial deadzone, rescaled so the stick's range past `inner` maps onto 0..1.
 static func shape(v: Vector2, inner: float, outer: float = 1.0) -> Vector2:
 	var l := v.length()
-	if l <= inner or muted:
+	if l <= inner or _deaf():
 		return Vector2.ZERO
 	return v / l * clampf((l - inner) / (outer - inner), 0.0, 1.0)
 
@@ -238,13 +236,13 @@ func _stick() -> Vector2:
 func stick() -> Vector2:
 	if pad >= 0:
 		return _stick()
-	var v := Vector2(float(_key(KEY_D)) - float(_key(KEY_A)), float(_key(KEY_S)) - float(_key(KEY_W)))
+	var v := Vector2(float(_down("skate_right")) - float(_down("skate_left")), float(_down("skate_down")) - float(_down("skate_up")))
 	return v.normalized() if v.length() > 0.0 else v
 
 
 ## Mouse motion (screen pixels) while the mouse is captured; Game forwards it from _input.
 func add_mouse(rel: Vector2) -> void:
-	if not muted:
+	if not _deaf():
 		_mouse += rel
 
 
@@ -265,7 +263,7 @@ func look(dt: float) -> Vector2:
 		var l := v.length()
 		if l > 0.0:
 			v = v / l * pow(l, AIM_CURVE)
-		var want := precise if _trigger(JOY_AXIS_TRIGGER_LEFT) else 1.0
+		var want := precise if _down("shoot") else 1.0
 		_slow = move_toward(_slow, want, dt / PRECISE_EASE) if dt > 0.0 else want
 		d = Vector2(v.x * AIM_YAW_RATE, -v.y * AIM_PITCH_RATE) * dt * sens * _slow
 	else:
@@ -295,6 +293,14 @@ func presses() -> Array[String]:
 			out.append(k)
 	_was = h
 	return out
+
+
+## The keyboard's skating keys now, whoever else is listening (the play log).
+static func skate_keys() -> Vector2:
+	var on := Binds.SKATE.map(func(a: String) -> float: return float(Binds.codes("kb1", a).any(func(c: String) -> bool:
+			return Input.is_physical_key_pressed(int(c.substr(1)) as Key) if c[0] == "k" else Input.is_mouse_button_pressed(int(c.substr(1)) as MouseButton))))
+	var v := Vector2(on[3] - on[1], on[2] - on[0])
+	return v.normalized() if v.length() > 0.0 else v
 
 
 ## The stick (screen-space: x right, y down) as a way to skate on the ice, from the camera's ground-plane axes: pushed

@@ -85,9 +85,9 @@ func _init() -> void:
 	add_child(_hit)
 
 
-## pad: the person plays on a gamepad (the icons' button hints).
+## dev: the person's device (the icons' button hints).
 func setup(p_cam: Camera3D, s: Skater, tag: String, p_split: bool, tag_texts: Dictionary, teams: Dictionary,
-		pad: bool = false) -> void:
+		dev: Variant = "kb1") -> void:
 	cam = p_cam
 	skater_id = s.id
 	team = s.team
@@ -97,7 +97,7 @@ func setup(p_cam: Camera3D, s: Skater, tag: String, p_split: bool, tag_texts: Di
 	_tag.add_theme_color_override("font_color", UiTheme.team(team))
 	_tag.visible = split
 	tags.setup(p_cam, s.id, tag_texts, teams)
-	icons.setup(s.ability(), pad, s.puck_ability())
+	icons.setup(s.ability(), dev, s.puck_ability())
 	icons.visible = marks
 	_resize()
 

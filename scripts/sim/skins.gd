@@ -3,7 +3,7 @@ extends RefCounted
 ## Skins (#361, the owner: "here's the new skin for goblin rogue. Make it so the player can select other skins, and make
 ## hers the default for now"): another model for a class in a faction. A skater's `look` ("greenskins_rogue") stays what
 ## the game plays it by (its abilities, passives, voice); its `skin` (Skater.skin) is the model drawn,
-## assets/skaters/<skin>.glb, built like any look (tools/skaters/build_all.py LOOKS).
+## built like any look (tools/skaters/build_all.py LOOKS). Its files: file().
 ##
 ## TABLE: a look with more than one skin, its skins in order, the first the default, each with the name the menus show.
 ## Every other look has one skin, itself, so nothing changes for it. A skin whose model this build hasn't got is
@@ -14,18 +14,50 @@ extends RefCounted
 ## the default. Game puts each skater's on it as the match is made (dress); online START's people carry each
 ## person's, and the snapshots and recorded matches carry Skater.skin (a file without it: the default).
 
+## The low-poly models (<look>_lowpoly): what a release has, and what everybody sees unless the Developer page says otherwise.
 const DIR := "res://assets/skaters/"
+const LOW := "_lowpoly"
+## The original models (<look>), one for each of those (#546, "Keep the original models out of releases"): in the project
+## only, left out of every build (export_presets.cfg; tools/build_win.py stops one that has them).
+const ORIGINAL_DIR := "res://assets/skaters_original/"
+const NOWHERE := "res://assets/not_in_a_release/"      # (as_release: where a check finds none of them)
 const TABLE := {
 	"greenskins_rogue": [["greenskins_rogue_lass", "Goblin tavern lass"], ["greenskins_rogue", "Goblin cutpurse"]],
 }
 
-static var _there := {}        # skin -> its model is in this build (asked once)
+static var _there := {}        # skin -> this build can draw it (asked once)
+static var _built := {}        # model -> its .glb is in this build (asked once)
+static var _as_release := false
 
 
-## Whether this build has the skin's model.
+## A model's file: "realm_heavy_lowpoly" -> its .glb, or with `end` its ".json" or "_team0.jpg". It may not be there (built).
+static func file(model: String, end: String = ".glb") -> String:
+	return (DIR if model.ends_with(LOW) else (NOWHERE if _as_release else ORIGINAL_DIR)) + model + end
+
+
+## Whether this very model is in this build (a release has no originals).
+static func built(model: String) -> bool:
+	if not _built.has(model):
+		_built[model] = model != "" and ResourceLoader.exists(file(model))
+	return bool(_built[model])
+
+
+## Whether the original models are here to switch to: in the project, never in a release.
+static func has_originals() -> bool:
+	return not _as_release and DirAccess.dir_exists_absolute(ORIGINAL_DIR)
+
+
+## Checks: from here on as in a release, the originals not there (true), or as in the project again.
+static func as_release(on: bool) -> void:
+	_as_release = on
+	_there.clear()
+	_built.clear()
+
+
+## Whether this build can draw the skin: its low-poly model or its original.
 static func exists(skin: String) -> bool:
 	if not _there.has(skin):
-		_there[skin] = skin != "" and ResourceLoader.exists(DIR + skin + ".glb")
+		_there[skin] = built(skin) or built(skin + LOW)
 	return bool(_there[skin])
 
 

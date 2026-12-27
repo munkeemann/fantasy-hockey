@@ -412,7 +412,7 @@ func _device_word_checks(menus: Menus) -> void:
 	for id in Camp.CARDS:
 		texts.append(Camp.CARDS[id].brief)
 		texts.append(Camp.CARDS[id].line)
-	# ("Invert Y" is the axis, "Q, E, Z, C or X" a goalie's keys, "Space bends" the Riftweaver's.)
+	# ("Invert Y" is the axis, "V-sync" no key, "Q, E, Z, C or X" a goalie's keys, "Space bends" the Riftweaver's.)
 	var pad_words := RegEx.create_from_string("(?i)\\b(LT|RT|LB|RB|LS|RS|R3|D-pad)\\b|(left|right|the) stick (points|back|aim|centred|pulled)|(left|right) stick|(?-i:\\b[XY]\\b|(?<!gamepad )\\bL3\\b)")
 	var keys := RegEx.create_from_string("W A S D|left mouse|right mouse|\\b[VQEHZ]\\b|Shift|Space")
 	var bad: Array[String] = []
@@ -426,7 +426,7 @@ func _device_word_checks(menus: Menus) -> void:
 				said.append(l[1])
 		for t: String in said:
 			n += 1
-			var hit := (keys if pad else pad_words).search(t.replace("Invert Y", "").replace("Q, E, Z, C or X", "").replace("Space bends", ""))
+			var hit := (keys if pad else pad_words).search(t.replace("Invert Y", "").replace("V-sync", "").replace("Q, E, Z, C or X", "").replace("Space bends", ""))
 			if hit != null or t.contains("{ability") or t.contains("{shoot") or (t.contains("|") and not t.begins_with("{ \"")):
 				bad.append("%s: %s" % ["gamepad" if pad else "keyboard", t])
 	_ok("words: no gamepad button or thumbstick said to a keyboard player, no key to a gamepad player, in %d texts (#465)" % n,
@@ -589,7 +589,7 @@ func _model_checks(menus: Menus) -> void:
 		for role in UiText.classes() + ["medium", "light", "goalie", "penguin"]:
 			for skin in Skins.listed("%s_%s" % [f, role]):
 				var low := String(skin) + "_lowpoly"
-				if not Skins.exists(low) or not FileAccess.file_exists("res://assets/skaters/%s.json" % low) \
+				if not Skins.built(low) or not FileAccess.file_exists(Skins.file(low, ".json")) \
 						or SkaterView.uniform_path(low, 0) == "" or SkaterView.uniform_path(low, 1) == "":
 					short.append(low)
 	_ok("models: every look has its low-poly model, its .json and both sides' uniforms (#503)", short.is_empty(), str(short))
@@ -635,8 +635,56 @@ func _model_checks(menus: Menus) -> void:
 	view.sync(pen, 1.0 / 60.0)
 	_ok("models: low poly, the Druid's penguin is the low-poly penguin, and he is himself again after", shifted.ends_with("_penguin_lowpoly")
 			and view.look == view.base_look + "_lowpoly", "%s, then %s" % [shifted, view.look])
+	_release_models(menus)
 	game.pause()
 	menus.press("leave")
+
+
+## A release has no original models (#546): with them not there (Skins.as_release) and a settings file that asks for them, no
+## Character models row, every skin still to pick and drawn low poly with its clips and uniform, on the ice, on the join screen's
+## stage and as the Druid's penguin; and in the project each model is in its own folder, where the builds' presets look.
+func _release_models(menus: Menus) -> void:
+	var lost := []
+	for f in DirAccess.get_files_at(Skins.DIR):
+		if not f.contains(Skins.LOW) and f.get_extension() in ["glb", "json"]:
+			lost.append(f)
+	for f in DirAccess.get_files_at(Skins.ORIGINAL_DIR):
+		if f.contains(Skins.LOW) or f.ends_with(".glb") and not Skins.built(f.get_basename() + Skins.LOW):
+			lost.append(f)
+	_ok("models: the originals in their own folder, each with a low-poly one in the game's (#546)", lost.is_empty() and Skins.has_originals(), str(lost))
+	var presets := ConfigFile.new()
+	presets.load("res://export_presets.cfg")
+	var without := range(2).filter(func(i): return "assets/skaters_original/*" in String(presets.get_value("preset.%d" % i, "exclude_filter", "")).split(","))
+	_ok("models: both builds leave the originals out", without == [0, 1] and not presets.has_section("preset.2"), str(without))
+	var picks := [Skins.of("greenskins_rogue"), Skins.default_of("greenskins_rogue")]
+	Settings.put("models", "original")
+	var here := Settings.model_of("realm_heavy")
+	Skins.as_release(true)
+	var bad := []
+	for f in ["realm", "greenskins"]:
+		for role in UiText.all_classes() + ["goalie", "penguin"]:
+			for skin in Skins.of("%s_%s" % [f, role]):
+				var v := SkaterView.new()
+				root.add_child(v)
+				v.setup(skin, 0, Color.WHITE)
+				if v.look != skin + Skins.LOW or v.fallback or v._player == null or not Skins.exists(skin) \
+						or SkaterView.uniform_path(v.look, 0) == "" or SkaterView.uniform_path(v.look, 1) == "":
+					bad.append([skin, v.look])
+				v.free()
+	_ok("models: in a release a file that says Original still draws every look and skin low poly", here == "realm_heavy" and bad.is_empty(), str(bad))
+	_ok("models: in a release the Goblin Rogue has both skins, the lass first", picks[0].size() == 2
+			and [Skins.of("greenskins_rogue"), Skins.default_of("greenskins_rogue")] == picks, str(Skins.of("greenskins_rogue")))
+	var theirs := Menus.new()
+	theirs.game = game
+	root.add_child(theirs)
+	theirs.show_screen("developer")
+	var last := theirs._setting_rows["dev_overlays"] as UiOption
+	_ok("models: in a release no Character models row, and up from BACK is the row above it", not theirs._setting_rows.has("models")
+			and menus._setting_rows.has("models") and theirs._buttons["dev_back"].get_node(theirs._buttons["dev_back"].focus_neighbor_top) == last)
+	theirs.free()
+	Skins.as_release(false)
+	_ok("models: and in the project the pick holds", Settings.model_of("realm_heavy") == "realm_heavy" and Settings.val("models") == "original")
+	Settings.put("models", "lowpoly")
 
 
 ## Settings' Developer overlays (#169, the owner: "make a developer mode toggle that turns on indicators for passing
@@ -786,9 +834,9 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 			and "Pass (hold) / Block" in words and not "Dash" in words and "Bat swing" in words, "%s: %s" % [me.look, ", ".join(words)])
 	var offs := 0
 	for n in hud._side_grids[1].find_children("*", "Label", true, false):
-		if (n as Label).text == UiText.PAD_OFF and not n.is_queued_for_deletion():
+		if (n as Label).text == UiText.cam_off() and not n.is_queued_for_deletion():
 			offs += 1
-	_ok("practice on a gamepad: the puck cam's row says \"%s\" (#109: Puck cam on L3 off)" % UiText.PAD_OFF, offs == 1,
+	_ok("practice on a gamepad: the puck cam's row says \"%s\" (#109: Puck cam on L3 off)" % UiText.cam_off(), offs == 1,
 			"%d" % offs)
 	var pc: PlayerCam = game.split.cams[me.id]
 	var n0 := int(game.event_counts.get("swing", 0))
@@ -1317,6 +1365,84 @@ func _faint(comp: Compendium, page: Image) -> Array[String]:
 ## class and both its bodies, its chart, its words (all there, all fitting), the way round it with the D-pad and the
 ## shortcuts, every How to play topic for both devices, and out again with the models let go. Then each class's
 ## with-the-puck ability is used in a match: its cooldown is the one the page says.
+## The credits (#554): CREDITS on Settings with the gamepad; every page of every section inside its box, none empty; what
+## the engine, the fonts and GodotSteam ask for is all there; LB / RB, E / Q, the wheel and the arrows turn the pages.
+func _credits_checks(menus: Menus) -> void:
+	menus.show_screen("front")
+	menus.press("settings")
+	menus.focus_on("settings_back")
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	var on: String = menus.state().focus
+	await _tap_ui(JOY_BUTTON_A)
+	var cr: Credits = menus.credits
+	_ok("credits: down from Settings' BACK is CREDITS, A opens it on Frostbreak's own page (#554)", on == "settings_credits"
+			and menus.screen == "credits" and menus.state().focus == "credits_game" and cr._words.text.begins_with("A 3 v 3"),
+			"%s, %s, %s" % [on, menus.screen, menus.state().focus])
+	var bad: Array[String] = []
+	var said := {}
+	for i in Credits.SECTIONS.size():
+		var id: String = Credits.SECTIONS[i][0]
+		if cr.section != id or cr.page != 0:
+			bad.append("%s: shows %s, page %d" % [id, cr.section, cr.page])
+		var all: PackedStringArray = cr.pages(id)
+		var words := ""
+		for k in all.size():
+			var now: String = cr._words.text
+			words += now + "\n"
+			var need: Vector2 = cr._words.get_combined_minimum_size()
+			if now.strip_edges() == "" or need.x > Credits.PAGE.x or need.y > Credits.PAGE.y or now != all[k]:
+				bad.append("%s page %d: needs %s" % [id, k + 1, need])
+			menus.press("credits_page_next")
+		said[id] = words.replace("\n", " ").replace("  ", " ")
+		menus.focus_on("credits_" + id)
+		if i < Credits.SECTIONS.size() - 1:
+			await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	_ok("credits: each section shows as the D-pad comes to it, every page inside its box", bad.is_empty(), str(bad))
+	var gone: Array[String] = []
+	var flat := func(t: String) -> String: return " ".join(t.replace("\t", " ").replace("\n", " ").split(" ", false))
+	for id in said:
+		said[id] = flat.call(said[id])
+	for it in [["godot", Engine.get_license_text()], ["steam", Engine.get_license_info()["Expat"]], ["steam", "GP Garcia, Chris Ridenour"],
+			["fonts", Engine.get_license_info()["OFL-1.1"]], ["fonts", "Mozilla Foundation"], ["fonts", "Alegreya Project Authors"],
+			["fonts", "Igino Marini"], ["game", "Kay Lousberg"], ["game", "ElevenLabs"], ["game", "Meshy"], ["game", "Gemini"]]:
+		if not (said[it[0]] as String).contains(flat.call(it[1])):
+			gone.append("%s: %s" % [it[0], String(it[1]).left(30)])
+	for k in Engine.get_license_info():
+		if not (said["licenses"] as String).contains(flat.call(Engine.get_license_info()[k])):
+			gone.append("license " + String(k))
+	for c in Engine.get_copyright_info():
+		for p in c.parts:
+			for who in p.copyright:
+				if not (said["parts"] as String).contains(flat.call(who)):
+					gone.append("%s: %s" % [c.name, who])
+	_ok("credits: every notice is there: Godot's, its parts', their licenses, the fonts', GodotSteam's", gone.is_empty(), str(gone.slice(0, 6)))
+	menus.focus_on("credits_parts")
+	var turned := [cr.page]
+	await _tap_ui(JOY_BUTTON_RIGHT_SHOULDER)
+	turned.append(cr.page)
+	for k in [KEY_E, KEY_Q, KEY_PAGEDOWN]:
+		_key(k, true)
+		_key(k, false)
+		turned.append(cr.page)
+	var w := InputEventMouseButton.new()
+	w.button_index = MOUSE_BUTTON_WHEEL_UP
+	w.pressed = true
+	Input.parse_input_event(w)
+	Input.flush_buffered_events()
+	turned.append(cr.page)
+	(menus._buttons["credits_page_next"] as Button).pressed.emit()
+	turned.append(cr.page)
+	await _tap_ui(JOY_BUTTON_LEFT_SHOULDER)
+	turned.append(cr.page)
+	_ok("credits: RB, E, Q, Page Down, the wheel, the arrow and LB turn the pages", turned == [0, 1, 2, 1, 2, 1, 2, 1], str(turned))
+	await _tap_ui(JOY_BUTTON_B)
+	var back_on: String = menus.state().focus
+	var home: String = menus.screen
+	menus.back()
+	_ok("credits: B goes back to CREDITS on Settings, and from there to the front menu", home == "settings"
+			and back_on == "settings_credits" and menus.screen == "front", "%s, %s, %s" % [home, back_on, menus.screen])
+
+
 func _compendium_checks(menus: Menus) -> void:
 	var classes := UiText.classes()
 	var now_was: bool = game.stage_now
@@ -3787,12 +3913,33 @@ func _party_checks(menus: Menus) -> void:
 			and again and me.role == "ranger", "%s %s %s %s %s" % [changed, on_start, locked, again, me.role])
 	_press("pad0", ["join"])
 	_press("pad0", ["join"])
+	st = menus.state().party
+	_ok("party: RANKED says it isn't open, before START and at it, and START doesn't start or queue anything (#553)", st.note == UiText.RANKED_CLOSED
+			and st.hint == UiText.RANKED_CLOSED and st.buttons.party_start.up and st.buttons.party_start.off and not game.party.queued and game.in_lobby(), str(st))
+	_party_match(menus)
+	# The queue, with a stand-in for Steam (tools/steam_fake.gd): today it can't open (SteamLink.own_number).
+	var dir := OS.get_cache_dir().path_join("frostbreak_flow_%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(dir)
+	var link: SteamLink = game.net.steam
+	var old := [link.fake, link.api, link.on, link.my_name]
+	link.fake = "%s,%d,Me" % [dir, 100 + OS.get_process_id() % 900]
+	link.api = null
+	link.on = false
+	link._next_begin = 0.0
+	link.begin()
+	link.my_name = ""
+	game.enter_menu("play")
+	menus.press("play_unranked")
+	me = game._person("pad0")
+	_press("pad0", ["join"])
+	var before: String = menus.state().party.note
+	_press("pad0", ["join"])
 	var q := "%s %s" % [game.party.queued, menus.state().party.buttons.party_start.text]
 	for i in 70:
 		game.party.tick(1.0 / 60.0)
 	st = menus.state().party
-	_ok("party: ready, A on START puts you in the queue: the time runs, START is CANCEL, and the screen says there's no finding matches yet",
-			q == "true CANCEL" and st.sub == "LOOKING FOR A MATCH   0:01" and st.hint == UiText.NO_MATCHES_YET and not st.buttons.party_back.up, "%s; %s; %s" % [q, st.sub, st.hint])
+	_ok("party: when the search is open, A on START puts you in the queue: the time runs, START is CANCEL",
+			before == "" and q == "true CANCEL" and st.sub == "LOOKING FOR A MATCH   0:01" and st.hint == UiText.PARTY_LOOKS and not st.buttons.party_back.up, "%s; %s; %s; %s" % [before, q, st.sub, st.hint])
 	_press("pad0", ["cancel"])
 	st = menus.state().party
 	_ok("party: B leaves the queue, not the party", not game.party.queued and menus.screen == "party" and st.hint == "" and me.step == "ready", str(st.sub))
@@ -3817,6 +3964,8 @@ func _party_checks(menus: Menus) -> void:
 	_press("pad1", ["join"])
 	_press("kb1", ["join"])
 	_ok("party: three is all of it", game.party.full() and game.joined.size() == 3)
+	for id in [7, 8]:
+		game.net._by_steam[id] = true
 	me["btn"] = Party.BUTTONS.find("party_start")
 	_press("pad0", ["join"])
 	_press("net7:pad0", ["party_start"])
@@ -3838,6 +3987,11 @@ func _party_checks(menus: Menus) -> void:
 	var on_again: bool = game.party.queued
 	game.net._on_disconnected(8)
 	game.net._seats.clear()   # (it dropped: its place was kept)
+	game.net._by_steam.clear()
+	game.net._peers[7].ok = true
+	var by_address: String = game.party.seek.why()
+	game.net._peers[7].ok = false
+	_ok("party: somebody who came by address: the search needs everyone on Steam (#553)", by_address == "address", by_address)
 	_ok("party: a friend's B takes everyone out of the queue, and so does one who leaves", stopped and on_again and not game.party.queued and game.joined.size() == 2,
 			"%s %s %s" % [stopped, on_again, game.joined.size()])
 	_press("pad0", ["cancel"])
@@ -3847,11 +4001,60 @@ func _party_checks(menus: Menus) -> void:
 	_press("pad0", ["join"])
 	_ok("party: with friends in it, the leader's B goes to LEAVE first; A there ends it", held and menus.screen == "play" and not game.net.online()
 			and game.joined.is_empty() and not game.party.on(), "%s %s" % [held, menus.screen])
+	link.end()
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(f))
+	DirAccess.remove_absolute(dir)
+	link.fake = old[0]
+	link.api = old[1]
+	link.on = old[2]
+	link.my_name = old[3]
 	menus.press("play_bots")
 	_ok("party: the bots' join screen after it is its own again", menus.screen == "lobby" and not game.stage is PartyStage and game.joined.is_empty())
 	game.enter_menu()
 	Settings.put("net_port", port)
 	game.net.bind_ip = bind
+
+
+## #553: UNRANKED today, with nobody to look for: it says so before START, plays at once with the party on one side, and comes back.
+func _party_match(menus: Menus) -> void:
+	game.enter_menu("play")
+	game.bot_picks = [["monk", "", ""], ["", "", ""]]
+	menus.press("play_unranked")
+	_press("kb1", ["join"])
+	_press("pad0", ["right"])
+	for dev in ["pad0", "kb1"]:
+		_press(dev, ["join"])
+	var st: Dictionary = menus.state().party
+	var roles: Array = game.joined.map(func(j: Dictionary) -> String: return j.role)
+	_ok("party: UNRANKED says before START that other players can't be found yet and it plays against bots", st.note == UiText.PARTY_WHY.closed
+			and "isn't open" in st.note and "bots" in st.note and not st.buttons.party_start.off, str(st.note))
+	_press("pad0", ["party_start"])
+	var line: Array = game.m.skaters.slice(0, 6).map(func(s: Skater) -> String: return s.role) if game.m != null else []
+	_ok("party: START plays at once: the party on one side as they chose, bots in every other place", game.mode == game.Mode.MATCH and not game.party.queued
+			and game.humans.size() == 2 and game.humans.keys().all(func(id: int) -> bool: return id < 3 and game.m.skaters[id].role in roles) and not "monk" in line.slice(3),
+			"%s %s, %s" % [line, game.humans, roles])
+	game.pause()
+	var out: String = menus._buttons["leave"].text
+	game.resume()
+	game._show_over()
+	var at_end: bool = menus._buttons["over_teams"].visible and menus._buttons["over_teams"].text == "BACK TO THE PARTY" and menus._buttons["over_menu"].text == "LEAVE THE PARTY" and out == "LEAVE THE PARTY"
+	menus.press("rematch")
+	var again: bool = game.mode == game.Mode.MATCH and game.humans.size() == 2
+	game._show_over()
+	menus.press("over_teams")
+	st = menus.state().party
+	_ok("party: the final score leads to a rematch or back to the party, together, choosing again", at_end and again and menus.screen == "party" and game.party.on()
+			and game.joined.map(func(j: Dictionary) -> Array: return [j.device, j.role, j.step, int(j.spot), int(j.team)]) == [["pad0", roles[0], "class", 0, 0], ["kb1", roles[1], "class", 1, 0]]
+			and game.bot_picks[0][0] == "monk", "%s %s %s %s" % [at_end, again, menus.screen, game.joined])
+	game.enter_menu()
+	menus.press("play_bots")
+	game.join("kb1")
+	game._start_match()
+	game._show_over()
+	_ok("party: a match from the join screen has its own words again", menus._buttons["over_teams"].text == "CHANGE TEAMS" and menus._buttons["over_menu"].text == "MENU")
+	game.enter_menu()
+	game.bot_picks = [["", "", ""], ["", "", ""]]
 
 
 ## #540: PLAY's choice with a real gamepad: it opens on BOTS; RANKED and UNRANKED open a party (#542), whose B comes back onto
@@ -3950,7 +4153,7 @@ func _stage_checks(menus: Menus) -> void:
 		for role in UiText.classes():
 			for t in 2:
 				var look := Settings.model_of(Skins.default_of("%s_%s" % [game.factions[t], role]))   # (#361: a bot's skin; #527)
-				ready = ready and st._files.has(JoinStage.DIR + look + ".glb") and SkaterView.has_uniform(look, t)
+				ready = ready and st._files.has(Skins.file(look)) and SkaterView.has_uniform(look, t)
 	_ok("stage: every class is read in the background once the eight stand", ready, "%d frames" % frames)
 	# Leaving while models are still being read and pictures prepared: never a hang (the threads can't wait for the main
 	# thread while it waits for them; a hang here is this check timing out), and nothing left behind.
@@ -4337,9 +4540,9 @@ func _camera_checks(m: Match) -> void:
 	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Settings' "Puck cam on L3",
 	# off by default: L3 for real does nothing, and the pause card says "L3 off"; F on the keyboard still toggles it.
 	var row_l3: Array = UiText.control("Puck cam")
-	_ok("Puck cam on L3 is off by default; the pause card and practice say \"%s\" (#109)" % UiText.PAD_OFF,
+	_ok("Puck cam on L3 is off by default; the pause card and practice say \"%s\" (#109)" % UiText.cam_off(),
 			Settings.val("l3_puck_cam") == false and Settings.text_of("l3_puck_cam") == "Off" and not c3.l3_cam
-			and UiText.pad_keys(row_l3) == "" and _cam_pad_text(game.menus) == UiText.PAD_OFF,
+			and UiText.keys(row_l3, "pad0") == "" and _cam_pad_text(game.menus) == UiText.cam_off(),
 			"%s, card \"%s\"" % [Settings.text_of("l3_puck_cam"), _cam_pad_text(game.menus)])
 	game.hud.toast("", UiTheme.TEXT, 0.01)
 	_tap_pad(JOY_BUTTON_LEFT_STICK)
@@ -4888,7 +5091,7 @@ func _main() -> void:
 	_onboarding_checks(menus)
 	# Settings and back.
 	menus.press("settings")
-	_ok("settings opens on Display", menus.screen == "settings" and menus.state().focus == "set_display")
+	_ok("settings opens on Arena", menus.screen == "settings" and menus.state().focus == "set_arena")
 	menus.back()
 	_ok("settings back to front", menus.screen == "front")
 	# Join screen: the keyboard and a gamepad take spots, pick, swap factions.
@@ -5018,7 +5221,7 @@ func _main() -> void:
 	var to_card: bool = p2.btn == -1 and p2.role == "ranger" and p2.team == 1 and GAME.step_of(p2) == "ready"
 	_ok("down from a ready skater: the button row (START, BACK); left / right along it; up onto the side's nearest "
 			+ "bot (#200), B back to the skater", on_start and on_back and to_bots and to_card
-			and menus.lobby_buttons(false) == 2, "START %s, BACK %s, bots %s, skater %s; %s" % [on_start,
+			and menus.lobby_row(false) == [0, 1], "START %s, BACK %s, bots %s, skater %s; %s" % [on_start,
 			on_back, to_bots, to_card, str(menus.state().marks)])
 	# The faction pickers (#114, the owner: "Realm and Greenskins should be changeable, but for now just leave those two
 	# as the only options. later we'll want to add more factions"): up from a card is that side's picker, left / right
@@ -5177,6 +5380,7 @@ func _main() -> void:
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()
 	menus.press("leave")
+	await _credits_checks(menus)
 	await _compendium_checks(menus)
 	await _shooting_checks(menus, hud)
 	_spot_checks(menus, hud)

@@ -47,6 +47,7 @@ var _faction: UiOption
 var _look: Label
 var _boxes: Array[Control] = []   # what is on the page now (those with words have a "room": overflow())
 var _pad := false
+var _dev := "kb1"              # whose buttons the words name (_pad: it's a gamepad)
 var _drag := false
 var _leaf: Control             # what is written on the page open now
 var _picture: TextureRect      # the skater
@@ -63,7 +64,8 @@ func _init() -> void:
 func open() -> Control:
 	if _page == null:
 		_build()
-	_pad = menus.last_dev.begins_with("pad")
+	_dev = menus.last_dev
+	_pad = _dev.begins_with("pad")
 	section = "classes"
 	_refresh()
 	return _chips[role]
@@ -320,8 +322,9 @@ func step_faction() -> void:
 
 ## The person took up another device (Menus): its buttons in the words.
 func set_device(dev: String) -> void:
-	if _page != null and dev.begins_with("pad") != _pad:
-		_pad = not _pad
+	if _page != null and dev != _dev:
+		_dev = dev
+		_pad = dev.begins_with("pad")
 		_refresh()
 
 
@@ -485,7 +488,7 @@ static func _gap() -> Control:
 
 
 func _class_page() -> void:
-	var d := CompendiumText.page(role, _pad)
+	var d := CompendiumText.page(role, _dev)
 	var v := _board(LEFT, 0)
 	var top := UiTheme.hbox(10)
 	var cname := UiText.class_name_of(role)
@@ -570,7 +573,7 @@ func _move(m: Dictionary, i: int) -> Control:
 	var when := CompendiumArt.written(["without the puck", "with the puck", "passive, always on"][i], 21, CompendiumArt.FAINT)
 	if i < 2:
 		var row := UiText.control(UiText.ABILITY_ROW)
-		top.add_child(_caps(String(row[2] if _pad else row[1]), _pad))
+		top.add_child(_caps(UiText.keys(row, _dev), _pad))
 	when.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	when.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(when)
@@ -596,7 +599,7 @@ func _topic_page() -> void:
 	var rows := UiTheme.vbox(14)
 	rows.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(rows)
-	for line in CompendiumText.topic(topic, _pad):
+	for line in CompendiumText.topic(topic, _dev):
 		var row := UiTheme.hbox(16)
 		var keys := UiTheme.hbox(0)
 		keys.custom_minimum_size.x = 104
@@ -604,12 +607,12 @@ func _topic_page() -> void:
 		keys.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # (beside the first line)
 		var c := UiText.control(String(line[0])) if String(line[0]) != "" else []
 		if not c.is_empty():
-			var caps := UiText.pad_keys(c) if _pad else String(c[1])
-			keys.add_child(_caps(caps, _pad) if caps != "" else CompendiumArt.written(UiText.PAD_OFF, 21, CompendiumArt.FAINT))
+			var caps := UiText.keys(c, _dev)
+			keys.add_child(_caps(caps, _pad) if caps != "" else CompendiumArt.written(UiText.cam_off(_dev), 21, CompendiumArt.FAINT))
 		else:
 			keys.add_child(_head("-", 24))
 		row.add_child(keys)
-		row.add_child(_words(String(line[1]).replace("W A S D", "W\u00a0A\u00a0S\u00a0D"), 27))
+		row.add_child(_words(String(line[1]).replace(Binds.skate_label("kb1"), Binds.skate_label("kb1").replace(" ", "\u00a0")), 27))
 		rows.add_child(row)
 	# The left page's picture.
 	var fig := _figure(String(t[3])) if String(t[3]) != "" else _emblem()
@@ -653,7 +656,7 @@ func _figure(kind: String) -> CompendiumArt:
 				var c := UiText.control(["Glove (top left)", "Blocker (top right)", "Left pad (low left)", "Right pad (low right)", "Five-hole"][i])
 				var at := a.net_spot(i)
 				a.label_at(["Glove", "Blocker", "Left pad", "Right pad", "Five-hole"][i], at + Vector2(0, 27), 130, 22, CompendiumArt.SEPIA)
-				a.label_at(String(c[2] if _pad else c[1]).replace("|", " or ").replace("RS ", ""), at + Vector2(0, 54), 190, 20, CompendiumArt.RUBRIC)
+				a.label_at(UiText.keys(c, _dev).replace("|", " or ").replace("RS ", ""), at + Vector2(0, 54), 190, 20, CompendiumArt.RUBRIC)
 		"rink":
 			a.label_at("Blue, red, blue: the lines", Vector2(mid, a.size.y - 57), 330, 21, CompendiumArt.FAINT)
 			a.label_at("Dashed: an icing", Vector2(mid, a.size.y - 28), 330, 21, CompendiumArt.FAINT)

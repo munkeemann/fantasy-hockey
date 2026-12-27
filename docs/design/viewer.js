@@ -1,4 +1,4 @@
-// The design page's 3D viewer: the game's own models (assets/skaters, assets/rink) with their animations and team colours.
+// The design page's 3D viewer: the game's own models (assets/skaters_original, assets/rink) with their animations and team colours.
 // three.js comes from a CDN the first time a viewer is on screen; without it the portrait stays.
 (function () {
 'use strict';
@@ -43,7 +43,7 @@ async function open(box, opt) {
     floor.position.set(c.x, low - .012, c.z); shade.position.set(c.x, low - .006, c.z); floor.scale.setScalar(Math.max(wide * .8, tall * .75)); shade.scale.setScalar(Math.max(Math.min(s.x, s.z) * .5, .35));
   };
   self.show = async o => {
-    Object.assign(opt, o); const n = ++busy, path = opt.model || `assets/skaters/${opt.look}.glb`;
+    Object.assign(opt, o); const n = ++busy, path = opt.model || `assets/skaters_original/${opt.look}.glb`;
     box.classList.add('loading');
     const at = opt.asset(path, true);
     const g = window.FBPACK && at.startsWith('blob:') ? await new GLTFLoader().parseAsync(await unpack(at), '') : await new GLTFLoader().loadAsync(at);
@@ -63,7 +63,7 @@ async function open(box, opt) {
     opt.team = t; const col = new T.Color(TEAM[t]);
     root && root.traverse(m => { if (m.isMesh) for (const x of [].concat(m.material)) if (/^fb_team/.test(x.name)) x.color.copy(col); });
     if (!base || !opt.look) return;
-    try { const x = await new T.TextureLoader().setCrossOrigin('anonymous').loadAsync(opt.asset(`assets/skaters/${opt.look}_team${t}.jpg`, true)); if (dead || opt.team !== t) return; x.flipY = false; x.colorSpace = T.SRGBColorSpace; x.anisotropy = 4; base.map = x; base.needsUpdate = true; } catch (e) { /* the model's own colours stay */ }
+    try { const x = await new T.TextureLoader().setCrossOrigin('anonymous').loadAsync(opt.asset(`assets/skaters_original/${opt.look}_team${t}.jpg`, true)); if (dead || opt.team !== t) return; x.flipY = false; x.colorSpace = T.SRGBColorSpace; x.anisotropy = 4; base.map = x; base.needsUpdate = true; } catch (e) { /* the model's own colours stay */ }
   };
   self.play = k => { const c = mixer && clips.find(c => c.name === k); if (!c) return; opt.clip = k; mixer.stopAllAction(); mixer.clipAction(c).reset().play(); mixer.timeScale = /swing|smite|bow|cast|roots|throw|bless|flurry|shoot|check|poke|deke|goalie_(glove|block|pad|five)/.test(k) ? .6 : 1; };
   self.picture = () => { r.render(scene, cam); return r.domElement.toDataURL('image/png'); };

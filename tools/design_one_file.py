@@ -200,7 +200,7 @@ def main():
     for look in looks:
         files["docs/design/portraits/%s.webp" % look] = None
         if re.search(r"\b%s\b" % look, named):
-            for p in ["assets/skaters/%s%s" % (look, x) for x in (".glb", "_team0.jpg", "_team1.jpg")]:
+            for p in ["assets/skaters_original/%s%s" % (look, x) for x in (".glb", "_team0.jpg", "_team1.jpg")]:
                 if os.path.isfile(path(p)):
                     files[p] = None
     pack = {}
@@ -210,7 +210,7 @@ def main():
         with open(path(p), "rb") as f:
             data = f.read()
         if p.endswith(".glb"):
-            made, kind = model(data, p.startswith("assets/skaters/")), "glb"
+            made, kind = model(data, p.startswith("assets/skaters_original/")), "glb"
         elif p.endswith(".webp"):
             made, kind = data, "image/webp"
         else:

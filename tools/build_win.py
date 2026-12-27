@@ -1,7 +1,7 @@
 """Builds the Windows game for people without Godot: one Frostbreak.exe (the game packed inside) and the locale-fix dll,
 zipped with a how-to-play note, plus the build file the in-game updater reads. Adapted from Slampipe's.
 
-    python tools/build_win.py [--godot=PATH] [--out=DIR]
+    python tools/build_win.py [--godot=PATH] [--out=DIR] [--steam]
 
 Godot: --godot, else the GODOT environment variable (the 4.7.1 console exe), else Godot 4.7.1 on the PATH or in
 Documents\\Godot (or OneDrive\\Documents\\Godot) in the home folder. It needs Godot 4.7.1's Windows export templates
@@ -21,6 +21,10 @@ The version: every build carries res://build_stamp.txt, "<N> <commit>[+changes] 
 build number (the commit count of what's built: `git rev-list --count HEAD`), so a build of a later master always has a
 higher one, and <rules> the fingerprint of the game's rules (tools/rules_print.py; frostbreak-build.json's "rules").
 The in-game updater (scripts/updater.gd) compares its own N with the newest release's frostbreak-build.json.
+
+--steam (#559) makes the build for Steam, which updates it itself: the stamp ends in the word "steam", and the game's own
+updater stays off in it. It goes in <out>/frostbreak-steam/ alone, the folder to hand to Steam: no zip, no
+frostbreak-build.json, no notes about updating, so it can't be taken for a release (docs/DESIGN.md, "The Steam build").
 
 Releases are built and published by GitHub (.github/workflows/release.yml runs this, build_deck.py and the installer on
 every push to master that changes the game, #350); a build made here is for trying things out.
@@ -46,6 +50,7 @@ import privacy_check  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INFO = "frostbreak-build.json"
 PRESET = "Windows"
+STEAM_WORD = "steam"      # the stamp's last word in a build for Steam (scripts/updater.gd STEAM_WORD)
 EXE = "Frostbreak.exe"
 LOW = 0x00004000 if os.name == "nt" else 0   # BELOW_NORMAL_PRIORITY_CLASS: the owner may be playing on this PC
 GODOT_NAMES = ["Godot_v4.7.1-stable_win64_console.exe", "Godot_v4.7.1-stable_win64.exe", "godot"]
@@ -93,13 +98,13 @@ def rules_print():
     return word
 
 
-def make_stamp():
-    """"<N> <commit>[+changes] <YYYY-MM-DD> [<rules>]": what res://build_stamp.txt says in a build of the checkout as
+def make_stamp(steam=False):
+    """"<N> <commit>[+changes] <YYYY-MM-DD> [<rules>] [steam]": what res://build_stamp.txt says in a build of the checkout as
     it is."""
     dirty = git("status", "--porcelain", "--untracked-files=no")
     stamp = "%s %s%s %s" % (git("rev-list", "--count", "HEAD") or "0", git("rev-parse", "HEAD") or "unknown",
                             "+changes" if dirty else "", datetime.date.today().isoformat())
-    return (stamp + " " + rules_print()).strip()
+    return " ".join([stamp, rules_print()] + ([STEAM_WORD] if steam else [])).replace("  ", " ").strip()
 
 
 def run_low(cmd, timeout, **kw):
@@ -155,15 +160,24 @@ def _export(godot, target, stamp, preset):
     return errors
 
 
+DEV_ONLY = (b"scripts/dev/", b".devnotes/", b"assets/skaters_original/")
+
+
 def dev_stop(game_dir):
-    """Stops the build if anything from scripts/dev/ (development only: the F1 developer chat, #337) got into it: the
-    pack's list of files is plain text. The exported game is deleted."""
+    """Stops the build if anything that is only for the project got into it (scripts/dev/: the F1 developer chat, #337;
+    assets/skaters_original/: the original models, some 190 MB, #546): the pack's list of files is plain text. The exported
+    game is deleted."""
     for name in os.listdir(game_dir):
         path = os.path.join(game_dir, name)
-        if os.path.isfile(path) and any(s in open(path, "rb").read() for s in (b"scripts/dev/", b".devnotes/")):
+        if not os.path.isfile(path):
+            continue
+        with open(path, "rb") as f:
+            data = f.read()
+        found = [s.decode() for s in DEV_ONLY if s in data]
+        if found:
             os.remove(path)
-            sys.exit("build stopped: %s holds development-only files (scripts/dev/ or .devnotes/). Check exclude_filter in "
-                     "export_presets.cfg." % name)
+            sys.exit("build stopped: %s holds development-only files (%s). Check exclude_filter in export_presets.cfg."
+                     % (name, ", ".join(found)))
     print("development-only files: none in the build")
 
 
@@ -258,22 +272,35 @@ def release_words(commit):
     return "the same as GitHub builds from this commit (.github/workflows/release.yml publishes; nothing to upload)"
 
 
+def steam_done(game_dir, stamp, errors):
+    """The end of a --steam build: what's in the folder for Steam."""
+    for name in sorted(os.listdir(game_dir)):
+        print("  %-48s %6.1f MB" % (name, os.path.getsize(os.path.join(game_dir, name)) / 1e6))
+    print("build %s for Steam, which updates it (the game's own updater is off): %s%s" % (
+        stamp.split(" ")[0], game_dir, "".join("\n    " + l for l in errors[:10])))
+    print("not for a release: those are made without --steam")
+
+
 def main():
     godot = find_godot()
+    steam = "--steam" in sys.argv[1:]
     out = os.path.abspath(arg("out", os.path.join(ROOT, "build")))
     os.makedirs(out, exist_ok=True)
     if os.path.abspath(out).startswith(ROOT + os.sep):
         open(os.path.join(out, ".gdignore"), "w").close()   # Godot never scans the build output
-    game_dir = os.path.join(out, "frostbreak")
+    game_dir = os.path.join(out, "frostbreak-steam" if steam else "frostbreak")
     shutil.rmtree(game_dir, ignore_errors=True)
     os.makedirs(game_dir)
     exe = os.path.join(game_dir, EXE)
-    stamp = make_stamp()
+    stamp = make_stamp(steam)
     build, commit = stamp.split(" ")[:2]
     privacy_stop(privacy_check.tracked_files(), "the repo's tracked files")
     errors = export(godot, exe, stamp)
     privacy_stop([exe], "the exported " + EXE)
     steam_stop(game_dir, ("libgodotsteam.windows.template_release.x86_64.dll", "steam_api64.dll"))
+    if steam:
+        steam_done(game_dir, stamp, errors)
+        return
     game_files(game_dir, build=build)
     for old in os.listdir(out):
         if old.startswith("Frostbreak-windows-") and old.endswith(".zip"):

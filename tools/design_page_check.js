@@ -55,7 +55,7 @@ const gone = [...pics].filter(p => !has(p));
 ok('every picture exists (' + pics.size + ')', !gone.length, gone.join(', '));
 for (const c of classes) {
   const l = FB.looksOf(docs[c.id]), all = [...l.realm, ...l.greenskins];
-  const no = all.filter(x => !has(`assets/skaters/${x}.glb`) || !has(`docs/design/portraits/${x}.webp`));
+  const no = all.filter(x => !has(`assets/skaters_original/${x}.glb`) || !has(`docs/design/portraits/${x}.webp`));
   ok('3D models and portraits: ' + c.name, l.realm.length && !no.length, no.join(', ') || 'no body named');
 }
 for (const [what, re] of [['pad table', /Gamepad/], ['coming table', /Status/], ['even table', /A's win %/], ['shots table', /Shot\|How/], ['dangles table', /Dangle\|/]])

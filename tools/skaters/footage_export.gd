@@ -81,7 +81,7 @@ func _run() -> void:
 		print("FOOTAGE ", look, " has another skeleton (no LeftUpLeg bone)")
 		return
 	var heels := {"Left": _heel_offset("Left"), "Right": _heel_offset("Right")}
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/skaters/%s.json" % look))
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Skins.file(look, ".json")))
 	var n := int(_flag("samples", "48"))
 	var moves := {}
 	for m in _flag("moves", "stride,crossover,hockey_stop").split(","):

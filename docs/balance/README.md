@@ -4,7 +4,35 @@ Measured three times: 15 December 2026 (ticket 243, before any tuning), 16 Decem
 round) and later on 16 December (tickets 291, 292 and 294: the heavies' turning, their bots, the new stick check).
 
 Measured four times more since: 21 December, and three times on 22 December with **the Dragon-Knight, the Bulwark, the Riftweaver and the Bard** for
-the first time. How those four are measured: "The December classes", below.
+the first time; and on 26 December, before launch. How those four are measured: "The December classes", below.
+
+## 26 December: before launch, with every class (ticket 556)
+
+The full suite on GitHub's machines, at the version with shots across the body (299561e). Bots play it, so it can't say how a class
+feels in a person's hands.
+
+| Class | Win share | Goals a match |
+|---|---|---|
+| Sorcerer | **57%** [54, 60] | +0.43 |
+| Riftweaver | **55%** [52, 59] | +0.33 |
+| Druid | **54%** [51, 57] | +0.25 |
+| Cleric | **53%** [50, 56] | +0.21 |
+| Paladin | **51%** [48, 54] | +0.05 |
+| Monk | **50%** [47, 53] | -0.08 |
+| Bard | **48%** [44, 52] | -0.06 |
+| Ranger | **48%** [45, 50] | -0.21 |
+| Dragon-Knight | **46%** [42, 50] | -0.15 |
+| Rogue | **45%** [42, 49] | -0.24 |
+| Bulwark | **44%** [41, 48] | -0.34 |
+| Barbarian | **42%** [39, 45] | -0.42 |
+
+- **Tried and not kept**: 660 of the 3v3s played again with a faster Barbarian (10.2 / 12.6 m/s, push 10.0, turn 2.6) and 17 s
+  instead of 15 between the Sorcerer's freezes. Barbarian 42% to 46%, +0.20 goals a match [-0.13, +0.52]: may be luck.
+  Sorcerer 57% to 57%, +0.04 [-0.23, +0.30]: nothing. No class's numbers were changed.
+- **Goalies let in more than on 16 December**, the last run whose drills were saved. Everything between the two runs is in this, so it can't say which change did it. The
+  Barbarian's drills: one-timers with a full meter score 93% (61% before), shots on the move 50% (30%), on a set goalie 32%
+  (7%). Whole bot matches (selfplay, seeds 3 / 4 / 5, 6 games each): save % 70.0 / 68.5 / 66.4, 68% together, against the owner's
+  target of about 75%; 6.5 / 6.8 / 7.3 goals a game. Left alone: it is the owners' to decide.
 
 ## 22 December, night: the Bulwark's blizzard, and the Dragon-Knight as he was
 

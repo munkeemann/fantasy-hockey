@@ -183,6 +183,7 @@ const SURE_GAP := 0.25           # ... and not by a double tap
 var _sure_at := -1.0             # when the first was (s, _run_t; -1: none)
 var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
                                # on (Net's START)
+var flag_port := -1            # --port=N
 var party := Party.new(self)   # RANKED / UNRANKED (#542): the join screen's other kind
 var fake_humans := 0           # --humans=N: stand-in people on this PC (tools)
 var _start_when := -1          # --start-when=N (a host, tools)
@@ -219,7 +220,7 @@ var _pass_was := {}            # skater id -> its pass meter last tick (the cons
 ## passes them that way). --sandbox is play.bat's word for --practice.
 static func flags() -> PackedStringArray:
 	var out := PackedStringArray()
-	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+	for a in LaunchFlags.all():   # (#547: an exported game leaves the tests' out)
 		out.append("--practice" if a == "--sandbox" else a)
 	return out
 
@@ -307,6 +308,7 @@ func _ready() -> void:
 	net.game = self
 	add_child(net)
 	apply_settings()
+	apply_graphics()
 	Settings.apply_display()
 	var port := int(Settings.val("net_port"))
 	var join_to := ""
@@ -323,14 +325,17 @@ func _ready() -> void:
 			_quit_at = float(a.substr(13))
 		elif a.begins_with("--port="):
 			port = int(a.substr(7))
+			flag_port = port
 		elif a.begins_with("--join="):
 			join_to = a.substr(7)
-	net.verbose = "--host" in args or join_to != "" or net.steam.fake != ""
+	net.verbose = "--host" in args or join_to != "" or net.steam.fake != "" or net.test
 	if "--host" in args and "--tour" in args:
 		_tour_test_begin(port)
 	elif Array(args).any(func(a: String) -> bool: return a.begins_with("--party=")):   # #542: --party=ranked [--host]
 		var which := Array(args).filter(func(a: String) -> bool: return a.begins_with("--party="))
 		open_party(String(which[0]).substr(8), "fake0" if fake_humans > 0 else "kb1")
+		for k in range(1, fake_humans):
+			party.join("fake%d" % k)
 		if "--host" in args and net.host(port) != "":
 			print("net: can't host: " + net.status)
 		_refresh_lobby()
@@ -446,6 +451,7 @@ func build_arena(a: int) -> void:
 	ward = WardWall.new()                    # #484: the magic walls over the glass, in this arena's look
 	rink_view.add_child(ward)
 	ward.build(String(rink_view.call("ward_look")))
+	Graphics.dress(rink_view)                # #549: its shadows, glow and fans by the quality
 
 
 # --- settings ---
@@ -465,6 +471,16 @@ func apply_settings() -> void:
 		audio.apply_settings()   # music and effects volumes, the music option, the sound set
 
 
+## The graphics options (#549) on everything that is drawn now: the window, the split-screen cells, the arena, the compendium's stage.
+func apply_graphics() -> void:
+	Graphics.apply(get_viewport())
+	split.refit()
+	if rink_view != null:
+		Graphics.dress(rink_view)
+	if class_stage != null:
+		Graphics.fit(class_stage.get_viewport(), false)
+
+
 ## Menus: a person changed this setting (it's saved already).
 func setting_changed(key: String) -> void:
 	apply_settings()
@@ -472,8 +488,10 @@ func setting_changed(key: String) -> void:
 		dev_build()   # #169: on or off mid-match (from the pause menu's settings)
 	if hud != null:
 		hud.settings_changed()   # (#109: practice's columns show L3 or "L3 off")
-	if key == "display":
-		Settings.apply_display()
+	if key == "display" or key == "window_size":
+		Settings.apply_display(key == "window_size")
+	elif key in Graphics.KEYS:
+		apply_graphics()   # #549
 	elif key == "rumble":
 		rumble.sample(String(menus.last_dev))   # #394: the new strength, felt on the pad that changed it
 	elif key == "steam":
@@ -496,6 +514,14 @@ func toggle_fullscreen() -> void:
 	Settings.toggle_fullscreen()
 	if menus.screen == "settings":
 		menus.show_screen("settings")
+
+
+## Somebody changed a button (#550, ButtonsView): every prompt that names one, at once.
+func buttons_changed() -> void:
+	hud.settings_changed()
+	for id in split.hairs:
+		(split.hairs[id] as CrossHair).icons.name_keys()
+	menus.refresh_controls()
 
 
 ## A menu button was used: the press that did it must not also count as this tick's Start / Join / shot.
@@ -523,6 +549,9 @@ func _on_joy(device: int, connected: bool) -> void:
 
 ## The front menu (or another of its screens). Ends online play (hosting or joined).
 func enter_menu(screen: String = "front") -> void:
+	if mode == Mode.OVER and party.seek.visiting():   # (#553: out of another party's match, to our own)
+		party.seek.go_home("", false)
+		return
 	if _tour_leave(screen):
 		return
 	if tut_lesson >= 0 and screen == "front":
@@ -626,9 +655,24 @@ func net_failed(why: String) -> void:
 
 
 ## Net: the connection to the host is gone (it left, or the line dropped): back to the front menu, saying so.
-func net_lost(why: String) -> void:
+func net_lost(why: String, title := "DISCONNECTED") -> void:
 	enter_menu()
-	menus.notice("DISCONNECTED", why)
+	menus.notice(title, why)
+
+
+## Net (a client, #551): somebody this person blocked is in the game they're in.
+func blocked_here(who: String) -> void:
+	var line := "%s IS HERE  -  YOU BLOCKED THEM" % who
+	if mode == Mode.LOBBY:
+		menus.join_hint(line)
+	elif m != null:
+		hud.toast(line, UiTheme.GOLD, 4.0)
+
+
+## Steam (#551): the game they are on the way into is one a person they blocked hosts: they're asked first.
+func steam_blocked_host(host: int) -> void:
+	net.status = ""
+	menus.people_view.warn(host)
 
 
 ## Steam (#532): it came or went, or our game is open to friends now.
@@ -658,7 +702,11 @@ func steam_joining() -> void:
 
 ## Net (a client): the line dropped (#529): the join screen, which says so while Net tries to get back.
 func net_dropped() -> void:
+	party.seek.hold = party.seek.visiting()   # (#553: its party waits at home all the same)
+	if party.seek.hold:
+		mode = Mode.MENU
 	enter_menu("join")
+	party.seek.hold = false
 
 
 ## This PC's devices, as Net's HELLO names them.
@@ -703,6 +751,8 @@ func person_back(j: Dictionary, dev: String, mate: int) -> void:
 
 ## Net (a client): the host's join screen as it is now: {joined, factions, arena}.
 func net_lobby(d: Dictionary) -> void:
+	if not party.seek.lobby_came():
+		return
 	joined = (d.get("joined", []) as Array).duplicate(true)
 	for j in joined:
 		if j.has("name"):
@@ -727,6 +777,7 @@ func net_lobby(d: Dictionary) -> void:
 	if party.queued != bool(d.get("queued", false)):
 		party.unqueue()
 		party.queued = bool(d.get("queued", false))
+	party.told_search(str(d.get("search", "")))   # #553
 	if mode != Mode.LOBBY or was != party.kind:
 		enter_lobby()
 	else:
@@ -742,6 +793,7 @@ func rules_wanted() -> Dictionary:
 
 
 func net_start(d: Dictionary, state: Array) -> void:
+	party.seek.started()   # #553
 	joined = (d.get("roster", []) as Array).duplicate(true)
 	var f: Array = d.get("factions", factions)
 	var run: Tournament = Tournament.from_dict(d.get("tour", {}))   # #318
@@ -840,7 +892,6 @@ func _tut_dev() -> String:
 ## when the lesson moved them, and once it's done the banner and then the next lesson.
 func _tut_tick() -> void:
 	var dev := _tut_dev()
-	var pad := dev.begins_with("pad")
 	if tut.moved != _tut_seen[2]:
 		_tut_seen[2] = tut.moved
 		split.reset_behind(m, tut.lesson == Tutorial.Lesson.SHOOTING)
@@ -853,12 +904,12 @@ func _tut_tick() -> void:
 		var key := ""
 		if tut.say_row != "":
 			var row := UiText.control(tut.say_row)
-			key = String(row[2] if pad else row[1]).get_slice("|", 0).to_upper()
-		var say := UiText.by_device(tut.say_text, pad)   # #465: the words of the device in use
+			key = UiText.keys(row, dev).get_slice("|", 0).to_upper()
+		var say := UiText.by_device(tut.say_text, dev)   # #465: the words of the device in use
 		hud.toast(say % key if say.contains("%s") else say, UiTheme.TEXT, 1.6)
 	var card := tut.card()
-	card.lines = (card.lines as Array).map(func(l: String) -> String: return UiText.by_device(l, pad))
-	hud.tutorial_card(card, pad)
+	card.lines = (card.lines as Array).map(func(l: String) -> String: return UiText.by_device(l, dev))
+	hud.tutorial_card(card, dev)
 	if tut.done and tut.done_t <= 1.0 / 60.0 + 0.0001:
 		var last := tut_lesson + 1 >= Tutorial.NAMES.size()
 		hud.banner("%s DONE" % String(Tutorial.NAMES[tut.lesson]).to_upper(), UiTheme.GOLD,
@@ -877,8 +928,10 @@ func pause() -> void:
 	hud.show_mode("pause")
 	menus.update_online(online_info())
 	menus.tour_labels(tour_on, tour_guest)
+	menus.party_labels(party)   # #553
 	menus.pause_spot_row(drill != null and drill.resets)   # (dev note 12-18: the Shooting drill's spot)
 	menus.pause_tutorial(tut != null)   # #398: SKIP LESSON
+	menus.pause_people(net.people.any())   # #551
 	menus.show_screen("pause")
 	_update_mouse()
 
@@ -1444,6 +1497,7 @@ func _tour_leave(screen: String) -> bool:
 # --- join screen ---
 
 func enter_lobby() -> void:
+	party.match_over()   # #553
 	_leave_match()
 	build_arena(_arena_wanted())
 	if practice:
@@ -1825,6 +1879,9 @@ func step_bot(team: int, place: int, dir: int, dev: String = "") -> void:
 ##
 ## On a PC played with one gamepad (#531) the click is that person's.
 func mouse_press(what: String) -> void:
+	if party.seek.frozen():   # #553
+		party.seek.cancel_here()
+		return
 	var dev := "kb1"
 	var pads := pads_in()
 	if _person(net.my_device("kb1")).is_empty() and not pads.is_empty():
@@ -2068,10 +2125,9 @@ func _lobby_input(presses: Dictionary) -> void:
 		if btn >= 0:
 			# On the button row: left / right walk along it, A / Space presses the button (as a click would), up or
 			# B goes back up to the skater.
-			if "left" in p:
-				me["btn"] = maxi(btn - 1, 0)
-			elif "right" in p:
-				me["btn"] = mini(btn + 1, menus.lobby_buttons(String(dev).begins_with("net")) - 1)
+			var row := menus.lobby_row(String(dev).begins_with("net"))
+			var to := row.find(btn) + int("right" in p) - int("left" in p)
+			me["btn"] = row[posmod(to, row.size()) if row.size() > 2 else clampi(to, 0, 1)]   # (#551: round the ends of a long one)
 			if back:
 				me["btn"] = -1
 			elif "up" in p:
@@ -2215,6 +2271,9 @@ func _client_lobby_input(presses: Dictionary) -> void:
 		if ("back" in p or "cancel" in p) and _person(net.my_device(dev)).is_empty():
 			enter_menu()
 			return
+		if "join" in p and int(_person(net.my_device(dev)).get("btn", -1)) == Menus.LOBBY_BUTTONS.find("lobby_people") and not party.on():
+			menus.press("lobby_people")   # (#551: this PC's own list, nothing to ask the host)
+			return
 		var send := []
 		for x in p:
 			if x in Net.LOBBY_PRESSES:
@@ -2296,7 +2355,7 @@ func _refresh_lobby() -> void:
 			away.append({"tag": j.tag, "called": called(j), "team": int(j.team)})
 	net.lobby_changed()
 	var shown := [rows, mine, marks, devs, away, factions.duplicate(), _arena_wanted(), online_info(),
-			difficulty_wanted()]
+			difficulty_wanted(), net.people.any()]
 	if shown == _lobby_shown:
 		return
 	_lobby_shown = shown
@@ -2619,13 +2678,13 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			hud.banner("CHECKING", UiTheme.GOLD, "Dummies: on the boards, skating laps, at centre ice", UiTheme.TEXT, 2.2)
 		elif tut != null:
 			hud.drill_text = "TUTORIAL  %d / %d" % [tut_lesson + 1, Tutorial.NAMES.size()]
-			hud.banner(String(Tutorial.NAMES[tut_lesson]).to_upper(), UiTheme.GOLD, UiText.by_device(String(Tutorial.ABOUT[tut_lesson]), _tut_dev().begins_with("pad")),
+			hud.banner(String(Tutorial.NAMES[tut_lesson]).to_upper(), UiTheme.GOLD, UiText.by_device(String(Tutorial.ABOUT[tut_lesson]), _tut_dev()),
 					UiTheme.TEXT, 2.2)
 			_tut_tick()
 		elif sdrill != null:
 			hud.drill_text = sdrill.text()
 			hud.banner(String(SkillDrill.NAMES[sdrill.mode]).to_upper(), UiTheme.GOLD, ["Blade on the point shot: tip it in",
-					"Pass to the one marked TARGET", UiText.by_device("Hold {shoot}: the pass goes as it gets to you", _tut_dev().begins_with("pad"))][sdrill.mode], UiTheme.TEXT, 2.2)
+					"Pass to the one marked TARGET", UiText.by_device("Hold {shoot}: the pass goes as it gets to you", _tut_dev())][sdrill.mode], UiTheme.TEXT, 2.2)
 		else:
 			if shooting:
 				_drill_hud()
@@ -2686,6 +2745,9 @@ func step_tick(dt: float) -> void:
 		get_tree().quit()
 		return
 	net.begin_tick(dt)
+	party.seek.tick(dt)   # #553
+	if net.test and party.on():
+		party.test_any(dt)
 	if net.test and tour != null and (_tour_test >= 0.0 or tour_guest):
 		_tour_test_tick(dt)
 	# #85: in practice the pad's Back (Select) is the puck back, in a match the scoreboard (#295), not pause (Start and Esc
@@ -2704,8 +2766,8 @@ func step_tick(dt: float) -> void:
 			(controls[dev] as Controls).hold_off()
 	if mode == Mode.LOBBY and party.on():
 		party.tick(dt)
-	if mode == Mode.LOBBY and menus.screen == "invite":
-		# #532: the friends list is over the join screen: this PC's presses are the list's; the others go on choosing.
+	if mode == Mode.LOBBY and menus.screen in ["invite", "people"]:
+		# #532: the friends list (#551: or PLAYERS) is over the join screen: this PC's presses are the list's; the others go on choosing.
 		for dev in presses:
 			if "back" in presses[dev] or "cancel" in presses[dev]:
 				menus.back()
@@ -2757,6 +2819,8 @@ func step_tick(dt: float) -> void:
 				_client_tick(dt, {}, true)   # the match goes on at the host (its bots play this PC's skaters meanwhile)
 				if mode != Mode.PAUSE:
 					return
+			elif party.playing and party.found:
+				_play_tick(dt, {})   # (#553: nobody holds up strangers: a bot plays for this PC's people meanwhile)
 			for dev in presses:
 				var p: Array = presses[dev]
 				if menus.screen != "pause":
@@ -2780,8 +2844,8 @@ func step_tick(dt: float) -> void:
 					rematch()
 					return
 				if "back" in presses[dev] or "cancel" in presses[dev]:
-					if net.is_host() and not tour_on:
-						enter_lobby()   # hosting: everyone back to the join screen, still connected
+					if (net.is_host() and not tour_on) or party.playing:
+						enter_lobby()   # hosting, or a party's (#553): everyone back to the join screen, still connected
 					else:
 						enter_menu()
 					return
@@ -2825,7 +2889,7 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 	var intents: Array = []
 	for s in m.skaters:
 		var it: Intent
-		if humans.has(s.id):
+		if humans.has(s.id) and mode != Mode.PAUSE:
 			it = _person_intent(s.id, presses)
 		elif practice:
 			it = Intent.new()
@@ -2917,7 +2981,7 @@ func _skill_drill_tick(dt: float) -> void:
 	if sdrill.ended != ended:
 		var to: Array = sdrill.toast()
 		# (the sim says LT: #465, the button of the device in use)
-		var said := String(to[0]).replace("HOLD LT", "HOLD " + UiText.short_button(UiText.SHOOT_ROW, _tut_dev().begins_with("pad")).to_upper())
+		var said := String(to[0]).replace("HOLD LT", "HOLD " + UiText.short_button(UiText.SHOOT_ROW, _tut_dev()).to_upper())
 		hud.toast(said, UiTheme.GOLD if to[1] == "good" else (UiTheme.FROST if to[1] == "saved" else UiTheme.TEXT),
 				1.0)
 	elif sdrill.reps != reps and sdrill.cue() != "":
@@ -3152,7 +3216,7 @@ static func _skip_pressed(presses: Dictionary) -> bool:
 		if "scores" in presses[dev]:
 			continue   # (the scoreboard goes up over the replay, #295; the pad's Back is also back and fetch)
 		for p in presses[dev]:
-			if not String(p) in ["pause", "left", "right", "up", "down"]:
+			if not String(p) in ["pause", "left", "right", "up", "down"] and not String(p).begins_with("skate_"):
 				return true
 	return false
 
@@ -3489,6 +3553,7 @@ func _show_over() -> void:
 	_over_box()
 	menus.update_online(online_info())
 	menus.tour_labels(tour_on, tour_guest)
+	menus.party_labels(party)   # #553
 	if watch != null:
 		watch_bar.visible = false
 		menus.watch_labels()
@@ -3634,7 +3699,7 @@ func _refused(id: int, text: String, color: Color) -> void:
 		hair.icons.refuse()
 
 
-## Who on this screen takes the faceoff that's on, for the HUD's prompt (#299): [[their picture, a gamepad], ...]. None in
+## Who on this screen takes the faceoff that's on, for the HUD's prompt (#299): [[their picture, their device], ...]. None in
 ## practice (no draw there) or once play is on. (Match.centre, not draw_c: a client's mirror has no line-up of its own.)
 func _draw_takers() -> Array:
 	var out: Array = []
@@ -3645,7 +3710,7 @@ func _draw_takers() -> Array:
 	for i in players.size():
 		var s: Skater = m.skaters[int(players[i].id)]
 		if not s.is_goalie() and m.centre(s.team) == s and i < rects.size():
-			out.append([rects[i], String(players[i].device).begins_with("pad")])
+			out.append([rects[i], String(players[i].device)])
 	return out
 
 

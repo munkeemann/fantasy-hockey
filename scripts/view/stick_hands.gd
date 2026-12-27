@@ -111,7 +111,7 @@ var _ms := Basis.IDENTITY      # model space (x its left, y up, z ahead) -> the 
 static func make(look: String, model: Node3D) -> StickHands:
 	if not _info.has(look):
 		var d := {}
-		var f := FileAccess.open("res://assets/skaters/%s.json" % look, FileAccess.READ)
+		var f := FileAccess.open(Skins.file(look, ".json"), FileAccess.READ)
 		if f != null:
 			var j: Variant = JSON.parse_string(f.get_as_text())
 			if j is Dictionary:
