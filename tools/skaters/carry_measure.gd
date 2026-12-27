@@ -87,7 +87,7 @@ func _run() -> void:
 		print("MEAS no such look ", look)
 		return
 	skel = v._model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var f := FileAccess.open("res://assets/skaters/%s.json" % look, FileAccess.READ)
+	var f := FileAccess.open(Skins.file(look, ".json"), FileAccess.READ)
 	var info: Dictionary = JSON.parse_string(f.get_as_text())
 	stick_len = info.get("stick_len", 1.0)
 	s = Skater.new()

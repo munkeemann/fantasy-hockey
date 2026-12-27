@@ -106,5 +106,7 @@
 "_log_share": 0.2,
 "_tutorial_398": 2.4,
 "_celebrations_433": 0.5,
-"res://tests/class_kit_tests.gd": 0.9
+"res://tests/class_kit_tests.gd": 0.9,
+"res://tests/net_guard_tests.gd": 30.0,
+"res://tests/host_watch_tests.gd": 15.0
 }

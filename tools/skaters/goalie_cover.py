@@ -2,7 +2,7 @@
 
     $BLENDER -b --factory-startup --python tools/skaters/goalie_cover.py -- <out.json> [look ...]
 
-Background Blender: loads assets/skaters/<look>.glb, poses it in goalie_stance (its first frame) and goalie_butterfly
+Background Blender: loads the look's model (skater_files.py), poses it in goalie_stance (its first frame) and goalie_butterfly
 (its last), and writes every triangle of the body and the gear seen straight on (x across, z up, metres, the goalie's
 middle at x 0) to <out.json>. `python tools/skaters/goalie_cover.py --report <out.json>` (plain Python with Pillow)
 then fills them in over the net's mouth (Rink.NET_W x NET_H, read from scripts/sim/rink.gd) with the goalie standing on
@@ -23,12 +23,14 @@ def rink_net():
 
 def blender_main(argv):
     import bpy
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from skater_files import skater_file
     out = argv[0]
     looks = argv[1:] or ["realm_goalie", "greenskins_goalie"]
     res = {}
     for look in looks:
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "assets", "skaters", look + ".glb"))
+        bpy.ops.import_scene.gltf(filepath=skater_file(look))
         arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
         # the body and the gear; not the bare helper sphere the source files carry (no material, never drawn)
         meshes = [o for o in bpy.data.objects if o.type == "MESH" and len(o.data.materials) > 0]

@@ -117,7 +117,7 @@ static func make(look: String, model: Node3D) -> DekeHands:
 			h._leg[side[0]] = g
 	if h._hips < 0 or h._leg.size() < 2:
 		h._leg = {}            # (no legs to carry the weight: the upper body only)
-	var f := FileAccess.open("res://assets/skaters/%s.json" % look, FileAccess.READ)
+	var f := FileAccess.open(Skins.file(look, ".json"), FileAccess.READ)
 	if f != null:
 		var j: Variant = JSON.parse_string(f.get_as_text())
 		if j is Dictionary:

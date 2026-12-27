@@ -126,12 +126,12 @@ func setup(m: Match, players: Array, p_broadcast: BroadcastCam, tag_texts: Dicti
 		add_child(hair)
 		var s := m.skaters[cell.id]
 		var tag := ""
-		var pad := false
+		var dev := "kb1"
 		for p in players:
 			if p.id == cell.id:
 				tag = p.get("called", p.tag)
-				pad = String(p.get("device", "")).begins_with("pad")
-		hair.setup(cell.cam, s, tag, _split, tag_texts, teams, pad)
+				dev = String(p.get("device", ""))
+		hair.setup(cell.cam, s, tag, _split, tag_texts, teams, dev)
 		cell.hair = hair
 		hairs[cell.id] = hair
 		(cell.cam as PlayerCam).reset_behind(s)
@@ -161,8 +161,15 @@ func _match_root(vp: SubViewport) -> void:
 	vp.scaling_3d_mode = root.scaling_3d_mode
 	vp.scaling_3d_scale = root.scaling_3d_scale
 	vp.positional_shadow_atlas_size = root.positional_shadow_atlas_size
-	vp.gui_disable_input = true
+	vp.gui_disable_input = true   # (#549: Graphics has fitted the main window; refit does the cells after a change)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
+
+## The graphics options changed (#549): every cell again as the main window is now.
+func refit() -> void:
+	for cell in _cells:
+		if cell.vp != null:
+			Graphics.fit(cell.vp)
 
 
 ## Window pixels per canvas unit (the project stretches canvas items): cells render at the real pixel count.

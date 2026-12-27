@@ -16,7 +16,7 @@ const DT := 1.0 / 60.0
 const DIRS := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 const MOST := 9                # presses to the furthest thing on a screen
 const MOST_LONG := {"join": 16, "compendium": 24, "practice": 11, "tour_start": 13}   # (a keypad; a book whose halves LB / RB turn; a row of lords)
-const OWN := ["settings_page"]   # LB / RB turn the pages
+const OWN := ["settings_page", "buttons_dev", "credits_page"]   # LB / RB turn the pages
 const MOST_LOBBY := 3          # presses from a person's own skater to anything on the join screen
 
 var game
@@ -184,6 +184,7 @@ func _lobby() -> void:
 func _party() -> void:
 	game.open_party("ranked", "pad0")
 	game.net._peers[7] = {"ok": false, "build": {}, "kick": -1, "who": "", "run": "", "devs": [], "name": ""}
+	_others()
 	for dev in ["pad0", "net7:pad0"]:
 		game._lobby_input({dev: ["join"] as Array[String]})
 		var me: Dictionary = game._person(dev)
@@ -199,12 +200,53 @@ func _party() -> void:
 					if not far.has(int(me.btn)):
 						far[int(me.btn)] = int(far[at]) + 1
 						next.append(int(me.btn))
-			var want: Array = Party.BUTTONS if dev == "pad0" else ["party_ready", "party_back"]
+			var want: Array = Party.BUTTONS if dev == "pad0" else ["party_ready", "party_back", "party_people"]   # (#551: the last)
 			var said := want.map(func(id: String) -> String: return "%s %d" % [id, far.get(Party.BUTTONS.find(id), 99)])
 			_ok("party, %s, %s: every button within %d presses of your character" % ["leading" if dev == "pad0" else "a friend", step, MOST_LOBBY + 1],
 					want.all(func(id: String) -> bool: return int(far.get(Party.BUTTONS.find(id), 99)) <= MOST_LOBBY + 1), ", ".join(PackedStringArray(said)))
 		me["btn"] = -1
 	game.net._peers.erase(7)
+	game.net.role = Net.Role.OFF
+	game.net.people.list.clear()
+	game.enter_menu()
+
+
+## #551: hosting (no socket), with this many other PCs, every second one through Steam.
+func _others(n := 1) -> void:
+	game.net.role = Net.Role.HOST
+	for i in n:
+		var e := {"pc": "net%d" % (7 + i), "name": "Player %d" % (i + 1) if i % 2 == 0 else "", "tags": "P%d" % (i + 2), "sid": (i + 1) * (1 - i % 2), "who": "", "run": "",
+				"here": true, "removed": false, "round": game.net.people._round}
+		game.net.people.list.append(e)
+
+
+## #551: PLAYERS, page by page, and the join screen with its button.
+func _people() -> void:
+	_others(12)
+	for i in 10:
+		Blocked.add(100 + i, "Somebody %d" % i)
+	var view: PeopleView = menus.people_view
+	menus.show_screen("people")
+	await _walk("players")
+	view.press("people_p0")
+	await _walk("players, one of them")
+	for p in ["remove", "block", "report", "saved", "blocked"]:
+		view._saved = "report.txt"
+		view._go(p)
+		await _walk("players, %s" % p)
+	view.warn(100)
+	await _walk("players, a blocked host's game")
+	menus.show_screen("front")
+	game.enter_lobby()
+	game.join("pad0")
+	game._person("pad0")["step"] = "ready"
+	game._lobby_shown = []
+	game._refresh_lobby()
+	_walk_lobby("others online", {0: "START", 1: "BACK", Menus.LOBBY_BUTTONS.find("lobby_people"): "PLAYERS"})
+	game.net.role = Net.Role.OFF
+	game.net.people.list.clear()
+	Blocked.again()
+	game.joined.clear()
 	game.enter_menu()
 
 
@@ -287,6 +329,14 @@ func _main() -> void:
 	menus.show_screen("settings")
 	menus.show_screen("developer")
 	await _walk("developer", "settings")
+	for d in ["the gamepad's", "the keyboard's"]:   # #550
+		menus.show_screen("settings")
+		menus.press("settings_buttons")
+		if d == "the keyboard's":
+			_tap(JOY_BUTTON_LEFT_SHOULDER)
+		await _walk("buttons, %s" % d, "settings")
+	menus.show_screen("credits")
+	await _walk("credits", "settings")
 	menus.show_screen("join")
 	await _walk("join", "front")
 	await _invite()
@@ -328,6 +378,7 @@ func _main() -> void:
 	game.enter_menu()
 	game.tour = null
 	_party()
+	await _people()
 	_lobby()
 	_press("start")
 	game.step_tick(DT)
@@ -337,10 +388,12 @@ func _main() -> void:
 	await _walk("settings from pause", "pause")
 	menus.pause_spot_row(true)
 	menus.pause_tutorial(true)
+	menus.pause_people(true)
 	menus.show_screen("pause")
 	await _walk("pause with every row")
 	menus.pause_spot_row(false)
 	menus.pause_tutorial(false)
+	menus.pause_people(false)
 	for role in ["", "host", "client"]:
 		menus.tour_labels(false)
 		menus.update_online({"role": role})

@@ -46,8 +46,9 @@ var _sides: Array[PanelContainer] = []   # practice's control columns: left (mov
 var _side_grids: Array[GridContainer] = []
 var _keys_left := 0.0          # #464: s of play the columns are still up
 var _mode := "menu"            # show_mode's
-var _strip_pad := false
+var _strip_dev := "kb1"
 var _strip_l3 := false        # #109: whether the strip was filled with L3 as the puck cam (Settings "l3_puck_cam")
+var _strip_ver := -1          # ... and with which buttons (#550, Binds.version)
 var _strip_ability := ""       # the practice skater's class ability (Skater.ability(); "": none, its row left out; #62)
 var _strip_goalie := false     # the columns show a goalie's controls (#103: UiText.GOALIE_SIDES)
 var _strip_extra: Array = []   # rows a drill adds to the left column (#199: the One-timer row in Tip-ins and One-timers)
@@ -58,7 +59,7 @@ var _replay: Label             # the goal replay's mark (#89) ...
 var _replay_hint: Label        # ... and what skips it
 var _replay_t := 0.0           # (the mark's red dot blinks)
 var _draws: Array[HBoxContainer] = []   # #299: the faceoff's prompt, one over each person taking the draw
-var _draws_for: Array = []     # ... who they're for now, [[their picture (a Rect2), a gamepad], ...] (draw_prompts)
+var _draws_for: Array = []     # ... who they're for now, [[their picture (a Rect2), their device], ...] (draw_prompts)
 var _tut: PanelContainer       # #398: the tutorial lesson's card, top left (tutorial_card)
 var _tut_key := ""             # (what it shows now: rebuilt only when that changes)
 var _tut_lines: Array[String] = []   # what it says (tools)
@@ -200,7 +201,7 @@ func show_skip(on: bool) -> void:
 
 ## The faceoff's prompt (#299, the owner: "LS is direction and X is still to win"), high in the picture of each person who
 ## takes the draw, from the line-up to the tap: their stick, AIM THE PUCK, their button, ON NOW! (gold, as NOW! is).
-## who: [[the person's picture on screen (canvas units), a gamepad], ...]; [] takes them away.
+## who: [[the person's picture on screen (canvas units), their device], ...]; [] takes them away.
 func draw_prompts(who: Array) -> void:
 	if who == _draws_for:
 		return
@@ -211,9 +212,7 @@ func draw_prompts(who: Array) -> void:
 	for w in who:
 		var h := UiTheme.hbox(10)
 		for part in [["Skate", "AIM THE PUCK", UiTheme.TEXT], ["Stick check / deke", "ON NOW!", UiTheme.GOLD]]:
-			var row := UiText.control(part[0])
-			var keys := String(row[2 if w[1] else 1])
-			h.add_child(UiTheme.keycaps(keys, w[1]))
+			h.add_child(UiTheme.keycaps(UiText.keys(UiText.control(part[0]), w[1]), UiText.is_pad(w[1])))
 			var l := UiTheme.over(part[1], UiTheme.F_BODY, part[2], true)
 			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(l)
@@ -263,13 +262,15 @@ func _build_strip() -> void:
 		p.add_child(g)
 		_sides.append(p)
 		_side_grids.append(g)
-	_fill_strip(false, "")
+	_fill_strip("kb1", "")
 
 
-## Fills both columns for a gamepad (pad) or the keyboard and mouse: every control, the class ability's row named for
+## Fills both columns with this device's buttons: every control, the class ability's row named for
 ## the skater's own ability, or left out for a skater without one (#62).
-func _fill_strip(pad: bool, ability: String, goalie: bool = false, extra: Array = []) -> void:
-	_strip_pad = pad
+func _fill_strip(dev: String, ability: String, goalie: bool = false, extra: Array = []) -> void:
+	var pad := Binds.is_pad(dev)
+	_strip_dev = dev
+	_strip_ver = Binds.version
 	_strip_ability = ability
 	_strip_goalie = goalie
 	_strip_extra = extra.duplicate()
@@ -293,10 +294,10 @@ func _fill_strip(pad: bool, ability: String, goalie: bool = false, extra: Array 
 				if shown == "":
 					continue
 			_strip_words.append(shown)
-			var keys := UiText.pad_keys(row) if pad else String(row[1])
+			var keys := UiText.keys(row, dev)
 			var caps := UiTheme.keycaps(keys, pad)
 			if keys == "":   # #109: L3 switched off in Settings
-				caps.add_child(UiTheme.label(UiText.PAD_OFF, "Dim"))
+				caps.add_child(UiTheme.label(UiText.cam_off(dev), "Dim"))
 			caps.alignment = BoxContainer.ALIGNMENT_END   # the buttons line up against the names
 			caps.size_flags_vertical = Control.SIZE_SHRINK_CENTER   # (beside a name on two lines too)
 			g.add_child(caps)
@@ -336,11 +337,13 @@ func keys_alpha() -> float:
 	return clampf(_keys_left / KEYS_FADE, 0.0, 1.0)
 
 
-## Settings changed (#109): refill practice's columns when "Puck cam on L3" was switched.
+## Settings changed (#109), or somebody's buttons (#550): practice's columns again; the other prompts follow by themselves.
 func settings_changed() -> void:
 	_show_sides(practice and _mode == "match")
-	if bool(Settings.val("l3_puck_cam")) != _strip_l3:
-		_fill_strip(_strip_pad, _strip_ability, _strip_goalie, _strip_extra)
+	_draws_for = []
+	_tut_key = "?"
+	if bool(Settings.val("l3_puck_cam")) != _strip_l3 or _strip_ver != Binds.version:
+		_fill_strip(_strip_dev, _strip_ability, _strip_goalie, _strip_extra)
 
 
 ## mode: "menu", "lobby", "match", "pause", "over"
@@ -372,9 +375,9 @@ func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: S
 		(_toasts[id].label as Label).queue_free()
 	_toasts.clear()
 	show_board(false)
-	if device.begins_with("pad") != _strip_pad or ability != _strip_ability or goalie != _strip_goalie \
+	if device != _strip_dev or _strip_ver != Binds.version or ability != _strip_ability or goalie != _strip_goalie \
 			or bool(Settings.val("l3_puck_cam")) != _strip_l3 or extra != _strip_extra:
-		_fill_strip(device.begins_with("pad"), ability, goalie, extra)
+		_fill_strip(device, ability, goalie, extra)
 	_show_sides(practice)
 
 
@@ -540,7 +543,7 @@ func match_state() -> Dictionary:
 			"score": [_scores[0].text, _scores[1].text], "clock": _clock.text, "banner": _banner.text if _banner.visible else "",
 			"sub": _banner_sub.text if _banner_sub.visible else "", "count": _count.text if _count.visible else "",
 			"toast": _toast_last if not toasts_up().is_empty() else "", "toasts": toasts_up(), "strip": _sides[0].visible and _sides[1].visible,
-			"strip_words": _strip_words.duplicate(), "sides": side_rects(), "side_lines": side_lines(), "pad": _strip_pad,
+			"strip_words": _strip_words.duplicate(), "sides": side_rects(), "side_lines": side_lines(), "pad": Binds.is_pad(_strip_dev),
 			"draws": draw_lines(), "replay": _replay.visible, "replay_hint": _replay_hint.text if _replay_hint.visible else ""}
 
 
@@ -557,8 +560,9 @@ func toasts_up() -> Dictionary:
 ## The tutorial's card (#398), top left: the lesson's name, its two lines, and its goals, each with its buttons (this
 ## person's device: `pad`), how far along and DONE in gold; goals of a later stage dim; how to skip at the bottom. {}
 ## takes it away (practice's control columns come back).
-func tutorial_card(card: Dictionary, pad: bool) -> void:
-	var key := "" if card.is_empty() else "%s|%s" % [str(card), pad]
+func tutorial_card(card: Dictionary, dev: Variant) -> void:
+	var pad := UiText.is_pad(dev)
+	var key := "" if card.is_empty() else "%s|%s" % [str(card), dev]
 	if key == _tut_key:
 		return
 	_tut_key = key
@@ -599,7 +603,7 @@ func tutorial_card(card: Dictionary, pad: bool) -> void:
 		for what in goal.keys:
 			var row := UiText.control(UiText.SHOOT_ROW if what == "Shoot" else String(what))
 			if not row.is_empty():
-				keys.append(UiText.pad_keys(row) if pad else String(row[1]))
+				keys.append(UiText.keys(row, dev))
 		var caps := UiTheme.keycaps("|".join(keys), pad)
 		caps.custom_minimum_size.x = 96
 		caps.alignment = BoxContainer.ALIGNMENT_END

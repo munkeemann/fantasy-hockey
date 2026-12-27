@@ -903,7 +903,8 @@ on the meter. All numbers are Claude's (`Match.PERFECT*`, `Goalie.FOOL*`, `BotMi
 - **Online** (version 51): the meter a friend sees is drawn a few ticks and the lag behind the host's, so on the host's count
   they would always miss the band. Their PC sends the hold their own meter showed as they let go (INTENT's power byte, said
   again every tick, so a lost packet loses nothing; `Intent.held`), and the host uses it for the bands alone, when it is
-  at most `HELD_LAG` 0.5 s behind its own count. A perfect wrist let go after the host's meter has turned is still that.
+  at most `HELD_LAG` 0.5 s behind its own count, and no further from it than the lag the host measures (#547,
+  `NetGuard.fair_held`). A perfect wrist let go after the host's meter has turned is still that.
 - **The play log** has `perfect` on every shot release, the match's stats `perfect_wrists` and `perfect_slaps`, and
   selfplay's SHOT TYPES table a row for each. Tests: sim_tests' `_perfect_shots_329`.
 
@@ -3191,8 +3192,8 @@ replace bot balance with these": "Yes". The play log (`scripts/play_log.gd`, #68
 does; `scripts/log_share.gd` (`LogShare`) sends each match's part of it to a channel of the owner's Discord.
 
 - **Ask first.** The first launch of a build that can send asks once, over the front menu (Menus' "share" screen): "Send
-  match logs to the developers to help balance the game? They hold your inputs and what happened in matches, never your
-  name or files." YES / NO, saved (`Settings` "share_logs", "share_asked", section `privacy`); Esc / B leaves it
+  match logs to the developers to help balance the game? They hold your inputs, game settings and what happened in matches,
+  never your name or files." YES / NO, saved (`Settings` "share_logs", "share_asked", section `privacy`); Esc / B leaves it
   unanswered and it asks again next launch. Off until answered. Settings' last row, "Share match logs", changes it;
   DEFAULTS leaves the answer alone (`Settings.KEEP`). Turning it off deletes whatever waits to be sent.
 - **What goes.** After each match with a person in it (the play log logs only those: never bot-only matches, never a
@@ -3216,6 +3217,11 @@ does; `scripts/log_share.gd` (`LogShare`) sends each match's part of it to a cha
   and never sends. Nothing prints or logs the URL ("the log upload" in messages). Anyone with a build could dig it out
   of the game's files and post to the channel: if that happens, delete the webhook in Discord, make a new one and set
   the secret again (the next release carries it; older builds' uploads then fail quietly and keep their queue).
+- **Only your own people, and a way off Discord (#555).** An online match's log is the host's and has everybody's controls;
+  those of people on other PCs stay out of what is sent (`LogShare.own_line`), since they weren't the ones asked. A file
+  over 30 days old is dropped. The address file may say `collector https://...`: each file is then posted as it is to a service
+  of our own, which can refuse one (400, 413, 415, 422: dropped) or close (410: the queue emptied). The choice of service
+  and a draft privacy policy: `docs/launch/`.
 - **Never in tests and tool runs** (anything after `--`): `LogShare.plain_launch`. Checks: sim_tests `_log_share`,
   flow_check's `share:` steps.
 - **Reading them.** A webhook can't read the channel back, so there is no fetch tool: in Discord, open the channel and
@@ -3283,6 +3289,12 @@ friendly as possible to non-technical people.").
 - **A build here.** To try one: `python tools/build_win.py` exports the "Windows" preset (`export_presets.cfg`) into `build/` (ignored by git) and
   writes the zip and the JSON. It stops if the builder's home folder, user name or git email is in the tracked files, the
   exe, the zip or the JSON (`tools/privacy_check.py`).
+- **What stays out of a build** (#546, "Keep the original models out of releases"): the original skater models
+  (`assets/skaters_original/`; since #527 everybody is drawn low poly unless a developer switches), like the tools, the tests and
+  the developer chat, by both presets' `exclude_filter`; `build_win.dev_stop` stops a build that has them. A release therefore
+  has no Character models row, draws low poly even where a settings file says Original (the file keeps its word, for a PC that
+  also runs the project), and still has every skin, the goblin lass and the cutpurse both. Goalies and sticks are in the low-poly
+  models themselves, so nothing of the originals is missed.
 - **How it's checked.** `tests/update_tests.gd` (the version compare, GitHub's JSON, unpacking and swapping files in a
   fake folder, when it looks, the front menu's board) and `python tools/update_check.py` (two real exported builds against
   a fake GitHub on 127.0.0.1, installed where the installer puts them: the older one finds the newer, downloads it,
@@ -3318,6 +3330,72 @@ exported game could never join one run from the checkout at all: online play rea
 - **Checked** by update_tests (the stamp, the fingerprint, the words, the join screen) and net_check (`export in`, `export
   host`, `older`, `newer`, `version`, `protocol`).
 
+### Fair play online (#547, #548)
+
+The host runs the match and other PCs only send what their people press, so most of what matters was never theirs to say.
+Two things came on top.
+
+**What another PC sends is checked before it counts** (`scripts/net/net_guard.gd`, one place for all of it; its header says
+what a new message needs).
+
+- Every message has a longest size, a rate, and a kind for each field; what doesn't fit is left out, and what isn't known
+  never reaches the game. A PC that keeps sending what no game sends, or far too much, or never says who it is, is hung up
+  on. It may come back: this is no ban.
+- **A bad line never costs anybody their place.** The limits hold 30 s of input arriving at once.
+- **A person's input is played as a person's**: it always has an aim, from a camera that can be there. Before a PC's first
+  input, in its pause menu, gone quiet or back after a drop, all is as before (nothing, or a bot).
+- **The hold a PC says** (#329) counts as far as the host's own count, the round trip it measures and how unevenly the
+  packets come allow it; past that, as the nearest that fits. In the tests people on lines of up to 200 ms, uneven, with
+  5% lost or stalling, keep 97% or more of the gold shots they saw.
+- **Flags for tests** do nothing in an exported game (`scripts/launch_flags.gd`): only the players' own do.
+
+**What looks odd is written down for a person to look at** (`fair` lines in the play log; FAIR PLAY in
+`tools/session_report.py`). Nothing is done about it, nobody is told on the screen, and a flag is no proof.
+
+- The host (`scripts/net/fair_watch.gd`) notes for each person on another PC, over all the matches since it began to host:
+  their timing at the draw, on their own screen's time, their gold shots, and how they aim.
+- **Being good is never enough.** The drop is always timed the same, so a person can learn to tap with it, and a practised
+  one can hit most gold bands. So a flag needs both a very good result and one more even than a hand is, over enough
+  tries. Made-up people taken to be as even as anybody gets (0.02 s in timing something they see coming) are not
+  flagged in 3000 evenings. The numbers are guesses until real evenings are read: change them in FairWatch.
+- A guest's game (`scripts/net/host_watch.gd`) counts goals and the box score from the events and holds them against the
+  host's at the end, and notes what can't happen: a score that goes down, a clock, puck or skater that jumps, a goal with
+  the puck far from the net. Bot matches of every class give none.
+- **Later:** a verified Steam account for everyone in a match, and bans, need the game's own Steam ID.
+
+**Checked** by sim_tests (`tests/net_guard_tests.gd`, `tests/host_watch_tests.gd`) and net_check `--guard`.
+
+### Removing, blocking and reporting (#551)
+
+Needed before strangers play together. PLAYERS (on the join screen, in the party, in a match's pause menu with other PCs in the
+game, and always on JOIN) lists the other PCs, here now or earlier since the game was started. Picking one gives what can be done.
+
+- **REMOVE** (the host; in a party that is the leader). A PC goes as a whole, whoever sits at it. It asks once, with NO in focus.
+  They read "The host removed you from this game. You can still join other games, or host your own."; in a match a bot takes the
+  skater for good; no place is kept, so the way back after a drop (#529) doesn't open, and their game doesn't try again by itself.
+  They stay out until the host closes the game (a new hosting starts afresh) or presses LET THEM COME BACK. Somebody whose line
+  had dropped can be kept out as well. Anybody else who drops still gets their skater back.
+- **BLOCK** (anybody). A list in a file on their own PC (`user://blocked.txt`), by Steam id. A blocked person isn't let into a
+  game you host, their invitations don't show, they aren't on the lists of friends, and before you go into a game they host you
+  are asked. When one is a guest in the same game somewhere else, you are told. They read only "That game isn't open to you."
+  Blocking a guest of your own game puts them out too. BLOCKED PEOPLE shows the list and unblocks.
+- **Who is who.** Only Steam's own line says for sure whose game is on the other end, so a block goes by that and by nothing
+  else. Somebody who joined by address has no such thing: BLOCK isn't offered, and the screen says why. The host tells its guests
+  the Steam ids of the others (PEOPLE); who the host is, a guest takes from its own line.
+- **SAVE A REPORT** writes a small text file (`user://reports/`): when, what was on, the name shown, the Steam id, a reason out of
+  four. **It is sent nowhere**, and the screen says so before and after: where reports should go, and who reads them, is the
+  owners' to decide. `Reports.write` is the place to add a sending to.
+- **Mute: nothing to mute.** The game has no voice and no text chat, and no emotes or pings; all that comes from another person is
+  their Steam name. Should any of those come, MUTE has to cover each of them (voice, written words, emotes and pings, and the
+  name if that is what offends), per person, on the one PC, at once, from this same list; and a blocked person is muted without
+  asking.
+- **A damaged list** still blocks everybody who can be read in it; the file is kept as it was (`blocked_damaged.txt`) before a whole
+  one takes its place, and the screen says that somebody may be missing.
+- **For matchmaking**: `Blocked.has(steam_id)`.
+- **Claude's picks**: the reasons, the words, that a removal lasts for the hosting and not longer, that PLAYERS isn't on the
+  tournament's bracket (it is in a tournament match's pause menu; STOP INVITING is on the bracket).
+- **Checked** by sim_tests (`tests/people_tests.gd`), `tools/people_check.gd`, pad_check and net_check `--people`.
+
 ### Your own skater, online (#448)
 
 The host alone runs the match. Until #448 a joined person saw their own skater, like everything else, as the host's
@@ -3340,7 +3418,7 @@ the first centimetres on a line of 100 ms. Now a client draws its own people's s
   place in about 0.2 s (`PUCK_EASE`). A loose puck and everybody else are drawn behind, as before, so the person's own
   skater is ahead of them by the lag: a pass is caught, and a hit lands, where the host has them.
 - **Shots.** The camera and the crosshair follow the drawn skater, which is where the host has it as the shot leaves, so a
-  shot leaves the blade the person saw let go. The meter is still the mirror's; `HELD_LAG` works as before.
+  shot leaves the blade the person saw let go. The meter is still the mirror's.
 - **Checked** by sim_tests (`tests/own_skater_tests.gd`) and net_check's part E, over a line of 100 ms there and back with
   jitter and lost packets (`--net-lag`).
 
@@ -3362,6 +3440,28 @@ the first centimetres on a line of 100 ms. Now a client draws its own people's s
   127.0.0.1 downloaded, checked and installed a 200 MB `.tar.gz` with nothing left over. `--update-platform=linux
   --update-target=PATH` makes a Windows build install as the Deck does, onto a fake folder.
 - **Not yet:** release notes on the update button.
+
+### The Steam build (#559)
+
+"Let Steam handle updates in the Steam build". Steam keeps the games it installs up to date itself; a game that also replaced
+its own files there would fight it (Steam would put its own back, or call the folder damaged).
+
+- **The switch.** `python tools/build_win.py --steam` (and `build_deck.py --steam`) ends the build's stamp in the word `steam`
+  (`<N> <commit> <date> <rules> steam`). `Updater.by_steam` reads it: the updater is then off as in a run from the project. It
+  asks nothing (not at the start, not on the front menu, not when a join is turned away, not with `--update-check` or
+  `--update-now`), offers no UPDATE, downloads nothing and leaves the game's folder alone. Without the word nothing differs: the
+  release workflow doesn't use the flag, and its builds are as before.
+- **The folder** (`build/frostbreak-steam/`, `build/frostbreak-deck-steam/`) holds the game and its libraries only: no README (it
+  tells of UPDATE), no zip, no `frostbreak-build.json`.
+- **Online** the two kinds of build play together when their rules are the same, as always. Turned away for the version, a
+  person with the Steam build reads "quit, let Steam update the game and start it again" where others read of UPDATE.
+- **Still to wire, once Frostbreak has a number of its own on Steam** (an account with Steam, the owners' to make): that number
+  in `SteamLink.APP_ID` (480, Valve's "Spacewar", till then), and "Steam invites" on by default in this build (off now because
+  Spacewar's controller layout takes the gamepad, #536); the upload itself (Steam's own tool with a depot for Windows and one
+  for Linux, and who may run it); on the Deck Steam then installs and updates the game like any other; and whether the GitHub
+  releases go on beside it (somebody with a Steam build must be able to meet the same rules there: put both out from the same
+  commit).
+- **Checked** by update_tests' `steam:` lines.
 
 ## The camp (#312)
 
@@ -3572,3 +3672,78 @@ as played is on his page (`docs/classes/riftweaver.md`); this is how it works.
 - **Sent online**: one new puck field, `rift_turn` (how far it has turned so far, for the trail), and two events, `warp` and
   `sling`. The solve stays with the host.
 - **Checks**: `_rift_pass`, `_rift_shots` and `_rift_mate` in `tests/class_kit_tests.gd`.
+
+## Graphics options (#549)
+
+The ticket: "Graphics options: quality, resolution, frame cap, V-sync". Settings' VIDEO page; `scripts/graphics.gd` does it.
+
+| | Low | Medium | High |
+|---|---|---|---|
+| Edges | the cheap filter (FXAA) | 2 samples a pixel | 4 samples, as before |
+| The arena's cast shadows | none (the soft spots under skaters and puck stay) | a map of 2048 px, plainer edge | 4096 px, as before |
+| Glow round lamps, fires, spells | no | yes | yes |
+| Moving, modelled fans | none | half | all |
+| Flakes off the skates, in the blizzard | 40% | 70% | all |
+
+- **3D resolution** draws the 3D picture at 50 to 100% of the window and sharpens it up (FSR 1); words and menus stay sharp.
+- **Frame limit** none, or 30 to 240 a second. The sim runs in 60 steps a second whatever the picture does.
+- **Window size** is for the window; full screen is always the screen's own. A size larger than the screen is cut to fit.
+- **Nobody's game changes by updating**: a PC starts on High, 100%, no limit, V-sync on, which is what the game did before. A
+  Steam Deck starts on Medium with a limit of 60 (Claude's picks: a small chip, and a battery).
+- What is left out, on purpose: a switch for each effect (three levels are easier to choose from), and an "Ultra".
+- How fast each is can't be measured headless: `tools/options_check.gd` checks what is drawn, not the milliseconds.
+
+![The VIDEO page](ui/settings_video_1280x800.png)
+
+## Buttons of one's own (#550)
+
+The ticket: "Button remapping for keyboard and controller". Settings, BUTTONS. The tables under "Controls" are the usual ones.
+
+- **Each device has its own**: the keyboard and mouse, gamepad 1, gamepad 2. Two people on one PC change theirs apart. A
+  gamepad is known by its number, not by who holds it.
+- **A clash is a swap**: Sprint on X gives the stick check Sprint's old RT. The line under the buttons says what moved. So no action
+  is ever without a button and no two that can be used at once share one. The keyboard has a second place for each action; a
+  button that is another action's only one can't go there (it would leave that action with none).
+- **Shared as before**: a skater's and a goalie's buttons, a match's scoreboard and practice's puck back. A swap carries on into
+  whatever else it touches, a goalie's buttons too.
+- **Fixed**: pause (Esc, Start), every menu and join screen button, F1, F11, both sticks, the mouse's aim, a gamepad's saves in goal
+  (the right stick; LT + RT follow Clear and Sprint). That is why the menus can't be broken: they never read a changed button.
+- **Calling it off**: Esc, Start, or 8 seconds without a press.
+- **The triggers** can be anything and anything can be Shoot. The shot's meter fills by the time it is held, not by how far a trigger
+  is pulled, so it is the same from a button. Precision's slower aim follows Shoot.
+- **Every prompt names the person's own**: practice's columns, the crosshair's icons, the faceoff, the tutorial, the drills, the
+  compendium, the class lines, the pause card (the keyboard's, and the gamepad in use). A letter key goes by what is printed there on
+  this PC's keyboard.
+- Picking a button for the gamepad's puck cam turns "Puck cam on L3" (#109) on. Settings' DEFAULTS leaves the buttons alone.
+
+![The buttons of a gamepad after a swap](ui/buttons_swap_1280x800.png)
+
+## Finding a match (#553)
+
+Sean, when the party's lobby was made: "When everyone ready up the start button will put your party into a queue where they find a match".
+
+- **Today**: finding other players isn't open, since the game has no number of its own on Steam (it borrows Valve's test number, where
+  strangers would be other people's experiments). UNRANKED's screen says so before START, and START plays at once: the party on one side, bots in
+  every other place. RANKED says it isn't open and doesn't start. After the match the party is back in its lobby.
+- **Who plays whom** (`MatchMaker`): two sides of three. A party is always whole and on one side; several may share a side. Full matches
+  come first; otherwise whoever has waited longest gets the match with the most people. After 30 seconds (`FILL`) bots take the
+  empty places. Other versions never meet, nor do blocked people, not even as opponents. The same parties give the same answer on every
+  PC, in whatever order they are seen.
+- **How they find each other** (`MatchSearch`): there is no server of ours. The leader's PC keeps a Steam lobby that searches find and friends
+  don't see. It says only: game, mode, version, how many people, since when, their Steam ids. The biggest party hosts (the fewest
+  people move). The others say they want it, the host says go, and only then does anybody move, all of a party together. Nobody presses
+  anything: each PC brings its people, their class, hand and look along.
+- **When it goes wrong**: whoever doesn't answer for 10 seconds is left out for a while. A host waits 25 seconds for the others and plays with
+  the parties that are whole; the rest go home. Going home is always the same: the leader's PC opens the party again and its friends come back
+  by themselves, for up to 40 seconds. If nobody left on purpose they look again, keeping the time they had waited.
+- **B at any time**: looking, gathering or on the way. On the way the PC turns round as soon as it is in, so the rest of its party
+  comes home too; whoever pressed it readies up again before the next try. After a minute at the most of looking there is a match with bots.
+- **In the match**: the host's arena, ice, bots' level and faction count, as in any hosted match. The host's pause menu doesn't stop the others.
+- **After it** every party goes back to its own lobby. BACK TO YOUR PARTY at the final score goes there sooner. If the host leaves in the middle, the match is
+  over (as in any online match) and the others are back in their lobby.
+- **Not there**: skill (nobody is rated), who was played before, a match somebody can come into late, a choice of region (Steam's own
+  distance: nearby first, after 15 seconds farther). Whoever the leader has blocked, or
+  removed from the party (#551), is never matched with it. Their friends' lists stay on the friends' PCs: one who blocked the host turns the
+  party round on the way; for anybody else they blocked there is PLAYERS' "YOU BLOCKED THEM" once they are in.
+- **When we have our own number** (docs/launch/steam-id.md): changing `SteamLink.APP_ID` opens it. Before a release with it: two PCs with two
+  Steam accounts, then four, as in docs/launch/test-round.md. Nothing of it has run on the real Steam yet, only on a stand-in.

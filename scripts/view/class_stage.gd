@@ -41,7 +41,7 @@ func easel() -> SubViewport:
 	v.name = "Easel"
 	v.own_world_3d = true
 	v.transparent_bg = true
-	v.msaa_3d = Viewport.MSAA_4X
+	Graphics.fit(v, false)   # (#549: 4x, or as the quality has it)
 	v.size = Vector2i(VIEW)
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	v.add_child(self)

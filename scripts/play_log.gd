@@ -99,6 +99,14 @@ extends RefCounted
 ##            results {result: count}}; the Checking drill (#87; the start line's drill "Checking"): dummies {ids (the
 ##            boards, lap and centre dummies' skater ids), knockdowns, pins (#76), turns (the lap dummy's)}; the
 ##            Tip-ins, Passing and One-timers drills (#199): skill_drill {mode, reps, good, saved, wide, missed}
+##   fair     online (#548), for a person to look at, never proof. side "host": at a match's end, a line for each person on
+##            another PC, their numbers since this game began to host: who, draws {n, mean (s from the landing on their screen
+##            to their tap), spread, jumps}, perfect {n (let-goes held FairWatch.SHOT_FROM or longer), in (a gold band),
+##            spread}, aim {n (shots at the net), same (through one spot), twitches}, holds {n, cut (didn't fit the lag)},
+##            no_aim and far_cameras (ticks put right), rtt, behind (s), flags {what stands out: in words}; or, any time, a PC
+##            that was dropped for what it sent (flags {messages}). side "client" (a guest's own log, only when something
+##            doesn't add up): match, score, counted (from the goals seen), box_off, flags {what: how often}, first
+##            {what: host tick}, date
 ##   quit     the game closed: how (window closed / exit), wall, date
 ## "wall": real seconds since the session began. Lines are flushed at least once a second and when a match ends.
 
@@ -258,6 +266,11 @@ func close(m: Match) -> void:
 		d["box"] = m.box.lines()   # #295: everyone's box score by skater id, with the points and the match's MVP
 		d["mvp"] = m.box.mvp(w)
 		d["control"] = m.control_lines()   # #393: the loss-of-control budget
+		var net: Variant = _prop(_game_node(), "net", null)
+		if net is Net:   # #548: a line for each person on another PC, before the end's
+			for f: Dictionary in (net as Net).fair_lines():
+				f["t"] = _t()
+				_write(f)
 	if not _drill.is_empty():
 		d["drill"] = {"shots": _drill.get("shots", 0), "goals": _drill.get("goals", 0), "results": _results}
 	var dm: Variant = _prop(_game_node(), "dummies", null)
@@ -651,9 +664,7 @@ func _add_stick(d: Dictionary, id: int, it: Intent) -> void:
 ## WASD; null for anything else (online, stand-ins, bots).
 static func device_stick(dev: String) -> Variant:
 	if dev == "kb1":
-		var v := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
-				float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
-		return v.normalized() if v.length() > 0.0 else v
+		return Controls.skate_keys()   # (whichever keys they are, #550)
 	if dev.begins_with("pad"):
 		var pad := int(dev.substr(3))
 		return Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
@@ -947,6 +958,16 @@ static func _line_now(d: Dictionary) -> void:
 	_write(out)
 
 
+## Something noticed online (#548: a "fair" line), at any time: a guest's PC has no match of its own in its log, so this may be
+## what opens it. Nothing in a run that doesn't log.
+static func note(d: Dictionary) -> void:
+	if not wanted() or not _open_session():
+		return
+	d["date"] = _date()
+	_line_now(d)
+	_flush()
+
+
 ## The game is closing (Watch): the match on ends "quit", the quit line, the file shut.
 static func _finish(how: String) -> void:
 	if _f == null:
@@ -981,7 +1002,7 @@ static func _write(d: Dictionary) -> void:
 	if _f != null:
 		var line := JSON.stringify(clean(d), "", false)
 		_f.store_line(line)
-		if _sharing:
+		if _sharing and LogShare.own_line(d, _live._people if _live != null else {}):   # (#555: only this PC's people)
 			_share.append(line)
 
 

@@ -33,7 +33,6 @@ const FOV := 40.0              # degrees up and down on a 16:9 picture (a taller
 const TURN := 0.5             # radians each turns from the skater across from it toward the camera
 const GOALIE_TURN := 0.85
 const IDLE_SPEED := 0.5        # m/s the views are told: enough for the gliding stance (knees bent, the blade on the ice)
-const DIR := SkaterView.DIR
 
 var cam: Camera3D
 var now := false               # tools: load and build at once, no waiting on threads
@@ -146,7 +145,7 @@ func set_spots(list: Array) -> void:
 		s.hand = float(d.get("hand", 1.0))
 		s.light = float(d.get("light", 0.0))
 		if now:
-			_read(DIR + Settings.model_of(s.look) + ".glb", true)
+			_read(Skins.file(Settings.model_of(s.look)), true)
 			_show(i)
 
 
@@ -233,7 +232,7 @@ func _ready_to_show(look: String, team: int) -> bool:
 	if now:
 		return true
 	look = Settings.model_of(look)   # (the low-poly one with the Developer page's Character models, #503)
-	_read(DIR + look + ".glb", false)
+	_read(Skins.file(look), false)
 	var key := "%s|%d" % [look, team]
 	if not SkaterView.has_uniform(look, team):
 		var path := SkaterView.uniform_path(look, team)
@@ -257,7 +256,7 @@ func _ready_to_show(look: String, team: int) -> bool:
 		else:
 			_read(path, false)
 			return false
-	return _files.has(DIR + look + ".glb")
+	return _files.has(Skins.file(look))
 
 
 func _read(path: String, at_once: bool) -> void:

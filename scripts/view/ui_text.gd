@@ -53,7 +53,7 @@ const CLASSES := {
 	"bard": {"weight": "Light", "line": "Teammates near him are 10% better at everything. {ability}: a power chord, further and stronger.",
 		"move": "CHORD"},
 	# #103: the join screen's goal spot (empty: the AI plays it)
-	"goalie": {"weight": "In goal", "line": "Slide the crease, {flick the right stick|press Q, E, Z, C or X} for a save. Empty: the AI plays it.",
+	"goalie": {"weight": "In goal", "line": "Slide the crease, {flick the right stick|press {saves}} for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
 }
 
@@ -76,17 +76,40 @@ const MENU_TEXT := {
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
 	"compendium": "Every class up close, what it does and what beats it, and how the game is played.",
 	"watch": "Perfect team v perfect team: six skaters who look ahead before every move.",
-	"settings": "Display, arena and bots; the controls; the sound; playing online. Developer: ways of playing being tried out.",
+	"settings": "Arena, bots, controls, picture, sound, playing online. Developer: ways of playing being tried out.",
 	"quit": "Close the game.",
 }
 
 ## What PLAY's screen says under the choice in focus (#540), and the ones that aren't made yet.
 const PLAY_TEXT := {
-	"play_ranked": "You and up to two friends look for a match that counts.",
-	"play_unranked": "You and up to two friends look for a match, just for fun.",
+	"play_ranked": "Matches that count aren't open yet. You can gather your party.",
+	"play_unranked": "You and up to two friends on one side, for now against bots.",
+	"play_unranked_open": "You and up to two friends look for a match, just for fun.",   # (#553: MatchSearch is open)
 	"play_bots": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
 }
-const NO_MATCHES_YET := "Finding matches comes in a later version: this only waits for now."   # #542, in the queue
+
+## #553: the party's screen. Why UNRANKED can't look for other players (MatchSearch.WHY), said before START; and what RANKED says.
+const PARTY_WHY := {
+	"closed": "Finding other players isn't open yet. START plays right away, against bots.",
+	"steam": "Finding other players needs Steam, and it isn't connected. START plays right away, against bots.",
+	"address": "Finding other players needs everyone here to come in through Steam. START plays right away, against bots.",
+}
+const RANKED_CLOSED := "Ranked matches aren't open yet. UNRANKED plays right away."
+const PARTY_LOOKS := "After half a minute, bots take the empty places."
+const PARTY_FOUND := "Waiting until everybody is there ..."
+const PARTY_HOME := "Getting your party back together ..."
+const PARTY_WAITS := "Waiting for your friends to come back ..."
+const PARTY_NO_MATCH := "That match didn't come together. Looking again."
+const PARTY_LEFT := "Somebody left the queue."
+const PARTY_SHORT := "Not everybody came back. INVITE asks them in again."
+const PARTY_GONE := "The leader's game couldn't be reached any more."
+const PARTY_FULL := "That party is full."
+
+
+## PLAY's line for one of its buttons; open: UNRANKED can look for other players.
+static func play_text(id: String, open: bool) -> String:
+	return PLAY_TEXT.get(id + "_open" if open else id, PLAY_TEXT.get(id, ""))
+
 
 ## #398: PLAY's line on the front menu till the tutorial has been opened once (Settings "tut_hint").
 const TUT_HINT := "New here? Try the TUTORIAL first: six lessons, a minute each."
@@ -107,7 +130,7 @@ const WATCH_OVER := [["Watch again", "Enter", "Start"], ["Select", "Space", "A"]
 const SHOOT_ROW := "Shoot (tap snap, hold wrist, full slap)"
 const ABILITY_ROW := "Class ability"   # the pause card's row; practice's columns name the skater's own ability instead,
                                        # and leave the row out for a skater without one (#62)
-## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and practice's columns use them). #62, the
+## The usual controls, [what, keyboard + mouse, gamepad]; what a person really has is keys() (#550). (The pause menu's card and practice's columns use them.) #62, the
 ## owner: "rename what is currently on A to "Dash", since that's what they are for the most part. "Class ability" will
 ## go to Y", and the puck cam is L3 only. #75: "change LB to body check": the body check on LB / E. #77: "X becomes stick
 ## check": X / right mouse is the stick check without the puck (the left stick aims it, #294) and
@@ -208,15 +231,49 @@ static func practice_words(what: String) -> String:
 	return String(PRACTICE_WORDS.get(what, what))
 
 
-## A row's gamepad buttons as shown now: "" when that button is switched off in Settings (#109: the puck cam's L3 with
-## "Puck cam on L3" off). Where it's "", the pause card and practice's columns say PAD_OFF instead of a button.
-static func pad_keys(row: Array) -> String:
-	if String(row[0]) == "Puck cam" and not bool(Settings.val("l3_puck_cam")):
+## Which of Binds.ACTIONS a row is (a row that isn't here is the same for everyone). "skate": the four keys in one.
+const ROW_ACTIONS := {"Skate": "skate", "Slide": "skate", SHOOT_ROW: "shoot", "One-timer (hold)": "shoot", "Pass (hold) / Block": "pass_btn",
+	"Pass (hold)": "pass_btn", "Sprint": "sprint", "Body check": "body", "Stick check / deke": "check", "Hockey stop": "stop",
+	"Backwards (no puck)": "backward", "Dangle (with puck)": "backward", ABILITY_ROW: "ability", "Quick turn": "quick_turn", "Puck cam": "puck_cam",
+	"Scoreboard (hold)": "scores", "Puck back": "fetch", "Glove (top left)": "g_glove", "Blocker (top right)": "g_blocker",
+	"Left pad (low left)": "g_pad_l", "Right pad (low right)": "g_pad_r", "Five-hole": "g_five", "Cover / freeze": "g_cover", "Clear": "g_clear"}
+
+
+## Whose buttons: a device ("kb1", "pad1"). (A tool may say true for the first gamepad, false for the keyboard.)
+static func device_of(dev: Variant) -> String:
+	return ("pad0" if dev else "kb1") if dev is bool else String(dev)
+
+
+static func is_pad(dev: Variant) -> bool:
+	return Binds.is_pad(device_of(dev))
+
+
+## The buttons of a controls row as this device's person has them (#550), "LMB|Q": every place that names a match's button asks
+## here (short_button, by_device and CompendiumText.button do too). "" when it is switched off in Settings (#109: the gamepad's
+## puck cam); there the pause card and practice's columns say cam_off instead of a button.
+static func keys(row: Array, dev: Variant) -> String:
+	if row.is_empty():
 		return ""
-	return String(row[2])
+	var d := device_of(dev)
+	var pad := Binds.is_pad(d)
+	var usual := String(row[2 if pad else 1])
+	match String(ROW_ACTIONS.get(row[0], "")):
+		"":
+			return usual
+		"skate":
+			return usual if pad else Binds.skate_label(d)
+		"puck_cam" when pad and not bool(Settings.val("l3_puck_cam")):
+			return ""
+		"g_five" when pad:
+			return "RS down|%s+%s" % [Binds.label(Binds.codes(d, "g_clear")[0]), Binds.label(Binds.codes(d, "sprint")[0])]
+		var action:
+			var mine := Binds.codes(d, action)
+			return "|".join(PackedStringArray(mine.map(Binds.label))) if not mine.is_empty() else usual
 
 
-const PAD_OFF := "L3 off"   # #109: in place of the puck cam's L3 while Settings has it off
+## #109: in place of the puck cam's gamepad button while Settings has it off: "L3 off".
+static func cam_off(dev: Variant = "pad0") -> String:
+	return Binds.label(Binds.codes(device_of(dev), "puck_cam")[0]) + " off"
 
 
 ## The CONTROLS row called `what` ([] when there's none).
@@ -288,18 +345,26 @@ static func beginner(role: String) -> bool:
 	return role in BEGINNER
 
 
-## The class's line for a person on this device (`pad`: a gamepad).
-static func class_line(role: String, pad: bool) -> String:
-	return by_device(String(class_info(role).line), pad)
+## The class's line for a person on this device (device_of).
+static func class_line(role: String, dev: Variant) -> String:
+	return by_device(String(class_info(role).line), dev)
 
 
 ## Words with the buttons of the device in use (#465: keyboard players were told "Y" and "the left stick"). In them:
-## "{ability}" and "{shoot}": that control's button from CONTROLS ("Y" / "V", "LT" / "left mouse");
+## "{ability}" and "{shoot}": that control's button as they have it ("Y" / "V", "LT" / "left mouse"); "{skate}", "{back}", "{saves}": the
+## keyboard's skating keys, the one for back, a goalie's five; "{puck_cam}": the gamepad's (theirs, or the first one's);
 ## "{gamepad words|keyboard words}": the ones for this device (those two may be inside).
-static func by_device(text: String, pad: bool) -> String:
+static func by_device(text: String, dev: Variant) -> String:
 	if not text.contains("{"):
 		return text
-	text = text.replace("{ability}", short_button(ABILITY_ROW, pad)).replace("{shoot}", short_button(SHOOT_ROW, pad))
+	var d := device_of(dev)
+	var pad := Binds.is_pad(d)
+	text = text.replace("{ability}", short_button(ABILITY_ROW, d)).replace("{shoot}", short_button(SHOOT_ROW, d)) \
+			.replace("{skate}", Binds.skate_label("kb1" if pad else d)).replace("{back}", Binds.label(Binds.codes("kb1" if pad else d, "skate_down")[0])) \
+			.replace("{puck_cam}", Binds.label(Binds.codes(d if pad else "pad0", "puck_cam")[0]))
+	if text.contains("{saves}"):
+		var five := ["g_glove", "g_blocker", "g_pad_l", "g_pad_r", "g_five"].map(func(a: String) -> String: return Binds.label(Binds.codes("kb1" if pad else d, a)[0]))
+		text = text.replace("{saves}", "%s, %s, %s, %s or %s" % five)
 	var bits := text.split("{")
 	var out := bits[0]
 	for i in range(1, bits.size()):
@@ -309,12 +374,12 @@ static func by_device(text: String, pad: bool) -> String:
 
 
 ## The mouse's buttons in a sentence.
-const MOUSE_WORDS := {"LMB": "left mouse", "RMB": "right mouse", "MMB": "middle mouse", "MB4": "the mouse's back button"}
+const MOUSE_WORDS := {"LMB": "left mouse", "RMB": "right mouse", "MMB": "middle mouse", "MB4": "the mouse's back button", "MB5": "the mouse's forward button"}
 
 
 ## A control's first button in a sentence: "LT", "left mouse" (CompendiumText.button gives them all).
-static func short_button(row: String, pad: bool) -> String:
-	var k := String(control(row)[2 if pad else 1]).get_slice("|", 0)
+static func short_button(row: String, dev: Variant) -> String:
+	var k := keys(control(row), dev).get_slice("|", 0)
 	return String(MOUSE_WORDS.get(k, k))
 
 

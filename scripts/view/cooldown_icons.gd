@@ -46,7 +46,7 @@ const SEGS := 40               # a circle's sides
 var ability := ""              # Skater.ability(): Y without the puck ("": none)
 var puck_ability := ""         # Skater.puck_ability(): Y with the puck ("": none, Y does `ability` then)
 var holding := false           # the skater has the puck (Skater.has_puck): the symbol is puck_ability's
-var pad := false               # the person's device is a gamepad (the hints say Y / LB, else V / E)
+var dev := "kb1"               # the person's device: the hints name its buttons
 var side := 1.0                # +1: right of the crosshair (a right-handed shot's camera), -1 left
 var k := 1.0                   # CrossHair's scale
 var ab_left := 0.0             # s until the ability can be used again
@@ -83,11 +83,11 @@ func _label(col: Color) -> Label:
 
 
 ## A match starts: whose icons these are (Skater.ability(), the device, Skater.puck_ability()).
-func setup(p_ability: String, p_pad: bool, p_puck_ability: String = "") -> void:
+func setup(p_ability: String, p_dev: Variant, p_puck_ability: String = "") -> void:
 	ability = p_ability
 	puck_ability = p_puck_ability
 	holding = false
-	pad = p_pad
+	dev = UiText.device_of(p_dev)
 	ab_left = 0.0
 	chk_left = 0.0
 	ab_flash = 0.0
@@ -95,17 +95,19 @@ func setup(p_ability: String, p_pad: bool, p_puck_ability: String = "") -> void:
 	has_target = true
 	lit = 1.0
 	refused = 0.0
-	var ab_row := UiText.control(UiText.ABILITY_ROW)
-	var chk_row := UiText.control("Body check")
-	_ab_key.text = _keys(ab_row)
-	_chk_key.text = _keys(chk_row)
+	name_keys()
+
+
+## The buttons under the plates, as the person has them now (#550).
+func name_keys() -> void:
+	_ab_key.text = _keys(UiText.control(UiText.ABILITY_ROW))
+	_chk_key.text = _keys(UiText.control("Body check"))
 	_layout()
 
 
 func _keys(row: Array) -> String:
-	if row.is_empty():
-		return ""
-	return String(row[2] if pad else row[1]).replace("|", " ")
+	var mine := Binds.codes(dev, String(UiText.ROW_ACTIONS[row[0]]))   # (the first one: there is no room for two)
+	return Binds.short(mine[0]) if not mine.is_empty() else ""
 
 
 ## The ability whose symbol shows now: what Y would do (with the puck its with-the-puck one, when the class has one).

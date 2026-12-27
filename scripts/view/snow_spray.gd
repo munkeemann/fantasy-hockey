@@ -52,6 +52,9 @@ var _vel := PackedVector3Array()
 var _rng := RandomNumberGenerator.new()
 
 
+static var share := 1.0         # the share of the flakes thrown (#549: Graphics, by Settings "quality")
+
+
 static func material() -> StandardMaterial3D:
 	if _mat == null:
 		_mat = StandardMaterial3D.new()
@@ -110,8 +113,8 @@ func throw(at: Vector3, way: Vector3, force: float, fan := 0.9, sliding := Vecto
 	_t = 0.0
 	_end = 0.0
 	position = source
-	var puffs := roundi(lerpf(1.0, PUFFS, _force))
-	_n = puffs + roundi(lerpf(7.0, FLAKES, _force))
+	var puffs := maxi(1, roundi(lerpf(1.0, PUFFS, _force) * share))
+	_n = puffs + roundi(lerpf(7.0, FLAKES, _force) * share)
 	for i in _n:
 		var puff := i < puffs  # (drawn first: the flakes over them)
 		var u := float(i) / puffs if puff else float(i - puffs) / (_n - puffs)

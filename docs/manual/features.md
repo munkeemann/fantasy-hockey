@@ -150,6 +150,14 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   fail silently. Checks: `tools/steam_check.gd`, `net_check.py --steam`, both with `tools/steam_fake.gd` for Steam
   (`--steam-fake=DIR,ID,NAME`: games find each other in a folder). Pictures: `lobby_steam`, `invite`, `join_steam`.
   What only two real accounts on two PCs show: Steam's own relay, the overlay's invitation, real friends lists.
+- Removing, blocking, reporting (#551): `scripts/net/people.gd` (`net.people`: who is on the other PCs, a host's REMOVE, who isn't
+  let in at HELLO), `blocked.gd` (`Blocked.has(steam_id)`, the list on this PC), `reports.gd` (a file on this PC, sent nowhere),
+  `scripts/view/people_view.gd` (Menus screen "people", PLAYERS; its pages list, one, remove, block, report, saved, blocked, warn).
+  PLAYERS is on the join screen and in the party once another PC is in (the last button: left from the first goes there), in the
+  pause menu, and on JOIN. A person on a guest's PC opens their own. Online version 75: PEOPLE (host to guests), REFUSE "final"
+  (don't try again), BYE "removed". Mute: there is nothing to mute (`docs/DESIGN.md`, "Removing, blocking and reporting").
+  Flags for tests: `--net-remove-at=S`, `--net-block=ID`. Checks: `tools/people_check.gd`, `tests/people_tests.gd`, net_check
+  `--people`, pad_check. Pictures: `people`, `people_one` ..., `lobby_people`, `party_players`, `pause_people`, `join_people`.
 - The tournament's bots' level and classes (#330, Sean: "Players should be able to select bot difficultly and everyone should
   be able to select characters when in hosted tournament mode"): the start screen's Bots row (Expert ... Easy, as #271;
   it begins at the Settings level) is the run's (`Tournament.difficulty`, saved and sent with the run; an older run is
@@ -185,7 +193,8 @@ Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Docu
 `--`: `--bots` (watch six bots), `--watch` (the recorded match of two perfect teams, #349; `--watch=FILE` another), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
 (practice's Shooting drill; `--spot=<name>` with it, #378), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern|elven` (this run's arena, not saved), `--difficulty=expert|hard|normal|easy` (this run's bots' level, #271, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
-test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
+test flags (`--update-check` and others, in `scripts/updater.gd`'s header). A new flag is for tests alone, and does nothing in an
+exported game, until it is added to `LaunchFlags.PLAYER` (#547).
 
 For tools and checks use the console build of Godot 4.7.1. Below, `$GODOT` stands for it (set the `GODOT` environment
 variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
@@ -450,25 +459,49 @@ put your party into a queue where they find a match. Don't worry about making th
 `scripts/net/party.gd` (`Party`, the rules), `scripts/view/party_view.gd` (Menus screen "party"), `party_stage.gd` (three
 slots at centre ice; this PC's person in the middle). It is the join screen's other kind (`Mode.LOBBY` with `Party.kind`
 set), so names, drops and other PCs' presses work as there. Left / right the class, X / H the hand, Y / L the look, A ready
-(locked till B), down to READY / START / INVITE / LEAVE. The first person on the PC that opened it leads: START, INVITE and
+(locked till B), down to READY / START / INVITE / LEAVE (/ PLAYERS, #551; left and right go round). The first person on the PC that opened it leads: START, INVITE and
 the faction (LB / RB) are theirs. A second gamepad on one PC may take a slot (A). INVITE starts hosting (`Net.host`), then
 shows the Steam friends, or without Steam the address to type on JOIN. A PC that comes in joins by itself; a fourth is told
-"That party is full." START with everyone ready queues the party; anybody's B (or CANCEL) ends that, and so does somebody
-coming, leaving or dropping. Nobody is looked for yet: the screen says so (`UiText.NO_MATCHES_YET`), and matchmaking goes
-in `Party.search`, called every tick on the leader's PC. Online version 73 (LOBBY "party" and "queued"). Flags:
-`--party=ranked` or `unranked`, with `--host` open to friends at once. Checks: flow_check, pad_check, net_check `--party`.
+"That party is full." Online version 73 (LOBBY "party" and "queued").
+What START does (#553; the rules in `docs/DESIGN.md`, "Finding a match"): RANKED says it isn't open and doesn't start. UNRANKED, while other
+players can't be looked for (`MatchSearch.why`: no Steam number of our own yet, Steam not running, or somebody who came by address),
+says so on the screen before START and plays at once: the party on one side, bots everywhere else (`Party.play`). When it can look, START queues
+the party; anybody's B (or CANCEL) ends that, and so does somebody coming, leaving or dropping. `scripts/net/match_maker.gd`
+(`MatchMaker`) decides who plays whom, pure; `scripts/net/match_search.gd` (`MatchSearch`, `Party.seek`) finds the others through Steam
+lobbies, gathers them, and brings every party home after the match or when it fails. Blocked and removed people
+(#551) are never matched with the party (`MatchSearch.blocked`). Online version 75: MOVE, HELLO "match", "of", "people", "quit", BYE "again", LOBBY "search". In a match with other
+parties the host's pause menu doesn't stop play: a bot plays for them, as for a client. Test flags: `--party-size=N`, `--party-fill=S`,
+`--party-cancel=looking,gather,going`, `--party-vanish=<one>` with `--net-test`; `--join=steam:<id>` with `--steam-fake`. Flags:
+`--party=ranked` or `unranked`, with `--host` open to friends at once. Checks: the sim tests, flow_check, pad_check, steam_check, net_check `--party` and `--match`.
 Pictures: ui_shot's `party`, `party3`, `party_queue`, `party_client`, `party_invite` (these show this PC's addresses: only
 `party` goes in the repo, `docs/ui/party_1600x900.jpg`).
 Every menu works with a gamepad alone (#539): `tools/pad_check.gd` walks each with the D-pad. Buttons side by side get
 their left and right from `Menus.side_by_side` (left to itself, right from PLAY on the bracket passed BACK by).
-Settings (#465) are short pages, GAME / CONTROLS / SOUND / ONLINE (`Settings.PAGES`), turned with LB / RB, Q / E or a click on a
+Settings (#465) are short pages, GAME / CONTROLS / VIDEO / SOUND / ONLINE (`Settings.PAGES`), turned with LB / RB, Q / E or a click on a
 name (`Menus._show_page`); DEVELOPER is still its own screen. A new row: `SPEC`, `ORDER` and one of `PAGES` (at most
 `PAGE_ROWS` a page). "Practice controls" (`practice_keys`: fade, stay, off) is for practice's columns on the HUD.
 Words that name a button are written for both devices and filled in where shown (`UiText.by_device`): `{ability}`, `{shoot}`,
-or `{gamepad words|keyboard words}`, by the person's own device where the words are theirs, else the first person's. Never
+`{skate}`, `{back}`, `{saves}`, `{puck_cam}`, or `{gamepad words|keyboard words}`, by the person's own device where the words are theirs, else the first person's. Never
 write a bare "Y" or "left stick" in a player's text. flow_check walks every page with a gamepad and with the keyboard
 (front menu and pause) and reads all these texts for both; ui_shot's `settings`, `settings_controls`, `settings_controls_pad`,
 `settings_sound`, `settings_online`.
+BUTTONS (#550; on Settings): `scripts/binds.gd` (`Binds`) has every action of a match with its usual buttons and what each device's
+person changed; `scripts/view/buttons_view.gd` is the screen. A pick swaps the two buttons, so no two actions that can meet share
+one; RESET is for the device showing; kept in the settings file's `[buttons]`, only what differs. The menus' own buttons, pause,
+the sticks and the mouse's aim are fixed. **Never write a match's button into code or a text**: read it with `Controls`,
+name it with `UiText.keys(row, device)` (caps), `short_button` or `by_device` (sentences). A new action: a line in `Binds.ACTIONS`, a
+row on the screen, its row in `UiText` and `UiText.ROW_ACTIONS`. Check: `tools/options_check.gd`; pictures ui_shot's `buttons`,
+`buttons_pad`, `buttons_ask`, `buttons_swap`, `pause_moved`, `practice_moved`.
+The VIDEO page (#549): Display, Window size, Quality (Low, Medium, High: `Graphics.LEVELS` in `scripts/graphics.gd` says what
+each draws), 3D resolution (50 to 100%), Frame limit, V-sync. A change is there at once, mid-match and in every split-screen
+view; the match keeps its 60 steps a second. High without a limit is the game as it was, and a PC's default; a Steam Deck
+(`Settings.on_deck`) starts on Medium and 60. A new effect that costs something asks `Graphics.level()`; a new view in the
+game is fitted with `Graphics.fit`. Check: `tools/options_check.gd`; pictures ui_shot's `settings_video`, `settings_video_low`.
+Credits (#554): CREDITS under Settings' buttons, `scripts/view/credits.gd` (`Credits`, Menus screen "credits"): who made it and with
+what, and the notices the fonts, GodotSteam and Godot with its parts ask every copy to carry (a build leaves out the repo's .md
+and .txt license files). Something new from somebody else goes in there and in `docs/launch/assets.md`. Pictures: ui_shot's
+`credits`, `credits_fonts` ...
+
 The compendium (#284, the owner: "let's also make a compendium on the main menu ... give me 3d models, a spider chart of
 strengths and weaknesses, ability names and descriptions, etc."): `scripts/view/compendium.gd` (`Compendium`, Menus screen
 "compendium"), two sections: Classes (`UiText.classes()`: the model in both factions' bodies, chart, abilities, good against /
@@ -649,7 +682,9 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   `user://log_outbox/` off the main thread, sent in the background, failures retried next launch, 50 MB at most, a file
   under 8 MB. Never in runs with user args, never bot-only matches. The webhook's URL is the GitHub Actions secret
   `FROSTBREAK_LOG_WEBHOOK`, written by the release workflow into the git-ignored `log_hook.txt` that the export packs:
-  never commit, print or log it. `python tools/fetch_logs.py` downloads the channel's attachments with a read-only bot (#425, setup in
+  never commit, print or log it. Or the secret's text is `collector https://...` (#555): then each file is posted to a small
+  service of our own (`docs/launch/log-collection.md`; `python tools/log_collector.py --check` tries the whole way on this
+  PC). Another PC's person's controls are never sent (`LogShare.own_line`). `python tools/fetch_logs.py` downloads the channel's attachments with a read-only bot (#425, setup in
   `docs/manual/pipelines.md`) into a folder outside the repo;
   `python tools/session_report.py <folder or files>` reads `.jsonl.gz` files. `docs/DESIGN.md`, "Match logs from
   friends (#399)".
@@ -666,7 +701,9 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). `own_skater.gd` (#448): a client's own
   people's skaters drawn where the host will have them, so they answer the stick at once; drawn only, the mirror match is
   never written to; a change to what `Match.step` does for one skater's skating may need the same in its `_tick_one`
-  (sim_tests' "#448" and net_check's part E say so). A slow line to try things on: `--net-lag=100,10,2` on both ends.
+  (sim_tests' "#448" and net_check's part E say so). `net_guard.gd` (#547): every message a client sends is checked there;
+  a new one needs a row in its tables (its header) or it is thrown away. `fair_watch.gd`, `host_watch.gd` (#548): notes on
+  odd play for the play log. `docs/DESIGN.md`, "Fair play online". Checks: net_check `--guard`. A slow line to try things on: `--net-lag=100,10,2` on both ends.
   `docs/DESIGN.md`, "Your own skater, online". README: "Playing online". Two
   games play together when `Net.PROTO` and the rules' fingerprint match (#350: `Net.RULES`, the files both ends must have
   the same; `tools/rules_print.py` writes the word into a build). A new file the two ends must agree on goes into `RULES`;
@@ -674,8 +711,16 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 - `scripts/updater.gd`, `update_install.gd`, `view/update_button.gd`: the in-game updater (#9, from Slampipe's): a
   release build asks GitHub for the latest release (at the start, every 20 min on the front menu, and when a join is
   turned away for its version), and UPDATE on the front menu downloads, checks and swaps in the
-  new build (Windows' zip, or the Steam Deck's `.tar.gz`, #237). Off in the editor and `play.bat`. Design: `docs/DESIGN.md`, "Releases and updates".
-- `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
+  new build (Windows' zip, or the Steam Deck's `.tar.gz`, #237). Off in the editor and `play.bat`, and in a build made with
+  `--steam`, which Steam updates (#559, `Updater.by_steam`). Design: `docs/DESIGN.md`, "Releases and updates".
+- `assets/skaters/`: the built skaters the game uses, all low poly (`<look>_lowpoly`). `assets/skaters_original/`: the original
+  models they were made from (#546, "Keep the original models out of releases"), some 190 MB as imported: in the project the
+  Developer page's Character models still switches to them; both presets of `export_presets.cfg` leave the folder out, and
+  `build_win.dev_stop` stops a build that has it. A release has no such row and draws low poly whatever an old settings file
+  says. `Skins.file(model)` is where a model's file is, `Skins.built` whether this build has it, `Skins.exists` whether a skin can
+  be drawn at all; `Skins.as_release(true)` makes a check see what a release sees (flow_check's `models:` lines).
+  After pulling this change, `git clean -fdX assets/skaters` once clears what Godot had unpacked there for the originals (then
+  `--import`), or a build made on that PC packs those pictures. `assets/characters/`: the whole cast of the D&D game (61
   animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
 - The crowd's moods (#483): `scripts/view/crowd_life.gd` (`CrowdLife`, every arena's `RinkView.life`), a view only. Game
   feeds it the match's events (`event`) and state (`watch`; `replay` in a goal's replay), so online, watched matches and

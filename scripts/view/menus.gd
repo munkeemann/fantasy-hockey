@@ -28,16 +28,18 @@ extends CanvasLayer
 ##
 ## For tools: show_screen(name), press(id), state().
 
-const SCREENS := ["front", "play", "practice", "tutorial", "compendium", "lobby", "party", "settings", "developer", "pause", "over", "join",
+const SCREENS := ["front", "play", "practice", "tutorial", "compendium", "lobby", "party", "settings", "developer", "credits", "pause", "over", "join",
 		"invite",   # (#532: Steam friends to ask in, over the join screen or the bracket)
+		"people",   # (#551: PeopleView: the players on other PCs, and who's blocked)
 		"notice",
 		"tour_home", "tour_start", "tour_bracket", "tour_end",   # (#306: TournamentView)
 		"tour_camp",   # (#312: CampView)
 		"share"]   # (#399: the ask about sending match logs, LogShare)
 ## The join screen's button row, left to right. The arena's plank (#51) hangs under the devices' at the top (#251): a click
 ## or a person's cursor steps Settings' "arena" (Castle, Tavern, Elven); a client's shows the host's and does nothing.
-## INVITE (#532) is there only for a host with Steam.
-const LOBBY_BUTTONS := ["lobby_start", "lobby_back", "lobby_invite"]
+## INVITE (#532) is there only for a host with Steam, PLAYERS (#551) with another PC in the game: in the ice's
+## other corner, one press left of START (the row goes round).
+const LOBBY_BUTTONS := ["lobby_start", "lobby_back", "lobby_invite", "lobby_people"]
 const FRIENDS_SHOWN := 10      # rows on the invite screen, in two columns
 const LOOK_SECS := 1.0         # how often those lists look at Steam again
 const KEYPAD := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "DEL"]
@@ -74,6 +76,7 @@ var _pages: Array[VBoxContainer] = []
 var _page_text: Label                # the line under the rows
 var _page_tabs: Array[Button] = []
 var _dev_text: Label           # the Developer page: what its overlays do
+var buttons_view: ButtonsView        # #550: which button does what
 var _practice_line := ""       # the practice screen's line as written, before the device's buttons go in (UiText.by_device)
 var _tut_line := ""            # ... and the tutorial screen's
 var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
@@ -107,9 +110,12 @@ var _join_update: Button       # #350: UPDATE beside CONNECT, when a join failed
 var _join_tried := ""          # (the address as the failed join left it: the button takes the focus only if nobody typed)
 var _update: UpdateButton      # the front menu's
 var _compendium: Compendium
+var _party_over := false          # #553: ... a party's (party_labels)
 var _tour_on := false            # #306: the final score and the pause menu are a tournament match's (tour_labels)
 var _watched := false            # #349: the final score's words are a recorded match's (watch_labels)
 var party_view: PartyView          # #542: RANKED / UNRANKED's party
+var people_view: PeopleView        # #551: PLAYERS
+var credits: Credits               # #554
 var tour_view: TournamentView      # #306: the tournament's screens
 var _friends_row: HBoxContainer    # #532: the JOIN screen: friends' games to join
 var _friends_box: GridContainer    # the invite screen's friends
@@ -141,10 +147,16 @@ func _ready() -> void:
 	party_view.build()
 	_build_settings()
 	_build_developer()
+	buttons_view = ButtonsView.new(self)
+	buttons_view.build()
+	credits = Credits.new(self)   # #554
+	credits.build()
 	_build_pause()
 	_build_over()
 	_build_join()
 	_build_invite()
+	people_view = PeopleView.new(self)
+	people_view.build()
 	_build_notice()
 	_build_share()
 	tour_view = TournamentView.new(self)
@@ -156,7 +168,9 @@ func _ready() -> void:
 # --- showing ---
 
 func show_screen(name: String) -> void:
-	if name == "settings" and not screen in ["settings", "developer"]:
+	if screen == "buttons":
+		buttons_view.stop()
+	if name == "settings" and not screen in ["settings", "developer", "buttons", "credits"]:
 		_from = screen if screen != "" else "pause"
 		_show_page(0)
 	elif name == "settings" and screen == "settings":
@@ -166,6 +180,8 @@ func show_screen(name: String) -> void:
 		_invite_from = screen
 		_invite_page = 0
 		_asked = {}
+	if name == "people" and screen != "people":
+		people_view.opened(screen)
 	screen = name
 	if game != null:
 		game.show_class_stage(name == "compendium")
@@ -174,6 +190,10 @@ func show_screen(name: String) -> void:
 	_lay_play(name == "play")
 	if name in ["settings", "developer"]:
 		_refresh_settings()
+	elif name == "buttons":
+		buttons_view.opened()
+	elif name == "pause":
+		refresh_controls()
 	elif name == "practice":
 		_practice_dev.text = _dev_line()
 		_drill_row.show_value(Settings.text_of("drill"), -1.0)
@@ -216,6 +236,14 @@ func back() -> bool:
 		"developer":
 			show_screen("settings")
 			return true
+		"buttons":
+			show_screen("settings")
+			focus_on("settings_buttons")
+			return true
+		"credits":
+			show_screen("settings")
+			focus_on("settings_credits")
+			return true
 		"play":
 			show_screen("front")
 			focus_on("play")
@@ -234,6 +262,7 @@ func back() -> bool:
 			return true
 		"join":
 			game.net.stop()   # stop trying to connect
+			game.party.close()   # (#553: ... and to get back to a party's match)
 			show_screen("front")
 			return true
 		"notice":
@@ -241,6 +270,9 @@ func back() -> bool:
 			return true
 		"invite":
 			show_screen(_invite_from)
+			return true
+		"people":
+			people_view.back()
 			return true
 		"share":
 			show_screen("front")   # (not answered: asked again next launch; off till then)
@@ -255,8 +287,16 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "party_back", "join_back", "comp_back", "tour_menu", "invite_back"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "buttons_back", "credits_back", "leave", "over_menu", "lobby_back", "party_back", "join_back", "comp_back", "tour_menu", "invite_back", "people_back", "people_no"] else "select")
+	if id.begins_with("people_"):
+		people_view.press(id)
+		return
+	if id.begins_with("bind_") or id.begins_with("buttons_"):
+		buttons_view.press(id)
+		return
 	match id:
+		"settings_buttons":
+			show_screen("buttons")
 		"play":
 			show_screen("play")
 		"play_bots":
@@ -283,6 +323,8 @@ func press(id: String) -> void:
 			back()
 		"lobby_invite":
 			show_screen("invite")
+		"lobby_people", "party_people", "pause_people", "join_people":
+			show_screen("people")
 		"invite_more":
 			_invite_page += 1
 			_show_invite()
@@ -314,13 +356,18 @@ func press(id: String) -> void:
 			show_screen("settings")
 		"quit":
 			game.quit_game()
-		"back", "settings_back", "dev_back", "comp_back":
+		"back", "settings_back", "dev_back", "credits_back", "comp_back":
 			back()
 		"settings_dev":
 			show_screen("developer")
+		"settings_credits":
+			show_screen("credits")
+		"credits_page_prev", "credits_page_next":
+			credits.turn_page(1 if id.ends_with("_next") else -1)
 		"settings_reset":
 			Settings.reset()
 			game.apply_settings()
+			game.apply_graphics()
 			Settings.apply_display()
 			game.setting_changed("arena")   # #51: the castle back up behind the menus (a match on keeps its arena)
 			game.setting_changed("ice")            # ... and what does change in a match
@@ -429,6 +476,10 @@ static func _texts(n: Node) -> Array:
 func _input(e: InputEvent) -> void:
 	if screen == "":
 		return
+	if buttons_view.asking != "" and not Controls.muted:   # #550: it waits for a press, whatever that does elsewhere
+		buttons_view.take(e)
+		get_viewport().set_input_as_handled()
+		return
 	var dev := ""
 	if e is InputEventJoypadButton and e.pressed:
 		dev = "pad%d" % e.device
@@ -448,8 +499,8 @@ func _input(e: InputEvent) -> void:
 			_compendium.set_device(dev)
 		elif not e is InputEventMouseButton:   # (a click lands on the card as it is)
 			tour_view.device_changed()
-	# #465: LB / RB or Q / E turn the settings' pages, any device's.
-	if screen == "settings" and not Controls.muted and e.is_pressed() and not e.is_echo():   # (muted: typing an F1 note)
+	# #465: LB / RB or Q / E turn the settings' pages, any device's; #550: and the buttons screen's devices.
+	if screen in ["settings", "buttons"] and not Controls.muted and e.is_pressed() and not e.is_echo():   # (muted: typing an F1 note)
 		var way := 0
 		if e is InputEventJoypadButton:
 			way = int(e.button_index == JOY_BUTTON_RIGHT_SHOULDER) - int(e.button_index == JOY_BUTTON_LEFT_SHOULDER)
@@ -457,9 +508,15 @@ func _input(e: InputEvent) -> void:
 			way = int(e.physical_keycode == KEY_E) - int(e.physical_keycode == KEY_Q)
 		if way != 0:
 			Audio.ui("move")
-			_show_page(posmod(_page + way, _pages.size()))
+			if screen == "buttons":
+				buttons_view.turn(way)
+			else:
+				_show_page(posmod(_page + way, _pages.size()))
 			get_viewport().set_input_as_handled()
 			return
+	if screen == "credits" and credits.input(e):
+		get_viewport().set_input_as_handled()
+		return
 	if screen == "play" and not Controls.muted and e.is_action_pressed("ui_left"):
 		Audio.ui("back")
 		back()   # #543: back onto PLAY, where it came out of
@@ -704,7 +761,7 @@ func _build_play() -> void:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.focus_entered.connect(_play_focus.bind(it[0]))
 		col.add_child(b)
-	_play_text = _column_text(col, UiText.PLAY_TEXT.play_bots)
+	_play_text = _column_text(col, UiText.play_text("play_bots", false))
 	_play_text.custom_minimum_size = Vector2(340, 96)
 	var three: Array = ["play_ranked", "play_unranked", "play_bots"].map(func(id: String) -> Button: return _buttons[id])
 	for i in 3:   # (the focus stays in the window: the menu behind has buttons too)
@@ -744,7 +801,7 @@ func _lay_play(open: bool) -> void:
 
 
 func _play_focus(id: String) -> void:
-	_play_text.text = UiText.PLAY_TEXT.get(id, "")
+	_play_text.text = UiText.play_text(id, game != null and game.party.seek.why() == "")   # #553
 
 
 ## Left and right along buttons in a row, the ends staying put (#539): on their own they can go past the next one, to
@@ -919,12 +976,12 @@ func _build_tutorial() -> void:
 ## #465: the practice screen's line, with the buttons of the device in use (again when another device is used).
 func _say_practice(line: String) -> void:
 	_practice_line = line
-	_practice_text.text = UiText.by_device(line, last_dev.begins_with("pad"))
+	_practice_text.text = UiText.by_device(line, last_dev)
 
 
 func _say_tutorial(line: String) -> void:
 	_tut_line = line
-	_tut_text.text = UiText.by_device(line, last_dev.begins_with("pad"))
+	_tut_text.text = UiText.by_device(line, last_dev)
 
 
 func _drill_line() -> String:
@@ -1213,25 +1270,28 @@ func _build_lobby() -> void:
 	for gap_name in ["h_separation", "v_separation"]:
 		_lobby_cells.add_theme_constant_override(gap_name, 8)
 	bottom.add_child(_lobby_cells)
-	for it in [["lobby_start", "START", 210, 92], ["lobby_back", "BACK", 172, 84], ["lobby_invite", "INVITE", 160, 76]]:
+	for it in [["lobby_start", "START", 210, 92], ["lobby_back", "BACK", 172, 84], ["lobby_invite", "INVITE", 160, 76], ["lobby_people", "PLAYERS", 160, 76]]:
 		var b := _button(it[0], it[1], maxi(it[2], 172), false)   # (under 170 it would be a flat chip)
 		b.custom_minimum_size = Vector2(it[2], it[3])
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if it[0] != "lobby_start":
 			b.add_theme_font_size_override("font_size", UiTheme.F_BODY)
-		if it[0] == "lobby_invite":
-			# (#532: over the row's end, where the ice is free: the row is full with four people's panels)
-			b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-			b.offset_left = -14 - it[2]
-			b.offset_right = -14
+		if it[0] in ["lobby_invite", "lobby_people"]:
+			# (#532: over the row's end, where the ice is free: the row is full with four people's panels; #551: PLAYERS over its start)
+			var left: bool = it[0] == "lobby_people"
+			b.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if left else Control.PRESET_BOTTOM_RIGHT)
+			b.offset_left = 14 if left else -14 - it[2]
+			b.offset_right = b.offset_left + it[2]
 			b.offset_top = -BOTTOM - it[3] - 4
 			b.offset_bottom = -BOTTOM - 4
+			b.visible = it[0] == "lobby_invite"
 			s.add_child(b)
 		else:
 			bottom.add_child(b)
 		_lobby_marks[it[0]] = _mark_row(b)
-	_lobby_marks["lobby_invite"].offset_top = -14   # (names are wide: clear of the word)
-	_lobby_marks["lobby_invite"].offset_bottom = 12
+	for id in ["lobby_invite", "lobby_people"]:
+		_lobby_marks[id].offset_top = -14   # (names are wide: clear of the word)
+		_lobby_marks[id].offset_bottom = 12
 	var strip := ColorRect.new()   # (the keys' dark strip along the ice's edge)
 	strip.color = Color(UiTheme.SHADE, 0.72)
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1477,6 +1537,10 @@ func _show_cells(mine: Array) -> void:
 		return
 	for q in mine:
 		_lobby_cells.add_child(_cell(q, n))
+	# (four people with names of their own fill the row: the buttons after them get out of the way, or the last is off the screen)
+	(_buttons["lobby_start"] as Button).custom_minimum_size.x = 210 if n < 4 else 172
+	(_buttons["lobby_back"] as Button).custom_minimum_size.x = 172 if n < 4 else 136
+	(_lobby_cells.get_parent() as BoxContainer).add_theme_constant_override("separation", 12 if n < 4 else 8)
 
 
 ## A name in at most `most` letters where there's little room, keeping the number of a PC's second person: "IceWar… 2".
@@ -1567,6 +1631,8 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	var line := UiTheme.hbox(10 if n > 2 else 18)
 	var said := PackedStringArray()
 	for k in keys.slice(0, 4 if n == 1 else (3 if n == 2 else 2)):
+		if n == 4:   # (the row is full: fewer words)
+			k = [{"Ready: to START": "To START", "Change bots": "Bots"}.get(k[0], k[0]), k[1], k[2]]
 		line.add_child(UiTheme.prompt(k[0], k[1] if not pad else "", k[2] if pad else ""))
 		said.append("%s %s" % [(k[2] if pad else k[1]).replace("|", " "), k[0]])
 	v.add_child(line)
@@ -1574,7 +1640,7 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 		# Room for what the class does.
 		var h := UiTheme.hbox(20)
 		h.add_child(v)
-		var about := UiTheme.label(UiText.class_line(role, pad), "Small", UiTheme.WOOD_TEXT)
+		var about := UiTheme.label(UiText.class_line(role, String(q.dev)), "Small", UiTheme.WOOD_TEXT)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		about.custom_minimum_size.x = 380
 		about.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1667,9 +1733,14 @@ static func _marks_color(on_it: Array) -> Color:
 	return UiTheme.team_3d(int(on_it[0].team))
 
 
-## How many of LOBBY_BUTTONS a person's cursor can walk (another PC's: never INVITE).
-func lobby_buttons(remote: bool) -> int:
-	return LOBBY_BUTTONS.size() - (0 if (_buttons["lobby_invite"] as Button).visible and not remote else 1)
+## The places in LOBBY_BUTTONS a person's cursor can walk, left to right (another PC's: never INVITE; PLAYERS is there on theirs:
+## the host is on it).
+func lobby_row(remote: bool) -> Array:
+	var out := [0, 1]
+	for id in ["lobby_invite", "lobby_people"]:
+		if (id == "lobby_people") if remote else (_buttons[id] as Button).visible:
+			out.append(LOBBY_BUTTONS.find(id))
+	return out
 
 
 ## A join screen button with these people's cursors on it, [{tag, team}]: the lit plank, tinted toward the cursor's
@@ -1706,6 +1777,7 @@ func _mark_plank(p: PanelContainer, on_it: Array, lit: bool = true) -> void:
 
 # --- settings ---
 
+const SETTINGS_W := 868.0      # the settings' frame inside: five page names side by side
 const SETTING_ROW := Vector2(684, 46)   # a settings row: its words are 34 high, a number's bar under them 7 more
 
 
@@ -1714,7 +1786,7 @@ const SETTING_ROW := Vector2(684, 46)   # a settings row: its words are 34 high,
 func _build_settings() -> void:
 	var v := _screen("settings", 0.7)
 	var inner := UiTheme.vbox(10)
-	inner.custom_minimum_size.x = SETTING_ROW.x + 28.0   # (the rows clear of the painted frame)
+	inner.custom_minimum_size.x = SETTINGS_W
 	inner.add_child(_title("SETTINGS"))
 	var tabs := UiTheme.hbox(10)
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1737,11 +1809,19 @@ func _build_settings() -> void:
 	inner.add_child(_page_text)
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
-	btns.add_child(_button("settings_reset", "DEFAULTS", 220))
-	btns.add_child(_button("settings_dev", "DEVELOPER", 220))   # #33: its own page
-	btns.add_child(_button("settings_back", "BACK", 220))
+	for it in [["settings_reset", "DEFAULTS"], ["settings_buttons", "BUTTONS"], ["settings_dev", "DEVELOPER"], ["settings_back", "BACK"]]:   # (#550; #33)
+		btns.add_child(_button(it[0], it[1], 200))
 	side_by_side(btns.get_children())
+	var ends := [btns.get_child(0) as Control, btns.get_child(3) as Control]   # (four of them: round the ends too)
+	(ends[0] as Control).focus_neighbor_left = (ends[0] as Control).get_path_to(ends[1])
+	(ends[1] as Control).focus_neighbor_right = (ends[1] as Control).get_path_to(ends[0])
 	inner.add_child(btns)
+	var cr := _button("settings_credits", "CREDITS", 160)   # #554: small, under the others
+	cr.custom_minimum_size.y = 42
+	inner.add_child(_centered(cr))
+	var clear := Control.new()   # (clear of the painted frame)
+	clear.custom_minimum_size.y = 16
+	inner.add_child(clear)
 	v.add_child(_panel(inner))
 	_show_page(0)
 	_footer("settings", [["Page", "Q|E", "LB|RB"], ["Move", "W S", "D-pad"], ["Change", "A D", "D-pad"], ["Back", "Esc", "B"]])
@@ -1750,7 +1830,7 @@ func _build_settings() -> void:
 ## Page `i` of the settings (Settings.PAGES), its first row in focus.
 func _show_page(i: int) -> void:
 	_page = clampi(i, 0, _pages.size() - 1)
-	_page_text.text = Settings.STEAM_TEXT if "steam" in Settings.PAGES[_page][1] else Settings.PAGE_TEXT
+	_say_page()
 	for k in _pages.size():
 		_pages[k].visible = k == _page
 		var b := _page_tabs[k]
@@ -1764,13 +1844,19 @@ func _show_page(i: int) -> void:
 			b.remove_theme_color_override("font_color")
 	var rows := _pages[_page].get_children()
 	var last: Control = rows[-1]
-	for id in ["settings_reset", "settings_dev", "settings_back"]:
+	for id in ["settings_reset", "settings_buttons", "settings_dev", "settings_back"]:
 		var bt: Button = _buttons[id]
 		bt.focus_neighbor_top = bt.get_path_to(last)
 	last.focus_neighbor_bottom = last.get_path_to(_buttons["settings_back"])
 	_first["settings"] = rows[0]
 	if screen == "settings" and (rows[0] as Control).is_visible_in_tree():
 		(rows[0] as Control).grab_focus()
+
+
+## The line under the page: what the ONLINE page's Steam row does to a pad; on VIDEO, what the quality as set draws (#549).
+func _say_page() -> void:
+	var rows: Array = Settings.PAGES[_page][1]
+	_page_text.text = Settings.STEAM_TEXT if "steam" in rows else (String(Graphics.level().line) if "quality" in rows else Settings.PAGE_TEXT)
 
 
 func _setting_row(inner: Control, it: Array) -> UiOption:
@@ -1797,7 +1883,7 @@ func _build_developer() -> void:
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 460))
 	inner.add_child(_title("Ways of playing being tried out. Saved as you change them.", "Small"))
 	var order: Array[Control] = []
-	for it in Settings.DEVELOPER:
+	for it in Settings.developer_rows():
 		order.append(_setting_row(inner, it))
 	_shot_mode_text = _title("", "Dim")
 	_shot_mode_text.custom_minimum_size.x = SETTING_ROW.x
@@ -1825,14 +1911,14 @@ func _build_developer() -> void:
 
 
 func _refresh_settings() -> void:
-	var pad := last_dev.begins_with("pad")
-	for it in Settings.ORDER + Settings.DEVELOPER:   # #465: a row's name by the device in use
-		(_setting_rows[it[0]] as UiOption).set_title(UiText.by_device(it[1], pad))
-	_dev_text.text = UiText.by_device(Settings.DEV_TEXT, pad)
+	for it in Settings.ORDER + Settings.developer_rows():   # #465: a row's name by the device in use
+		(_setting_rows[it[0]] as UiOption).set_title(UiText.by_device(it[1], last_dev))
+	_dev_text.text = UiText.by_device(Settings.DEV_TEXT, last_dev)
+	_say_page()
 	for k in _setting_rows:
 		(_setting_rows[k] as UiOption).show_value(Settings.text_of(k), Settings.fraction(k))
 	var mode := clampi(int(Settings.val("shot_mode")) - 1, 0, Settings.SHOT_MODE_TEXT.size() - 1)
-	_shot_mode_text.text = UiText.by_device(Settings.SHOT_MODE_TEXT[mode], pad)
+	_shot_mode_text.text = UiText.by_device(Settings.SHOT_MODE_TEXT[mode], last_dev)
 	_refresh_cam_pad()
 
 
@@ -1853,9 +1939,10 @@ func _build_pause() -> void:
 	var inner := UiTheme.vbox(12)
 	inner.add_child(_title("PAUSED"))
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 300))
-	for it in [["resume", "RESUME"], ["skip_lesson", "SKIP LESSON"], ["settings_p", "SETTINGS"], ["leave", "QUIT TO MENU"]]:
+	for it in [["resume", "RESUME"], ["skip_lesson", "SKIP LESSON"], ["settings_p", "SETTINGS"], ["pause_people", "PLAYERS"], ["leave", "QUIT TO MENU"]]:
 		inner.add_child(_button(it[0], it[1], 340))
 	(_buttons["skip_lesson"] as Control).visible = false   # (#398: in a tutorial lesson only)
+	pause_people(false)
 	# Dev note 2026-12-18 (the owner: "can't ... switch to different shooting spot"): in the Shooting drill the spot can be
 	# picked here too, under RESUME; the shooter goes there on resuming (Game.resume, ShotDrill.repick).
 	_pause_spot = UiOption.new("Spot", "spot", 440)
@@ -1879,6 +1966,11 @@ func _build_pause() -> void:
 ## The pause menu's SKIP LESSON (#398): in a tutorial lesson only (Game.pause).
 func pause_tutorial(on: bool) -> void:
 	(_buttons["skip_lesson"] as Control).visible = on
+
+
+## The pause menu's PLAYERS (#551): with other PCs in the game only (Game.pause).
+func pause_people(on: bool) -> void:
+	(_buttons["pause_people"] as Control).visible = on
 
 
 ## The pause menu's Spot row (dev note 12-18): shown in the Shooting drill only (Game.pause).
@@ -1914,7 +2006,24 @@ func set_goalie_controls(goalie: bool, practice: bool = false) -> void:
 		_fill_controls(goalie, practice)
 
 
+## Somebody's buttons changed, or the pause menu comes up: its card has this PC's people's own (#550).
+func refresh_controls() -> void:
+	if _controls_grid != null:
+		_fill_controls(_controls_goalie, _controls_practice)
+
+
+## The gamepad the card is about: the one in use, else the first that plays, else the first.
+func _card_pad() -> String:
+	if Binds.is_pad(last_dev):
+		return last_dev
+	for p in (game.players if game != null else []):
+		if Binds.is_pad(String(p.device)):
+			return p.device
+	return "pad0"
+
+
 func _fill_controls(goalie: bool, practice: bool) -> void:
+	var its := _card_pad()
 	_controls_goalie = goalie
 	_controls_practice = practice
 	var g := _controls_grid
@@ -1922,14 +2031,14 @@ func _fill_controls(goalie: bool, practice: bool) -> void:
 	for c in g.get_children():
 		g.remove_child(c)
 		c.queue_free()
-	for head in ["GOALIE CONTROLS" if goalie else "CONTROLS", "KEYBOARD + MOUSE", "GAMEPAD"]:
+	for head in ["GOALIE CONTROLS" if goalie else "CONTROLS", "KEYBOARD + MOUSE", "GAMEPAD" if its == "pad0" else Controls.label_for(its).to_upper()]:
 		g.add_child(UiTheme.label(head, "Head"))
 	for row in (UiText.GOALIE_CONTROLS if goalie else UiText.CONTROLS) + ([] if practice else UiText.MATCH_CONTROLS):
 		var what := UiTheme.label(row[0], "", UiTheme.TEXT)
 		what.add_theme_font_size_override("font_size", UiTheme.F_SMALL + 1)
 		g.add_child(what)
-		g.add_child(UiTheme.keycaps(row[1]))
-		var pad := UiTheme.keycaps(row[2], true)
+		g.add_child(UiTheme.keycaps(UiText.keys(row, "kb1")))
+		var pad := UiTheme.keycaps(UiText.keys(row, its), true)
 		if row[0] == "Puck cam":
 			_cam_pad_cell = pad
 		g.add_child(pad)
@@ -1943,9 +2052,9 @@ func _refresh_cam_pad() -> void:
 	for c in _cam_pad_cell.get_children():
 		_cam_pad_cell.remove_child(c)
 		c.queue_free()
-	var keys := UiText.pad_keys(UiText.control("Puck cam"))
+	var keys := UiText.keys(UiText.control("Puck cam"), _card_pad())
 	if keys == "":
-		_cam_pad_cell.add_child(UiTheme.label(UiText.PAD_OFF, "Dim"))
+		_cam_pad_cell.add_child(UiTheme.label(UiText.cam_off(_card_pad()), "Dim"))
 	else:
 		for part in keys.split("|", false):
 			_cam_pad_cell.add_child(UiTheme.keycap(part, true))
@@ -2018,6 +2127,29 @@ func tour_labels(on: bool, guest: bool = false) -> void:
 	_pause_note.text = "Tournament: leave, and this match starts over when you come back."
 
 
+## The final score and the pause menu of a party's match (#553), after update_online and tour_labels: the way back is to the party's
+## screen; from somebody else's match, to one's own party.
+func party_labels(party: Party) -> void:
+	var far := party.seek.visiting()
+	var on := party.on() and (party.playing or far)
+	(_buttons["over_teams"] as Button).text = "BACK TO THE PARTY" if party.on() else "CHANGE TEAMS"
+	if on != _party_over:   # (the prompts below: update_online's again when it isn't a party's)
+		_party_over = on
+		var host := String(_online.get("role", "")) == "host"
+		_footer("over", [["Back to your party", "Esc", "B"]] if far else [["Rematch", "Enter", "Start"], ["Select", "Space", "A"],
+				["The party" if on else ("Change teams" if host else "Menu"), "Esc", "B"]])
+	if far:
+		(_buttons["over_menu"] as Button).text = "BACK TO YOUR PARTY"
+		_over_note.text = "Stay for a rematch if the host starts one, or go back to your party."
+	elif party.playing:
+		(_buttons["over_teams"] as Button).visible = true
+		(_buttons["over_menu"] as Button).text = "LEAVE THE PARTY"
+		_over_note.text = "A rematch is with everyone who stays." if party.found else "Your friends play the rematch too."
+		(_buttons["leave"] as Button).text = "LEAVE THE PARTY"
+		if party.found:
+			_pause_note.text = "The match goes on while you're in here. A bot plays your skater until you resume."
+
+
 ## The final score of a recorded match (#349), after update_online and tour_labels: again, or the menu.
 func watch_labels() -> void:
 	(_buttons["rematch"] as Button).text = "WATCH AGAIN"
@@ -2049,6 +2181,7 @@ func update_online(info: Dictionary) -> void:
 	start.disabled = client
 	start.text = "HOST STARTS" if client else "START"
 	(_buttons["lobby_invite"] as Button).visible = bool(info.get("steam", false))
+	(_buttons["lobby_people"] as Button).visible = game != null and game.net.people.any()   # (#551)
 	(_buttons["lobby_back"] as Button).text = "STOP\nHOSTING" if role == "host" else "BACK"
 	(_buttons["rematch"] as Button).visible = not client
 	(_buttons["over_teams"] as Button).visible = role == "host"
@@ -2121,6 +2254,7 @@ func _build_join() -> void:
 	_join_update.visible = false
 	btns.add_child(_join_update)
 	btns.add_child(_button("join_connect", "CONNECT", 300))
+	btns.add_child(_button("join_people", "PLAYERS", 240))   # #551: who was in an earlier game, who's blocked
 	btns.add_child(_button("join_back", "BACK", 220))
 	inner.add_child(btns)
 	v.add_child(_panel(inner))
@@ -2259,11 +2393,14 @@ func _keypad(k: String) -> void:
 
 
 func _process(_dt: float) -> void:
+	buttons_view.tick(_dt)
 	_look -= _dt
-	if _look <= 0.0 and screen in ["join", "invite"]:
+	if _look <= 0.0 and screen in ["join", "invite", "people"]:
 		_look = LOOK_SECS
 		if screen == "join":
 			_show_games()
+		elif screen == "people":
+			people_view.look()
 		else:
 			_show_invite()
 	if screen == "join" and _join_status != null:

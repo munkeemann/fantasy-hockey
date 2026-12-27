@@ -249,6 +249,9 @@ the defenders ahead out of checking for 0.7 s, so there are fewer checks and mor
 knobs if that is too much. Seed 3, 6 games: 8.3 goals, save % 64.8, problems 0. One on one (`tools/deke_drill.gd`, 200 tries,
 the slot with the puck): deke 56% / 54% at Normal / Expert (50% / 42%), going wide 100% (100%), 0.2 s slower.
 
+26 December, before launch (ticket 556), `--games=6`, seeds 3 / 4 / 5: 6.5 / 6.8 / 7.3 goals a game, 31.0 / 30.5 / 29.2 shots,
+save % 70.0 / 68.5 / 66.4 (68% together; the target is about 75%). Class by class: `docs/balance/README.md`.
+
 ## Class balance (`balance_check.gd`) baseline
 
 From "Balance" under Pipelines (`docs/manual/pipelines.md`):

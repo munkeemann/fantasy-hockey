@@ -152,6 +152,10 @@ func _init() -> void:
 	_ward_tips_470()
 	_shot_turn_443()
 	preload("res://tests/own_skater_tests.gd").new(self).run()   # #448: a client's own skater, drawn ahead
+	preload("res://tests/net_guard_tests.gd").new(self).run()   # #547, #548: what other PCs send
+	preload("res://tests/people_tests.gd").new(self).run()   # #551: blocked people, removed PCs, reports
+	preload("res://tests/host_watch_tests.gd").new(self).run()   # #548: ... and what the host does
+	preload("res://tests/match_maker_tests.gd").new(self).run()   # #553: who plays whom in UNRANKED
 	preload("res://tests/class_kit_tests.gd").new(self).run()   # the December classes (#386 on)
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -13297,16 +13301,39 @@ func _log_share() -> void:
 	var first := (parts[-1] as PackedByteArray).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()
 	ok(parts.size() >= 3 and fits and first.begins_with(lines[0]), "#399 a big log: %d parts under the cap, each with the session line"
 			% parts.size())
+	# #555: a collector's address; another PC's person's controls are never sent; a file waiting for months is dropped.
+	LogShare.hook_override = "collector https://example.invalid/logs"
+	ok(LogShare.to_collector() and LogShare.hook() == "https://example.invalid/logs" and LogShare.on(), "#555 a collector's address")
+	LogShare.hook_override = "https://example.invalid/hook"
+	ok(not LogShare.to_collector(), "#555 a webhook's address is not a collector's")
+	var heads := LogShare.collector_headers("build 5 |\r\nX-Bad: 1", "a.jsonl.gz")
+	ok(not "".join(heads).contains("\n") and not "".join(heads).contains("\r"), "#555 the message can't break its header")
+	var who := {0: "kb1", 3: "net2_kb1"}
+	var kept := []
+	for l in [{"kind": "in", "who": 0}, {"kind": "in", "who": 3}, {"kind": "p", "id": 0}, {"kind": "p", "id": 3}, {"kind": "ls", "who": 3},
+			{"kind": "release", "who": 3}, {"kind": "fake", "who": 3}, {"kind": "goal", "who": 3}, {"kind": "snap"}]:
+		if LogShare.own_line(l, who):
+			kept.append(l.kind)
+	ok(kept == ["in", "p", "goal", "snap"], "#555 only this PC's people's controls are sent: %s" % [kept])
+	ok(not LogShare.own_line({"kind": "fair", "side": "host", "who": 3}, who) and LogShare.own_line({"kind": "fair", "side": "client"}, who),
+			"#555 a host's notes on the others' play stay on its PC")
+	LogShare.clear_outbox()
+	var old := FileAccess.open(dir.path_join("2025-01-01_x.jsonl.gz"), FileAccess.WRITE)
+	old.store_buffer(_bytes(10))
+	old.close()
+	LogShare.trim()
+	ok(LogShare.waiting().is_empty(), "#555 a file that waited over %d days is dropped" % LogShare.KEEP_DAYS)
 	# The outbox's cap: oldest dropped.
 	LogShare.clear_outbox()
+	var today := Time.get_date_string_from_system()
 	for i in 6:
-		var f := FileAccess.open(dir.path_join("2026-01-0%d_x.jsonl.gz" % (i + 1)), FileAccess.WRITE)
+		var f := FileAccess.open(dir.path_join("%s_0%d_x.jsonl.gz" % [today, i + 1]), FileAccess.WRITE)
 		f.store_buffer(_bytes(1000))
 		f.close()
 	LogShare.outbox_max = 3500
 	LogShare.trim()
 	var left := LogShare.waiting()
-	ok(left.size() == 3 and left[0] == "2026-01-04_x" and LogShare.outbox_size() <= 3500,
+	ok(left.size() == 3 and left[0] == today + "_04_x" and LogShare.outbox_size() <= 3500,
 			"#399 the outbox kept under its cap, oldest dropped: %s" % [left])
 	LogShare.answer(false)
 	ok(LogShare.waiting().is_empty() and not bool(Settings.val("share_logs")) and bool(Settings.val("share_asked"))

@@ -165,9 +165,10 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `python tools/run_sim_tests.py` (four Godots side by side, about 3 min; the same in one process, 6 to 8 min: `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check`) | `1395 passed, 0 failed` |
+| sim | `python tools/run_sim_tests.py` (four Godots side by side, about 3 min; the same in one process, 6 to 8 min: `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check`) | `1480 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
-| every menu with a gamepad alone (#539; after changes to a menu) | `$GODOT --headless --path . --script res://tools/pad_check.gd -- --check` (and `--size=1280x800`, the Deck's) | `PAD 117 checks, 0 failed` |
+| every menu with a gamepad alone (#539; after changes to a menu) | `$GODOT --headless --path . --script res://tools/pad_check.gd -- --check` (and `--size=1280x800`, the Deck's) | `PAD 158 checks, 0 failed` |
+| the options (#549 graphics, #550 buttons; after changes to them or `controls.gd`) | `$GODOT --headless --path . --script res://tools/options_check.gd -- --check` | `OPTIONS 63 checks, 0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` (`--part=1/6` for a sixth, all six at once: about a minute) | `CHECK ok (0 failures)` |
 | a look in motion (real skating: the Monk) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --look=realm_monk` | `MOTION realm_monk ok` |
 | every look keeps its shape (after changes to the layers over the clips) | `$GODOT --headless --path . --script res://tools/skaters/motion_check.gd -- --sizes` (`--part=1/3` for a third) | `SIZES 66 looks ok` (the parts add up) |
@@ -179,9 +180,10 @@ with a timeout (a parse error hangs instead of exiting).
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 9 min, or `--rejoin` for just the drop and rejoin part, under 2, `--steam` for just the Steam part, 1, `--party` for just RANKED's party (#542), 1, and `--main` for the rest: the four at once, each with its own `--port`, are the whole check; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (46 of 46); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
-| Steam (#532; after changes to online play or its menus, and after a new GodotSteam) | `$GODOT --headless --path . --script res://tools/steam_check.gd -- --check` (never starts Steam: a stand-in) | `83 checks, 0 failed` |
-| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `64 passed, 0 failed` |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 9 min, or `--rejoin` for just the drop and rejoin part, under 2, `--steam` for just the Steam part, 1, `--party` for just a party that plays against bots (#542, #553), 3, `--match` for just UNRANKED's parties finding each other over a stand-in for Steam (#553), about 14, `--guard` for just PCs that don't behave (#547), 4, `--people` for just PCs the host removes and blocked ones (#551), 4, and `--main` for the rest: the seven at once, each with its own `--port`, are the whole check; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (60 of 60); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
+| Steam (#532; after changes to online play or its menus, and after a new GodotSteam) | `$GODOT --headless --path . --script res://tools/steam_check.gd -- --check` (never starts Steam: a stand-in) | `97 checks, 0 failed` |
+| PLAYERS: removing, blocking, reporting (#551; after changes to online play or its menus) | `$GODOT --headless --path . --script res://tools/people_check.gd -- --check` | `PEOPLE 42 checks, 0 failed` |
+| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `70 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
 | developer chat (#337; after changes to it, `controls.gd` or the pause) | `$GODOT --headless --path . --script res://tests/dev_chat_check.gd -- --check` | `0 failed` |
@@ -225,6 +227,8 @@ Godot gotchas that cost time here:
   game silently while shaders compile. Keep it.
 - Godot's own TLS can't reach GitHub on a PC with Avast; the updater falls back to Windows' `curl.exe` by itself. On
   Windows Godot sees a refused port as a timeout.
+- `Parameter "t" is null` (once, or thousands of times) in a headless run is Godot's dummy renderer (`servers/rendering/dummy`), which two
+  threads loading textures at once can upset: a game with a window doesn't use it. The `errors` line of `net_check.py` fails then: run it again.
 - The console Godot exe runs the real game as a child process, so netstat and kill have to target the child
   (`net_check.py` does). Online tests bind to 127.0.0.1 (`--bind=127.0.0.1`) so Windows never asks about the firewall.
 
@@ -246,11 +250,11 @@ Godot gotchas that cost time here:
   a rule changes, check its sentence there), the tournament and camp screens, replays (`replay.gd`), skate tracks, the
   hat shower, `units.gd` (on screen mph and feet; the game, logs, tools and docs stay in metres and m/s).
 - `scripts/game.gd` runs a match and feeds the views (also the tournament's `tour_*`: anything that changes the run on
-  the host must end in `_tour_tell()`); `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd` (read a
-  device only through `Controls`: `Controls.muted` is on while the developer chat is open).
-- `scripts/net/`: online play (`net.gd`, `snap.gd`, `own_skater.gd`: a client's own skater drawn at once, `match_file.gd` for
+  the host must end in `_tour_tell()`); `scripts/boot.gd` is the main scene; `settings.gd`, `graphics.gd` (the VIDEO page's options), `controls.gd`, `binds.gd` (which button does what, #550) (read a
+  device only through `Controls`: `Controls.muted` is on while the developer chat is open; name a button only through `UiText.keys`, never by hand).
+- `scripts/net/`: online play (`net.gd`, `snap.gd`, `own_skater.gd`: a client's own skater drawn at once, `net_guard.gd`: a new message from a client needs its row there (#547), `match_file.gd` for
   recorded matches, `steam_link.gd`: the only script that talks to Steam, by `addons/godotsteam/`,
-  `party.gd`: RANKED / UNRANKED's party and its queue). Two games play together
+  `party.gd`: RANKED / UNRANKED's party and its queue; `match_maker.gd`: who plays whom, pure, and `match_search.gd`: finding them over Steam, off until the game has its own number there; `people.gd`, `blocked.gd`, `reports.gd`: who else is here, removing, blocking (`Blocked.has(steam_id)`), #551, #553). Two games play together
   when `Net.PROTO` and the rules' fingerprint match: a new file both ends must agree on goes into `Net.RULES`; a change
   to what's sent needs a new `PROTO`. `docs/DESIGN.md`, "Who can play with whom".
 - `scripts/updater.gd`, `update_install.gd`, `view/update_button.gd`: the in-game updater. `scripts/play_log.gd`: the
@@ -259,7 +263,9 @@ Godot gotchas that cost time here:
   match's events. `scripts/dev/`: the developer chat (F1), left out of builds; `/process-notes` handles its notes.
 - `tests/`: `sim_tests.gd`, `update_tests.gd`, `dev_chat_check.gd`. `tools/`: every check, picture and build tool;
   `tools/skaters/` the skater build, `tools/rink/` the arenas, `tools/balance/` the suite.
-- `assets/skaters/`: the built skaters the game uses. `assets/characters/`: the D&D game's cast and the Meshy models,
+- `assets/skaters/`: the built low-poly skaters, all a release has. `assets/skaters_original/`: the original models, in the
+  project only (#546): the builds leave them out, the Developer page's Character models switches to them. A model's file:
+  `Skins.file` (tools: `tools/skaters/skater_files.py`). `assets/characters/`: the D&D game's cast and the Meshy models,
   kept for building skaters; Godot ignores that folder. `assets/sticks/`: Meshy sticks (ignored by Godot too).
   `assets/rink/`: arena textures, props and crowds. `docs/`: design, contracts, reference pictures (`docs/match`,
   `docs/rink`, `docs/skaters`, `docs/ui`).
@@ -295,7 +301,7 @@ In brief; every step, flag and picture is in `docs/manual/pipelines.md`.
   (background Blender), then `--import` and the rink check.
 - **Releases**: merge to master and `release.yml` tests, builds and publishes (Windows and Steam Deck); a failed one
   or an installer fix: `gh workflow run release.yml`. Local builds: `python tools/build_win.py`,
-  `python tools/build_deck.py` (write `build/`, ignored). Test an exported build headless with a user arg.
+  `python tools/build_deck.py` (write `build/`, ignored); with `--steam` the build for Steam, our updater off (#559). Test an exported build headless with a user arg.
 - **Music, sounds, voices** (ElevenLabs, paid): `tools/make_music.py` + `loop_music.py`, `tools/make_sfx.py` (four
   takes a sound, one per sound set; `--set=` re-picks for free), `tools/make_voices.py` from `tools/voice_lines.json`
   (`--dry` first). Raw takes stay in `src/` folders so re-cutting is free. To make the design page's sound picks

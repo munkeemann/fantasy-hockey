@@ -21,8 +21,10 @@ import colorsys, glob, io, json, math, os, shutil, struct, subprocess, sys, temp
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from skater_files import LOW_DIR, skater_file      # noqa: E402
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-SKATERS = os.path.join(ROOT, "assets", "skaters")
 # Blender (only for a look with an "islands" rule): $BLENDER, else on the PATH, else where it is on the first dev PC
 BLENDER = os.environ.get("BLENDER") or shutil.which("blender") or r"E:\Blender\blender-5.2.2-windows-x64\blender.exe"
 TEAMS = [(0.2, 0.55, 1.0), (1.0, 0.45, 0.1)]     # keep equal to rink_view.gd TEAM_COLORS
@@ -135,14 +137,14 @@ UNIFORM = {
 }
 # the low-poly models (<look>_lowpoly, #501, #503): on both sides the uniform is modelled in flat bright blues, and nothing else is blue
 LOW = {"lit": False, "bands": [(195, 245, 0.35, 0.05, 1.0)], "strength": 0.95, "edge": 10.0}
-for _f in sorted(glob.glob(os.path.join(SKATERS, "*_lowpoly.glb"))):
+for _f in sorted(glob.glob(os.path.join(LOW_DIR, "*_lowpoly.glb"))):
     UNIFORM.setdefault(os.path.basename(_f)[:-4], LOW)
 EDGE_SV = 0.06       # saturation and value edges fade over this
 
 
 def texture(look):
     """The character's painted texture (the GLB's body material's, Material_0)."""
-    b = open(os.path.join(SKATERS, look + ".glb"), "rb").read()
+    b = open(skater_file(look), "rb").read()
     n = struct.unpack("<I", b[12:16])[0]
     j = json.loads(b[20:20 + n])
     body = 20 + n + 8
@@ -174,7 +176,7 @@ def _read_islands(look):
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, "islands.json")
         subprocess.run([BLENDER, "-b", "--factory-startup", "--python", os.path.join(ROOT, "tools", "skaters",
-                        "uv_islands.py"), "--", os.path.join(SKATERS, look + ".glb"), out], capture_output=True,
+                        "uv_islands.py"), "--", skater_file(look), out], capture_output=True,
                        creationflags=0x00004000 if os.name == "nt" else 0)
         return json.load(open(out))["islands"]
 
@@ -277,7 +279,7 @@ def main(argv):
             looks.append(a)
     looks = looks or list(UNIFORM)
     for look in looks:
-        if look not in UNIFORM or not os.path.exists(os.path.join(SKATERS, look + ".glb")):
+        if look not in UNIFORM or not os.path.exists(skater_file(look)):
             print("SKIP %s (no rule or no model)" % look)
             continue
         im = texture(look)
@@ -290,7 +292,7 @@ def main(argv):
         outs = []
         for t, rgb in enumerate(TEAMS):
             out = shade(im, m, rgb, LIFT[t], LIT[t] if UNIFORM[look].get("lit", True) else 0.0)
-            out.save(os.path.join(SKATERS, "%s_team%d.jpg" % (look, t)), quality=90)
+            out.save(skater_file(look, "_team%d.jpg" % t), quality=90)
             outs.append(out)
         print("TEAMSHADE %s: uniform %.0f%% of the texture" % (look, share * 100.0))
         if preview:

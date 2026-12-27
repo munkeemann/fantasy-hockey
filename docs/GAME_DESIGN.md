@@ -247,7 +247,7 @@ and X became the stick check, which freed RB.
 
 ### Menus
 
-- **Front menu:** UPDATE (only when a newer build is out), PLAY (then ranked and unranked, each a party of up to three that readies up and queues together, finding the match still to come; or bots), PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
+- **Front menu:** UPDATE (only when a newer build is out), PLAY (then ranked and unranked, each a party of up to three that readies up together: unranked plays against bots for now, finding other players and ranked matches are still to come; or bots), PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
 - **Compendium** (ticket 284; since ticket 286 the open pages of an ancient tome): Classes shows each class in 3D (either faction's body, turned with the right stick or a
   drag), a spider chart against the average class, its two abilities and its passive with their numbers, what it is good
   against and what to watch out for. How to play explains the game in 14 short topics with the buttons of the device in
@@ -265,6 +265,8 @@ and X became the stick check, which freed RB.
   to add more factions"); the two sides can't be the same faction, so with two a pick swaps them. The arena's plank at
   the top changes the arena round them, and the BOTS plank beside it the bots' level (ticket 271: Expert, Hard, Normal,
   Easy; up from the faction to the arena, then LB / RB or Q / E across). X / H switches your shooting hand at any step. Start / Enter starts at once.
+- **Buttons** (Settings, BUTTONS; ticket 550): any action of a match on any key or button, for each device on its own; two actions
+  trade places, never share. The menus' own buttons stay.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
   Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), Easy passing (ticket 212),
   Developer overlays (ticket 169), directional passing until ticket 86), the Arena: the castle, the tavern or the

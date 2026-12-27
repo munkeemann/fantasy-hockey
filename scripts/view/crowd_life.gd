@@ -148,6 +148,7 @@ var _rng := RandomNumberGenerator.new()
 var _scenes := {}
 var _turn_i := 0
 var _paused := false           # a goal's pause is on
+var _share := 1.0              # how many of the animated ones show (#549: set_share)
 
 
 func _init() -> void:
@@ -255,6 +256,16 @@ func _spawn() -> void:
 			glass.append(node)
 	for i in fans.size():
 		_act(fans[i], true)
+	set_share(_share)
+
+
+## Shows this share of the animated fans, spread evenly over them (#549: Graphics); the others are neither drawn nor moved.
+func set_share(k: float) -> void:
+	_share = k
+	for i in fans.size():
+		var on := floori((i + 1) * k + 0.001) > floori(i * k + 0.001)
+		(fans[i].node as Node3D).visible = on
+		(fans[i].ap as AnimationPlayer).active = on
 
 
 ## A fan's clothes: its own texture is the blue one, orange/<kind>.jpg the other. The plain material is what the picture

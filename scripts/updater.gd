@@ -20,11 +20,14 @@ extends Node
 ## release counts: whether this build's own release is still there makes no difference. The installer in a release
 ## (Frostbreak-Setup.exe) is for people who don't have the game: the updater never takes it.
 ## A run from the editor or play.bat (not an exported build: no stamp) is "off": it never asks and never touches a file.
+## So is a build made for Steam (#559, "Let Steam handle updates in the Steam build"; by_steam): its stamp ends in the word
+## "steam" (tools/build_win.py --steam, build_deck.py --steam). Steam updates it: no question, no button, no download, no
+## file of the game's touched, whatever is asked on the command line.
 ##
 ## Sends nothing about the player: one GET to the GitHub API with the User-Agent "Frostbreak-updater", then the
 ## downloads. The repo is public, so no token.
 ##
-## state: "off" (a dev run), "idle", "checking", "available", "none" (up to date), "older" (this build is newer than the
+## state: "off" (a dev run, a Steam build), "idle", "checking", "available", "none" (up to date), "older" (this build is newer than the
 ## release), "unknown" (the release doesn't say which build it is), "error" (the check failed: message says why),
 ## "downloading", "installing", "done" (installed: the new build starts next), "failed" (message says why; the game is
 ## as it was). `changed` fires on every change.
@@ -52,6 +55,7 @@ const API_URL := "https://api.github.com/repos/munkeemann/fantasy-hockey/release
 const PLAY_PAGE := "https://munkeemann.github.io/fantasy-hockey/play/"   # the page friends get (docs/play/)
 const AGENT := "Frostbreak-updater"
 const STAMP := "res://build_stamp.txt"
+const STEAM_WORD := "steam"    # in the stamp: Steam updates this build (tools/build_win.py STEAM_WORD)
 const INFO_NAME := "frostbreak-build.json"
 ## Each system's download in a release: Frostbreak-windows-build-<N>.zip, Frostbreak-steamdeck-build-<N>.tar.gz.
 const ASSETS := {"windows": ["Frostbreak-windows-", ".zip"], "linux": ["Frostbreak-steamdeck-", ".tar.gz"]}
@@ -130,7 +134,8 @@ func _ready() -> void:
 		check_soon()
 
 
-## At the start: this build, the command line's overrides, and what's left from an update. A dev run stays "off".
+## At the start: this build, the command line's overrides, and what's left from an update. A dev run and a Steam build stay
+## "off".
 func begin(args: PackedStringArray) -> void:
 	mine = this_build()
 	platform = system_name()
@@ -163,6 +168,7 @@ func begin(args: PackedStringArray) -> void:
 	_set_state("idle" if enabled() else "off")
 	if enabled():
 		_cleaned = UpdateInstall.cleanup(OS.get_executable_path())
+	if enabled() or by_steam():
 		DisplayServer.window_set_title("Frostbreak  (build %d)" % int(mine.build))
 
 
@@ -188,7 +194,12 @@ func since_check() -> float:
 
 
 func enabled() -> bool:
-	return int(mine.get("build", 0)) > 0 and platform in ASSETS and target != ""
+	return int(mine.get("build", 0)) > 0 and platform in ASSETS and target != "" and not by_steam()
+
+
+## Steam keeps this build up to date (#559), so nothing here ever does.
+func by_steam() -> bool:
+	return bool(mine.get("steam", false))
 
 
 ## "windows", "linux" (the Steam Deck: Godot's Linux build) or "" for this computer.
@@ -215,6 +226,8 @@ func busy() -> bool:
 func check_soon() -> void:
 	if enabled() and asks:
 		get_tree().create_timer(START_DELAY).timeout.connect(check)
+	elif by_steam() and menu_test != "":
+		get_tree().create_timer(START_DELAY).timeout.connect(_after_check)   # (--update-menu: says what the front menu shows)
 
 
 ## Asks again unless the last check was under `gap` s ago or a match is on: then, when `later`, as soon as it's that long
@@ -236,7 +249,7 @@ func _between_games() -> bool:
 
 ## Asks GitHub for the newest release.
 func check() -> void:
-	if busy() or (not enabled() and headless_mode == ""):
+	if busy() or by_steam() or (not enabled() and headless_mode == ""):
 		return
 	message = ""
 	longest_frame = 0.0
@@ -571,6 +584,10 @@ func _exit_tree() -> void:
 func run_headless() -> void:
 	print("update: this build %s (%s)" % [stamp_text(mine), platform if platform != "" else "no install here"])
 	print("update: online: %s, online version %d" % [Net.build_text(Net.build_id()), Net.PROTO])
+	if by_steam():
+		print("update: Steam updates this build: nothing asked, nothing to install")
+		get_tree().quit(0 if headless_mode == "check" else 2)
+		return
 	if enabled() and headless_mode == "check":
 		var waited := 0.0
 		while not _cleaned and waited < 20.0:   # the old game may still be closing
@@ -649,15 +666,18 @@ static func this_build() -> Dictionary:
 	return parse_stamp(FileAccess.get_file_as_string(STAMP))
 
 
-## "<build> <commit>[+changes] <YYYY-MM-DD> [<fingerprint>]" -> {build, commit, date} and, when it's there, rules (the
-## fingerprint: Net.rules_print); {} when it isn't one.
+## "<build> <commit>[+changes] <YYYY-MM-DD> [<fingerprint>] [steam]" -> {build, commit, date} and, when it's there, rules (the
+## fingerprint: Net.rules_print) and steam (true: a build for Steam); {} when it isn't one.
 static func parse_stamp(text: String) -> Dictionary:
 	var p := text.strip_edges().split(" ", false)
 	if p.size() < 2 or not p[0].is_valid_int() or int(p[0]) <= 0:
 		return {}
 	var st := {"build": int(p[0]), "commit": p[1], "date": p[2] if p.size() > 2 else ""}
-	if p.size() > 3:
-		st["rules"] = p[3]
+	for w in p.slice(3):
+		if w == STEAM_WORD:
+			st["steam"] = true
+		elif not st.has("rules"):
+			st["rules"] = w
 	return st
 
 

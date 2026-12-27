@@ -6,7 +6,7 @@ name: Design page
 on:
   push:
     branches: [master]
-    paths: ["docs/**", "assets/skaters/**", "assets/rink/**", "assets/audio/**", "scripts/sim/rink.gd", ".github/workflows/pages.yml"]
+    paths: ["docs/**", "assets/skaters_original/**", "assets/rink/**", "assets/audio/**", "scripts/sim/rink.gd", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir -p site/scripts/sim site/assets
           cp -r docs site/
-          cp -r assets/skaters assets/rink assets/audio site/assets/
+          cp -r assets/skaters_original assets/rink assets/audio site/assets/
           cp scripts/sim/rink.gd site/scripts/sim/
           # The players' page has one address, /play/ (it has its own pictures and needs nothing else from here).
           mv site/docs/play site/play

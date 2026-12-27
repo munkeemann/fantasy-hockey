@@ -33,6 +33,7 @@ func _main() -> void:
 	UpdateInstall.remove_tree(_root)
 	DirAccess.make_dir_recursive_absolute(_root)
 	_versions()
+	await _steam_build()
 	_release_json()
 	_files()
 	_deck_files()
@@ -83,6 +84,73 @@ func _versions() -> void:
 
 
 # --- GitHub's release JSON and the build file ---
+
+## A build for Steam (#559, "Let Steam handle updates in the Steam build"; tools/build_win.py --steam): its stamp says so, and
+## then nothing of the updater does anything, whatever asks: no question, no button, no download, no file touched. The same
+## build without the word is as it always was.
+func _steam_build() -> void:
+	var c := "90a5b1facfb3d401188f2de8aed0e50a9c0ba4a5"
+	var plain := Updater.parse_stamp("43 %s 2026-12-26 3f2a9c01b7de" % c)
+	var st := Updater.parse_stamp("43 %s 2026-12-26 3f2a9c01b7de steam\n" % c)
+	ok(st.get("steam", false) and st.rules == "3f2a9c01b7de" and st.build == 43 and not plain.has("steam")
+			and Updater.parse_stamp("43 %s 2026-12-26 steam" % c) == {"build": 43, "commit": c, "date": "2026-12-26", "steam": true},
+			"steam: the stamp's last word says the build is Steam's, the rest reads as ever (%s)" % st)
+	var out := []
+	var code := OS.execute("python", ["-c", "import sys; sys.path.insert(0, sys.argv[1]); import build_win as b; "
+			+ "print(b.make_stamp()); print(b.make_stamp(True))", ProjectSettings.globalize_path("res://tools")], out)
+	var made: PackedStringArray = String(out[0]).strip_edges().replace("\r", "").split("\n") if code == 0 else PackedStringArray()
+	ok(made.size() == 2 and made[1] == made[0] + " steam" and not Updater.parse_stamp(made[0]).has("steam")
+			and Updater.parse_stamp(made[1]).get("steam", false), "steam: tools/build_win.py's stamps, a release's and --steam's (%s)" % [made])
+	var game := _folder("steam", {"Frostbreak.exe": "MZ old", "Frostbreak.exe.old": "MZ older"})
+	var seen := {}
+	for which in [["release", plain], ["steam", st]]:
+		var upd := _asker("Updater")
+		var holder := Control.new()
+		root.add_child(holder)
+		var btn := UpdateButton.new()
+		holder.add_child(btn)
+		upd.setup(which[1], game.path_join("Frostbreak.exe"))
+		var r := [upd.enabled(), upd.state]
+		upd.check()
+		r.append(upd.state)                      # (a release's asks: "checking")
+		upd._stop_fetch()
+		upd.state = "idle"
+		upd._checked_at = upd._now() - 5000.0
+		upd.look_again(0.0)
+		r.append(upd.state)
+		upd._stop_fetch()
+		upd.headless_mode = "now"                # (--update-now asks even of a dev run)
+		upd.state = "idle"
+		upd.check()
+		r.append(upd.state)
+		upd._stop_fetch()
+		upd.headless_mode = ""
+		upd.state = "available"                  # (an answer that could never have come: still nothing to download)
+		upd.release = {"build": 99, "asset": {"name": "Frostbreak-windows-build-99.zip", "size": 9, "url": "http://127.0.0.1:9/99.zip"}}
+		upd.install()
+		r.append(upd.state)
+		upd._stop_fetch()
+		upd.setup(which[1], game.path_join("Frostbreak.exe"))
+		await process_frame
+		await process_frame
+		r.append(btn.summary())
+		seen[which[0]] = r
+		UpdateInstall.clear_stage(UpdateInstall.stage_dir(upd.target))
+		holder.free()
+		upd.free()
+	ok(seen.steam == [false, "off", "off", "idle", "idle", "available", "nothing (hidden)"], "steam: no check, no button, no download (%s)" % [seen.steam])
+	ok(seen.release == [true, "idle", "checking", "checking", "checking", "downloading", "nothing (hidden)"],
+			"steam: the same build without the word checks and downloads as ever (%s)" % [seen.release])
+	ok(_text(game.path_join("Frostbreak.exe")) == "MZ old" and FileAccess.file_exists(game.path_join("Frostbreak.exe.old")),
+			"steam: the game's files are as they were")
+	var mine := Net.stamp_build("43 %s 2026-12-26 3f2a9c01b7de steam" % c)
+	var theirs := Net.stamp_build("44 %s 2026-12-27 000000000000" % c)
+	var words := [Net.away_words(-1, false, mine, theirs), Net.away_words(-1, true, mine, theirs), Net.away_words(0, false, mine, theirs),
+			Net.away_words(1, false, theirs, Net.read_build(mine))]
+	ok(words.all(func(w): return String(w).contains("let Steam update the game") and not String(w).contains("UPDATE"))
+			and Net.same_rules(mine, Net.stamp_build("43 %s 2026-12-26 3f2a9c01b7de" % c)),
+			"steam: a join turned away for the version sends them to Steam, not to an UPDATE that isn't there; a release with the same rules plays with it (%s)" % [words])
+
 
 func _release(tag: String, assets: Array, name: Variant = "Frostbreak build 44") -> String:
 	return JSON.stringify({"tag_name": tag, "name": name, "target_commitish": "master",
@@ -649,6 +717,7 @@ func _online_versions() -> void:
 
 ## The game as the menus need it here: its net, and nothing else.
 class StubGame extends Node:
+	var players := []
 	var net: Net
 	func show_class_stage(_up: bool) -> void:
 		pass

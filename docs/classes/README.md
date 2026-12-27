@@ -35,7 +35,7 @@ changes in the same commit.
   `tests/class_kit_tests.gd`, their effects `scripts/view/class_fx.gd` (`ClassFx`), online version 59. A class whose model
   isn't built yet can be drawn as a stand-in (`scripts/view/class_art.gd`, `ClassArt`: another look's body under a glaze
   of the class's colour; empty since the four December classes' Meshy models were built in); once
-  `assets/skaters/<look>.glb` exists it is drawn instead.
+  its model exists (`Skins.built`) it is drawn instead.
 
 The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `Skater.ABILITIES`, keyed by look
 (faction and class), in `scripts/sim/match.gd` with the bots' side in `scripts/sim/bot.gd`.
