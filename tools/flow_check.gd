@@ -4860,6 +4860,66 @@ func _tour_online_checks(menus: Menus) -> void:
 	menus.press("notice_ok")
 
 
+## #563: a tournament between people, two of them on this PC: the hall, one match with one a side and nobody else on the ice, the
+## bracket, the winner; then one whose player is gone for good.
+func _cup_checks(menus: Menus) -> void:
+	game.enter_menu()
+	for dev in ["pad0", "kb1"]:
+		if not game.controls.has(dev):
+			game.controls[dev] = Controls.new(dev)
+	var factions_was: Array = game.factions.duplicate()
+	menus.last_dev = "pad0"
+	menus.press("player_cup")
+	var c: Cup = game.cup.cup
+	_ok("cup: it opens with you on the first team, four teams of three, and says what is missing", menus.screen == "cup_hall" and c.teams == 4
+			and c.side == 3 and c.seat_of("pad0") == Vector2i(0, 0) and "3 teams have nobody yet." in menus.cup_view.state().texts, str(menus.cup_view.state().note))
+	menus.press("cup_start")
+	_ok("cup: START waits for somebody on every team", menus.screen == "cup_hall" and not c.begun())
+	game.cup.resize(2, 1)
+	menus.last_dev = "kb1"
+	menus.press("cup_seat3")
+	_ok("cup: another device on this PC takes a seat of its own", c.seat_of("kb1") == Vector2i(1, 0) and c.people() == 2, str(c.seat_of("kb1")))
+	var was := String(c.person("kb1").role)
+	menus.cup_view._step_class(1)
+	_ok("cup: the class row steps the class of whoever uses it", c.person("kb1").role != was and c.person("pad0").role == Cup.FIRST[0])
+	menus.press("cup_start")
+	var pair := c.pair()
+	_ok("cup: START draws the bracket", menus.screen == "cup_bracket" and pair.size() == 2 and str(menus.state().focus) == "cup_play", str(menus.state().focus))
+	menus.press("cup_play")
+	var m: Match = game.m
+	var on := m.skaters.filter(func(s: Skater) -> bool: return not s.is_goalie() and not m.sits_out(s.id)).map(func(s: Skater) -> int: return s.id)
+	_ok("cup: PLAY: one skater a side, each a person's, the other four are off the ice", game.mode == game.Mode.MATCH and on == [1, 4]
+			and game.humans.size() == 2 and game.humans.has(1) and game.humans.has(4), "%s %s" % [on, game.humans])
+	_run(4.0)
+	_ok("cup: it is played to a faceoff and on", m.phase == Match.Phase.PLAY, str(m.phase))
+	_tour_end_match([1, 3])
+	var winner: int = pair[1]
+	_ok("cup: at the end the winners' name and the round, and CONTINUE", game.mode == game.Mode.OVER and menus._over_title.text == Cup.team_name(winner).to_upper() + " WIN THE TOURNAMENT"
+			and (menus._buttons["rematch"] as Button).text == "CONTINUE" and c.champion() == winner, menus._over_title.text)
+	menus.press("rematch")
+	_ok("cup: CONTINUE: the bracket with who won it", menus.screen == "cup_bracket" and "THE TOURNAMENT IS WON" in menus.cup_view.state().texts and game.m == null
+			and not game.cup.on and game.factions == factions_was, menus.screen)
+	menus.press("cup_again")
+	_ok("cup: PLAY ANOTHER: the hall, everybody in their seats", menus.screen == "cup_hall" and game.cup.cup.people() == 2 and not game.cup.cup.begun())
+	menus.press("cup_start")
+	menus.press("cup_play")
+	_run(3.0)
+	c = game.cup.cup
+	pair = c.pair()
+	c.seats[pair[1]][0].here = false   # (as when a PC is gone, CupRun.peer_left)
+	_run(1.0)
+	var gone: bool = game.m.sits_out(4)
+	c.seats[pair[1]][0].here = true
+	_run(4.0)
+	_ok("cup: somebody whose PC is gone is off the ice, and on again once it is back", gone and not game.m.sits_out(4))
+	c.seats[pair[1]][0].here = false
+	_run(CupRun.AWAY_SECS + 1.0)
+	_ok("cup: a team with nobody left gives the match up after a while", game.m == null and menus.screen == "cup_bracket" and c.champion() == pair[0]
+			and c.results[0][0].how == "walkover", menus.screen)
+	menus.press("cup_leave")
+	_ok("cup: out of it: the front menu, nothing left on", menus.screen == "front" and game.cup.cup == null and not game.cup.on, menus.screen)
+
+
 ## The match on goes to its end with this score.
 func _tour_end_match(score: Array) -> void:
 	_tour_horn = false
@@ -5616,6 +5676,7 @@ func _main() -> void:
 		_camera_side_checks("practice, the same person shooting right")
 		_hand_aim_check(m.skaters[me], game.split.cams[me])
 	await _tournament_checks(menus)
+	await _cup_checks(menus)
 	await _watch_checks(menus, hud)
 	_hud_round_checks(menus, hud)
 	print("flow_check: %d steps, %d failed" % [_steps, _failed])

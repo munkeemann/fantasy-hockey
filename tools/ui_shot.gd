@@ -42,6 +42,7 @@ const SCENES := ["front", "play", "play_ranked", "party", "party3", "party_queue
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown",   # (#306)
 		"tour_camp", "tour_camp_bought",   # (#312)
 		"tour_host", "tour_guest", "tour_guest_camp",   # (#318)
+		"cup_hall", "cup_hall8", "cup_guest", "cup_two", "cup_later", "cup_eight", "cup_won",   # (#563)
 		"front_watch", "watch", "watch_goal", "watch_over",   # (#349)
 		"front_new", "tutorial", "tut_skating", "tut_shooting_pad", "tut_defense", "tut_faceoffs_pad", "tut_done", "pause_tut"]   # (#398)
 
@@ -349,6 +350,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			menus.press("practice")
 			(menus._spot_row as UiOption).grab_focus()
 			menus._practice_text.text = menus._spot_line()
+		"cup_hall", "cup_hall8", "cup_guest", "cup_two", "cup_later", "cup_eight", "cup_won":
+			_cup(game, scene)
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown", "tour_camp", "tour_camp_bought", "tour_host", "tour_guest", "tour_guest_camp":
 			_tour(game, scene)
 		"lobby":
@@ -767,6 +770,46 @@ func _tour(game, scene: String) -> void:
 		return
 	game.menus.show_screen({"tour_home": "tour_home", "tour_out": "tour_end", "tour_crown": "tour_end", "tour_camp": "tour_camp",
 			"tour_camp_bought": "tour_camp"}.get(scene, "tour_bracket"))
+
+
+## A tournament between people (#563): the hall as its host with friends in, at its largest, and as a friend sees it; the brackets of two,
+## of four teams with a match played and somebody away, of eight's last matches, and won.
+func _cup(game, scene: String) -> void:
+	Net.fake_ips = [{"ip": "100.101.102.103", "kind": "tailscale"}, {"ip": "192.168.1.20", "kind": "home"}]
+	game.cup.open("kb1")
+	game.net.role = Net.Role.HOST
+	game.net.port = 7777
+	var size: Vector2i = {"cup_hall8": Vector2i(8, 3), "cup_eight": Vector2i(7, 3), "cup_won": Vector2i(8, 3), "cup_two": Vector2i(2, 1)}.get(scene, Vector2i(4, 2))
+	game.cup.resize(size.x, size.y)
+	var c: Cup = game.cup.cup
+	var names := ["Max", "Aelfgifu the Bold", "Wilhelmina Longnam…", "Bo", "Ann", "Theo", "Rike"]
+	for n in range(1, 5 if scene in ["cup_hall", "cup_guest"] else 40):
+		var at := c.free_seat()
+		if at.x < 0:
+			break
+		_other(game, 5 + n, names[n % names.size()] + ("" if n < 7 else " %d" % n))
+		game.cup._do("net%d:pad0" % (5 + n), {"seat": at.x * 3 + at.y})
+		c.person("net%d:pad0" % (5 + n))["role"] = UiText.classes()[n % UiText.classes().size()]
+	if scene == "cup_guest":
+		game.net.role = Net.Role.CLIENT
+		game.net.my_id = 6
+		var d: Dictionary = game.cup.message()
+		game.enter_menu()
+		game.net.role = Net.Role.CLIENT
+		game.net.my_id = 6
+		game.cup.told(d)
+	if scene in ["cup_two", "cup_later", "cup_eight", "cup_won"]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		c.begin(rng)
+		for k in {"cup_later": 1, "cup_eight": 5, "cup_won": 20}.get(scene, 0):
+			if not c.over():
+				c.settle(3 + k % 2, 1 + (k * 3) % 5 + int(k == 2), k == 2)
+		if scene == "cup_later":
+			c.seats[c.pair()[0]][1].here = false
+		game.menus.show_screen("cup_bracket")
+	else:
+		game.menus.show_screen("cup_hall")
 
 
 ## The join screen with keyboard + mouse and this many gamepads plugged in, its models loaded at once.

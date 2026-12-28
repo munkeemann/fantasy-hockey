@@ -158,6 +158,13 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   (don't try again), BYE "removed". Mute: there is nothing to mute (`docs/DESIGN.md`, "Removing, blocking and reporting").
   Flags for tests: `--net-remove-at=S`, `--net-block=ID`. Checks: `tools/people_check.gd`, `tests/people_tests.gd`, net_check
   `--people`, pad_check. Pictures: `people`, `people_one` ..., `lobby_people`, `party_players`, `pause_people`, `join_people`.
+- A tournament between people (#563, Sean: "players can set up their own tournaments with no bots. They should be able to select number of
+  teams and invite teams of players to set it up"): PLAYER TOURNAMENT, on the TOURNAMENT screens till the menu has its new shape (#562).
+  `scripts/sim/cup.gd` (`Cup`: teams, seats, draw, results, pure), `scripts/net/cup_run.gd` (`CupRun`, `Game.cup`: seats, matches, drops,
+  what goes between PCs; every change on the host must end in `tell()`), `scripts/view/cup_view.gd` (screens "cup_hall", "cup_bracket").
+  Nobody's seat is a skater less: `Match.sit_out(id, out)`. Online version 76: CUP, CUP_ASK, START's "cup". `--host --cup=<teams>,<a side>`
+  plays one by itself (`python tools/net_check.py --cup`). `docs/DESIGN.md`, "A tournament between people (#563)". Pictures: `cup_*` in
+  `tools/ui_shot.gd`.
 - The tournament's bots' level and classes (#330, Sean: "Players should be able to select bot difficultly and everyone should
   be able to select characters when in hosted tournament mode"): the start screen's Bots row (Expert ... Easy, as #271;
   it begins at the Settings level) is the run's (`Tournament.difficulty`, saved and sent with the run; an older run is

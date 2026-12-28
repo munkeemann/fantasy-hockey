@@ -151,6 +151,8 @@ func _during() -> String:
 		return "a match, %d-%d, %s left" % [g.m.score[0], g.m.score[1], "%d:%02d" % [int(g.m.clock) / 60, int(g.m.clock) % 60]]
 	if g.party.on():
 		return "a party (%s)" % g.party.kind
+	if g.cup.cup != null:
+		return "a tournament between people"
 	return "the join screen" if g.in_lobby() else "the menus, after playing"
 
 

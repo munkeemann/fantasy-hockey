@@ -186,8 +186,8 @@ func _build_home() -> void:
 	_home_box = UiTheme.vbox(6)
 	_home_box.custom_minimum_size.x = 640
 	inner.add_child(_home_box)
-	for it in [["tour_continue", "CONTINUE"], ["tour_new", "NEW TOURNAMENT"], ["tour_home_back", "BACK"]]:
-		inner.add_child(menus._centered(menus._button(it[0], it[1], 380, true, "tour_menu" if it[0] == "tour_home_back" else it[0])))
+	for it in [["tour_continue", "CONTINUE"], ["tour_new", "NEW TOURNAMENT"], ["tour_home_cup", "PLAYER TOURNAMENT"], ["tour_home_back", "BACK"]]:   # (#563: till the menu has a place for it, #562)
+		inner.add_child(menus._centered(menus._button(it[0], it[1], 380, true, {"tour_home_back": "tour_menu", "tour_home_cup": "player_cup"}.get(it[0], it[0]))))
 	v.add_child(menus._panel(inner))
 	menus._first["tour_home"] = menus._buttons["tour_continue"]
 	menus._footer("tour_home", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Back", "Esc", "B"]])
@@ -260,6 +260,7 @@ func _build_start() -> void:
 	var row := UiTheme.hbox(20)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(menus._button("tour_begin", "BEGIN", 320))
+	row.add_child(menus._button("tour_start_cup", "PLAYER TOURNAMENT", 380, true, "player_cup"))   # #563
 	row.add_child(menus._button("tour_start_back", "BACK", 320, true, "tour_menu"))
 	inner.add_child(row)
 	v.add_child(menus._panel(inner))

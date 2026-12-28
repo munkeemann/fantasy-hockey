@@ -211,6 +211,32 @@ func _party() -> void:
 	game.enter_menu()
 
 
+## #563: a tournament between people, as its host with friends in, at its smallest and its largest.
+func _cup() -> void:
+	game.menus.last_dev = "pad0"
+	game.cup.open("pad0")
+	await _walk("player tournament, alone")
+	for size: Vector2i in [Vector2i(2, 1), Vector2i(8, 3)]:
+		_others()
+		game.cup.resize(size.x, size.y)
+		while game.cup.cup.free_seat().x >= 0:
+			var at: Vector2i = game.cup.cup.free_seat()
+			game.cup._do("net%d:pad0" % (100 + at.x * 3 + at.y), {"seat": at.x * 3 + at.y})
+		game.menus.show_screen("cup_hall")
+		await _walk("player tournament, %d teams of %d" % [size.x, size.y])
+		game.cup.begin()
+		await _walk("player tournament, bracket of %d" % size.x)
+		while not game.cup.cup.over():
+			game.cup.cup.settle(2, 1, false)
+		game.menus.show_screen("cup_bracket")
+		await _walk("player tournament, won, %d teams" % size.x)
+		if size.x == 2:
+			game.cup.again()
+	game.net.role = Net.Role.OFF
+	game.net.people.list.clear()
+	game.enter_menu()
+
+
 ## #551: hosting (no socket), with this many other PCs, every second one through Steam.
 func _others(n := 1) -> void:
 	game.net.role = Net.Role.HOST
@@ -377,6 +403,7 @@ func _main() -> void:
 	await _walk("tournament, end")
 	game.enter_menu()
 	game.tour = null
+	await _cup()
 	_party()
 	await _people()
 	_lobby()

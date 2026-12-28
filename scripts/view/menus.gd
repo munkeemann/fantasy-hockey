@@ -34,6 +34,7 @@ const SCREENS := ["front", "play", "practice", "tutorial", "compendium", "lobby"
 		"notice",
 		"tour_home", "tour_start", "tour_bracket", "tour_end",   # (#306: TournamentView)
 		"tour_camp",   # (#312: CampView)
+		"cup_hall", "cup_bracket",   # (#563: CupView)
 		"share"]   # (#399: the ask about sending match logs, LogShare)
 ## The join screen's button row, left to right. The arena's plank (#51) hangs under the devices' at the top (#251): a click
 ## or a person's cursor steps Settings' "arena" (Castle, Tavern, Elven); a client's shows the host's and does nothing.
@@ -116,6 +117,7 @@ var _watched := false            # #349: the final score's words are a recorded 
 var party_view: PartyView          # #542: RANKED / UNRANKED's party
 var people_view: PeopleView        # #551: PLAYERS
 var credits: Credits               # #554
+var cup_view: CupView              # #563: a tournament between people
 var tour_view: TournamentView      # #306: the tournament's screens
 var _friends_row: HBoxContainer    # #532: the JOIN screen: friends' games to join
 var _friends_box: GridContainer    # the invite screen's friends
@@ -161,6 +163,8 @@ func _ready() -> void:
 	_build_share()
 	tour_view = TournamentView.new(self)
 	tour_view.build()
+	cup_view = CupView.new(self)
+	cup_view.build()
 	for k in _screens:
 		(_screens[k] as Control).visible = false
 
@@ -209,6 +213,8 @@ func show_screen(name: String) -> void:
 		_first[name] = _compendium.open()
 	elif name.begins_with("tour_"):
 		tour_view.opened(name)
+	elif name.begins_with("cup_"):
+		cup_view.opened(name)
 	var f: Control = _first.get(name)
 	if f != null and f.is_inside_tree():
 		f.grab_focus()
@@ -280,6 +286,9 @@ func back() -> bool:
 	if screen.begins_with("tour_"):
 		tour_view.back()
 		return true
+	if screen.begins_with("cup_"):
+		cup_view.back()
+		return true
 	return false
 
 
@@ -287,7 +296,7 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "buttons_back", "credits_back", "leave", "over_menu", "lobby_back", "party_back", "join_back", "comp_back", "tour_menu", "invite_back", "people_back", "people_no"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "buttons_back", "credits_back", "leave", "over_menu", "lobby_back", "party_back", "join_back", "comp_back", "tour_menu", "cup_leave", "invite_back", "people_back", "people_no"] else "select")
 	if id.begins_with("people_"):
 		people_view.press(id)
 		return
@@ -343,6 +352,8 @@ func press(id: String) -> void:
 			game.enter_lobby()
 		"tournament":
 			game.tour_open()
+		"player_cup":
+			game.cup.open(last_dev)   # #563
 		"practice":
 			show_screen("practice")
 		"tutorial":
@@ -409,6 +420,8 @@ func press(id: String) -> void:
 				game.step_faction(int(id.substr(7, 1)), 1 if id.ends_with("_next") else -1)
 			elif id.begins_with("tour_"):
 				tour_view.press(id)
+			elif id.begins_with("cup_"):
+				cup_view.press(id)
 			elif id.begins_with("practice_"):
 				game.start_practice(last_dev, id.substr(9))
 			elif id.begins_with("tut_"):
@@ -2147,6 +2160,21 @@ func tour_labels(on: bool, guest: bool = false) -> void:
 	_pause_note.text = "Tournament: leave, and this match starts over when you come back."
 
 
+## ... of a match in a tournament between people (#563), after tour_labels, which it goes by for everything else.
+func cup_labels(on: bool, guest: bool) -> void:
+	if not on:
+		return
+	tour_labels(true, guest)
+	if guest:
+		(_buttons["leave"] as Button).text = "LEAVE THE TOURNAMENT"
+		_pause_note.text = "The match goes on while you're in here." + (" Your skater stands still until you resume." if not game.humans.is_empty() else "")
+		return
+	_over_note.text = "CONTINUE takes everyone back to the bracket."
+	_over_note.visible = true
+	(_buttons["leave"] as Button).text = "END THE TOURNAMENT"
+	_pause_note.text = "This PC runs the tournament: leaving ends it for everyone."
+
+
 ## The final score and the pause menu of a party's match (#553), after update_online and tour_labels: the way back is to the party's
 ## screen; from somebody else's match, to one's own party.
 func party_labels(party: Party) -> void:
@@ -2513,8 +2541,8 @@ func _show_invite() -> void:
 				else "None of your Steam friends are online right now."
 	elif link == null or not link.on:
 		said = "Steam isn't running."
-		if screen == "invite" and _invite_from == "party":   # #542: by address instead
-			said = "Your party is open. Friends press JOIN on the front menu and type:\n\n%s\n\nFor invitations through Steam, turn on \"Steam invites\" in Settings, Online." % Net.address_line(game.net.port)
+		if screen == "invite" and _invite_from in ["party", "cup_hall"]:   # #542: by address instead
+			said = "Your %s is open. Friends press JOIN on the front menu and type:\n\n%s\n\nFor invitations through Steam, turn on \"Steam invites\" in Settings, Online." % ["party" if _invite_from == "party" else "tournament", Net.address_line(game.net.port)]
 	_invite_text.text = said
 	(_buttons["invite_more"] as Button).visible = pages > 1
 	var now := str([open, rows])

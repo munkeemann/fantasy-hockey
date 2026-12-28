@@ -54,6 +54,7 @@ class Stub extends Node:
 	var players := []
 	var lobby := false
 	var party := Party.new(self)
+	var cup := CupRun.new(self)
 	var asked := []
 
 	func in_lobby() -> bool:
@@ -190,6 +191,8 @@ func _messages() -> void:
 	var hello := {"proto": Net.PROTO, "build": {"commit": "abc", "build": "", "rules": "x", "dev": true}, "who": "a", "run": "b", "devs": ["kb1", "pad0"], "name": "Max"}
 	t.ok(press is Dictionary and press.p == ["join", "spot01"] and press.hand == -1.0 and press.skins == {"greenskins_rogue": "greenskins_rogue"}
 			and asks.all(func(a: Dictionary) -> bool: return read.call(Net.Msg.TOUR_ASK, a) == a)
+			and [{"dev": "kb1", "seat": 4, "hand": 1.0, "skins": {}}, {"dev": "pad0", "role": "monk"}].all(
+					func(a: Dictionary) -> bool: return read.call(Net.Msg.CUP_ASK, a) == a)   # #563
 			and read.call(Net.Msg.HELLO, hello) == hello and read.call(Net.Msg.BYE, {}) == {} and g.counts(PEER).bad == 0,
 			"#547: a game's own messages come through whole (%s)" % [g.counts(PEER)])
 	# every press the join screen and the party know comes through
@@ -200,7 +203,7 @@ func _messages() -> void:
 			[Net.Msg.PRESS, {"dev": "kb1:x", "p": []}], [Net.Msg.PRESS, {"dev": "x".repeat(500), "p": []}], [Net.Msg.PRESS, {"dev": "kb1", "p": range(100)}],
 			[Net.Msg.PRESS, {"dev": "kb1", "p": [], "hand": NAN}], [Net.Msg.PRESS, {"dev": "kb1", "p": [], "hand": "left"}], [Net.Msg.PRESS, {"dev": "kb1", "p": [], "skins": []}],
 			[Net.Msg.TOUR_ASK, {"dev": "kb1", "take": "1"}], [Net.Msg.TOUR_ASK, {"dev": "kb1", "buy": 1.5}], [Net.Msg.TOUR_ASK, {"dev": "kb1", "role": 3, "spot": 1}],
-			[Net.Msg.TOUR_ASK, []], [Net.Msg.PRESS, null], [Net.Msg.PRESS, {"dev": "fake0", "p": ["join"]}]]
+			[Net.Msg.TOUR_ASK, []], [Net.Msg.CUP_ASK, {"seat": 1}], [Net.Msg.CUP_ASK, {"dev": "kb1", "seat": "1"}], [Net.Msg.PRESS, null], [Net.Msg.PRESS, {"dev": "fake0", "p": ["join"]}]]
 	var through := none.filter(func(x: Array) -> bool: return read.call(x[0], x[1]) != null)
 	t.ok(through.is_empty() and g.counts(PEER).bad == none.size(), "#547: wrong types, lengths and numbers are no message (%s)" % [through])
 	var part: Dictionary = read.call(Net.Msg.PRESS, {"dev": "kb1", "p": ["join", "no such press", 4], "more": range(50)})

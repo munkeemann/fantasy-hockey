@@ -238,7 +238,8 @@ extends Node
 ## (don't try again) and BYE's "removed".
 ## Also 75 (#553): MOVE (a party's leader sends its people to another host's match), HELLO's "match", "of", "people" and "quit" (who comes along to
 ## it, or back home), BYE's "again", LOBBY's "search" (MatchSearch).
-const PROTO := 75
+## 76 (#563): CUP and CUP_ASK, a tournament between people (CupRun), START's "cup", and skaters that sit out (Match.sit_out) in the snapshots.
+const PROTO := 76
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
@@ -247,6 +248,7 @@ const PROTO := 75
 const RULES := ["scripts/sim/", "scripts/net/", "scripts/game.gd", "scripts/settings.gd", "scripts/view/ui_text.gd"]
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
+const MAX_CUP_PEERS := 23        # ... in a tournament between people (#563: 8 teams of 3)
 const RETRY_SECS := 60.0         # s: a client whose line dropped keeps trying to get back this long (#529)
 const RETRY_GAP := 1.0           # ... this long after each try
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -279,7 +281,7 @@ const PERSON_BYTES := 33         # INTENT: one person's (u8 id, u8 flags, PRESSE
                                  # 64 backwards (RB / Z held, #216)
 
 enum Role { OFF, HOST, CLIENT }
-enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE, TOUR, TOUR_ASK, PEOPLE, MOVE }
+enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE, TOUR, TOUR_ASK, PEOPLE, MOVE, CUP, CUP_ASK }
 ## What a joining PC's devices may press on the host's join screen (Game._lobby_input does them as it does a local
 ## device's, but START on the button row does nothing for them and BACK there only gives up their spot: the host starts,
 ## and only the host leaves the screen).
@@ -490,7 +492,7 @@ func host(p: int) -> String:
 	var peer := ENetMultiplayerPeer.new()
 	if bind_ip != "*":
 		peer.set_bind_ip(bind_ip)
-	var err := peer.create_server(p, MAX_PEERS)
+	var err := peer.create_server(p, MAX_CUP_PEERS)   # (_on_hello turns away who is too many)
 	if err != OK:
 		return "Couldn't host on port %d (%s). Another program may be using it: pick another port in Settings." % [p,
 				error_string(err)]
@@ -928,6 +930,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 					for k in who_is:
 						names[str(k)] = SteamLink.clean_name(str(who_is[k]))
 				game.net_tour(d)
+			Msg.CUP:
+				game.cup.told(d)   # #563
 			Msg.EVENTS:
 				if int(d.get("n", -1)) == _match_n:
 					var k := int(d.get("k", 0))
@@ -993,6 +997,8 @@ func _read_client(from: int, type: int, pkt: PackedByteArray) -> void:
 				(_presses[dev] as Array).append(d.p)
 		Msg.TOUR_ASK:
 			game.tour_asked(_picks_of(from, d), d)
+		Msg.CUP_ASK:
+			game.cup.asked(_picks_of(from, d), d)   # #563
 		Msg.BYE:
 			_on_disconnected(from, true)
 			_cut(from)
@@ -1071,7 +1077,7 @@ func _on_hello(from: int, d: Dictionary) -> void:
 		return
 	var run := str(d.get("run", "")).left(64)
 	var others := _peers.keys().filter(func(id: int) -> bool: return id != from and _peers[id].ok and (run == "" or _peers[id].run != run))
-	if others.size() >= MAX_PEERS:   # (two doors, so neither counts for both)
+	if others.size() >= (MAX_CUP_PEERS if game.cup.is_open() else MAX_PEERS):   # (two doors, so neither counts for both)
 		_send(from, Msg.REFUSE, {"why": "That game is full."})
 		_peers[from].kick = Time.get_ticks_msec() + 1500
 		return
@@ -1104,6 +1110,7 @@ func _on_hello(from: int, d: Dictionary) -> void:
 ## the tournament.
 func _welcome_in(from: int) -> void:
 	_give_back(from)
+	game.cup.back(from, _peers[from].who, _peers[from].devs)   # #563
 	if game.in_lobby():
 		_last_lobby = ""
 		lobby_changed()
@@ -1113,6 +1120,8 @@ func _welcome_in(from: int) -> void:
 		_send(from, Msg.START, _start_msg())
 		if _hold:   # (paused, or the final score: a STATUS only goes out as that changes)
 			_send(from, Msg.STATUS, {"hold": _hold, "paused": _paused, "done": _done, "n": _match_n})
+	elif game.cup.shared():
+		_send(from, Msg.CUP, game.cup.message())   # #563
 	elif game.tour_shared():
 		_send(from, Msg.TOUR, game.tour_message(game.menus.screen if game.menus.screen in ["tour_camp", "tour_end"] else "tour_bracket"))
 
@@ -1177,7 +1186,7 @@ func _on_disconnected(id: int, bye := false, removed := false) -> void:
 	if role != Role.HOST:
 		return
 	var pre := "net%d:" % id
-	if removed:
+	if removed or game.cup.is_open():   # (#563: a cup keeps its own, CupRun.peer_left)
 		_seats.erase(who)
 	elif who != "":
 		_keep_seat(who, pre, bye)
@@ -1201,12 +1210,16 @@ func _on_disconnected(id: int, bye := false, removed := false) -> void:
 			gone.append(sid)
 	_log("peer %d left%s" % [id, (": skaters %s -> bot" % str(gone)) if not gone.is_empty() else ""])
 	game.tour_peer_left(pre)
+	game.cup.peer_left(pre, bye, removed)   # #563
+	for p in _peers.keys():   # (its game was started again, and got in before the old line was seen to be gone)
+		if who != "" and _peers[p].ok and _peers[p].who == who:
+			game.cup.back(p, who, _peers[p].devs)
 	if game.party.on():
 		game.party.seek.peer_left(id, bye)
 	if game.in_lobby():
 		game.refresh_lobby()
 	elif not gone.is_empty() and was_ok:
-		game.hud.toast("%s %s  -  A BOT PLAYS ON" % [called if called != "" else "ONLINE PLAYER", "REMOVED" if removed else "LEFT"], UiTheme.GOLD, 2.0)
+		game.hud.toast("%s %s  -  %s" % [called if called != "" else "ONLINE PLAYER", "REMOVED" if removed else "LEFT", "THEIR TEAM PLAYS SHORT" if game.cup.on else "A BOT PLAYS ON"], UiTheme.GOLD, 2.0)
 	if _seats.has(who):   # (its game was started again, and got in before the old line was seen to be gone)
 		for p in _peers:
 			if _peers[p].ok and _peers[p].who == who and not _has_people(p):
@@ -1273,14 +1286,32 @@ func _give_back(peer: int) -> void:
 				var r: Dictionary = _remote[sid]
 				if not r.gone or r.get("who", "") != who or String(r.dev).get_slice(":", 1) != old:
 					continue
-				# A bot plays on till this PC's first intents come (got long ago: quiet).
-				r.merge({"peer": peer, "dev": dev, "gone": false, "away": false, "has": true, "got": Time.get_ticks_msec() - 60000,
-						"seq": -1, "cnt": PackedByteArray([0, 0, 0, 0, 0]), "pend": PackedInt32Array([0, 0, 0, 0, 0]),
-						"drawn": -1, "lag": -1.0, "used": 0, "base": 0.0, "jitter": 0.0, "let": {}, "fair": _fair_key(peer, dev)}, true)
-				game.match_people[sid].device = dev
-				_log("skater %d <- %s again (%s)" % [sid, dev, game.tags.get(sid, "")])
-				game.hud.toast("%s IS BACK" % game.names.get(sid, "A PLAYER"), UiTheme.GOLD, 2.0)
+				seat_again(sid, peer, dev)
 		game.person_back(s.j, dev, int(s.mate))
+
+
+## Host: skater sid, whose PC was gone, is played from this PC again. A bot plays on (a cup: it stands) till this PC's first intents
+## come (got long ago: quiet).
+func seat_again(sid: int, peer: int, dev: String) -> void:
+	if not _remote.has(sid):
+		return
+	_remote[sid].merge({"peer": peer, "dev": dev, "gone": false, "away": false, "has": true, "got": Time.get_ticks_msec() - 60000,
+			"seq": -1, "cnt": PackedByteArray([0, 0, 0, 0, 0]), "pend": PackedInt32Array([0, 0, 0, 0, 0]),
+			"drawn": -1, "lag": -1.0, "used": 0, "base": 0.0, "jitter": 0.0, "let": {}, "fair": _fair_key(peer, dev)}, true)
+	game.match_people[sid].device = dev
+	_log("skater %d <- %s again (%s)" % [sid, dev, game.tags.get(sid, "")])
+	game.hud.toast("%s IS BACK" % game.names.get(sid, "A PLAYER"), UiTheme.GOLD, 2.0)
+
+
+## Host: how it knows the PC of another PC's device again after a drop (HELLO's who); "": this PC, or none.
+func who_of(dev: String) -> String:
+	return String((_peers.get(int(dev.substr(3).get_slice(":", 0)), {}) as Dictionary).get("who", "")) if dev.begins_with("net") else ""
+
+
+## Host: the side and the skins of a person that is back, on the device they have now.
+func keep_picks(dev: String, hand: float, skins: Dictionary) -> void:
+	_hands[dev] = hand
+	_skins[dev] = skins
 
 
 ## Which of the devices a PC has now stands for each one its people had: the same one, else one of the same kind, else any.
@@ -1385,6 +1416,19 @@ func send_press(dev: String, p: Array, hand: float = 0.0, skins: Dictionary = {}
 func send_tour(d: Dictionary) -> void:
 	if role == Role.HOST:
 		_broadcast(Msg.TOUR, d)
+
+
+## Host: the tournament between people changed (#563): to every PC.
+func send_cup(d: Dictionary) -> void:
+	if role == Role.HOST:
+		_broadcast(Msg.CUP, d)
+
+
+## Client: asks the host for a seat or a class in it (CupRun.asked).
+func ask_cup(dev: String, d: Dictionary) -> void:
+	if role == Role.CLIENT and _connecting < 0.0:
+		d["dev"] = dev
+		_send(1, Msg.CUP_ASK, d)
 
 
 ## Client: asks the host for something in its tournament (Game.tour_asked).
@@ -1571,7 +1615,8 @@ func _start_msg() -> Dictionary:
 			"rules": {"icing": game.m.icing, "offside": game.m.offside},   # #107: the host's rules rule the match
 			"people": (game.match_people as Dictionary).duplicate(true), "roster": game.joined.duplicate(true),
 			"bots": (game.bot_picks as Array).duplicate(true), "tick": _tick, "key": key,
-			"tour": game.tour_at_start if game.tour_on else {}}   # #318
+			"tour": game.tour_at_start if game.tour_on else {},   # #318
+			"cup": game.cup.at_start if game.cup.on else {}}   # #563
 
 
 ## The rules for the log (#107): "icing+offside", "icing", "offside" or "arcade" (neither).
@@ -1740,7 +1785,7 @@ func host_step(evs: Array[Dictionary]) -> void:
 			if e.kind == "draw":   # (#299: where each client's person's stick points as it's decided, won or not)
 				for id in _remote:
 					_log("draw stick of skater %d: %s" % [id, game.m.draw_aim(m.skaters[id], m.stick_way(m.skaters[id], host_stick(id)))["way"]])
-	if test and m.phase == Match.Phase.OVER and not game.tour_on and not game.party.on():
+	if test and m.phase == Match.Phase.OVER and not game.tour_on and not game.cup.on and not game.party.on():
 		game.quit_soon(TEST_QUIT)
 	if peer_count() == 0:
 		return

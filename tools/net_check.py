@@ -3,7 +3,7 @@ so no firewall question comes up), then games with other rules and another onlin
 Never more than two games at once (three in D). Prints PASS or FAIL for each thing online play has to do and exits 1 when anything
 failed. Adapted from Slampipe's tools/net_check.py.
 
-    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F] [--steam: only part G] [--party: only part H] [--guard: only part I] [--people: only part J] [--match: only part K] [--main: all but those six]     (or set GODOT to the Godot console exe)
+    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR] [--rejoin: only part F] [--steam: only part G] [--party: only part H] [--guard: only part I] [--people: only part J] [--match: only part K] [--cup: only part L] [--main: all but those seven]     (or set GODOT to the Godot console exe)
 
 What runs (about nine minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
@@ -137,6 +137,9 @@ Checks:
   removed     (J, #551) the host removes its friend in a match: told so, a bot takes the skater, and it doesn't try again by itself
   stays out   (J) its game started again is turned away, and gets nothing back; somebody else gets in
   removed 2   (J) the same in a ranked party
+  cup         (L, #563) a tournament between people on three PCs: every match played, the same results on all three
+  cup people  (L) nobody but people skate: whoever isn't in a match watches it
+  cup drop    (L) a PC whose line drops in its match: its skater sits out, and is its person's again once it is back
   blocked     (J) a blocked Steam friend (tools/steam_fake.gd) is turned away at the host's door, not told why
   match       (K, #553) with tools/steam_fake.gd: two parties of two, four PCs, find each other and play one match, each on its side
   match home  (K) after it each party is in its own lobby again
@@ -408,7 +411,7 @@ def main():
     logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "older", "newer", "build", "proto",
                                                              "host_c", "client_c", "host_d", "client_d", "client_e", "host_e", "client_f", "host_g", "client_g", "client_h", "client_i",
                                                              "host_i", "client_i2", "noise", "flood", "early", "silent",
-                                                             "host_s", "client_s", "host_p", "client_p", "third_p", "fourth_p",
+                                                             "host_s", "client_s", "host_p", "client_p", "third_p", "fourth_p", "host_x", "one_x", "two_x",
                                                              "host_j", "client_j", "again_j", "other_j", "host_k", "client_k", "again_k", "host_l", "client_l") + MATCH)
     common = ["--bind=127.0.0.1", "--port=%d" % port]
     day = datetime.date.today().isoformat()
@@ -518,6 +521,30 @@ def main():
         check("party full", "That party is full" in full, "the fourth was told so" if "That party is full" in full else full[-300:])
         for p in (client_p, third, fourth):
             finish(p, 1)
+
+    # --- L: a tournament between people (#563): three PCs, three teams of one, so one of them waits for the final ---
+    def cup():
+        test = ["--humans=1", "--net-test", "--length=14"] + common
+        host_x = launch(godot, ["--host", "--cup=3,1", "--start-when=3", "--quit-after=200"] + test, logs["host_x"])
+        wait_for(logs["host_x"], "hosting on port", 60)
+        one = launch(godot, ["--join=127.0.0.1", "--net-who=one", "--quit-after=200"] + test, logs["one_x"])
+        wait_for(logs["host_x"], r"Friend/", 60)
+        two = launch(godot, ["--join=127.0.0.1", "--net-who=two", "--drop-after=6,13", "--quit-after=200"] + test, logs["two_x"])
+        finish(host_x, 220)
+        finish(one, 20)
+        finish(two, 20)
+        H, A, B = lines(logs["host_x"], "H"), lines(logs["one_x"], "C"), lines(logs["two_x"], "C")
+        told = [[m.groups() for m in find_all(ls, r"cup: go (\S+), teams (\S+), order (\S+), results (.*)")] for ls in (H, A, B)]
+        end = [t[-1] if t else None for t in told]
+        played = end[0][3].split() if end[0] else []
+        check("cup", all(end) and end[0][1:] == end[1][1:] == end[2][1:] and len(played) == 3 and "-" not in played and sum(x.endswith(":bye") for x in played) == 1,
+              "three teams, two matches, the same results on every PC: %s" % [e and e[3] for e in end])
+        mine = [[m.group(1) for m in find_all(ls, r"match \d+ start at tick \d+, my skaters \[([\d, ]*)\]")] for ls in (A, B)]
+        check("cup people", all("" not in [x for x in y if x] and y for y in mine) and find(H, "bots play|Bot") is None and any("" in y for y in mine),
+              "who isn't in a match watches it: skaters by match, %s and %s" % tuple(mine))
+        outs = [m.groups() for m in find_all(H, r"cup: skater (\d+) (sits out|is on)")]
+        check("cup drop", find(B, "dropped: trying to get back") is not None and find(H, r"skater \d+ <- net\d+:fake0 again") is not None and
+              any(o[1] == "is on" for o in outs), "the line was dead for 13 s: %s; back on the same skater" % ", ".join(" ".join(o) for o in outs[4:6]))
 
     # --- I: PCs that don't behave (#547), and the notes in the play log (#548) ---
     def guard():
@@ -694,6 +721,14 @@ def main():
         bad = [l.strip() for p in logs.values() for l in open(p, encoding="utf-8", errors="replace") if "SCRIPT ERROR" in l or l.startswith("ERROR")]
         check("errors", not bad, "none" if not bad else "%d, the first: %s" % (len(bad), bad[0]))
         print("net_check --people: %d of %d passed in %.0f s (logs in %s)" % (sum(results), len(results), time.time() - t0, out))
+        return 0 if all(results) else 1
+
+    if "--cup" in sys.argv:
+        logs = dict((n, logs[n]) for n in ("host_x", "one_x", "two_x"))
+        cup()
+        bad = [l.strip() for p in logs.values() for l in open(p, encoding="utf-8", errors="replace") if "SCRIPT ERROR" in l or l.startswith("ERROR")]
+        check("errors", not bad, "none" if not bad else "%d, the first: %s" % (len(bad), bad[0]))
+        print("net_check --cup: %d of %d passed in %.0f s (logs in %s)" % (sum(results), len(results), time.time() - t0, out))
         return 0 if all(results) else 1
 
     if "--guard" in sys.argv:
@@ -990,6 +1025,7 @@ def main():
         rejoin()
         steam()
         party()
+        cup()
         guard()
         people()
         match()

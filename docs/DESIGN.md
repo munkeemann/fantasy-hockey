@@ -3764,3 +3764,26 @@ Sean, when the party's lobby was made: "When everyone ready up the start button 
   party round on the way; for anybody else they blocked there is PLAYERS' "YOU BLOCKED THEM" once they are in.
 - **When we have our own number** (docs/launch/steam-id.md): changing `SteamLink.APP_ID` opens it. Before a release with it: two PCs with two
   Steam accounts, then four, as in docs/launch/test-round.md. Nothing of it has run on the real Steam yet, only on a stand-in.
+
+## A tournament between people (#563)
+
+Sean: "I want to add a new play mode where players can set up their own tournaments with no bots. They should be able to select number of
+teams and invite teams of players to set it up." Everything below that he didn't say is Claude's pick, to be overruled.
+
+- **The hall.** Whoever opens it picks 2 to 8 teams and 1, 2 or 3 players a team. Each team has a lord's name and crest. INVITE opens it to
+  friends, through Steam or with an address, as everywhere else. Whoever comes in gets a seat in the team with the fewest people and can take any
+  other free one; several people on one PC each take one with their own device. START needs somebody on every team. A team with free seats
+  may start: it plays with fewer, and the screen says so.
+- **The bracket** is drawn by lot: 2, 4 or 8 places. With 3, 5, 6 or 7 teams some go through the first round without a match, never two of them
+  against each other. One loss and out.
+- **The matches** are played one after the other on the PC that set it up, as any match it hosts (its arena, ice and rules). Whoever isn't in
+  it watches it live. Between matches everybody can change class. The host starts each.
+- **No bots skate.** A free seat is a skater less, in the faceoffs too. The goalies are the AI's, as in every match where nobody
+  takes the goal.
+- **Somebody drops out**: their skater leaves the ice, and is back as soon as their PC is (it tries by itself for a while, as after any
+  drop). A team with nobody left gives the match up after 30 seconds; one with nobody there when its match is due gives that up too. While
+  somebody is in their pause menu their skater stands still. If the host leaves, it is over for everybody.
+- **The size of it**: up to 23 other PCs (8 teams of 3; 5 in any other game). Tried with three at once on one PC; how the host's line does with
+  many more nobody has tried.
+- **Not there**: matches side by side, a lost tournament picked up again after the host's game closed, seeding, names and crests of one's own,
+  people in goal.
