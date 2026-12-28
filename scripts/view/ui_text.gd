@@ -68,29 +68,31 @@ const FACTIONS := {
 
 ## What the front menu says under the button in focus.
 const MENU_TEXT := {
-	"play": "Into a match: ranked, unranked or with bots.",
-	"tournament": "32 lords, five rounds, one crown. Pick your three and a lord; lose once and you are out.",
+	"play": "Every way to play, on one screen: with bots, with friends, a tournament.",
 	"practice": "Alone on the ice with the goalies, no clock: skate free, or pick a drill.",
 	"tutorial": "Six short lessons, a minute each: skating, shooting, passing, checking, defense, faceoffs.",
-	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
-	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
+	"join": "Play online: into a friend's match or tournament. Type the address their screen shows.",
+	"learn": "The tutorial, every class and how to play, and a match to watch.",
 	"compendium": "Every class up close, what it does and what beats it, and how the game is played.",
 	"watch": "Perfect team v perfect team: six skaters who look ahead before every move.",
 	"settings": "Arena, bots, controls, picture, sound, playing online. Developer: ways of playing being tried out.",
 	"quit": "Close the game.",
 }
 
-## What PLAY's screen says under the choice in focus (#540), and the ones that aren't made yet.
+## What PLAY's cards say (#540, #562), and the ones that aren't made yet. Two lines on a card at most.
 const PLAY_TEXT := {
 	"play_ranked": "Matches that count aren't open yet. You can gather your party.",
 	"play_unranked": "You and up to two friends on one side, for now against bots.",
 	"play_unranked_open": "You and up to two friends look for a match, just for fun.",   # (#553: MatchSearch is open)
-	"play_bots": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
+	"play_bots": "You, and anyone else on this PC. Bots fill the rest.",
+	"host": "Friends join your game from their own PCs. Bots fill the rest.",
+	"tournament": "You and bots: 32 lords, five rounds, one crown.",
+	"player_cup": "Friends only, no bots: pick the number of teams and invite them.",
 }
 
 ## The ones that aren't open yet (#540, #564, Sean: "Set the "unranked" and "ranked" options back to "coming soon" as they were
 ## before. I think the party system looks good with what we have for now and I can test more when we get closer to release."). Take one
-## out of here and its button opens the party again; the checks open it with Game.open_party.
+## out of here and its card opens the party again; the checks open it with Game.open_party.
 const TO_COME := ["play_ranked", "play_unranked"]
 const SOON := "Coming in a later version."
 
@@ -120,7 +122,7 @@ static func play_text(id: String, open: bool) -> String:
 
 
 ## #398: PLAY's line on the front menu till the tutorial has been opened once (Settings "tut_hint").
-const TUT_HINT := "New here? Try the TUTORIAL first: six lessons, a minute each."
+const TUT_HINT := "New here? Try the TUTORIAL first, under LEARN: six lessons, a minute each."
 
 ## A recorded match's buttons (#349, WatchBar): what Game does, the words, the keys, the pad. (Left / right, A / D and the d-pad jump too;
 ## up / down change the speed.)

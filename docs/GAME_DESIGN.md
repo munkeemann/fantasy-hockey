@@ -745,8 +745,8 @@ them. Anyone can have one, bots and goalies too; own goals don't count, and ther
 
 ### Tournament
 
-**In the game, barebones** (ticket 306, the owner: "Go ahead and make a barebones version of the tournament"). TOURNAMENT
-on the front menu: pick your class, two teammates, a faction and one of eight lords, then play five rounds through a
+**In the game, barebones** (ticket 306, the owner: "Go ahead and make a barebones version of the tournament"). LORDS' TOURNAMENT
+behind PLAY on the front menu: pick your class, two teammates, a faction and one of eight lords, then play five rounds through a
 bracket of 32 lords' teams. One loss ends the run; win the final and your lord wears the crown. The bracket shows the next
 rival's classes and its stars, one to five, for strength, skill and teamwork; the other matches are simulated. The run is
 kept between matches, and a match left midway starts over. People on other pads, or friends online (ticket 318), can play

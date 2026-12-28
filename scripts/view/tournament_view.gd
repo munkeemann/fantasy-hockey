@@ -139,8 +139,8 @@ func back() -> void:
 	if menus.screen == "tour_start" and game.tour_going():
 		menus.show_screen("tour_home")
 		return
-	game.enter_menu()
-	(menus._buttons["tournament"] as Button).grab_focus()
+	game.enter_menu("play")
+	menus.focus_on("tournament")
 
 
 # --- pieces ---
@@ -186,8 +186,8 @@ func _build_home() -> void:
 	_home_box = UiTheme.vbox(6)
 	_home_box.custom_minimum_size.x = 640
 	inner.add_child(_home_box)
-	for it in [["tour_continue", "CONTINUE"], ["tour_new", "NEW TOURNAMENT"], ["tour_home_cup", "PLAYER TOURNAMENT"], ["tour_home_back", "BACK"]]:   # (#563: till the menu has a place for it, #562)
-		inner.add_child(menus._centered(menus._button(it[0], it[1], 380, true, {"tour_home_back": "tour_menu", "tour_home_cup": "player_cup"}.get(it[0], it[0]))))
+	for it in [["tour_continue", "CONTINUE"], ["tour_new", "NEW TOURNAMENT"], ["tour_home_back", "BACK"]]:
+		inner.add_child(menus._centered(menus._button(it[0], it[1], 380, true, "tour_menu" if it[0] == "tour_home_back" else it[0])))
 	v.add_child(menus._panel(inner))
 	menus._first["tour_home"] = menus._buttons["tour_continue"]
 	menus._footer("tour_home", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Back", "Esc", "B"]])
@@ -260,7 +260,6 @@ func _build_start() -> void:
 	var row := UiTheme.hbox(20)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(menus._button("tour_begin", "BEGIN", 320))
-	row.add_child(menus._button("tour_start_cup", "PLAYER TOURNAMENT", 380, true, "player_cup"))   # #563
 	row.add_child(menus._button("tour_start_back", "BACK", 320, true, "tour_menu"))
 	inner.add_child(row)
 	v.add_child(menus._panel(inner))
@@ -485,7 +484,7 @@ func _show_bracket() -> void:
 		else:
 			box.add_child(menus._button("tour_online", "STOP INVITING" if hosting else "INVITE ONLINE", 376))
 			if hosting:
-				_say(put, bots + "   Friends: JOIN on the front menu.   " + Net.address_line(game.net.port))
+				_say(put, bots + "   Friends: JOIN A FRIEND on the front menu.   " + Net.address_line(game.net.port))
 				if game.net.steam.on:
 					box.add_child(menus._button("tour_friends", "INVITE STEAM FRIENDS", 376))   # #532
 	_board.add_child(panel)

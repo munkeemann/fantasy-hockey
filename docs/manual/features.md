@@ -103,7 +103,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - A person can play goalie (#103, the owner: "add a goalie mode where the user can play as the goalie"): a side's goal
   is its fourth spot on the join screen (#251), practice's Goalie drill, online too; an empty goal is the AI's. See "Playing the goalie"
   in `docs/DESIGN.md`.
-- The tournament (#306, the owner: "Go ahead and make a barebones version of the tournament"): TOURNAMENT on the front menu,
+- The tournament (#306, the owner: "Go ahead and make a barebones version of the tournament"): LORDS' TOURNAMENT, a card behind PLAY (#562),
   32 lords' teams, five rounds, one loss and out. `scripts/sim/tournament.gd` (`Tournament`: teams, draw,
   simulated games, the save), `scripts/view/tournament_view.gd` (screens), `scripts/view/heraldry.gd` (crests, drawn in
   code), Game's `tour_*` functions. A rival's stars change its skaters' stats (`Skater.form`) and its bots (`Match.wits`);
@@ -159,7 +159,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   Flags for tests: `--net-remove-at=S`, `--net-block=ID`. Checks: `tools/people_check.gd`, `tests/people_tests.gd`, net_check
   `--people`, pad_check. Pictures: `people`, `people_one` ..., `lobby_people`, `party_players`, `pause_people`, `join_people`.
 - A tournament between people (#563, Sean: "players can set up their own tournaments with no bots. They should be able to select number of
-  teams and invite teams of players to set it up"): PLAYER TOURNAMENT, on the TOURNAMENT screens till the menu has its new shape (#562).
+  teams and invite teams of players to set it up"): PLAYER TOURNAMENT, a card behind PLAY (#562).
   `scripts/sim/cup.gd` (`Cup`: teams, seats, draw, results, pure), `scripts/net/cup_run.gd` (`CupRun`, `Game.cup`: seats, matches, drops,
   what goes between PCs; every change on the host must end in `tell()`), `scripts/view/cup_view.gd` (screens "cup_hall", "cup_bracket").
   Nobody's seat is a skater less: `Match.sit_out(id, out)`. Online version 76: CUP, CUP_ASK, START's "cup". `--host --cup=<teams>,<a side>`
@@ -452,14 +452,16 @@ file's `[skins]` (`Settings.set_skin`); bots and the compendium wear the default
 is skipped. Online version 56: PRESS "skins", LOBBY's people's picks, START's people's "skin", the snapshots' `skin`;
 `--net-skin=<look>:<skin>`, and `--factions=A,B` for a run's sides (net_check's B). A new skin: a `LOOKS` entry, then
 a row in `Skins.TABLE`. Picture: ui_shot's `lobby_skin`. `docs/DESIGN.md`, "Skins".
-Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE / TUTORIAL (#398, side by side), HOST / JOIN, WATCH A MATCH, COMPENDIUM, SETTINGS / QUIT.
-PLAY opens a choice (#540, Sean: "I want to add an option for ranked, unranked, and bots. Bots is what happens now when
-the player selects play."; Menus screen "play"), in a window to the right of the button (#543, Sean: "Instead of going to a
-whole new screen to select play mode, a window should pop out to the right of the play button"): the front menu stays up
-behind it with PLAY lit (`Menus._lay_play`). From the top (Sean: "ranked, unranked, bots"), RANKED and UNRANKED are
+Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, PRACTICE, JOIN A FRIEND, LEARN, SETTINGS / QUIT
+(#562, #565, Sean, of three mock-ups: "I want to go with option 3 for the main menu, but I also want to add a "Practice" button to the main
+menu right under "Play""). PLAY opens a screen of picture cards, one for every way to play (Menus screen "play", `Menus.PLAY_CARDS`, words
+`UiText.PLAY_TEXT`, pictures `assets/ui/modes/`, 892 x 422, cut from the game's own screenshots): MATCH WITH BOTS (in focus as it opens, so A
+twice is still the way into a match), HOST FOR FRIENDS, RANKED; LORDS' TOURNAMENT, PLAYER TOURNAMENT, UNRANKED. RANKED and UNRANKED are
 coming soon (`UiText.TO_COME`: dim, a SOON tag, they open nothing; #564, Sean: "Set the "unranked" and "ranked" options back to "coming soon"
-as they were before"; the party below is opened by the checks, `Game.open_party`, and by `--party=`, till one is taken out of that list)
-and BOTS, in focus as it opens (A twice is still the way into a match), the join screen. BACK on any comes back to it (`Game.leave_lobby`); B, left or a click beside the window closes it.
+as they were before"; the party below is opened by the checks, `Game.open_party`, and by `--party=`, till one is taken out of that list).
+BACK on any comes back to its card (`Game.leave_lobby`). LEARN opens TUTORIAL, COMPENDIUM and WATCH A MATCH in a window to its right (Menus
+screen "learn", `Menus._lay_learn`; #543, Sean: "a window should pop out to the right of the play button"): the front menu stays up behind
+it with LEARN lit; B, left or a click beside the window closes it. A new way to play: a row in `PLAY_CARDS`, its line and its picture.
 The front menu has the windows' wooden frame round it too (Sean: "Add the wooden boarder to the full main menu screen
 also"; `Menus._oak_column`), the logo hung over its top edge.
 The party (#542, Sean: "add a "lobby" screen with your character and two empty slots and an invite button. When people
@@ -545,7 +547,7 @@ draws won at centre ice (the other centre taps 0.6 s after the landing; `Match.p
 only, or the puck would be open at once), one of them back to the defender (left stick back). Done: a banner, then the
 next lesson (All in order) or the lessons screen with the next in focus. SKIP LESSON on the pause menu; QUIT TO MENU
 goes back to the lessons. The goals, spots, timings and words are Claude's (constants at the top of `tutorial.gd`).
-Until the tutorial is first opened PLAY's line on the front menu says "New here? Try the TUTORIAL first" (Settings
+Until the tutorial is first opened PLAY's line on the front menu says "New here? Try the TUTORIAL first, under LEARN" (Settings
 `tut_hint`). Checks: sim_tests `_tutorial_398` plays every lesson in the pure sim; flow_check plays Skating on the
 keyboard and the rest on a gamepad with real input; ui_shot's `front_new`, `tutorial`, `tut_*`, `pause_tut`.
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink), Shooting (from between the faceoff
@@ -564,7 +566,7 @@ never take the puck (`no_pick`); the sim hits them like anyone (the body check o
 right mouse; a body check into the boards pins the boards dummy there, #76), and once free they skate back to their
 place. The person starts behind centre ice with the puck; the HUD says CHECKING; the
 places are Claude's pick (constants at the top of `dummy_drill.gd`). Under it a Shoots
-row (#44): Right or Left for whoever plays practice, the same pick as on the join screen (X / H switch it too); until
+row (#44; the options are one stack down the left since #565, what the one in focus does beside them on the right, the class cards under both): Right or Left for whoever plays practice, the same pick as on the join screen (X / H switch it too); until
 they pick it shows the usual side of the class card in focus. The skaters a drill doesn't use wait on the bench, off the ice behind an end (#268: hidden in the corners they had been an invisible wall; `Match.benched`, `bench_spot`). Back / G brings the puck back in every drill
 (#85; the practice columns list it). Both drills draw each
 shot's arc, the last three, after the puck has flown (`scripts/sim/shot_drill.gd`, `scripts/view/shot_arc.gd`).

@@ -2834,7 +2834,7 @@ weaknesses, ability names and descriptions, etc."
 ![The compendium: a class](ui/compendium_paladin_1280x800.jpg)
 ![The compendium: how to play](ui/compendium_play_shooting_1280x800.jpg)
 
-COMPENDIUM on the front menu, between HOST / JOIN and SETTINGS (its planks are 54 high instead of 60, so six rows clear
+COMPENDIUM, under LEARN on the front menu since #562 (at first between HOST / JOIN and SETTINGS: its planks are 54 high instead of 60, so six rows clear
 the prompts). Two sections, `Compendium` (`scripts/view/compendium.gd`):
 
 - **Classes.** A row of the classes a person can pick (`UiText.classes()`; hidden ones stay hidden). On the left the class
@@ -3098,7 +3098,7 @@ complement each other well. Games between NPCs are simulated quickly. We expect 
 but sometimes the first game may be against the hardest team." It is there to find out whether playing through the bracket
 is fun. Not in it: gold, cards, levels, gear, lords' gifts or portraits, online (`docs/GAME_DESIGN.md`, section 12).
 
-**A run.** TOURNAMENT, under PLAY on the front menu. The start screen: your class, two teammates, your faction, one of eight
+**A run.** LORDS' TOURNAMENT, one of PLAY's cards (#562). The start screen: your class, two teammates, your faction, one of eight
 lords by crest. The bracket: 32 crests, everyone's scores so far, your path in gold, the next opponent's three classes and
 stars, PLAY. The match is the normal one (3 minutes, sudden death, the box score after it) with CONTINUE in REMATCH's place.
 Then the bracket again, with the round's other results. One loss ends the run: who beat you, in which round, and who took
@@ -3160,7 +3160,7 @@ Pictures: ui_shot's `tour_home`, `tour_start`, `tour_bracket`, `tour_later`, `to
 
 ## Watching a match (#349)
 
-The owner: "Give me a way to view a bot match between two perfect teams". WATCH A MATCH on the front menu (SETTINGS and QUIT share a
+The owner: "Give me a way to view a bot match between two perfect teams". WATCH A MATCH, under LEARN since #562 (SETTINGS and QUIT share a
 row now, so the column is no longer), or `play.bat --watch`.
 
 - **Played ahead of time.** The perfect team (docs/ceiling/play.md) tries some 50 plans before a move: a second of two such teams takes

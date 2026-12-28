@@ -582,15 +582,18 @@ func enter_menu(screen: String = "front") -> void:
 	_update_mouse()
 
 
-## Out of the join screen: to PLAY's choices, where it was opened from (#540); hosting or joined, online play ends and
-## it's the front menu.
+## Out of the join screen: to PLAY's cards, where it was opened from (#540, #562); somebody else's game: the front menu.
+## Online play ends.
 func leave_lobby() -> void:
 	if party.on():   # (#542: ends it for everyone in it)
 		var was := party.kind
 		enter_menu("play")
 		menus.focus_on("play_" + was)
 		return
-	enter_menu("front" if net.online() else "play")
+	var hosts := net.is_host()
+	var guest := net.online() and not hosts
+	enter_menu("front" if guest else "play")
+	menus.focus_on("join" if guest else ("host" if hosts else "play_bots"))   # (#562: the button each was opened from)
 
 
 ## RANKED or UNRANKED (#542): a party of three, this device's person in it.
@@ -689,7 +692,7 @@ func steam_changed() -> void:
 ## Steam: a friend asks us in. On the front menu or the JOIN screen it's one press away; in the middle of something else a
 ## word, and it waits on the JOIN screen.
 func steam_invited(who: String) -> void:
-	if mode == Mode.MENU and menus.screen in ["front", "play", "join"]:
+	if mode == Mode.MENU and menus.screen in ["front", "play", "learn", "join"]:
 		menus.show_screen("join")
 	elif mode == Mode.LOBBY:
 		menus.join_hint("%s INVITES YOU  -  SEE JOIN ON THE MENU" % who)
@@ -1009,7 +1012,7 @@ func _watch_press(what: String, click: bool = false) -> bool:
 		"slower":
 			watch.step_speed(-1)
 		"leave":
-			enter_menu()
+			enter_menu("learn")
 			menus.focus_on("watch")
 			return true
 	return mode != Mode.MATCH

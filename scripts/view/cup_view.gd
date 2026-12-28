@@ -99,8 +99,9 @@ func press(id: String) -> void:
 
 
 func leave() -> void:
-	game.enter_menu()
-	menus.focus_on("tournament")
+	var guest: bool = game.net.online() and not game.net.is_host()
+	game.enter_menu("front" if guest else "play")   # (#562: PLAY's card opened it; a friend came through JOIN)
+	menus.focus_on("join" if guest else "player_cup")
 
 
 ## Esc / B: to the way out, and out when already on it: leaving ends it for everybody when it is this PC's.
@@ -212,7 +213,7 @@ func _show_hall() -> void:
 	var guest := run().guest
 	var info: Dictionary = game.online_info()
 	_line.text = HALL_NOTE if String(info.role) == "" else (
-			"%s   The host sets it up and starts it." % HALL_NOTE if guest else "No bots.   Friends: JOIN on the front menu, then  %s" % Net.address_line(game.net.port))
+			"%s   The host sets it up and starts it." % HALL_NOTE if guest else "No bots.   Friends: JOIN A FRIEND on the front menu, then  %s" % Net.address_line(game.net.port))
 	for t in Cup.MAX_TEAMS:
 		_cards[t].box.visible = t < c.teams
 		for k in Cup.MAX_SIDE:

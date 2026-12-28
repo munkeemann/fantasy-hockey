@@ -96,8 +96,8 @@ func _walk(what: String, back := "") -> void:
 				continue   # (they change the row)
 			at.grab_focus()
 			_tap(d)
-			if name == "play" and menus.screen == "front" and d == JOY_BUTTON_DPAD_LEFT:
-				menus.show_screen(name)   # (#543: left closes the window beside PLAY)
+			if name == "learn" and menus.screen == "front" and d == JOY_BUTTON_DPAD_LEFT:
+				menus.show_screen(name)   # (#543: left closes the window beside LEARN)
 				continue
 			var to := root.gui_get_focus_owner()
 			if to != null and not far.has(to):
@@ -333,6 +333,8 @@ func _main() -> void:
 	menus._link_update()
 	menus.press("play")
 	await _walk("play", "front")
+	menus.press("learn")
+	await _walk("learn", "front")
 	for drill in ["free", "shooting"]:
 		menus.show_screen("practice")
 		if drill == "shooting":
@@ -341,12 +343,13 @@ func _main() -> void:
 			menus.show_screen("practice")
 		await _walk("practice, %s" % drill, "front")
 	menus.show_screen("tutorial")
-	await _walk("tutorial", "front")
+	await _walk("tutorial", "learn")
 	menus.show_screen("compendium")
-	await _walk("compendium", "front")
+	await _walk("compendium", "learn")
 	menus.show_screen("compendium")
 	menus.compendium_press("team_next")
-	await _walk("compendium, after RB", "front")
+	await _walk("compendium, after RB", "learn")
+	menus.show_screen("front")
 	for i in Settings.PAGES.size():
 		menus.show_screen("settings")
 		for k in i:
@@ -372,7 +375,7 @@ func _main() -> void:
 	await _walk("share", "front")
 	Settings.saves = false
 	game.tour_open()
-	await _walk("tournament, start", "front")
+	await _walk("tournament, start", "play")
 	menus.show_screen("tour_start")
 	menus.tour_view.press("tour_begin")
 	await _walk("tournament, bracket")

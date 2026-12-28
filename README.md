@@ -24,17 +24,17 @@ answer; change it any time in Settings, "Share match logs" (turning it off also 
 One PC hosts and runs the match; the others join it. Every PC can still have several people on it (split screen).
 
 - **With Steam** (running, and you are friends there): first turn on "Steam invites" in Settings, ONLINE, on both PCs. It is off
-  because Steam may stop a gamepad working in the game while it is on (turn it off and restart the game to get it back). The host presses HOST, then INVITE and picks a friend; the friend takes
-  the invitation, or finds the game under JOIN. No addresses, no ports, nothing to set up. Everybody shows by their Steam name.
+  because Steam may stop a gamepad working in the game while it is on (turn it off and restart the game to get it back). The host picks PLAY, HOST FOR FRIENDS, then INVITE and picks a friend; the friend takes
+  the invitation, or finds the game under JOIN A FRIEND. No addresses, no ports, nothing to set up. Everybody shows by their Steam name.
   The friend's Frostbreak has to be open already. Until the game has its own page on Steam, Steam says you are playing
   "Spacewar", its test game. Friends without Steam can join the same game by address, as below.
-- **Host:** front menu, HOST. The join screen shows your addresses (Tailscale first, then the home network) and the
+- **Host:** front menu, PLAY, HOST FOR FRIENDS. The join screen shows your addresses (Tailscale first, then the home network) and the
   port: read one out to whoever joins. Join and pick a side, a spot and a class as usual; people on other PCs do theirs from their own PCs. Press
   START when everyone is ready; bots fill the empty places.
-- **Join:** front menu, JOIN. Type the host's address (keyboard, or the on-screen keypad with a gamepad), check the
+- **Join:** front menu, JOIN A FRIEND. Type the host's address (keyboard, or the on-screen keypad with a gamepad), check the
   port, CONNECT. Recent hosts are one press away. You then see the host's join screen: join with Space / A, then pick a side, a spot and a class.
   Only the host starts.
-- **A tournament together:** the host opens TOURNAMENT and, on the bracket, INVITE ONLINE; the addresses show under the
+- **A tournament together:** the host opens PLAY, LORDS' TOURNAMENT and, on the bracket, INVITE ONLINE; the addresses show under the
   title. Up to two friends JOIN as above and play the host's two teammates, through every round. Everyone sees the bracket
   and the campfire; a friend can buy the one teammate card a night when it is for their own skater, out of the shared
   gold. The host starts the matches and keeps the run; a bot plays for a friend who leaves.

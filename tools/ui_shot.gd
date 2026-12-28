@@ -34,7 +34,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "play", "play_ranked", "party", "party3", "party_queue", "party_client", "party_invite", "party_unranked", "party_found", "party_over", "party_players", "people", "people_one", "people_remove", "people_report", "people_saved", "people_blocked", "people_warn", "lobby_people", "lobby_people_steam", "pause_people", "join_people", "lobby_foe", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_video", "settings_video_low", "settings_sound", "settings_online", "settings_ice", "buttons", "buttons_pad", "buttons_ask", "buttons_swap", "pause_moved", "practice_moved", "credits", "credits_fonts", "credits_steam", "credits_godot", "credits_parts", "credits_licenses", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
+const SCENES := ["front", "learn", "play", "play_ranked", "party", "party3", "party_queue", "party_client", "party_invite", "party_unranked", "party_found", "party_over", "party_players", "people", "people_one", "people_remove", "people_report", "people_saved", "people_blocked", "people_warn", "lobby_people", "lobby_people_steam", "pause_people", "join_people", "lobby_foe", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_video", "settings_video_low", "settings_sound", "settings_online", "settings_ice", "buttons", "buttons_pad", "buttons_ask", "buttons_swap", "pause_moved", "practice_moved", "credits", "credits_fonts", "credits_steam", "credits_godot", "credits_parts", "credits_licenses", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck", "cd_none", "cd_far",   # (#464)
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
@@ -238,6 +238,11 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	match scene:
 		"front":
 			game.step_frame(DT)
+		"learn":
+			# #562: LEARN's window
+			menus.press("learn")
+			menus._process(0.0)
+			game.step_frame(DT)
 		"play", "play_ranked":
 			# #540: PLAY's choice, as it opens and on RANKED
 			menus.press("play")
@@ -315,7 +320,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 		"front_new":
 			# #398: a first launch: PLAY's line points at the tutorial
 			Settings.put("tut_hint", true)
-			menus.focus_on("tutorial")
+			menus.focus_on("learn")
 			menus.focus_on("play")
 			game.step_frame(DT)
 		"tutorial":
