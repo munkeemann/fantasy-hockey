@@ -262,9 +262,9 @@ and X became the stick check, which freed RB.
   when you leave it. A team can hold any mix of classes, two of the same too. Your panel along the bottom shows your
   class's speed, shot and hit, set against the other classes. Each side's faction is a picker (ticket 114, the owner:
   "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later we'll want
-  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them. The arena's plank at
-  the top changes the arena round them, and the BOTS plank beside it the bots' level (ticket 271: Expert, Hard, Normal,
-  Easy; up from the faction to the arena, then LB / RB or Q / E across). X / H switches your shooting hand at any step. Start / Enter starts at once.
+  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them. Two rows at
+  the top change the arena round them and, under it, how good the bots are (ticket 271: Expert, Hard, Normal,
+  Easy; up from the faction, one after the other). X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Buttons** (Settings, BUTTONS; ticket 550): any action of a match on any key or button, for each device on its own; two actions
   trade places, never share. The menus' own buttons stay.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a

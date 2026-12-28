@@ -14,6 +14,7 @@ func run() -> void:
 	_brackets()
 	_away()
 	_line()
+	_bots()
 
 
 static func p(n: int) -> Dictionary:
@@ -109,3 +110,49 @@ func _line() -> void:
 		if Cup.from_dict(d) != null:
 			broken.append(x[0])
 	t.ok(broken.is_empty() and Cup.from_dict(3) == null and Cup.from_dict({}) == null, "#563: what is no tournament is left out (%s)" % [broken])
+
+
+## #566: bots on the seats nobody has.
+func _bots() -> void:
+	var c := Cup.new()
+	c.resize(4, 2)
+	c.sit(p(0), 0, 0)
+	c.set_bots(3)
+	var classes := range(8).map(func(x: int) -> Array: return c.fill[x])
+	t.ok(c.why_not() == "" and c.short_teams() == 0 and c.people() == 1 and c.bot_at(0, 0) == "" and c.bot_at(0, 1) != ""
+			and classes.all(func(f: Array) -> bool: return f[0] != f[1] and f[1] != f[2] and f[0] != f[2]),
+			"#566: with bots every free seat has one, no class twice on a team")
+	t.ok(c.free_seat() != Vector2i(-1, -1) and c.sit(p(1), 3, 1) and c.bot_at(3, 1) == "" and not c.step_bot(3, 1, 1, 3),
+			"#566: whoever comes takes a bot's seat, and it isn't a bot's to set any more")
+	c.leave(p(1).dev)
+	t.ok(c.bot_at(3, 1) != "", "#566: ... till they leave")
+	c.set_bots(0)
+	t.ok(c.why_not() != "" and c.bot_at(1, 0) == "", "#566: none: nobody but people again")
+	t.ok(c.step_bot(1, 0, 1, 2) and c.bots == 2 and c.bot_at(1, 0) == UiText.classes()[0] and c.bot_at(1, 1) == "" and c.manned(1) == 1 and c.manned(2) == 0,
+			"#566: a bot set on one seat comes alone")
+	c.step_bot(1, 0, -1, 2)
+	t.ok(c.bots == 0, "#566: the last one taken off: none")
+	c.set_bots(4)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	c.begin(rng)
+	var tossed := 0
+	var asked := 0
+	while not c.over():
+		var ours: bool = 0 in c.pair()
+		if c.walks() != -1 or c.bots_only() == ours:
+			break
+		if ours:
+			asked += int(not c.toss(rng))
+			c.settle(3, 1, false) if c.pair()[0] == 0 else c.settle(1, 3, false)
+		else:
+			tossed += int(c.toss(rng))
+	t.ok(c.over() and tossed == 1 and asked == 2 and c.champion() == 0, "#566: only a match between bots alone can be skipped, and it has a winner")
+	var d := full(2, 1)
+	d.bots = 3
+	d.seats[d.pair()[0]][0].here = false
+	t.ok(d.walks() == -1 and d.bot_at(d.pair()[0], 0) == d.seats[d.pair()[0]][0].role, "#566: with bots one stands in for somebody whose PC is gone, as their class")
+	var back := Cup.from_dict(bytes_to_var(var_to_bytes(c.to_dict())))
+	var bad: Dictionary = c.to_dict()
+	bad.fill = [1]
+	t.ok(back.bots == 4 and back.fill == c.fill and Cup.from_dict(bad) == null, "#566: the bots are the same on another PC")

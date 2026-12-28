@@ -182,7 +182,7 @@ static func classes_text(p_roles: Array) -> String:
 func _build_home() -> void:
 	var v := menus._screen("tour_home")
 	var inner := UiTheme.vbox(12)
-	inner.add_child(menus._title("TOURNAMENT"))
+	inner.add_child(menus._header("TOURNAMENT"))
 	_home_box = UiTheme.vbox(6)
 	_home_box.custom_minimum_size.x = 640
 	inner.add_child(_home_box)
@@ -210,7 +210,7 @@ func _show_home() -> void:
 func _build_start() -> void:
 	var v := menus._screen("tour_start")
 	var inner := UiTheme.vbox(12)
-	inner.add_child(menus._title("A NEW TOURNAMENT"))
+	inner.add_child(menus._header("A NEW TOURNAMENT"))
 	inner.add_child(_words("32 lords, five rounds, one crown. Lose once and you are out. Classes can change between matches.", 20, UiTheme.DIM))
 	var mid := UiTheme.hbox(28)
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -404,9 +404,10 @@ func _show_bracket() -> void:
 				var s := _words(Tournament.score_text(g) + (" OT" if g.ot else ""), 15, UiTheme.GOLD if team == 0 else UiTheme.DIM)
 				s.custom_minimum_size = Vector2(70, 20)
 				put.call(s, at + Vector2(0.0, CREST * 0.5 + 2.0 * r + 11.0))
-	var title := _words("THE CROWN IS WON" if t.over() else String(Tournament.ROUNDS[t.round_now()]).to_upper(), 46, UiTheme.WOOD_TEXT)
-	title.custom_minimum_size = Vector2(700, 60)
-	put.call(title, Vector2(800, 44))
+	var title := menus._title("THE CROWN IS WON" if t.over() else String(Tournament.ROUNDS[t.round_now()]).to_upper())
+	var plank := Menus.on_plank(title)
+	plank.custom_minimum_size = Vector2(620, 76)
+	put.call(plank, Vector2(800, 42))
 	put.call(Heraldry.crown(Vector2(110, 84)), CROWN_AT)
 	# The middle: the next opponent, or who took the crown.
 	var panel := PanelContainer.new()
@@ -544,7 +545,7 @@ func _show_end() -> void:
 	var rank := "queen" if Tournament.is_lady(champ) else "king"
 	if t.won():
 		_end_box.add_child(Heraldry.crown(Vector2(220, 150)))
-		_end_box.add_child(menus._title("THE CROWN IS YOURS"))
+		_end_box.add_child(menus._header("THE CROWN IS YOURS"))
 		_end_box.add_child(Heraldry.crest(champ, 150.0, false, true))
 		_end_box.add_child(_words("%s is %s of the realm." % [Tournament.lord_name(champ), rank], 30, UiTheme.GOLD))
 		var lines := PackedStringArray()
@@ -556,7 +557,7 @@ func _show_end() -> void:
 		return
 	var last := t.my_game(t.out_round)
 	var by := t.lord_of(t.out_by)
-	_end_box.add_child(menus._title("KNOCKED OUT"))
+	_end_box.add_child(menus._header("KNOCKED OUT"))
 	_end_box.add_child(Heraldry.crest(by, 130.0))
 	_end_box.add_child(_words("The %s beat you  %s%s  in the %s." % [Tournament.team_name(by), Tournament.score_text(last),
 			" after overtime" if last.ot else "", String(Tournament.ROUNDS[t.out_round]).to_lower()], 24, UiTheme.WOOD_TEXT, 860))

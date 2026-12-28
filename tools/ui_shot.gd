@@ -42,7 +42,7 @@ const SCENES := ["front", "learn", "play", "play_ranked", "party", "party3", "pa
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown",   # (#306)
 		"tour_camp", "tour_camp_bought",   # (#312)
 		"tour_host", "tour_guest", "tour_guest_camp",   # (#318)
-		"cup_hall", "cup_hall8", "cup_guest", "cup_two", "cup_later", "cup_eight", "cup_won",   # (#563)
+		"cup_hall", "cup_hall8", "cup_bots", "cup_skip", "cup_guest", "cup_two", "cup_later", "cup_eight", "cup_won",   # (#563)
 		"front_watch", "watch", "watch_goal", "watch_over",   # (#349)
 		"front_new", "tutorial", "tut_skating", "tut_shooting_pad", "tut_defense", "tut_faceoffs_pad", "tut_done", "pause_tut"]   # (#398)
 
@@ -355,7 +355,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			menus.press("practice")
 			(menus._spot_row as UiOption).grab_focus()
 			menus._practice_text.text = menus._spot_line()
-		"cup_hall", "cup_hall8", "cup_guest", "cup_two", "cup_later", "cup_eight", "cup_won":
+		"cup_hall", "cup_hall8", "cup_bots", "cup_skip", "cup_guest", "cup_two", "cup_later", "cup_eight", "cup_won":
 			_cup(game, scene)
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown", "tour_camp", "tour_camp_bought", "tour_host", "tour_guest", "tour_guest_camp":
 			_tour(game, scene)
@@ -784,11 +784,11 @@ func _cup(game, scene: String) -> void:
 	game.cup.open("kb1")
 	game.net.role = Net.Role.HOST
 	game.net.port = 7777
-	var size: Vector2i = {"cup_hall8": Vector2i(8, 3), "cup_eight": Vector2i(7, 3), "cup_won": Vector2i(8, 3), "cup_two": Vector2i(2, 1)}.get(scene, Vector2i(4, 2))
+	var size: Vector2i = {"cup_hall8": Vector2i(8, 3), "cup_bots": Vector2i(8, 3), "cup_skip": Vector2i(4, 3), "cup_eight": Vector2i(7, 3), "cup_won": Vector2i(8, 3), "cup_two": Vector2i(2, 1)}.get(scene, Vector2i(4, 2))
 	game.cup.resize(size.x, size.y)
 	var c: Cup = game.cup.cup
 	var names := ["Max", "Aelfgifu the Bold", "Wilhelmina Longnam…", "Bo", "Ann", "Theo", "Rike"]
-	for n in range(1, 5 if scene in ["cup_hall", "cup_guest"] else 40):
+	for n in range(1, 5 if scene in ["cup_hall", "cup_guest"] else (3 if scene == "cup_bots" else (1 if scene == "cup_skip" else 40))):
 		var at := c.free_seat()
 		if at.x < 0:
 			break
@@ -803,13 +803,17 @@ func _cup(game, scene: String) -> void:
 		game.net.role = Net.Role.CLIENT
 		game.net.my_id = 6
 		game.cup.told(d)
-	if scene in ["cup_two", "cup_later", "cup_eight", "cup_won"]:
+	if scene in ["cup_bots", "cup_skip"]:
+		c.set_bots(3)
+	if scene in ["cup_two", "cup_later", "cup_eight", "cup_won", "cup_skip"]:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
 		c.begin(rng)
 		for k in {"cup_later": 1, "cup_eight": 5, "cup_won": 20}.get(scene, 0):
 			if not c.over():
 				c.settle(3 + k % 2, 1 + (k * 3) % 5 + int(k == 2), k == 2)
+		if scene == "cup_skip" and not c.bots_only():
+			c.settle(2, 1, false)
 		if scene == "cup_later":
 			c.seats[c.pair()[0]][1].here = false
 		game.menus.show_screen("cup_bracket")

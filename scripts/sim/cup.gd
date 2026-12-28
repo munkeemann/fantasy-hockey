@@ -5,6 +5,9 @@ extends RefCounted
 ## the bracket and its results. CupRun (scripts/net/cup_run.gd) holds one, keeps it the same on every PC and plays its matches;
 ## CupView draws it.
 ##
+## Bots (#566, Sean: "I want to be able to set bots for the tournament mode"): `bots` is their level, 0 while there are none. With
+## some, a seat nobody has is played by a bot of the class in `fill` ("": it stays empty), and one whose PC is gone by a stand-in.
+##
 ## Before begin() the hall is open: teams and seats can change. begin() draws the bracket: 2, 4 or 8 places, and with 3, 5, 6 or 7
 ## teams some go through the first round without a match (a bye). Matches are played one at a time, in order.
 
@@ -14,12 +17,15 @@ const MAX_SIDE := 3                  # people a team
 const BYE := -1                      # a place in the first round nobody is in
 const OPEN := -2                     # a place whose match isn't played yet
 const SPOTS := [1, 0, 2]             # a team's seats on the ice: the first is the centre (faceoffs), then left, then right
+const LEVELS := [0, 4, 3, 2, 1]     # the bots' levels as they are picked: none, then Easy to Expert (Settings' "difficulty")
 const FIRST := ["ranger", "heavy", "rogue"]   # what each seat starts as
 
 var teams := 4
 var side := 3
 ## Every team's MAX_SIDE seats: {} or {dev, name, role, hand, skins, here (their PC is in the game)}.
 var seats := []
+var bots := 0
+var fill := default_fill()           # every team's MAX_SIDE seats: the class of the bot there while nobody has it, "": none
 var order := []                      # the first round's places: a team or BYE. []: the hall is still open
 var results := []                    # [round][match]: {} (to come) or {a, b, w, score, ot, how}; how: "", "bye", "walkover"
 
@@ -27,6 +33,13 @@ var results := []                    # [round][match]: {} (to come) or {a, b, w,
 func _init() -> void:
 	for t in MAX_TEAMS:
 		seats.append([{}, {}, {}])
+
+
+## A bot for every seat, no class twice on a team.
+static func default_fill() -> Array:
+	var all := UiText.classes()
+	return range(MAX_TEAMS).map(func(t: int) -> Array: return range(MAX_SIDE).map(func(k: int) -> String:
+		return FIRST[k] if t == 0 else String(all[(t * MAX_SIDE + k) % all.size()])))
 
 
 # --- the hall ---
@@ -114,17 +127,57 @@ func people() -> int:
 	return n
 
 
+## The class of the bot that plays this seat now, "": none does.
+func bot_at(t: int, k: int) -> String:
+	if bots == 0:
+		return ""
+	var p: Dictionary = seats[t][k]
+	if p.is_empty():
+		return fill[t][k]
+	return "" if p.here else String(p.role)
+
+
+## Seats of a team somebody has, a bot counted (`here`: only those who can play now).
+func manned(t: int, here := false) -> int:
+	return range(side).filter(func(k: int) -> bool:
+		return bot_at(t, k) != "" or (not seats[t][k].is_empty() and (not here or bool(seats[t][k].here)))).size()
+
+
+## The bots' level; the first bots take every free seat.
+func set_bots(level: int) -> void:
+	if begun():
+		return
+	if level == 0 or bots == 0:
+		fill = default_fill()
+	bots = clampi(level, 0, 4)
+
+
+## One seat's bot, a step on: nobody, then each class. The first one set so comes alone, at `level`. False: somebody has the seat.
+func step_bot(t: int, k: int, dir: int, level: int) -> bool:
+	if begun() or t < 0 or t >= teams or k < 0 or k >= side or not seats[t][k].is_empty():
+		return false
+	if bots == 0:
+		for f in fill:
+			f.fill("")
+		bots = clampi(level, 1, 4)
+	var all := [""] + UiText.classes()
+	fill[t][k] = all[wrapi(all.find(fill[t][k]) + dir, 0, all.size())]
+	if not range(teams).any(func(x: int) -> bool: return range(side).any(func(y: int) -> bool: return bot_at(x, y) != "")):
+		set_bots(0)
+	return true
+
+
 ## Why it can't begin, "": it can.
 func why_not() -> String:
 	var none := 0
 	for t in teams:
-		none += int(count(t) == 0)
+		none += int(manned(t) == 0)
 	return "" if none == 0 else ("One team has nobody yet" if none == 1 else "%d teams have nobody yet" % none)
 
 
 ## Teams that would play with fewer than the others can have.
 func short_teams() -> int:
-	return range(teams).filter(func(t: int) -> bool: return count(t) < side).size()
+	return range(teams).filter(func(t: int) -> bool: return manned(t) < side).size()
 
 
 # --- the bracket ---
@@ -225,8 +278,23 @@ func walks() -> int:
 	var p := pair()
 	if p.is_empty():
 		return -1
-	var here := [count(p[0], true) > 0, count(p[1], true) > 0]
+	var here := [manned(p[0], true) > 0, manned(p[1], true) > 0]
 	return -1 if here[0] and here[1] else (1 if here[1] else 0)
+
+
+## The next match is one between bots alone.
+func bots_only() -> bool:
+	var p := pair()
+	return not p.is_empty() and walks() < 0 and count(p[0], true) == 0 and count(p[1], true) == 0
+
+
+## Such a match without playing it: either wins, by a score like any.
+func toss(rng: RandomNumberGenerator) -> bool:
+	if not bots_only():
+		return false
+	var low := rng.randi_range(0, 3)
+	var high := low + rng.randi_range(1, 3)
+	return settle(high, low, false) if rng.randf() < 0.5 else settle(low, high, false)
 
 
 static func round_name(r: int, of: int) -> String:
@@ -247,7 +315,7 @@ static func score_text(g: Dictionary) -> String:
 # --- between PCs ---
 
 func to_dict() -> Dictionary:
-	return {"teams": teams, "side": side, "seats": seats.duplicate(true), "order": order.duplicate(), "results": results.duplicate(true)}
+	return {"teams": teams, "side": side, "bots": bots, "fill": fill.duplicate(true), "seats": seats.duplicate(true), "order": order.duplicate(), "results": results.duplicate(true)}
 
 
 ## From another PC: null when it is none, everything in it made fit to show.
@@ -255,13 +323,19 @@ static func from_dict(d: Variant) -> Cup:
 	if not d is Dictionary or not d.get("teams") is int or not d.get("side") is int or not d.get("seats") is Array \
 			or not d.get("order") is Array or not d.get("results") is Array or d.seats.size() != MAX_TEAMS:
 		return null
+	if not d.get("bots") is int or not d.get("fill") is Array or d.fill.size() != MAX_TEAMS:
+		return null
 	var c := Cup.new()
+	c.bots = clampi(d.bots, 0, 4)
 	c.teams = clampi(d.teams, MIN_TEAMS, MAX_TEAMS)
 	c.side = clampi(d.side, 1, MAX_SIDE)
 	for t in MAX_TEAMS:
-		if not d.seats[t] is Array or d.seats[t].size() != MAX_SIDE:
+		if not d.seats[t] is Array or d.seats[t].size() != MAX_SIDE \
+				or not d.fill[t] is Array or d.fill[t].size() != MAX_SIDE:
 			return null
 		for k in MAX_SIDE:
+			var b := str(d.fill[t][k])
+			c.fill[t][k] = b if b in UiText.classes() else ""
 			var p: Variant = d.seats[t][k]
 			if not p is Dictionary:
 				return null

@@ -16,7 +16,7 @@ const DT := 1.0 / 60.0
 const DIRS := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 const MOST := 9                # presses to the furthest thing on a screen
 const MOST_LONG := {"join": 16, "compendium": 24, "practice": 11, "tour_start": 13}   # (a keypad; a book whose halves LB / RB turn; a row of lords)
-const OWN := ["settings_page", "buttons_dev", "credits_page"]   # LB / RB turn the pages
+const OWN := ["cup_bot", "settings_page", "buttons_dev", "credits_page"]   # LB / RB turn the pages
 const MOST_LOBBY := 3          # presses from a person's own skater to anything on the join screen
 
 var game
@@ -224,6 +224,20 @@ func _cup() -> void:
 			game.cup._do("net%d:pad0" % (100 + at.x * 3 + at.y), {"seat": at.x * 3 + at.y})
 		game.menus.show_screen("cup_hall")
 		await _walk("player tournament, %d teams of %d" % [size.x, size.y])
+		if size.x == 8:
+			var had: Dictionary = game.cup.cup.seats[7][2]
+			game.cup.cup.seats[7][2] = {}
+			game.menus.focus_on("cup_seat23")
+			game.cup.cup.set_bots(3)
+			game.cup.tell()
+			await _walk("player tournament, with a bot")   # (#566)
+			game.menus.focus_on("cup_seat23")
+			var bot: String = game.cup.cup.fill[7][2]
+			_tap(JOY_BUTTON_LEFT_SHOULDER)
+			var next: String = game.cup.cup.fill[7][2]
+			_tap(JOY_BUTTON_RIGHT_SHOULDER)
+			_ok("player tournament: LB and RB step the bot of the seat in focus", next != bot and game.cup.cup.fill[7][2] == bot and game.menus._focus_id() == "cup_seat23", next)
+			game.cup.cup.seats[7][2] = had
 		game.cup.begin()
 		await _walk("player tournament, bracket of %d" % size.x)
 		while not game.cup.cup.over():

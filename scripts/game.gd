@@ -1612,7 +1612,7 @@ func step_arena(dir: int = 1) -> void:
 		setting_changed("arena")
 
 
-## The join screen's BOTS plank (#271): the next bot level (dir -1: the one before; Expert, Hard, Normal, Easy), saved as
+## The join screen's Bots row (#271): the next bot level (dir -1: the one before; Expert, Hard, Normal, Easy), saved as
 ## the settings screen's change is. A client's does nothing: the host picks, as with the arena.
 func step_difficulty(dir: int = 1) -> void:
 	if net.is_client():
@@ -2113,13 +2113,13 @@ func _lobby_input(presses: Dictionary) -> void:
 			elif "right" in p:
 				step_faction(int(me.team), 1, dev)
 			if "up" in p and not String(dev).begins_with("net"):
-				me["btn"] = -3
+				me["btn"] = -4
 			elif "down" in p or "join" in p or back or "up" in p:
 				me["btn"] = -1
 			continue
 		if btn == -3 or btn == -4:
-			# On the arena (-3) or the bots' level beside it (-4, #271): left / right (or A) step it; LB / RB (Q / E)
-			# or up go to the other plank; down to the faction, B to the skater. Never another PC's person.
+			# On the arena (-3) or the bots' level under it (-4, #271): left / right (or A) step it, up and down walk the
+			# two rows (#568) and on down to the faction, B to the skater. Never another PC's person.
 			if String(dev).begins_with("net"):
 				me["btn"] = -1
 				continue
@@ -2129,9 +2129,9 @@ func _lobby_input(presses: Dictionary) -> void:
 			elif "right" in p or "join" in p:
 				step_it.call(1)
 			if "down" in p:
-				me["btn"] = -2
-			elif "up" in p or "team_prev" in p or "team_next" in p:
-				me["btn"] = -7 - btn   # (-3 <-> -4)
+				me["btn"] = -4 if btn == -3 else -2
+			elif "up" in p:
+				me["btn"] = -3
 			elif back:
 				me["btn"] = -1
 			continue
@@ -2916,7 +2916,7 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		else:
 			it = net.host_intent(s.id)   # hosting: the skaters (and goalies, #103) other PCs play (null: a bot plays it
 			if it == null:               # for now; a goalie the AI, Goalie.step, from an intent without aim)
-				it = Intent.new() if s.is_goalie() or cup.on else Bot.think(m, s.id)   # (#563: no bots in a cup)
+				it = Intent.new() if s.is_goalie() or (cup.on and not cup.bot_on(s.id)) else Bot.think(m, s.id)   # (#566: a cup's bots are its host's pick)
 		intents.append(it)
 	_mark_prev()
 	_hold_practice()

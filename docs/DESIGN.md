@@ -252,7 +252,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   a rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."): a
   timber hall with a gallery on three sides, tables, bars, barrels, lanterns, 50 animated patrons and a painted crowd
   (`docs/rink/README.md`). The arena is a setting, not part of the sim: Settings' Arena row (Castle, Tavern) or the
-  join screen's ARENA plank picks it, `Game.build_arena` swaps the view behind the menus (a match on keeps its own
+  join screen's Arena row picks it, `Game.build_arena` swaps the view behind the menus (a match on keeps its own
   until the next), and online the host's arena reaches the clients with LOBBY and START (an optional key: the online
   version didn't change for it). Both arenas keep a clear aisle 3.2 m wide round the boards, where the player camera
   may swing out. The settings rows sit 4 px apart (8 before) so the Arena row fits the smallest window.
@@ -598,10 +598,10 @@ steps expert (current accuracy), hard, normal, and easy."
   check or Y comes (`BotMind.LEVELS`). On target now 85 / 84 / 77 / 78%, passes given away 12 / 18 / 24 / 27%.
 - Untouched: goalies, people's shots (exactly at the crosshair, always),
   practice (its drills and dummies play as before whatever the setting: `Match.difficulty` stays 1 there).
-- Where: Settings' Bot difficulty row (after Ice) and the join screen's BOTS plank beside ARENA (up from a skater to the
-  faction, up to the arena, then LB / RB, Q / E or up across to it; left / right or A step it; a click steps it).
+- Where: Settings' Bot difficulty row (after Ice) and the join screen's Bot difficulty row under Arena (#568, Sean: "I want a similar change to
+  the stacked options": up from a skater to the faction, up to it, up to the arena; left / right or A step it; a click too, on its left arrow back).
   Saved like the arena; `--difficulty=expert|hard|normal|easy` for a run (the game and selfplay), not saved. Online the
-  host's: LOBBY and START carry "difficulty" (online version 43); a client's plank shows the host's and does nothing,
+  host's: LOBBY and START carry "difficulty" (online version 43); a client's row shows the host's and does nothing,
   as its ARENA. selfplay prints a `DIFFICULTY` line (level, spread, on-target share, save %, goals a game).
 - Checks: sim_tests' `_difficulty` (the setting, each level missing more from 14 m,
   the same seed the same misses, practice / goalies / passes alone), flow_check's Bot difficulty row and BOTS plank
@@ -3720,7 +3720,7 @@ The ticket: "Button remapping for keyboard and controller". Settings, BUTTONS. T
 
 ## Fewer than three a side (#563)
 
-A tournament of players has no bots, so a side can be one, two or three skaters, and a player who drops out isn't replaced.
+A tournament of players can go without bots, so a side can be one, two or three skaters, and a player who drops out isn't replaced.
 `Match.sit_out(id, out)` takes a skater off the ice or lets it back on, before the first faceoff or at any tick;
 `Match.sits_out(id)` says which. The state is `Skater.sitting`, so snapshots, keyframes and replays carry it like any other field.
 
@@ -3778,7 +3778,13 @@ teams and invite teams of players to set it up." Everything below that he didn't
   against each other. One loss and out.
 - **The matches** are played one after the other on the PC that set it up, as any match it hosts (its arena, ice and rules). Whoever isn't in
   it watches it live. Between matches everybody can change class. The host starts each.
-- **No bots skate.** A free seat is a skater less, in the faceoffs too. The goalies are the AI's, as in every match where nobody
+- **Bots (#566, Sean: "I want to be able to set bots for the tournament mode")** are the host's pick, none at first. "Bots on free seats"
+  steps None, Easy, Normal, Hard, Expert: with a level every free seat has a bot, all of that level, no class twice on a team. Q / E
+  (LB / RB) on a free seat, or its arrows, set that one's: each class, or nobody; the first one set so comes alone, at the Settings
+  level. Whoever takes a seat has it instead of its bot, and the bot is back when they leave. With bots on, one stands in for a person whose PC is
+  gone, as their class. A match between bots alone is there to watch, or SKIP gives it a score by lot (a win by 1 to 3, both teams alike).
+  `Cup.bots` (the level, 0 none), `Cup.fill` (the classes), `Cup.bot_at`, `CupRun.bot_on`; both go to the other PCs with the Cup.
+- **Without bots** a free seat is a skater less, in the faceoffs too. The goalies are the AI's, as in every match where nobody
   takes the goal.
 - **Somebody drops out**: their skater leaves the ice, and is back as soon as their PC is (it tries by itself for a while, as after any
   drop). A team with nobody left gives the match up after 30 seconds; one with nobody there when its match is due gives that up too. While

@@ -79,6 +79,12 @@ const MENU_TEXT := {
 	"quit": "Close the game.",
 }
 
+## What the join screen's rows do (#568).
+const LOBBY_TEXT := {
+	"lobby_arena": "Where you play. The ice is the same size in all of them.",
+	"lobby_bots": "How well every bot in the match plays.",
+}
+
 ## What PLAY's cards say (#540, #562), and the ones that aren't made yet. Two lines on a card at most.
 const PLAY_TEXT := {
 	"play_ranked": "Matches that count aren't open yet. You can gather your party.",
@@ -87,7 +93,7 @@ const PLAY_TEXT := {
 	"play_bots": "You, and anyone else on this PC. Bots fill the rest.",
 	"host": "Friends join your game from their own PCs. Bots fill the rest.",
 	"tournament": "You and bots: 32 lords, five rounds, one crown.",
-	"player_cup": "Friends only, no bots: pick the number of teams and invite them.",
+	"player_cup": "Your own tournament: pick the teams, invite friends and let bots fill in.",
 }
 
 ## The ones that aren't open yet (#540, #564, Sean: "Set the "unranked" and "ranked" options back to "coming soon" as they were

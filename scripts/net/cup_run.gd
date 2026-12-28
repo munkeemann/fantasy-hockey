@@ -4,8 +4,9 @@ extends RefCounted
 ## team; "cup_bracket": who meets whom).
 ##
 ## The PC that opened it holds it and hosts every match, one after the other; everybody else in the game watches those they aren't in.
-## No bots skate: a seat nobody has, or whose PC is gone, is a skater less (Match.sit_out), till that PC is back in. The goalies are the
-## AI's, as when nobody takes the goal in any match. A team with nobody left for AWAY_SECS gives the match up.
+## A seat nobody has, or whose PC is gone, is a skater less (Match.sit_out), till that PC is back in; with bots (#566, the host's
+## pick) one of them plays it. The goalies are the AI's, as when nobody takes the goal in any match. A team with nobody left for
+## AWAY_SECS gives the match up.
 ##
 ## Between PCs: the host sends the whole Cup when anything in it changes (Net.Msg.CUP, and with START); the others ask (CUP_ASK: a seat,
 ## a class). Several people on one PC each take a seat with their own device.
@@ -81,6 +82,22 @@ func resize(teams: int, side: int) -> void:
 		return
 	cup.resize(teams, side)
 	tell()
+
+
+## The host's Bots row: none, or how good they are.
+func step_level(dir: int) -> void:
+	if guest or cup == null or cup.begun():
+		return
+	cup.set_bots(Cup.LEVELS[wrapi(Cup.LEVELS.find(cup.bots) + dir, 0, Cup.LEVELS.size())])
+	tell()
+
+
+## One free seat's bot (the host's to set). False: nothing to set there.
+func step_bot(t: int, k: int, dir: int) -> bool:
+	if guest or cup == null or not cup.step_bot(t, k, dir, int(Settings.val("difficulty"))):
+		return false
+	tell()
+	return true
 
 
 ## The people on this PC, as [team, seat].
@@ -199,6 +216,8 @@ func again() -> void:
 		return
 	var next := Cup.new()
 	next.resize(cup.teams, cup.side)
+	next.bots = cup.bots
+	next.fill = cup.fill
 	for t in Cup.MAX_TEAMS:
 		for k in Cup.MAX_SIDE:
 			if cup.seats[t][k].get("here", false):
@@ -230,9 +249,12 @@ func play() -> void:
 	for s in 2:
 		for k in cup.side:
 			var p: Dictionary = cup.seats[_pair[s]][k]
-			if p.is_empty():
-				continue
 			var spot: int = Cup.SPOTS[k]
+			if p.is_empty():
+				if cup.bot_at(_pair[s], k) != "":
+					lines[s][spot] = cup.bot_at(_pair[s], k)
+					_seat_of[s * 3 + spot] = [_pair[s], k]
+				continue
 			var j := {"device": p.dev, "team": s, "spot": spot, "role": p.role, "picked": p.role, "tag": "P%d" % (game.joined.size() + 1),
 					"hand": p.hand, "skins": p.skins, "name": p.name}
 			people[s * 3 + spot] = {"device": j.device, "tag": j.tag, "name": j.name, "index": game.joined.size(), "hand": game.hand_of(j), "skin": game.skin_of(j)}
@@ -241,7 +263,22 @@ func play() -> void:
 			game.joined.append(j)
 	on = true
 	at_start = message()
-	game._start_match(false, {"lines": lines, "people": people, "rules": game.rules_wanted(), "difficulty": int(Settings.val("difficulty"))})
+	game._start_match(false, {"lines": lines, "people": people, "rules": game.rules_wanted(), "difficulty": cup.bots if cup.bots > 0 else int(Settings.val("difficulty"))})
+
+
+## SKIP: a match between bots alone, without playing it.
+func skip() -> void:
+	if guest or cup == null or on:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	if cup.toss(rng):
+		tell()
+
+
+## Host: a bot plays this skater of the match on.
+func bot_on(id: int) -> bool:
+	return _seat_of.has(id) and cup.bot_at(_seat_of[id][0], _seat_of[id][1]) != ""
 
 
 ## Net (a guest): the host's match begins (Game.net_start); {}: it is none of a tournament's.
@@ -274,7 +311,7 @@ func prepare(m: Match) -> void:
 func _sit_out(m: Match) -> void:
 	for s in m.skaters:
 		if not s.is_goalie():
-			var out: bool = not _seat_of.has(s.id) or not cup.seats[_seat_of[s.id][0]][_seat_of[s.id][1]].here
+			var out: bool = not _seat_of.has(s.id) or not (cup.seats[_seat_of[s.id][0]][_seat_of[s.id][1]].get("here", false) or bot_on(s.id))
 			if out != m.sits_out(s.id):
 				m.sit_out(s.id, out)
 				game.net.say("cup: skater %d %s" % [s.id, "sits out" if out else "is on"])
@@ -286,7 +323,7 @@ func before_step(m: Match, dt: float) -> bool:
 	if m.phase == Match.Phase.OVER:
 		return true
 	for s in 2:
-		if cup.count(_pair[s], true) > 0:
+		if cup.manned(_pair[s], true) > 0:
 			_away[s] = 0.0
 			continue
 		if _away[s] == 0.0:
@@ -433,8 +470,11 @@ func back(peer: int, who: String, devs: Array) -> void:
 func _say(go: String) -> void:
 	var who := []
 	for t in cup.teams:
-		who.append(",".join(PackedStringArray(cup.seats[t].map(func(p: Dictionary) -> String:
-			return "-" if p.is_empty() else "%s/%s%s" % [String(p.name).replace(" ", "_"), p.role, "" if p.here else "/away"]))))
+		who.append(",".join(PackedStringArray(range(Cup.MAX_SIDE).map(func(k: int) -> String:
+			var p: Dictionary = cup.seats[t][k]
+			if p.is_empty():
+				return "-" if k >= cup.side or cup.bot_at(t, k) == "" else "bot/" + cup.bot_at(t, k)
+			return "%s/%s%s" % [String(p.name).replace(" ", "_"), p.role, "" if p.here else "/away"]))))
 	var res := []
 	for r in cup.results:
 		for g in r:
@@ -445,12 +485,13 @@ func _say(go: String) -> void:
 
 # --- tools ---
 
-## --host --cup=<teams>,<a side>: opened with the --humans stand-ins; begins once --start-when people have seats and every team somebody,
+## --host --cup=<teams>,<a side>[,<bots' level>]: opened with the --humans stand-ins; begins once --start-when people have seats and every team somebody,
 ## plays every match and ends.
 func test_begin(p_port: int, a: String) -> void:
 	_test = true
 	open("")
 	cup.resize(int(a.get_slice(",", 0)), int(a.get_slice(",", 1)))
+	cup.set_bots(int(a.get_slice(",", 2)) if a.get_slice_count(",") > 2 else 0)
 	for k in game.fake_humans:
 		var at := cup.free_seat()
 		_do("fake%d" % k, {"seat": at.x * Cup.MAX_SIDE + at.y})

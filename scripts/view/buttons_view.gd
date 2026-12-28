@@ -42,7 +42,7 @@ func _init(menus: Menus) -> void:
 func build() -> void:
 	var v := mn._screen("buttons", 0.7)
 	var inner := UiTheme.vbox(8)
-	inner.add_child(mn._title("BUTTONS"))
+	inner.add_child(mn._header("BUTTONS"))
 	_tabs = UiTheme.hbox(10)
 	_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	inner.add_child(_tabs)

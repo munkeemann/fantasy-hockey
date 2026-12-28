@@ -72,7 +72,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."), and the
   elven galleries (#203, the owner of the concept: "#2 for the pictures looks amazing! i love the river running under
   the rink": two tiers of white arched galleries with lantern-holding elves, an avenue of great trees, a stream under
-  the rink, a moonlit sky). Settings' Arena row or the join screen's ARENA plank cycles them; online the host's is
+  the rink, a moonlit sky). Settings' Arena row or the join screen's Arena row cycles them; online the host's is
   played (online version 30). `docs/rink/README.md`.
 - Four ices (#185, the owner: better looking ice, then "let's add all 3 and have the ice selectable in settings"):
   Settings' Ice row, next to Arena: Classic (the painted ice of before, the default: Claude's pick, nothing changes for
@@ -82,7 +82,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   `tools/rink/ice_bake.py`; `match_shot.gd --ice=` and ui_shot's `settings_ice` (`docs/ui/settings_ice_1280x800.png`). See "Ice looks" in `docs/rink/README.md`.
 - Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
   accuracy and lower the accuracy of each difficulty by 5%. Make steps expert (current accuracy), hard, normal, and
-  easy."): Settings' Bot difficulty row (after Ice) and the join screen's BOTS plank beside ARENA cycle Expert (the
+  easy."): Settings' Bot difficulty row (after Ice) and the join screen's Bot difficulty row under Arena cycle Expert (the
   bots of before), Hard, Normal, Easy; Normal on a fresh install (#392, the owner's onboarding defaults; Expert until
   then, and a saved choice is kept); saved like the arena (tool runs keep no file, so they play Normal too unless they
   set `--difficulty=` or `Match.difficulty`). Accuracy is the share of the bots' shots on target (the shot event's `on_target`): below Expert every bot
@@ -162,7 +162,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   teams and invite teams of players to set it up"): PLAYER TOURNAMENT, a card behind PLAY (#562).
   `scripts/sim/cup.gd` (`Cup`: teams, seats, draw, results, pure), `scripts/net/cup_run.gd` (`CupRun`, `Game.cup`: seats, matches, drops,
   what goes between PCs; every change on the host must end in `tell()`), `scripts/view/cup_view.gd` (screens "cup_hall", "cup_bracket").
-  Nobody's seat is a skater less: `Match.sit_out(id, out)`. Online version 76: CUP, CUP_ASK, START's "cup". `--host --cup=<teams>,<a side>`
+  Nobody's seat is a skater less: `Match.sit_out(id, out)`. Online version 76: CUP, CUP_ASK, START's "cup". Bots on free seats (#566): `Cup.bots`, `Cup.fill`, off till the host picks a level. `--host --cup=<teams>,<a side>[,<bots' level>]`
   plays one by itself (`python tools/net_check.py --cup`). `docs/DESIGN.md`, "A tournament between people (#563)". Pictures: `cup_*` in
   `tools/ui_shot.gd`.
 - The tournament's bots' level and classes (#330, Sean: "Players should be able to select bot difficultly and everyone should
@@ -402,9 +402,9 @@ up by itself; the hidden ones, #242, don't; the goal has none to pick), A confir
 displaced is back when they go. Up from a skater is its side's faction ("<  REALM  >", the owner: "Realm and Greenskins
 should be changeable, but for now just leave those two as the only options. later we'll want to add more factions";
 `Game.step_faction`: never the same on both sides, so with two a step swaps them; a new faction is a new `UiText.FACTIONS`
-entry plus its looks), up again the ARENA plank (left / right, A; the host's only), and beside it the BOTS plank (#271:
-the bots' level, Expert, Hard, Normal, Easy; LB / RB or Q / E, or up, go across between the two; left / right, A; the
-host's only; `Game.step_difficulty`, cursor -4; picture `docs/ui/lobby_difficulty_1280x720.png`, ui_shot's
+entry plus its looks), up again the Bot difficulty row (#271: Expert, Hard, Normal, Easy; `Game.step_difficulty`, cursor -4) and up once more
+the Arena row over it (`Game.step_arena`, cursor -3; #568: two rows of one stack, a line under them saying what the one somebody is on does; left / right, A; the
+host's only; picture `docs/ui/lobby_difficulty_1280x720.png`, ui_shot's
 `lobby_difficulty`). Start / Enter starts at once from any
 step. The mouse plays the keyboard's person: a click on a skater or its plank takes that spot (joining too), < > on a
 plank step the class. On the screen: the devices and who has each (top plank), a tag with the step over each person's
@@ -454,7 +454,8 @@ is skipped. Online version 56: PRESS "skins", LOBBY's people's picks, START's pe
 a row in `Skins.TABLE`. Picture: ui_shot's `lobby_skin`. `docs/DESIGN.md`, "Skins".
 Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, PRACTICE, JOIN A FRIEND, LEARN, SETTINGS / QUIT
 (#562, #565, Sean, of three mock-ups: "I want to go with option 3 for the main menu, but I also want to add a "Practice" button to the main
-menu right under "Play""). PLAY opens a screen of picture cards, one for every way to play (Menus screen "play", `Menus.PLAY_CARDS`, words
+menu right under "Play""). Every screen's title is on a wood plank (#567, Sean: "All screen headers should have this"):
+`Menus._header(text)`, or `Menus.on_plank(label)` for one whose words change; not the compendium, which is a book. PLAY opens a screen of picture cards, one for every way to play (Menus screen "play", `Menus.PLAY_CARDS`, words
 `UiText.PLAY_TEXT`, pictures `assets/ui/modes/`, 892 x 422, cut from the game's own screenshots): MATCH WITH BOTS (in focus as it opens, so A
 twice is still the way into a match), HOST FOR FRIENDS, RANKED; LORDS' TOURNAMENT, PLAYER TOURNAMENT, UNRANKED. RANKED and UNRANKED are
 coming soon (`UiText.TO_COME`: dim, a SOON tag, they open nothing; #564, Sean: "Set the "unranked" and "ranked" options back to "coming soon"

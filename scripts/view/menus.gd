@@ -85,6 +85,10 @@ var _shot_mode_text: Label     # the Developer page: what the shooting mode in u
 var _slots: Array[Dictionary] = []   # join screen: the eight spots, team * 4 + place (_build_spot)
 var _faction_heads: Array[Label] = []
 var _faction_boxes: Array[PanelContainer] = []   # each side's faction picker (#114)
+var _lobby_net_box: Control
+var _lobby_help: PanelContainer   # what the row somebody is on does: in the address's place meanwhile
+var _lobby_over := ""          # ... the row under the mouse
+var _lobby_on := ""            # ... and under a cursor
 var _lobby_marks := {}         # join screen button, "lobby_arena", "faction0" / "faction1" -> its row of tags (HBoxContainer)
 var _lobby_devices: HBoxContainer   # the top plank: every device and who has it
 var _lobby_hint: Label               # #531: what a stray key was taken for
@@ -483,8 +487,8 @@ func state() -> Dictionary:
 			"online_line": _lobby_online.text if _lobby_net.visible else "", "join_status": _join_status.text,
 			"notice": _notice_text.text, "buttons": {"lobby_start": (_buttons["lobby_start"] as Button).visible,
 			"lobby_back": (_buttons["lobby_back"] as Button).text,
-			"lobby_arena": (_buttons["lobby_arena"] as Button).text,
-			"lobby_bots": (_buttons["lobby_bots"] as Button).text, "rematch": (_buttons["rematch"] as Button).visible,
+			"lobby_arena": (_buttons["lobby_arena"] as UiOption).value_text(),
+			"lobby_bots": (_buttons["lobby_bots"] as UiOption).value_text(), "rematch": (_buttons["rematch"] as Button).visible,
 			"over_teams": (_buttons["over_teams"] as Button).visible, "over_menu": (_buttons["over_menu"] as Button).text,
 			"leave": (_buttons["leave"] as Button).text}}
 
@@ -525,12 +529,16 @@ func _input(e: InputEvent) -> void:
 		elif not e is InputEventMouseButton:   # (a click lands on the card as it is)
 			tour_view.device_changed()
 	# #465: LB / RB or Q / E turn the settings' pages, any device's; #550: and the buttons screen's devices.
-	if screen in ["settings", "buttons"] and not Controls.muted and e.is_pressed() and not e.is_echo():   # (muted: typing an F1 note)
+	if screen in ["settings", "buttons", "cup_hall"] and not Controls.muted and e.is_pressed() and not e.is_echo():   # (muted: typing an F1 note)
 		var way := 0
 		if e is InputEventJoypadButton:
 			way = int(e.button_index == JOY_BUTTON_RIGHT_SHOULDER) - int(e.button_index == JOY_BUTTON_LEFT_SHOULDER)
 		elif e is InputEventKey:
 			way = int(e.physical_keycode == KEY_E) - int(e.physical_keycode == KEY_Q)
+		if way != 0 and screen == "cup_hall":   # #566
+			cup_view.turn(way)
+			get_viewport().set_input_as_handled()
+			return
 		if way != 0:
 			Audio.ui("move")
 			if screen == "buttons":
@@ -610,6 +618,21 @@ func _title(text: String, variation: String = "H1") -> Label:
 	var l := UiTheme.label(text, variation)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l
+
+
+## A screen's title on its wood plank (#567, Sean: "I want the Practice header to have the wood plank background. All screen
+## headers should have this").
+func _header(text: String) -> Control:
+	return on_plank(_title(text))
+
+
+static func on_plank(c: Control) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.theme_type_variation = "Header"
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.add_child(c)
+	return p
 
 
 func _centered(c: Control) -> Control:
@@ -770,7 +793,7 @@ const PLAY_CARDS := [["play_bots", "MATCH WITH BOTS", "bots"], ["host", "HOST FO
 ## the way into a match (#540).
 func _build_play() -> void:
 	var v := _screen("play", 0.72)
-	v.add_child(_title("HOW DO YOU WANT TO PLAY?"))
+	v.add_child(_header("HOW DO YOU WANT TO PLAY?"))
 	var grid := GridContainer.new()
 	grid.columns = PLAY_COLS
 	grid.add_theme_constant_override("h_separation", 26)
@@ -957,13 +980,13 @@ func compendium_press(what: String) -> void:
 
 # --- practice: pick a class ---
 
-const PRACTICE_ROW_H := 48
+const PRACTICE_ROW_H := 44
 
 
 func _build_practice() -> void:
 	var v := _screen("practice")
 	var inner := UiTheme.vbox(10)
-	inner.add_child(_title("PRACTICE"))
+	inner.add_child(_header("PRACTICE"))
 	# #565, Sean: "I want the options at the top to be stacked vertically since that is how you select them, they could also be
 	# moved to the left side and the help text that is normally at the bottom to move to the right of it."
 	var top := UiTheme.hbox(24)
@@ -1050,7 +1073,7 @@ func _practice_row(title: String, id: String, step: Callable, line: Callable) ->
 func _build_tutorial() -> void:
 	var v := _screen("tutorial")
 	var inner := UiTheme.vbox(12)
-	inner.add_child(_title("TUTORIAL"))
+	inner.add_child(_header("TUTORIAL"))
 	inner.add_child(_title("Six short lessons, about a minute each. Do them all, or pick one.", "Dim"))
 	var all := _button("tut_all", "ALL IN ORDER", 460)
 	all.focus_entered.connect(func() -> void: _say_tutorial("Skating, shooting, passing, checking, defense, faceoffs."))
@@ -1293,21 +1316,33 @@ func _build_lobby() -> void:
 	var chains := UiTheme.hbox(190)
 	chains.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in 2:
-		chains.add_child(UiGlyph.make("chain", Vector2(6, 12), UiTheme.IRON))
+		chains.add_child(UiGlyph.make("chain", Vector2(6, 4), UiTheme.IRON))
 	top.add_child(chains)
-	# The arena's plank and, beside it, the bots' level (#271), hanging under the devices'.
-	var hang := UiTheme.hbox(12)
-	hang.alignment = BoxContainer.ALIGNMENT_CENTER
-	for it in [["lobby_arena", "ARENA: CASTLE"], ["lobby_bots", "BOTS: EXPERT"]]:
-		var pl := _button(it[0], it[1], 276, false)
-		pl.custom_minimum_size.y = 52
-		pl.add_theme_font_size_override("font_size", UiTheme.F_BODY)
-		hang.add_child(pl)
-		_lobby_marks[it[0]] = _mark_row(pl)
-	top.add_child(_centered(hang))
+	# The arena and, under it, the bots' level (#271), one row each (#568, Sean: "I want a similar change to the stacked options ...
+	# since that is how you select the arena and bot difficulty anyway"); a person's cursor walks them (Game._lobby_input).
+	var rows := UiTheme.vbox(2)
+	for it in [["lobby_arena", "Arena", "step_arena"], ["lobby_bots", "Bot difficulty", "step_difficulty"]]:
+		var o := UiOption.new(it[1], it[0], 560, 160)
+		o.custom_minimum_size.y = 36   # (low: with four people and an address over Steam, their signs begin right under it)
+		o.mouse_entered.disconnect(o.grab_focus)
+		o.focus_mode = Control.FOCUS_NONE
+		o.set_meta("id", it[0])
+		o.stepped.connect(func(dir: int) -> void:
+			Audio.ui("move")
+			game.call(it[2], dir))
+		o.mouse_entered.connect(func() -> void: _say_lobby(it[0]))
+		o.mouse_exited.connect(func() -> void: _say_lobby(""))
+		_buttons[it[0]] = o
+		rows.add_child(o)
+		_lobby_marks[it[0]] = _mark_row(o)
+	top.add_child(_centered(rows))
 	# Online play: where to reach the host (hosting) or who this PC joined, and a line under it.
 	_lobby_net = PanelContainer.new()
 	_lobby_net.theme_type_variation = "HudPanel"
+	var slim := _root.theme.get_stylebox("panel", "HudPanel").duplicate() as StyleBox
+	slim.content_margin_top = 4
+	slim.content_margin_bottom = 4
+	_lobby_net.add_theme_stylebox_override("panel", slim)
 	_lobby_net.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lobby_net.visible = false
 	var net_v := UiTheme.vbox(0)
@@ -1319,10 +1354,20 @@ func _build_lobby() -> void:
 	net_v.add_child(_lobby_online_sub)
 	_lobby_net.add_child(net_v)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 6
+	gap.custom_minimum_size.y = 4
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(gap)
-	top.add_child(_centered(_lobby_net))
+	_lobby_net_box = UiTheme.vbox(0)
+	_lobby_net_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lobby_net_box.add_child(_centered(_lobby_net))
+	top.add_child(_lobby_net_box)
+	_lobby_help = PanelContainer.new()
+	_lobby_help.theme_type_variation = "HudPanel"
+	_lobby_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lobby_help.visible = false
+	_lobby_help.add_child(_title("", "Small"))
+	(_lobby_help.get_child(0) as Label).add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
+	top.add_child(_centered(_lobby_help))
 	# #114: each side's faction is a picker, "<  REALM  >": the arrows step it with the mouse (Game.step_faction); a
 	# person's cursor goes up from their skater onto it and steps it with left / right.
 	for team in 2:
@@ -1409,7 +1454,7 @@ func _build_lobby() -> void:
 	strip.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	strip.offset_top = -38
 	s.add_child(strip)
-	_footer("lobby", [["Change bots", "Q|E", "LB|RB"], ["Faction, arena", "W", "D-pad up"], ["Shooting hand", "H", "X"], ["Look", "L", "Y"],
+	_footer("lobby", [["Change bots", "Q|E", "LB|RB"], ["Faction, bots, arena", "W", "D-pad up"], ["Shooting hand", "H", "X"], ["Look", "L", "Y"],
 			["Start now", "Enter", "Start"], ["Back", "Esc", "B"]])
 	var foot: Control = _footers["lobby"]
 	foot.offset_top = -36
@@ -1492,18 +1537,18 @@ func _wood(piece: String, margins: Array, content: Array, mod: Color = Color.WHI
 	return f
 
 
-## The tags of the people whose cursor is on a button, along its top; on the arena's low plank at its left.
+## The tags of the people whose cursor is on a button, along its top; on an option's row after its name.
 func _mark_row(b: Button) -> HBoxContainer:
 	var row := UiTheme.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	row.offset_top = 3
 	row.offset_bottom = 28
-	if b == _buttons["lobby_arena"] or b == _buttons.get("lobby_bots"):
+	if b is UiOption:   # (after its name)
 		row.alignment = BoxContainer.ALIGNMENT_BEGIN
-		row.offset_left = 22
-		row.offset_top = 12
-		row.offset_bottom = 40
+		row.offset_left = 200
+		row.offset_top = 4
+		row.offset_bottom = 32
 	b.add_child(row)
 	return row
 
@@ -1554,6 +1599,8 @@ func update_lobby(d: Dictionary) -> void:
 		_show_spot(i, d.rows[i])
 	for id in LOBBY_BUTTONS + ["lobby_arena", "lobby_bots"]:
 		_mark_button(id, d.marks[id])
+	_lobby_on = "lobby_arena" if not d.marks["lobby_arena"].is_empty() else ("lobby_bots" if not d.marks["lobby_bots"].is_empty() else "")
+	_say_lobby(_lobby_over)
 	for old in _lobby_devices.get_children():
 		_lobby_devices.remove_child(old)
 		old.queue_free()
@@ -1786,11 +1833,11 @@ func _keys_for(q: Dictionary) -> Array:
 	if btn >= 0:
 		return [["Choose", lr[0], lr[1]], ["Press", "Space", "A"], ["Change bots", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	if btn == -2:
-		return [["Faction", lr[0], lr[1]], ["Back", "S", "B"], ["Arena", "W", "Up"]]
+		return [["Faction", lr[0], lr[1]], ["Back", "S", "B"], ["Bots, arena", "W", "Up"]]
 	if btn == -3:
-		return [["Arena", lr[0], lr[1]], ["Bots' level", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
+		return [["Arena", lr[0], lr[1]], ["Bot difficulty", "S", "Down"], ["Back", "Esc", "B"]]
 	if btn == -4:
-		return [["Bots' level", lr[0], lr[1]], ["Arena", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
+		return [["Bot difficulty", lr[0], lr[1]], ["Arena", "W", "Up"], ["Back", "Esc", "B"]]
 	if btn <= -10:
 		return [["Bot's class", lr[0], lr[1]], ["Next bot", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	match String(q.step):
@@ -1805,20 +1852,31 @@ func _keys_for(q: Dictionary) -> Array:
 	return [["Ready: to START", "Space", "A"], ["Change bots", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 
 
-## The join screen's arena plank (#51): arena `a` (Settings "arena": 1 Castle, 2 Tavern, 3 Elven). A client's shows the host's
+## The join screen's arena row (#51): arena `a` (Settings "arena": 1 Castle, 2 Tavern, 3 Elven). A client's shows the host's
 ## and can't be pressed (like its START: the host decides).
 func update_arena(a: int, client: bool) -> void:
-	var b := _buttons["lobby_arena"] as Button
-	b.text = "ARENA: %s" % String(Settings.ARENA_NAMES[clampi(a - 1, 0, Settings.ARENA_NAMES.size() - 1)]).to_upper()
-	b.disabled = client
+	_show_lobby_row("lobby_arena", String(Settings.ARENA_NAMES[clampi(a - 1, 0, Settings.ARENA_NAMES.size() - 1)]), client)
 
 
-## The join screen's BOTS plank (#271): the bots' level `d` (Settings "difficulty": 1 Expert, 2 Hard, 3 Normal, 4 Easy).
-## A client's shows the host's and can't be pressed, as the arena's.
+## Its bots' level `d` (#271, Settings "difficulty": 1 Expert, 2 Hard, 3 Normal, 4 Easy). A client's shows the host's and can't
+## be pressed, as the arena's.
 func update_difficulty(d: int, client: bool) -> void:
-	var b := _buttons["lobby_bots"] as Button
-	b.text = "BOTS: %s" % String(Bot.LEVEL_NAMES[clampi(d - 1, 0, Bot.LEVEL_NAMES.size() - 1)]).to_upper()
-	b.disabled = client
+	_show_lobby_row("lobby_bots", String(Bot.LEVEL_NAMES[clampi(d - 1, 0, Bot.LEVEL_NAMES.size() - 1)]), client)
+
+
+func _show_lobby_row(id: String, value: String, client: bool) -> void:
+	var o := _buttons[id] as UiOption
+	o.show_value(value)
+	o.set_fixed(client)
+
+
+## What the row under the mouse, else under somebody's cursor, does.
+func _say_lobby(over: String) -> void:
+	_lobby_over = over
+	var id := over if over != "" else _lobby_on
+	_lobby_help.visible = id != ""
+	_lobby_net_box.visible = id == ""
+	(_lobby_help.get_child(0) as Label).text = UiText.LOBBY_TEXT.get(id, "")
 
 
 ## These people's tags in a row, each in their team's colour (what was there goes, but for the first `keep`).
@@ -1859,6 +1917,13 @@ func lobby_row(remote: bool) -> Array:
 func _mark_button(id: String, on_it: Array) -> void:
 	_set_tags(_lobby_marks[id], on_it)
 	var b := _buttons[id] as Button
+	if b is UiOption:
+		b.remove_theme_stylebox_override("normal")
+		b.remove_theme_stylebox_override("disabled")
+		if not on_it.is_empty():
+			for st in ["normal", "disabled"]:
+				b.add_theme_stylebox_override(st, _root.theme.get_stylebox("focus", "Row"))
+		return
 	var lit := not on_it.is_empty() or (id in ["lobby_start", "party_start"] and not b.disabled)
 	if id in ["lobby_start", "party_start"]:
 		b.icon = UiTheme.lantern() if lit else null
@@ -1898,7 +1963,7 @@ func _build_settings() -> void:
 	var v := _screen("settings", 0.7)
 	var inner := UiTheme.vbox(10)
 	inner.custom_minimum_size.x = SETTINGS_W
-	inner.add_child(_title("SETTINGS"))
+	inner.add_child(_header("SETTINGS"))
 	var tabs := UiTheme.hbox(10)
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	inner.add_child(tabs)
@@ -1990,7 +2055,7 @@ func _build_developer() -> void:
 	var v := _screen("developer", 0.7)
 	var inner := UiTheme.vbox(5)   # (close, so the seven rows and their words fit 720 px: #501)
 	inner.custom_minimum_size.x = SETTING_ROW.x + 28.0   # (the rows clear of the painted frame)
-	inner.add_child(_title("DEVELOPER"))
+	inner.add_child(_header("DEVELOPER"))
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 460))
 	inner.add_child(_title("Ways of playing being tried out. Saved as you change them.", "Small"))
 	var order: Array[Control] = []
@@ -2048,7 +2113,7 @@ func _build_pause() -> void:
 	var v := _screen("pause", 0.55)
 	var cols := UiTheme.hbox(28)
 	var inner := UiTheme.vbox(12)
-	inner.add_child(_title("PAUSED"))
+	inner.add_child(_header("PAUSED"))
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 300))
 	for it in [["resume", "RESUME"], ["skip_lesson", "SKIP LESSON"], ["settings_p", "SETTINGS"], ["pause_people", "PLAYERS"], ["leave", "QUIT TO MENU"]]:
 		inner.add_child(_button(it[0], it[1], 340))
@@ -2183,7 +2248,7 @@ func _build_over() -> void:
 	_over_score = _title("", "Title")
 	_over_score.add_theme_font_size_override("font_size", 64)
 	top.add_child(_over_score)
-	inner.add_child(top)
+	inner.add_child(on_plank(top))
 	_over_sub = _title("", "Dim")
 	inner.add_child(_over_sub)
 	over_board = ScoreBoard.new()
@@ -2332,7 +2397,7 @@ func update_online(info: Dictionary) -> void:
 func _build_join() -> void:
 	var v := _screen("join", 0.7)
 	var inner := UiTheme.vbox(12)
-	inner.add_child(_title("JOIN AN ONLINE GAME"))
+	inner.add_child(_header("JOIN AN ONLINE GAME"))
 	_friends_row = UiTheme.hbox(12)   # #532
 	_friends_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	inner.add_child(_friends_row)
@@ -2582,7 +2647,7 @@ func _show_games() -> void:
 func _build_invite() -> void:
 	var v := _screen("invite", 0.7)
 	var inner := UiTheme.vbox(12)
-	inner.add_child(_title("INVITE FRIENDS"))
+	inner.add_child(_header("INVITE FRIENDS"))
 	_invite_text = _title("", "Dim")
 	_invite_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_invite_text.custom_minimum_size.x = 860
@@ -2674,7 +2739,7 @@ func _build_notice() -> void:
 	var v := _screen("notice", 0.7)
 	var inner := UiTheme.vbox(14)
 	_notice_title = _title("", "H1")
-	inner.add_child(_notice_title)
+	inner.add_child(on_plank(_notice_title))
 	_notice_text = _title("", "Dim")
 	_notice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice_text.custom_minimum_size.x = 760
@@ -2698,7 +2763,7 @@ func notice(title: String, text: String) -> void:
 func _build_share() -> void:
 	var v := _screen("share", 0.7)
 	var inner := UiTheme.vbox(14)
-	inner.add_child(_title(LogShare.ASK_TITLE, "H1"))
+	inner.add_child(_header(LogShare.ASK_TITLE))
 	var t := _title(LogShare.ASK_TEXT, "Dim")
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.custom_minimum_size.x = 760

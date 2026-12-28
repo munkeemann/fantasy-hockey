@@ -1219,7 +1219,7 @@ func _on_disconnected(id: int, bye := false, removed := false) -> void:
 	if game.in_lobby():
 		game.refresh_lobby()
 	elif not gone.is_empty() and was_ok:
-		game.hud.toast("%s %s  -  %s" % [called if called != "" else "ONLINE PLAYER", "REMOVED" if removed else "LEFT", "THEIR TEAM PLAYS SHORT" if game.cup.on else "A BOT PLAYS ON"], UiTheme.GOLD, 2.0)
+		game.hud.toast("%s %s  -  %s" % [called if called != "" else "ONLINE PLAYER", "REMOVED" if removed else "LEFT", "THEIR TEAM PLAYS SHORT" if game.cup.on and game.cup.cup.bots == 0 else "A BOT PLAYS ON"], UiTheme.GOLD, 2.0)
 	if _seats.has(who):   # (its game was started again, and got in before the old line was seen to be gone)
 		for p in _peers:
 			if _peers[p].ok and _peers[p].who == who and not _has_people(p):

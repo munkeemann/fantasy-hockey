@@ -140,6 +140,7 @@ Checks:
   cup         (L, #563) a tournament between people on three PCs: every match played, the same results on all three
   cup people  (L) nobody but people skate: whoever isn't in a match watches it
   cup drop    (L) a PC whose line drops in its match: its skater sits out, and is its person's again once it is back
+  cup bots    (L, #566) with bots: two teams of two with one person each, the bots on both PCs, a full match
   blocked     (J) a blocked Steam friend (tools/steam_fake.gd) is turned away at the host's door, not told why
   match       (K, #553) with tools/steam_fake.gd: two parties of two, four PCs, find each other and play one match, each on its side
   match home  (K) after it each party is in its own lobby again
@@ -411,7 +412,7 @@ def main():
     logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "older", "newer", "build", "proto",
                                                              "host_c", "client_c", "host_d", "client_d", "client_e", "host_e", "client_f", "host_g", "client_g", "client_h", "client_i",
                                                              "host_i", "client_i2", "noise", "flood", "early", "silent",
-                                                             "host_s", "client_s", "host_p", "client_p", "third_p", "fourth_p", "host_x", "one_x", "two_x",
+                                                             "host_s", "client_s", "host_p", "client_p", "third_p", "fourth_p", "host_x", "one_x", "two_x", "host_y", "one_y",
                                                              "host_j", "client_j", "again_j", "other_j", "host_k", "client_k", "again_k", "host_l", "client_l") + MATCH)
     common = ["--bind=127.0.0.1", "--port=%d" % port]
     day = datetime.date.today().isoformat()
@@ -545,6 +546,18 @@ def main():
         outs = [m.groups() for m in find_all(H, r"cup: skater (\d+) (sits out|is on)")]
         check("cup drop", find(B, "dropped: trying to get back") is not None and find(H, r"skater \d+ <- net\d+:fake0 again") is not None and
               any(o[1] == "is on" for o in outs), "the line was dead for 13 s: %s; back on the same skater" % ", ".join(" ".join(o) for o in outs[4:6]))
+        # with bots (#566): one person and one bot a team
+        host_y = launch(godot, ["--host", "--cup=2,2,3", "--start-when=2", "--quit-after=120"] + test, logs["host_y"])
+        wait_for(logs["host_y"], "hosting on port", 60)
+        one = launch(godot, ["--join=127.0.0.1", "--net-who=one", "--quit-after=120"] + test, logs["one_y"])
+        finish(host_y, 130)
+        finish(one, 20)
+        H, A = lines(logs["host_y"], "H"), lines(logs["one_y"], "C")
+        told = [[m.groups() for m in find_all(ls, r"cup: go (\S+), teams (\S+), order (\S+), results (.*)")] for ls in (H, A)]
+        end = [t[-1] if t else None for t in told]
+        off = [m.group(1) for m in find_all(H, r"cup: skater (\d+) sits out")]
+        check("cup bots", all(end) and end[0][1:] == end[1][1:] and end[0][1].count("bot/") == 2 and "-" not in end[0][3].split() and len(set(off)) == 2,
+              "teams %s, off the ice %s, results %s" % (end[0] and end[0][1], off, [e and e[3] for e in end]))
 
     # --- I: PCs that don't behave (#547), and the notes in the play log (#548) ---
     def guard():
@@ -724,7 +737,7 @@ def main():
         return 0 if all(results) else 1
 
     if "--cup" in sys.argv:
-        logs = dict((n, logs[n]) for n in ("host_x", "one_x", "two_x"))
+        logs = dict((n, logs[n]) for n in ("host_x", "one_x", "two_x", "host_y", "one_y"))
         cup()
         bad = [l.strip() for p in logs.values() for l in open(p, encoding="utf-8", errors="replace") if "SCRIPT ERROR" in l or l.startswith("ERROR")]
         check("errors", not bad, "none" if not bad else "%d, the first: %s" % (len(bad), bad[0]))

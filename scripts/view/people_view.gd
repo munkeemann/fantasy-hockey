@@ -36,7 +36,7 @@ func build() -> void:
 	var v := mn._screen("people", 0.7)
 	var inner := UiTheme.vbox(14)
 	_title = mn._title("PLAYERS")
-	inner.add_child(_title)
+	inner.add_child(Menus.on_plank(_title))
 	_text = mn._title("", "Dim")
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.custom_minimum_size.x = WIDE
