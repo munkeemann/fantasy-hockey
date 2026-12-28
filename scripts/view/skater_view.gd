@@ -180,7 +180,16 @@ var _puff_fx: ShiftPuffFx              # the Druid's shape-shift puff (ticket 16
 static var _shapes := {}               # look -> its PackedScene, loaded at setup for a look that can shift (no hitch mid-match)
 var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
 var _bits: Array = []                  # [node, launch velocity (local), spin axis, spin rate, start (local)]
+var _sat := false                      # hidden for sitting out (#563)
 var _puffs: Array = []                 # [node, which way it goes (local), its size, how high it starts, how far it goes]
+
+
+## Is `s` sitting the match out (#563)? Then it isn't drawn (set only as that changes: practice hides views its own way).
+func absent(s: Skater) -> bool:
+	if s.sitting != _sat:
+		_sat = s.sitting
+		visible = not _sat
+	return _sat
 
 
 ## Builds the model, stick, skates and team colour for look ("realm_heavy", "greenskins_goalie" ...).
@@ -299,6 +308,8 @@ static func lit_by_fill(root: Node) -> void:
 
 ## Every rendered frame: where it is and what it is doing, from the sim's VIEW fields.
 func sync(s: Skater, dt: float) -> void:
+	if absent(s):
+		return
 	_shape(s)
 	if s.has_puck:
 		PuckView.carry_shift = Vector3.ZERO     # (ticket 245: set below by a look that stickhandles)

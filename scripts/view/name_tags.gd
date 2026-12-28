@@ -87,6 +87,9 @@ func update(skaters: Array, dt: float = 1.0 / 60.0) -> void:
 	for id in _labels:
 		var l := _labels[id] as Label
 		var s: Skater = skaters[int(id)]
+		if s.sitting:
+			l.visible = false     # #563: off the ice
+			continue
 		if Mirrors.up(s):
 			l.visible = false     # #163: a Sorcerer among her mirrors has no tag (it would give her away)
 			continue

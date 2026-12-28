@@ -897,7 +897,7 @@ func step(intents: Array, dt := DT) -> void:
 			if not s.is_goalie() and s.id < intents.size() and intents[s.id] != null and (intents[s.id] as Intent).fetch:
 				fetch_puck(s)
 	for s in skaters:
-		if s.is_goalie():
+		if s.is_goalie() or s.sitting:
 			continue
 		var it: Intent = intents[s.id] if s.id < intents.size() and intents[s.id] != null else Intent.new()
 		if phase == Phase.FACEOFF:
@@ -999,7 +999,7 @@ func _count_control(dt: float) -> void:
 	control_play += dt
 	var outs := [0, 0]
 	for s in skaters:
-		if s.is_goalie() or not control.has(s.id) or benched.has(s.id):
+		if s.is_goalie() or not control.has(s.id) or benched.has(s.id) or s.sitting:
 			continue
 		var k := control_state(s)
 		if k != "":
@@ -4203,11 +4203,83 @@ static func bench_spot(k: int, sz: float) -> Vector3:
 	return Vector3((float(k % 4) - 1.5) * 3.0, 0.0, signf(sz) * (Rink.HALF_L + 4.0 + float(k / 4) * 2.0))
 
 
+# --- Fewer than three a side (#563) ---------------------------------------------------------------------------------
+
+## Skater `id` leaves the match (`out`) or comes back into it, at any time: before the first faceoff or mid-play. Out: off
+## the ice behind its own end boards (bench_spot); a puck it carried is left loose, going on with half its speed, and all it
+## was holding up ends (_conc_broken), its smoke and its arrow too. Skater.out_of_play is true meanwhile, team_skaters
+## leaves it out, and the match goes on with the rest: nothing moves it, touches it, aims at it or counts it. Its
+## abilities' waits stand still. Back: in its place while a faceoff counts down, else at once by the boards at its
+## own blue line (come_on_spot). A side whose centre leaves during a faceoff sends the next one to the dot. Not a goalie.
+func sit_out(id: int, out: bool) -> void:
+	if id < 0 or id >= skaters.size() or skaters[id].is_goalie() or skaters[id].sitting == out:
+		return
+	var s := skaters[id]
+	if out:
+		if puck.holder == id:
+			_knock_loose(s, s.vel * 0.5)
+		_conc_broken(s, id)
+		_charge_lost(s)
+		_off_ice(s)
+	s.sitting = out
+	s.set_state(Skater.State.SKATE)
+	s.vel = Vector3.ZERO
+	s.has_puck = false
+	s.no_pick = 0.0
+	s.facing = 0.0 if Rink.attack_sign(s.team) > 0.0 else PI
+	s.pos = bench_spot(id % 3, -Rink.attack_sign(s.team)) if out else come_on_spot(s)
+	events.append({"kind": "sit_out" if out else "come_on", "who": id, "pos": s.pos})
+	if phase == Phase.FACEOFF and (not drop or int(draw_c[s.team]) in [-1, id]):
+		var c := centre(s.team)
+		draw_c[s.team] = c.id if c != null else -1
+		draw_lock[s.team] = 0.0
+		_side_up(s.team)
+
+
+## Is skater `id` sitting the match out now (sit_out)?
+func sits_out(id: int) -> bool:
+	return id >= 0 and id < skaters.size() and skaters[id].sitting
+
+
+## Nothing of `s`, or on it, stays behind as it sits out: its smoke, its arrow, and what others did to it.
+func _off_ice(s: Skater) -> void:
+	_swing_off(s)
+	if s.shielded() or s.holy():
+		_holy_over(s)
+	if s.smoke_t >= 0.0:
+		events.append({"kind": "smoke_end", "who": s.id, "pos": s.smoke_at})
+	_arrow_gone(s, "")
+	for f: StringName in [&"charge", &"charge_t", &"pass_t", &"pass_charge", &"slap_t", &"smoke_t", &"bomb_t", &"root_t", &"pull_t",
+			&"burst_t", &"breath_t", &"holy_t", &"shift_t", &"conc_t", &"fake_t", &"sold_t", &"rb_t"]:
+		s.set(f, -1.0)
+	for f: StringName in [&"stun", &"wobble", &"reel", &"rooted", &"penguin_t", &"ward_t", &"chill_t", &"scorch_t", &"singe_t",
+			&"chord_t", &"inspire", &"push", &"lean", &"hold_t", &"fooled"]:
+		s.set(f, 0.0)
+	s.one_timer = false
+	s.slap_go = false
+	s.trail.clear()
+	s.trail_t.clear()
+	_firm_age.erase(s.id)
+
+
+## Where `s` comes back onto the ice (#563): just inside its own blue line, never offside, by the boards on the side away
+## from the puck, or the first clear spot in from there.
+func come_on_spot(s: Skater) -> Vector3:
+	var z := -Rink.attack_sign(s.team) * (Rink.BLUE_Z + 1.0)
+	var side := -1.0 if puck.pos.x >= 0.0 else 1.0
+	var x := Rink.HALF_W - 1.5
+	for k in 7:
+		var p := Vector3(side * (x - RESPAWN_GAP * k), 0.0, z)
+		if _respawn_clear(s, p):
+			return p
+	return Vector3(side * x, 0.0, z)
+
+
 func _move_bodies(dt: float) -> void:
 	for s in skaters:
-		if benched.has(s.id):
+		if benched.has(s.id) or s.sitting:
 			s.vel = Vector3.ZERO
-			continue      # practice's bench (#268): off the ice, where Game put it
+			continue      # practice's bench (#268), or sitting out (#563): off the ice, where it was put
 		if not s.is_goalie():
 			s.pos += s.vel * dt
 		s.pos.y = 0.0
@@ -4835,6 +4907,8 @@ func _goal(team_net: int) -> void:
 	last_scorer = _last_by_team[scoring]
 	if puck.last_touch >= 0 and skaters[puck.last_touch].team != scoring and not skaters[puck.last_touch].is_goalie():
 		last_scorer = -1
+	if sits_out(last_scorer):
+		last_scorer = -1          # (#563: he shot it and has left since: nobody to cheer or to show)
 	phase = Phase.GOAL
 	phase_t = 0.0
 	if last_scorer >= 0 and not practice:
@@ -5036,7 +5110,7 @@ func _draw(dt: float) -> void:
 		draw_land_t = 0.0
 		for t in 2:
 			var c: Skater = skaters[int(draw_c[t])] if int(draw_c[t]) >= 0 else centre(t)
-			draw_react[t] = bot_react(c.role, rng.randf())
+			draw_react[t] = bot_react(c.role if c != null else "medium", rng.randf())
 			draw_roll[t] = rng.randf()
 		events.append({"kind": "draw_go", "pos": faceoff_pos, "centres": draw_c.duplicate()})
 
@@ -5109,8 +5183,9 @@ func _draw_won(t: int, tie: bool) -> void:
 		var at := blade_spot(skaters[int(aim["to"])])
 		v = release_velocity(s, Vector3(at.x, 0.0, at.z), DRAW_PASS)
 	else:
-		var beaten := skaters[int(draw_c[1 - t])]
-		beaten.no_pick = maxf(beaten.no_pick, DRAW_BEAT)
+		if int(draw_c[1 - t]) >= 0:
+			var beaten := skaters[int(draw_c[1 - t])]
+			beaten.no_pick = maxf(beaten.no_pick, DRAW_BEAT)
 	_let_go(s, v, false, int(aim["to"]), false, v.length())
 	draw_to = int(aim["to"])
 	Riftweaver.straight(puck)   # #460: a draw won goes where he sends it, whoever stands over it
@@ -5138,11 +5213,11 @@ func _draw_over() -> void:
 	_rules_reset()
 
 
-## Skaters (not goalies) of a team.
+## Skaters (not goalies) of a team, those sitting out (#563) left out.
 func team_skaters(t: int) -> Array[Skater]:
 	var out: Array[Skater] = []
 	for s in skaters:
-		if s.team == t and not s.is_goalie():
+		if s.team == t and not s.is_goalie() and not s.sitting:
 			out.append(s)
 	return out
 
@@ -5151,13 +5226,14 @@ func goalie(t: int) -> Skater:
 	return skaters[6 + t]
 
 
-## Who takes the faceoff for a team: its medium, else its light, else anyone.
+## Who takes the faceoff for a team: its medium, else its light, else anyone; of those not sitting out (#563), null with
+## all three out.
 func centre(t: int) -> Skater:
 	for r in ["medium", "light", "heavy"]:
 		for s in team_skaters(t):
 			if Skater.weight_of(s.role) == r:   # (#115: a Ranger is a medium)
 				return s
-	return team_skaters(t)[0]
+	return null
 
 
 ## Everyone to their places for a faceoff at `spot` (on the ice): centre ice (Vector3.ZERO) or an end-zone dot.
@@ -5169,7 +5245,8 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	faceoff_pos = Vector3(spot.x, 0.0, spot.z)
 	drop = false
 	draw_land_t = -1.0
-	draw_c = [centre(0).id, centre(1).id]
+	var cs := [centre(0), centre(1)]
+	draw_c = [cs[0].id if cs[0] != null else -1, cs[1].id if cs[1] != null else -1]
 	draw_lock = [0.0, 0.0]
 	draw_jumps = [0, 0]
 	draw_react = [-1.0, -1.0]
@@ -5189,23 +5266,7 @@ func _line_up(spot := Vector3.ZERO) -> void:
 		s.conc_t = -1.0
 	for t in 2:
 		var sg := Rink.attack_sign(t)
-		var c := centre(t)
-		var k := 0
-		var spots := faceoff_spots(t, faceoff_pos)
-		for s in team_skaters(t):
-			var p: Vector3 = spots[0] if s == c else spots[1 + mini(k, 1)]
-			if s != c:
-				k += 1
-			s.pos = p
-			s.pos.z -= (s.carry_z() - 0.85) * sg      # (#511: a longer carry stands him back: his blade is where it was)
-			s.vel = Vector3.ZERO
-			s.facing = 0.0 if sg > 0.0 else PI
-			s.has_puck = false
-			s.set_state(Skater.State.SKATE)
-			s.charge_t = -1.0
-			s.pass_t = -1.0
-			s.stamina = 1.0
-			s.rooted = 0.0      # a faceoff frees anyone held by roots (#156)
+		_side_up(t)
 		var g := goalie(t)
 		g.pos = Rink.own_goal(t) + Vector3(0.0, 0.0, 0.6 * sg)
 		g.vel = Vector3.ZERO
@@ -5217,6 +5278,29 @@ func _line_up(spot := Vector3.ZERO) -> void:
 		g.react_at = -1.0
 		g.set_t = 0.0
 		g.set_state(Skater.State.GOALIE)
+
+
+## Team `t`'s skaters to their places at faceoff_pos. One winger alone (#563) stands in the back one's place, behind the draw.
+func _side_up(t: int) -> void:
+	var sg := Rink.attack_sign(t)
+	var c := centre(t)
+	var side := team_skaters(t)
+	var k := 1 if side.size() == 2 else 0
+	var spots := faceoff_spots(t, faceoff_pos)
+	for s in side:
+		var p: Vector3 = spots[0] if s == c else spots[1 + mini(k, 1)]
+		if s != c:
+			k += 1
+		s.pos = p
+		s.pos.z -= (s.carry_z() - 0.85) * sg      # (#511: a longer carry stands him back: his blade is where it was)
+		s.vel = Vector3.ZERO
+		s.facing = 0.0 if sg > 0.0 else PI
+		s.has_puck = false
+		s.set_state(Skater.State.SKATE)
+		s.charge_t = -1.0
+		s.pass_t = -1.0
+		s.stamina = 1.0
+		s.rooted = 0.0      # a faceoff frees anyone held by roots (#156)
 
 
 ## Where team `t` lines up for a faceoff at `spot`: [the centre, two wingers]. Each stands on its own side of the dot

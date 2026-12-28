@@ -199,6 +199,7 @@ var human := -1                # which person plays it (Controls' player index),
 
 var pos := Vector3.ZERO        # VIEW: between the skates, on the ice
 var vel := Vector3.ZERO        # VIEW
+var sitting := false            # VIEW: out of the match for now, off the ice (#563: Match.sit_out)
 var facing := 0.0              # VIEW: yaw in radians; forward is Vector3(sin(facing), 0, cos(facing))
 var state := State.SKATE       # VIEW
 var state_t := 0.0             # VIEW: seconds since the state began
@@ -1055,7 +1056,7 @@ func is_goalie() -> bool:
 
 
 func can_act() -> bool:
-	return state == State.SKATE or state == State.STOP
+	return (state == State.SKATE or state == State.STOP) and not sitting
 
 
 ## Tied up for a moment (#76): on the ice, getting up or pinned to the boards. Bots count it out of the play.
@@ -1064,9 +1065,9 @@ func tied_up() -> bool:
 
 
 ## Out of play for a moment, waiting to respawn on an own end-zone dot (Match._respawn, #131): headless after the barbarian's swing
-## (#63) or exploded by a body check (#75). No pickups, nothing bumps into it, bots count it out.
+## (#63) or exploded by a body check (#75). No pickups, nothing bumps into it, bots count it out. Or sitting out (#563).
 func out_of_play() -> bool:
-	return state == State.HEADLESS or state == State.EXPLODED
+	return state == State.HEADLESS or state == State.EXPLODED or sitting
 
 
 ## Staggered by a body check, or still sliding the way another hit pushed him, on his feet (#505).

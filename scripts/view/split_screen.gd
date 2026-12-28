@@ -235,6 +235,18 @@ func update(skaters: Array, dt: float, falling: Dictionary = {}) -> void:
 			var s: Skater = skaters[cell.id]
 			var pc := cell.cam as PlayerCam
 			pc.set_hand(s.stick_side)    # over the stick side's shoulder (#88; practice's Shoots row can change it)
+			if s.sitting:           # #563: off the ice: the broadcast camera's picture, no crosshair
+				pc.global_transform = broadcast.global_transform
+				pc.fov = broadcast.fov
+				if cell.hair != null:
+					(cell.hair as CrossHair).visible = false
+				cell.sat = true
+				continue
+			if cell.get("sat", false):
+				cell.sat = false
+				pc.reset_behind(s)
+				if cell.hair != null:
+					(cell.hair as CrossHair).visible = true
 			pc.follow(s.pos, s.vel, dt)
 			if cell.hair != null:
 				var hair := cell.hair as CrossHair

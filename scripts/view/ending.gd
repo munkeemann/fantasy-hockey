@@ -66,7 +66,11 @@ func begin(live: Match, props: Array[String], hands: Dictionary, people: Array, 
 
 ## Whom the full-screen picture is on: the MVP, in a draw nobody in particular.
 func star() -> int:
-	return best if best >= 0 else 0
+	var who := best if best >= 0 else 0
+	if m.sits_out(who):          # #563: he left: one of his side who is on the ice
+		var on := m.team_skaters(m.skaters[who].team)
+		return on[0].id if not on.is_empty() else 6 + m.skaters[who].team
+	return who
 
 
 func tick(dt: float) -> void:

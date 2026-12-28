@@ -3718,6 +3718,23 @@ The ticket: "Button remapping for keyboard and controller". Settings, BUTTONS. T
 
 ![The buttons of a gamepad after a swap](ui/buttons_swap_1280x800.png)
 
+## Fewer than three a side (#563)
+
+A tournament of players has no bots, so a side can be one, two or three skaters, and a player who drops out isn't replaced.
+`Match.sit_out(id, out)` takes a skater off the ice or lets it back on, before the first faceoff or at any tick;
+`Match.sits_out(id)` says which. The state is `Skater.sitting`, so snapshots, keyframes and replays carry it like any other field.
+
+- Off the ice it stands on the bench behind its own end boards (`bench_spot`). A puck it carried is left loose with half
+  its speed; what it was holding up ends (#301), and its smoke and arrow with it. It counts as `out_of_play`, and
+  `team_skaters` leaves it out, so nobody passes to it, aims at it, hits it or marks it. Its waits stand still.
+- The usual centre takes the faceoff, else the next in line; a lone skater is always on the dot. With two, the other stands
+  in the back place, behind the draw, not out wide (Claude's pick). A centre who leaves during a faceoff is replaced on the dot.
+- Back on (Claude's pick): during a faceoff's countdown, in its place at once; else at once by the boards at its own blue line,
+  on the side away from the puck. Never offside there, and nobody waits minutes for a whistle.
+- The others see no model, name tag, skate marks or (unless it had points) scoreboard row. On its own screen it gets the
+  broadcast camera and no crosshair.
+- Practice's bench (`Match.benched`, #268) is a separate thing and unchanged. The goalies never sit out.
+
 ## Finding a match (#553)
 
 Sean, when the party's lobby was made: "When everyone ready up the start button will put your party into a queue where they find a match".

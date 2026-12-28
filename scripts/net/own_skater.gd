@@ -233,7 +233,7 @@ func _step_one(o: One, m: Match, hold: bool) -> void:
 	var s := _sim.skaters[o.id]
 	var n := _seq + _gap - _tick
 	var guess := not hold and not _away and _gapped and int(_used.get(o.id, 0)) > 0 and n <= AHEAD \
-			and _sim.phase == Match.Phase.PLAY and not s.state in HOST_ONLY
+			and _sim.phase == Match.Phase.PLAY and not s.state in HOST_ONLY and not ms.sitting
 	# (just put on a dot by the host, and the mirror not there yet: wait for it, no sliding over)
 	if guess and not o.mine and (o.gone or s.pos.distance_to(mir.pos) >= TELEPORT):
 		guess = false
