@@ -1449,6 +1449,7 @@ func _compendium_checks(menus: Menus) -> void:
 	game.stage_now = true
 	menus.show_screen("front")
 	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	menus.press("learn")
 	(menus._buttons["compendium"] as Button).grab_focus()
 	await _tap_ui(JOY_BUTTON_A)
 	var comp: Compendium = menus._compendium
@@ -1557,7 +1558,7 @@ func _compendium_checks(menus: Menus) -> void:
 	st = null
 	await _tap_ui(JOY_BUTTON_B)
 	await process_frame
-	_ok("compendium: B goes back to the front menu, on COMPENDIUM, and the stage and its models are gone", menus.screen == "front"
+	_ok("compendium: B goes back to LEARN's window, on COMPENDIUM, and the stage and its models are gone", menus.screen == "learn"
 			and str(menus.state().focus) == "compendium" and game.class_stage == null and ref.get_ref() == null
 			and game.cam.current and not root.disable_3d, "%s, focus %s" % [menus.screen, menus.state().focus])
 	# As a player gets it, the models read in the background: usable at once, left while they are loading.
@@ -1576,7 +1577,7 @@ func _compendium_checks(menus: Menus) -> void:
 	game.step_frame(DT)
 	await _tap_ui(JOY_BUTTON_B)
 	_ok("compendium: the page is there at once, the model follows from the background, and it can be left while one is loading",
-			early and up_later and menus.screen == "front" and game.class_stage == null,
+			early and up_later and menus.screen == "learn" and game.class_stage == null,
 			"early %s, then up %s after %d frames, left to %s" % [early, up_later, frames, menus.screen])
 	game.stage_now = now_was
 	bad.clear()
@@ -2505,7 +2506,7 @@ func _faceoff_checks(menus: Menus, hud: Hud) -> void:
 
 ## The tutorial (#398, the owner: "can you set up a quick tutorial then? Just the basics for now. Skating, shooting,
 ## passing, checking, defense, faceoffs. should only be like 1 minute tops for each of them."). The front menu points a
-## new player at it; TUTORIAL beside PRACTICE opens the lessons. Skating alone on the keyboard (the card shows the keys:
+## new player at it; TUTORIAL under LEARN (#562) opens the lessons. Skating alone on the keyboard (the card shows the keys:
 ## Shift, Ctrl, Z), played with real keys to the end, back on the lessons with the next one in focus; SKIP LESSON on the
 ## pause menu. Then All in order on the first gamepad (the card shows its buttons): skating skipped from the pause menu,
 ## every other lesson played to the end with the real stick, triggers and buttons, one after another, under a minute of
@@ -2516,8 +2517,9 @@ func _tutorial_checks(menus: Menus, hud: Hud) -> void:
 	menus.focus_on("play")
 	var hint := String(menus._front_text.text)
 	var tb := menus._buttons.get("tutorial") as Button
-	_ok("tutorial: on the front menu beside PRACTICE, and PLAY's line points a new player at it", tb != null
-			and tb.get_parent() == (menus._buttons["practice"] as Control).get_parent() and hint == UiText.TUT_HINT, hint)
+	menus.press("learn")
+	_ok("tutorial: the first under LEARN, and PLAY's line points a new player at it", tb != null
+			and menus.state().focus == "tutorial" and hint == UiText.TUT_HINT, hint)
 	menus.press("tutorial")
 	_ok("tutorial: its screen, ALL IN ORDER in focus, a button a lesson", menus.screen == "tutorial"
 			and menus.state().focus == "tut_all" and range(6).all(func(i: int) -> bool: return menus._buttons.has("tut_%d" % i)),
@@ -3891,7 +3893,7 @@ func _bot_class_checks(menus: Menus) -> void:
 func _party_checks(menus: Menus) -> void:
 	game.enter_menu("play")
 	menus.last_dev = "pad0"
-	menus.press("play_ranked")
+	game.open_party("ranked", menus.last_dev)
 	game._refresh_lobby()
 	var st: Dictionary = menus.state().party
 	var names: Array = st.slots.map(func(s: Dictionary) -> String: return s.name)
@@ -3929,7 +3931,7 @@ func _party_checks(menus: Menus) -> void:
 	link.begin()
 	link.my_name = ""
 	game.enter_menu("play")
-	menus.press("play_unranked")
+	game.open_party("unranked", menus.last_dev)
 	me = game._person("pad0")
 	_press("pad0", ["join"])
 	var before: String = menus.state().party.note
@@ -4020,7 +4022,7 @@ func _party_checks(menus: Menus) -> void:
 func _party_match(menus: Menus) -> void:
 	game.enter_menu("play")
 	game.bot_picks = [["monk", "", ""], ["", "", ""]]
-	menus.press("play_unranked")
+	game.open_party("unranked", menus.last_dev)
 	_press("kb1", ["join"])
 	_press("pad0", ["right"])
 	for dev in ["pad0", "kb1"]:
@@ -4057,43 +4059,73 @@ func _party_match(menus: Menus) -> void:
 	game.bot_picks = [["", "", ""], ["", "", ""]]
 
 
-## #540: PLAY's choice with a real gamepad: it opens on BOTS; RANKED and UNRANKED open a party (#542), whose B comes back onto
-## them; B is the front menu, on PLAY; BOTS the join screen, whose B comes back here. #539: LB / RB from a person's own skater through
-## every bot, left to right and round, while they choose their class and once they're ready.
+## #562: PLAY's cards with a real gamepad: it opens on the match with bots; RANKED and UNRANKED only say they are coming (#564); B is
+## the front menu, on PLAY; the match with bots the join screen, whose B comes back here; HOST FOR FRIENDS and the two tournaments
+## too. LEARN's window beside it (#543). #539: LB / RB from a person's own skater through every bot, left to right and round, while they
+## choose their class and once they're ready.
 func _play_checks(menus: Menus) -> void:
 	game.enter_menu()
 	menus.last_dev = "pad0"
+	var way := [menus.state().focus]
+	for k in 4:
+		await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+		way.append(menus.state().focus)
+	_ok("front menu: PLAY, PRACTICE right under it, JOIN A FRIEND, LEARN, SETTINGS (#562, #565)", way.slice(0, 4) == ["play", "practice", "join", "learn"]
+			and way[4] in ["settings", "quit"], str(way))
 	menus.focus_on("play")
 	await _tap_ui(JOY_BUTTON_A)
 	var opens := "%s %s" % [menus.screen, menus.state().focus]
 	var said := []
+	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
 	for k in 2:
-		await _tap_ui(JOY_BUTTON_DPAD_UP)   # (BOTS is the bottom one, #543)
-		var line: String = menus._play_text.text
+		await _tap_ui([JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN][k])
 		await _tap_ui(JOY_BUTTON_A)
-		var there := [menus.screen, menus.state().party.title, line == UiText.PLAY_TEXT[["play_unranked", "play_ranked"][k]]]
-		await _tap_ui(JOY_BUTTON_B)
-		said.append(there + [menus.screen, menus.state().focus, game.joined.size()])
+		var id := String(menus.state().focus)
+		var b: Button = menus._buttons[id]
+		said.append([menus._play_lines[id].text == UiText.SOON, menus.screen, id, game.in_lobby(), game.party.on(),
+				b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "SOON")])
 	await _tap_ui(JOY_BUTTON_B)
 	var back := "%s %s" % [menus.screen, menus.state().focus]
-	_ok("PLAY opens on BOTS; RANKED and UNRANKED open their party and B there comes back onto them; B is the front menu, on PLAY (#540)",
-			opens == "play play_bots" and back == "front play" and said == [["party", "UNRANKED PARTY", true, "play", "play_unranked", 0],
-			["party", "RANKED PARTY", true, "play", "play_ranked", 0]], "%s; %s; %s" % [opens, said, back])
+	_ok("PLAY opens on the match with bots; RANKED and UNRANKED wear SOON, say so and open nothing; B is the front menu, on PLAY (#540, #564)",
+			opens == "play play_bots" and back == "front play" and said == [[true, "play", "play_ranked", false, false, true],
+			[true, "play", "play_unranked", false, false, true]], "%s; %s; %s" % [opens, said, back])
+	menus.press("play")
+	var tall := []
+	for id in menus._play_lines:
+		var l: Label = menus._play_lines[id]
+		if l.get_line_count() > 2 or not menus._root.get_global_rect().encloses((menus._buttons[id] as Control).get_global_rect()):
+			tall.append(id)
+	_ok("PLAY: six cards with a picture, all on the screen, two lines at most", tall.is_empty() and menus._play_lines.size() == 6, str(tall))
+	menus.show_screen("front")
+	menus.focus_on("learn")
 	await _tap_ui(JOY_BUTTON_A)
 	menus._process(0.0)
-	var box: Rect2 = menus._play_box.get_global_rect()
-	var play: Rect2 = menus._buttons["play"].get_global_rect()
-	var beside: bool = menus._screens["front"].visible and box.position.x > play.end.x and box.position.y < play.end.y and box.end.y > play.position.y \
-			and menus._root.get_global_rect().encloses(box)
+	var box: Rect2 = menus._learn_box.get_global_rect()
+	var learn: Rect2 = menus._buttons["learn"].get_global_rect()
+	var beside: bool = menus._screens["front"].visible and box.position.x > learn.end.x and box.position.y < learn.end.y and box.end.y > learn.position.y \
+			and menus._root.get_global_rect().encloses(box) and menus.state().focus == "tutorial"
+	var stack: Rect2 = menus._buttons["play"].get_global_rect().merge(menus._buttons["quit"].get_global_rect())
+	beside = beside and absf(box.get_center().y - stack.get_center().y) < 2.0
 	await _tap_ui(JOY_BUTTON_DPAD_LEFT)
-	_ok("PLAY's choice is a window to the right of PLAY with the front menu still up, and left closes it onto PLAY (#543)", beside
-			and menus.screen == "front" and menus.state().focus == "play" and not menus._screens["play"].visible, "%s beside %s; %s" % [box, play, menus.state().focus])
+	_ok("LEARN is a window to the right of the menu, level with the middle of its buttons, with the front menu still up, and left closes it onto LEARN (#543)", beside
+			and menus.screen == "front" and menus.state().focus == "learn" and not menus._screens["learn"].visible, "%s beside %s; %s" % [box, learn, menus.state().focus])
+	menus.focus_on("play")
 	await _tap_ui(JOY_BUTTON_A)
 	await _tap_ui(JOY_BUTTON_A)
 	var lobby: bool = menus.screen == "lobby" and game.mode == game.Mode.LOBBY
 	await _tap_ui(JOY_BUTTON_B)
-	_ok("BOTS is the join screen, and B there comes back to the choice (#540)", lobby and menus.screen == "play"
+	_ok("MATCH WITH BOTS is the join screen, and B there comes back to its card (#540)", lobby and menus.screen == "play"
 			and game.mode == game.Mode.MENU and menus.state().focus == "play_bots", "%s, then %s" % [lobby, menus.screen])
+	var came := []
+	menus.press("player_cup")
+	came.append(menus.screen)
+	menus.press("cup_leave")
+	came.append("%s %s" % [menus.screen, menus.state().focus])
+	menus.press("tournament")
+	came.append(menus.screen.begins_with("tour_"))
+	menus.tour_view.back()
+	came.append("%s %s" % [menus.screen, menus.state().focus])
+	_ok("the two tournaments open from their cards and come back to them (#562)", came == ["cup_hall", "play player_cup", true, "play tournament"], str(came))
 	menus.press("play_bots")
 	for k in 3:
 		_press("pad0", ["join"])
@@ -4607,11 +4639,11 @@ func _tournament_checks(menus: Menus) -> void:
 	var file_was := FileAccess.get_modified_time(Tournament.PATH) if FileAccess.file_exists(Tournament.PATH) else 0
 	var factions_was: Array = game.factions.duplicate()
 	var arena_was := _arena_kind()
-	(menus._buttons["play"] as Button).grab_focus()
+	menus.press("play")
 	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
 	var under := str(menus.state().focus)
 	await _tap_ui(JOY_BUTTON_A)
-	_ok("tournament: under PLAY on the front menu; with no run on, it opens the start screen", under == "tournament"
+	_ok("tournament: LORDS' TOURNAMENT under the match with bots; with no run on, it opens the start screen", under == "tournament"
 			and menus.screen == "tour_start" and str(menus.state().focus) == "tour_row0", "%s, %s" % [under, menus.state().focus])
 	# The rows with left / right, down to the lords (the crest the cursor is on is picked), BEGIN.
 	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
@@ -4861,6 +4893,109 @@ func _tour_online_checks(menus: Menus) -> void:
 	menus.press("notice_ok")
 
 
+## #563: a tournament between people, two of them on this PC: the hall, one match with one a side and nobody else on the ice, the
+## bracket, the winner; then one whose player is gone for good.
+func _cup_checks(menus: Menus) -> void:
+	game.enter_menu()
+	for dev in ["pad0", "kb1"]:
+		if not game.controls.has(dev):
+			game.controls[dev] = Controls.new(dev)
+	var factions_was: Array = game.factions.duplicate()
+	menus.last_dev = "pad0"
+	menus.press("player_cup")
+	var c: Cup = game.cup.cup
+	_ok("cup: it opens with you on the first team, four teams of three, and says what is missing", menus.screen == "cup_hall" and c.teams == 4
+			and c.side == 3 and c.seat_of("pad0") == Vector2i(0, 0) and "3 teams have nobody yet." in menus.cup_view.state().texts, str(menus.cup_view.state().note))
+	menus.press("cup_start")
+	_ok("cup: START waits for somebody on every team", menus.screen == "cup_hall" and not c.begun())
+	game.cup.resize(2, 1)
+	menus.last_dev = "kb1"
+	menus.press("cup_seat3")
+	_ok("cup: another device on this PC takes a seat of its own", c.seat_of("kb1") == Vector2i(1, 0) and c.people() == 2, str(c.seat_of("kb1")))
+	var was := String(c.person("kb1").role)
+	menus.cup_view._step_class(1)
+	_ok("cup: the class row steps the class of whoever uses it", c.person("kb1").role != was and c.person("pad0").role == Cup.FIRST[0])
+	menus.press("cup_start")
+	var pair := c.pair()
+	_ok("cup: START draws the bracket", menus.screen == "cup_bracket" and pair.size() == 2 and str(menus.state().focus) == "cup_play", str(menus.state().focus))
+	menus.press("cup_play")
+	var m: Match = game.m
+	var on := m.skaters.filter(func(s: Skater) -> bool: return not s.is_goalie() and not m.sits_out(s.id)).map(func(s: Skater) -> int: return s.id)
+	_ok("cup: PLAY: one skater a side, each a person's, the other four are off the ice", game.mode == game.Mode.MATCH and on == [1, 4]
+			and game.humans.size() == 2 and game.humans.has(1) and game.humans.has(4), "%s %s" % [on, game.humans])
+	_run(4.0)
+	_ok("cup: it is played to a faceoff and on", m.phase == Match.Phase.PLAY, str(m.phase))
+	_tour_end_match([1, 3])
+	var winner: int = pair[1]
+	_ok("cup: at the end the winners' name and the round, and CONTINUE", game.mode == game.Mode.OVER and menus._over_title.text == Cup.team_name(winner).to_upper() + " WIN THE TOURNAMENT"
+			and (menus._buttons["rematch"] as Button).text == "CONTINUE" and c.champion() == winner, menus._over_title.text)
+	menus.press("rematch")
+	_ok("cup: CONTINUE: the bracket with who won it", menus.screen == "cup_bracket" and "THE TOURNAMENT IS WON" in menus.cup_view.state().texts and game.m == null
+			and not game.cup.on and game.factions == factions_was, menus.screen)
+	menus.press("cup_again")
+	_ok("cup: PLAY ANOTHER: the hall, everybody in their seats", menus.screen == "cup_hall" and game.cup.cup.people() == 2 and not game.cup.cup.begun())
+	menus.press("cup_start")
+	menus.press("cup_play")
+	_run(3.0)
+	c = game.cup.cup
+	pair = c.pair()
+	c.seats[pair[1]][0].here = false   # (as when a PC is gone, CupRun.peer_left)
+	_run(1.0)
+	var gone: bool = game.m.sits_out(4)
+	c.seats[pair[1]][0].here = true
+	_run(4.0)
+	_ok("cup: somebody whose PC is gone is off the ice, and on again once it is back", gone and not game.m.sits_out(4))
+	c.seats[pair[1]][0].here = false
+	_run(CupRun.AWAY_SECS + 1.0)
+	_ok("cup: a team with nobody left gives the match up after a while", game.m == null and menus.screen == "cup_bracket" and c.champion() == pair[0]
+			and c.results[0][0].how == "walkover", menus.screen)
+	# #566: bots
+	menus.press("cup_again")
+	var levels := []
+	for i in 6:
+		menus.cup_view._bots.stepped.emit(1)
+		levels.append(menus.cup_view._bots.value_text())
+	_ok("cup: the Bots row: none, Easy to Expert, round again", levels == ["Easy", "Normal", "Hard", "Expert", "None", "Easy"], str(levels))
+	menus.cup_view._bots.stepped.emit(-1)
+	game.cup._do("kb1", {"seat": -1})
+	game.cup._do("pad0", {"seat": 0})   # (one person, on the first team)
+	game.cup.resize(4, 2)
+	menus.focus_on("cup_seat1")
+	menus.cup_view.turn(1)
+	menus.press("cup_bot3_next")
+	menus.press("cup_bot3_next")
+	c = game.cup.cup
+	_ok("cup: Q / E on a free seat, or its arrows, set that one's bot", c.bot_at(0, 1) == UiText.classes()[0] and c.bot_at(1, 0) == UiText.classes()[1] and c.bot_at(1, 1) == ""
+			and str(menus.state().focus) == "cup_seat1" and (menus._buttons["cup_seat1"] as Button).text.begins_with("BOT"), (menus._buttons["cup_seat1"] as Button).text)
+	menus.press("cup_start")
+	_ok("cup: START still waits for a team with nobody, not even a bot", menus.screen == "cup_hall")
+	game.cup.step_level(-1)
+	while c.bots != 4:
+		game.cup.step_level(1)
+	menus.press("cup_start")
+	if c.bots_only():
+		c.order = c.order.slice(2) + c.order.slice(0, 2)   # (the person's match first)
+	if not c.bots_only():
+		menus.press("cup_play")
+		m = game.m
+		var plays := m.skaters.filter(func(s: Skater) -> bool: return not s.is_goalie() and not m.sits_out(s.id)).map(func(s: Skater) -> int: return s.id)
+		var from := {}
+		for id in plays:
+			from[id] = m.skaters[id].pos
+		_run(8.0)
+		var still := plays.filter(func(id: int) -> bool: return not game.humans.has(id) and m.skaters[id].pos.distance_to(from[id]) < 0.5)
+		_ok("cup: two a side, one of the four a person's: the bots skate, by the level picked", plays.size() == 4 and game.humans.size() == 1 and still.is_empty() and m.difficulty == 4,
+				"%s, people %s, standing %s, level %d" % [plays, game.humans.keys(), still, m.difficulty])
+		_tour_end_match([4, 2])
+		menus.press("rematch")
+	_ok("cup: a match between bots alone can be watched or skipped", c.bots_only() and "WATCH" == (menus._buttons["cup_play"] as Button).text and menus._buttons.has("cup_skip"))
+	menus.press("cup_skip")
+	_ok("cup: SKIP: it has a score and a winner, the final is next", menus.screen == "cup_bracket" and not c.results[0][0].is_empty() and not c.results[0][1].is_empty()
+			and c.next() == [1, 0], str(c.results))
+	menus.press("cup_leave")
+	_ok("cup: out of it: back on its card, nothing left on", menus.screen == "play" and menus.state().focus == "player_cup" and game.cup.cup == null and not game.cup.on, menus.screen)
+
+
 ## The match on goes to its end with this score.
 func _tour_end_match(score: Array) -> void:
 	_tour_horn = false
@@ -4923,21 +5058,22 @@ func _watch_checks(menus: Menus, hud: Hud) -> void:
 	game.controls["pad0"] = Controls.new("pad0")
 	var saves_was := Settings.saves
 	var factions_was: Array = game.factions.duplicate()
-	(menus._buttons["play"] as Button).grab_focus()
+	menus.press("learn")
 	var way: Array = []
 	for k in 8:
 		way.append(str(menus.state().focus))
 		if way[-1] == "watch":
 			break
 		await _tap_ui(JOY_BUTTON_DPAD_DOWN)
-	_ok("watch: WATCH A MATCH on the front menu, the d-pad gets there; under it what it is", way[-1] == "watch"
-			and "Perfect team" in menus._front_text.text, " > ".join(way))
-	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	_ok("watch: WATCH A MATCH under LEARN, the d-pad gets there; under it what it is", way[-1] == "watch"
+			and "Perfect team" in menus._learn_text.text, " > ".join(way))
+	await _tap_ui(JOY_BUTTON_B)
 	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
 	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
 	var last := str(menus.state().focus)
 	await _tap_ui(JOY_BUTTON_DPAD_LEFT)
-	_ok("watch: SETTINGS and QUIT share the last row", last == "quit" and str(menus.state().focus) == "settings", last)
+	_ok("front menu: SETTINGS and QUIT share the last row, under LEARN", last == "quit" and str(menus.state().focus) == "settings", last)
+	menus.press("learn")
 	menus.focus_on("watch")
 	await _tap_ui(JOY_BUTTON_A)
 	game.step_tick(DT)
@@ -5463,69 +5599,46 @@ func _main() -> void:
 	_ok("two cursors on the row; B back to the card, B again back to the class; A ready again", both and b_card
 			and b_class and GAME.step_of(q2) == "ready" and game.mode == game.Mode.LOBBY,
 			"both on START %s, card %s, class %s" % [both, b_card, b_class])
-	# #51, #251: the arena's plank at the top. P1's cursor goes up from their skater to the faction, up again onto it; A
-	# steps the arena (saved as the settings screen's change is; this run writes nothing), the tavern going up round the
-	# skaters; a click steps it on; left steps back; a person on another PC pressing it changes nothing (the host picks).
-	# Down twice and P1 is on their skater again, then back on START.
-	var was_arena: String = menus.state().buttons.lobby_arena
+	# #51, #271, #568: the arena's row and the bots' under it. P1's cursor goes up from their skater to the faction, onto the
+	# bots' level, onto the arena; left and right and A step the one it is on, a click too (its left half back); a person on
+	# another PC changes nothing (the host picks). Down through them, to the faction, the skater, START.
+	var rows_were: Array = [menus.state().buttons.lobby_arena, menus.state().buttons.lobby_bots]
 	for d in ["cancel", "up", "up"]:
 		_press("kb1", [d])
-	var on_arena: bool = q1.btn == -3 and menus.state().marks.lobby_arena == ["P1"]
+	var on_bots: bool = q1.btn == -4 and menus.state().marks.lobby_bots == ["P1"] and menus.state().marks.lobby_arena == []
+	var says: String = (menus._lobby_help.get_child(0) as Label).text if menus._lobby_help.visible else ""
 	_press("kb1", ["join"])
-	var by_a := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
-	menus.press("lobby_arena")
-	var by_click := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
-	menus.press("lobby_arena")   # (#203: three arenas, round to the castle again)
+	var bots := [menus.state().buttons.lobby_bots]
+	menus.press("lobby_bots")
+	bots.append(menus.state().buttons.lobby_bots)
 	_press("kb1", ["left"])
-	_press("kb1", ["right"])
-	var round_to := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
+	bots.append(Settings.text_of("difficulty"))
+	_press("kb1", ["up"])
+	var on_arena: bool = q1.btn == -3 and menus.state().marks.lobby_arena == ["P1"] and menus.state().marks.lobby_bots == []
+	var arenas := []
+	for d in ["join", "right", "right", "left", "right"]:
+		_press("kb1", [d])
+		arenas.append("%s %s" % [menus.state().buttons.lobby_arena, _arena_kind()])
+	_press("kb1", ["up"])
+	var top: bool = q1.btn == -3
 	var still: bool = game.stage != null and game.stage.cam.current
 	game.join("net9:kb1")
 	var online_p: Dictionary = game.joined[-1]
-	online_p["btn"] = -3
-	_press("net9:kb1", ["join"])
-	var ignored: bool = Settings.text_of("arena") == "Castle" and _arena_kind() == "castle"
+	for row_btn in [-3, -4]:
+		online_p["btn"] = row_btn
+		_press("net9:kb1", ["join"])
+	var ignored: bool = Settings.text_of("arena") == "Castle" and Settings.text_of("difficulty") == "Hard" and online_p["btn"] == -1
 	game.joined.erase(online_p)
+	_press("kb1", ["down"])
+	_press("kb1", ["left"])
 	for d in ["down", "down", "down"]:
 		_press("kb1", [d])
-	_ok("join screen: ARENA steps the arena round the skaters (A, then a click, left and right); an online person's press does nothing",
-			was_arena == "ARENA: CASTLE" and on_arena and by_a == "ARENA: TAVERN, tavern" and by_click == "ARENA: ELVEN, elven"
-			and round_to == "ARENA: CASTLE, castle" and ignored and still and game.joined.size() == 2 and q1.btn == 0
-			and game.mode == game.Mode.LOBBY and Settings.saves == 0,
-			"was %s; on it %s; A: %s; click: %s, %s; online press ignored %s" % [was_arena, on_arena, by_a, by_click, round_to,
-			ignored])
-	# #271: the BOTS plank beside the arena's. From the arena, E (RB) goes onto it; A steps the bots' level (saved as
-	# the settings screen's change is), a click steps it on, left steps back; Q (LB) back to the arena, up again to the
-	# bots; an online person's press does nothing; down to the faction, down to the skater, down to START.
-	var was_bots: String = menus.state().buttons.lobby_bots
-	for d in ["cancel", "up", "up"]:
-		_press("kb1", [d])
-	_press("kb1", ["team_next"])
-	var on_bots: bool = q1.btn == -4 and menus.state().marks.lobby_bots == ["P1"] and menus.state().marks.lobby_arena == []
-	_press("kb1", ["join"])
-	var bots_a: String = menus.state().buttons.lobby_bots
-	menus.press("lobby_bots")
-	var bots_click: String = "%s, %s" % [menus.state().buttons.lobby_bots, Settings.text_of("difficulty")]
-	_press("kb1", ["left"])
-	var bots_left: String = menus.state().buttons.lobby_bots
-	_press("kb1", ["team_prev"])
-	var back_arena: bool = q1.btn == -3 and menus.state().marks.lobby_arena == ["P1"]
-	_press("kb1", ["up"])
-	var up_bots: bool = q1.btn == -4
-	game.join("net9:kb1")
-	var online_b: Dictionary = game.joined[-1]
-	online_b["btn"] = -4
-	_press("net9:kb1", ["join"])
-	var b_ignored: bool = Settings.text_of("difficulty") == "Hard" and online_b["btn"] == -1
-	game.joined.erase(online_b)
-	for d in ["left", "down", "down", "down"]:
-		_press("kb1", [d])
-	_ok("join screen: BOTS beside ARENA steps the bots' level (E onto it, A, a click, left; Q back, up again); an online person's press does nothing",
-			was_bots == "BOTS: EXPERT" and on_bots and bots_a == "BOTS: HARD" and bots_click == "BOTS: NORMAL, Normal"
-			and bots_left == "BOTS: HARD" and back_arena and up_bots and b_ignored and menus.state().buttons.lobby_bots == "BOTS: EXPERT"
-			and game.difficulty_wanted() == 1 and q1.btn == 0 and game.joined.size() == 2 and Settings.saves == 0,
-			"was %s; on it %s; A: %s; click: %s; left: %s; Q to arena %s, up %s; online ignored %s; now %s" % [was_bots,
-			on_bots, bots_a, bots_click, bots_left, back_arena, up_bots, b_ignored, menus.state().buttons.lobby_bots])
+	_ok("join screen: the arena and the bot difficulty are two rows, up through them from the faction; A, left, right and a click step them; an online person's press does nothing",
+			rows_were == ["Castle", "Expert"] and on_bots and says == UiText.LOBBY_TEXT.lobby_bots and bots == ["Hard", "Normal", "Hard"] and on_arena
+			and arenas == ["Tavern tavern", "Elven elven", "Castle castle", "Elven elven", "Castle castle"] and top and ignored and still
+			and menus.state().buttons.lobby_bots == "Expert" and not menus._lobby_help.visible and game.difficulty_wanted() == 1 and q1.btn == 0
+			and game.joined.size() == 2 and game.mode == game.Mode.LOBBY and Settings.saves == 0,
+			"was %s; on bots %s (%s), %s; on arena %s, %s, top %s; online ignored %s; btn %s" % [rows_were, on_bots, says, bots, on_arena, arenas, top, ignored, q1.btn])
 	# Online (#114): a person on another PC walks the same steps through the host (Net sends their presses, the host's
 	# _lobby_input does them): A joins, A on the side, A on the spot, right to the next class, A, down to the row; their A on START does
 	# nothing (the host starts); a click on a faction arrow comes as a press and steps it.
@@ -5617,6 +5730,7 @@ func _main() -> void:
 		_camera_side_checks("practice, the same person shooting right")
 		_hand_aim_check(m.skaters[me], game.split.cams[me])
 	await _tournament_checks(menus)
+	await _cup_checks(menus)
 	await _watch_checks(menus, hud)
 	_hud_round_checks(menus, hud)
 	print("flow_check: %d steps, %d failed" % [_steps, _failed])

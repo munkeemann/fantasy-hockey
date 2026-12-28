@@ -174,6 +174,9 @@ static func make() -> Theme:
 	t.set_type_variation("Plank", "PanelContainer")
 	var pl := wood("plank", [80, 30, 80, 24], [40, 14, 40, 12])
 	t.set_stylebox("panel", "Plank", pl if pl != null else StyleBoxEmpty.new())
+	t.set_type_variation("Header", "PanelContainer")   # #567: a screen's title
+	var hd := wood("plank", [80, 30, 80, 24], [92, 5, 92, 5], Color(1.35, 1.28, 1.2))
+	t.set_stylebox("panel", "Header", hd if hd != null else box(Color(OAK, 0.95), IRON, 2, 5, 12))
 	t.set_type_variation("Card", "PanelContainer")
 	# #222: a card is the panel's oak frame made small (assets/ui/card.png, half size).
 	var card := card_box()

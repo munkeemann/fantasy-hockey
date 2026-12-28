@@ -19,6 +19,7 @@ const LIMITS := {
 	Net.Msg.HELLO: [4096, 1.0, 5.0],
 	Net.Msg.PRESS: [8192, 40.0, 240.0],
 	Net.Msg.TOUR_ASK: [8192, 10.0, 60.0],
+	Net.Msg.CUP_ASK: [8192, 10.0, 60.0],
 	Net.Msg.BYE: [256, 1.0, 5.0],
 	Net.Msg.INTENT: [600, 90.0, 1800.0],      # (60 a second are sent; at once: 30 s of them, more than any line holds back)
 }
@@ -29,6 +30,7 @@ const FIELDS := {
 	Net.Msg.PRESS: {"dev": ["device", true], "p": ["presses", true], "hand": ["side", false], "skins": ["skins", false]},
 	Net.Msg.TOUR_ASK: {"dev": ["device", true], "hand": ["side", false], "skins": ["skins", false], "take": ["int", false],
 			"role": ["text", false], "spot": ["int", false], "buy": ["int", false], "card": ["text", false]},
+	Net.Msg.CUP_ASK: {"dev": ["device", true], "hand": ["side", false], "skins": ["skins", false], "seat": ["int", false], "role": ["text", false]},
 	Net.Msg.BYE: {},
 }
 const STRIKES := 20.0          # a PC with this many is hung up on ...

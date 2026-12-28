@@ -22,18 +22,19 @@ extends CanvasLayer
 ## under the Drill row (X / H switch it too, from anywhere on the screen). Until a person picks, they shoot their
 ## card's usual side (Match.class_hand).
 ##
-## PLAY opens a choice in a window beside it (#540, #543, "play"): RANKED or UNRANKED, a party, or BOTS, the join screen.
+## PLAY opens a screen of cards, one for every way to play (#562, "play"); LEARN a window beside it ("learn").
 ##
 ## The compendium (scripts/view/compendium.gd): the classes and how to play, over Game's ClassStage.
 ##
 ## For tools: show_screen(name), press(id), state().
 
-const SCREENS := ["front", "play", "practice", "tutorial", "compendium", "lobby", "party", "settings", "developer", "credits", "pause", "over", "join",
+const SCREENS := ["front", "play", "learn", "practice", "tutorial", "compendium", "lobby", "party", "settings", "developer", "credits", "pause", "over", "join",
 		"invite",   # (#532: Steam friends to ask in, over the join screen or the bracket)
 		"people",   # (#551: PeopleView: the players on other PCs, and who's blocked)
 		"notice",
 		"tour_home", "tour_start", "tour_bracket", "tour_end",   # (#306: TournamentView)
 		"tour_camp",   # (#312: CampView)
+		"cup_hall", "cup_bracket",   # (#563: CupView)
 		"share"]   # (#399: the ask about sending match logs, LogShare)
 ## The join screen's button row, left to right. The arena's plank (#51) hangs under the devices' at the top (#251): a click
 ## or a person's cursor steps Settings' "arena" (Castle, Tavern, Elven); a client's shows the host's and does nothing.
@@ -55,8 +56,9 @@ var _buttons := {}             # id -> Button
 var _from := "front"           # where settings goes back to
 var _front_text: Label
 var _front_frame: Panel          # #543: the wood round the front menu
-var _play_box: PanelContainer    # #543: the window beside PLAY
-var _play_text: Label          # #540: the line under PLAY's three choices
+var _learn_box: PanelContainer   # #543, #562: the window beside LEARN
+var _learn_text: Label         # the line under its three choices
+var _play_lines := {}          # #562: PLAY's cards: the button -> its line
 var _practice_text: Label
 var _practice_dev: Label
 var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shooting (#35) or Checking (#87)
@@ -83,6 +85,10 @@ var _shot_mode_text: Label     # the Developer page: what the shooting mode in u
 var _slots: Array[Dictionary] = []   # join screen: the eight spots, team * 4 + place (_build_spot)
 var _faction_heads: Array[Label] = []
 var _faction_boxes: Array[PanelContainer] = []   # each side's faction picker (#114)
+var _lobby_net_box: Control
+var _lobby_help: PanelContainer   # what the row somebody is on does: in the address's place meanwhile
+var _lobby_over := ""          # ... the row under the mouse
+var _lobby_on := ""            # ... and under a cursor
 var _lobby_marks := {}         # join screen button, "lobby_arena", "faction0" / "faction1" -> its row of tags (HBoxContainer)
 var _lobby_devices: HBoxContainer   # the top plank: every device and who has it
 var _lobby_hint: Label               # #531: what a stray key was taken for
@@ -116,6 +122,7 @@ var _watched := false            # #349: the final score's words are a recorded 
 var party_view: PartyView          # #542: RANKED / UNRANKED's party
 var people_view: PeopleView        # #551: PLAYERS
 var credits: Credits               # #554
+var cup_view: CupView              # #563: a tournament between people
 var tour_view: TournamentView      # #306: the tournament's screens
 var _friends_row: HBoxContainer    # #532: the JOIN screen: friends' games to join
 var _friends_box: GridContainer    # the invite screen's friends
@@ -139,6 +146,7 @@ func _ready() -> void:
 	add_child(_root)
 	_build_front()
 	_build_play()
+	_build_learn()
 	_build_practice()
 	_build_tutorial()
 	_build_compendium()
@@ -161,6 +169,8 @@ func _ready() -> void:
 	_build_share()
 	tour_view = TournamentView.new(self)
 	tour_view.build()
+	cup_view = CupView.new(self)
+	cup_view.build()
 	for k in _screens:
 		(_screens[k] as Control).visible = false
 
@@ -186,8 +196,10 @@ func show_screen(name: String) -> void:
 	if game != null:
 		game.show_class_stage(name == "compendium")
 	for k in _screens:
-		(_screens[k] as Control).visible = k == name or (k == "front" and name == "play")   # (#543: it pops out over it)
-	_lay_play(name == "play")
+		(_screens[k] as Control).visible = k == name or (k == "front" and name == "learn")   # (#543: it pops out over it)
+	_lay_learn(name == "learn")
+	if name == "play":
+		_say_play()
 	if name in ["settings", "developer"]:
 		_refresh_settings()
 	elif name == "buttons":
@@ -209,6 +221,8 @@ func show_screen(name: String) -> void:
 		_first[name] = _compendium.open()
 	elif name.begins_with("tour_"):
 		tour_view.opened(name)
+	elif name.begins_with("cup_"):
+		cup_view.opened(name)
 	var f: Control = _first.get(name)
 	if f != null and f.is_inside_tree():
 		f.grab_focus()
@@ -248,22 +262,27 @@ func back() -> bool:
 			show_screen("front")
 			focus_on("play")
 			return true
+		"learn":
+			show_screen("front")
+			focus_on("learn")
+			return true
 		"practice":
 			show_screen("front")
 			focus_on("practice")   # (#539: back on the button it was opened from, as the others)
 			return true
 		"tutorial":
-			show_screen("front")
+			show_screen("learn")
 			focus_on("tutorial")
 			return true
 		"compendium":
-			show_screen("front")
-			(_buttons["compendium"] as Button).grab_focus()
+			show_screen("learn")
+			focus_on("compendium")
 			return true
 		"join":
 			game.net.stop()   # stop trying to connect
 			game.party.close()   # (#553: ... and to get back to a party's match)
 			show_screen("front")
+			focus_on("join")
 			return true
 		"notice":
 			show_screen("front")
@@ -280,6 +299,9 @@ func back() -> bool:
 	if screen.begins_with("tour_"):
 		tour_view.back()
 		return true
+	if screen.begins_with("cup_"):
+		cup_view.back()
+		return true
 	return false
 
 
@@ -287,7 +309,7 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "buttons_back", "credits_back", "leave", "over_menu", "lobby_back", "party_back", "join_back", "comp_back", "tour_menu", "invite_back", "people_back", "people_no"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "buttons_back", "credits_back", "leave", "over_menu", "lobby_back", "party_back", "join_back", "comp_back", "tour_menu", "cup_leave", "invite_back", "people_back", "people_no"] else "select")
 	if id.begins_with("people_"):
 		people_view.press(id)
 		return
@@ -299,10 +321,13 @@ func press(id: String) -> void:
 			show_screen("buttons")
 		"play":
 			show_screen("play")
+		"learn":
+			show_screen("learn")
 		"play_bots":
 			game.enter_lobby()
 		"play_ranked", "play_unranked":
-			game.open_party(id.substr(5), last_dev)   # #542
+			if not id in UiText.TO_COME:   # (#564: its card says so)
+				game.open_party(id.substr(5), last_dev)   # #542
 		"party_ready", "party_start":
 			game.mouse_press(id)
 		"party_invite":
@@ -340,6 +365,8 @@ func press(id: String) -> void:
 			game.enter_lobby()
 		"tournament":
 			game.tour_open()
+		"player_cup":
+			game.cup.open(last_dev)   # #563
 		"practice":
 			show_screen("practice")
 		"tutorial":
@@ -406,6 +433,8 @@ func press(id: String) -> void:
 				game.step_faction(int(id.substr(7, 1)), 1 if id.ends_with("_next") else -1)
 			elif id.begins_with("tour_"):
 				tour_view.press(id)
+			elif id.begins_with("cup_"):
+				cup_view.press(id)
 			elif id.begins_with("practice_"):
 				game.start_practice(last_dev, id.substr(9))
 			elif id.begins_with("tut_"):
@@ -458,8 +487,8 @@ func state() -> Dictionary:
 			"online_line": _lobby_online.text if _lobby_net.visible else "", "join_status": _join_status.text,
 			"notice": _notice_text.text, "buttons": {"lobby_start": (_buttons["lobby_start"] as Button).visible,
 			"lobby_back": (_buttons["lobby_back"] as Button).text,
-			"lobby_arena": (_buttons["lobby_arena"] as Button).text,
-			"lobby_bots": (_buttons["lobby_bots"] as Button).text, "rematch": (_buttons["rematch"] as Button).visible,
+			"lobby_arena": (_buttons["lobby_arena"] as UiOption).value_text(),
+			"lobby_bots": (_buttons["lobby_bots"] as UiOption).value_text(), "rematch": (_buttons["rematch"] as Button).visible,
 			"over_teams": (_buttons["over_teams"] as Button).visible, "over_menu": (_buttons["over_menu"] as Button).text,
 			"leave": (_buttons["leave"] as Button).text}}
 
@@ -500,12 +529,16 @@ func _input(e: InputEvent) -> void:
 		elif not e is InputEventMouseButton:   # (a click lands on the card as it is)
 			tour_view.device_changed()
 	# #465: LB / RB or Q / E turn the settings' pages, any device's; #550: and the buttons screen's devices.
-	if screen in ["settings", "buttons"] and not Controls.muted and e.is_pressed() and not e.is_echo():   # (muted: typing an F1 note)
+	if screen in ["settings", "buttons", "cup_hall"] and not Controls.muted and e.is_pressed() and not e.is_echo():   # (muted: typing an F1 note)
 		var way := 0
 		if e is InputEventJoypadButton:
 			way = int(e.button_index == JOY_BUTTON_RIGHT_SHOULDER) - int(e.button_index == JOY_BUTTON_LEFT_SHOULDER)
 		elif e is InputEventKey:
 			way = int(e.physical_keycode == KEY_E) - int(e.physical_keycode == KEY_Q)
+		if way != 0 and screen == "cup_hall":   # #566
+			cup_view.turn(way)
+			get_viewport().set_input_as_handled()
+			return
 		if way != 0:
 			Audio.ui("move")
 			if screen == "buttons":
@@ -517,9 +550,9 @@ func _input(e: InputEvent) -> void:
 	if screen == "credits" and credits.input(e):
 		get_viewport().set_input_as_handled()
 		return
-	if screen == "play" and not Controls.muted and e.is_action_pressed("ui_left"):
+	if screen == "learn" and not Controls.muted and e.is_action_pressed("ui_left"):
 		Audio.ui("back")
-		back()   # #543: back onto PLAY, where it came out of
+		back()   # #543: back onto LEARN, where it came out of
 		get_viewport().set_input_as_handled()
 		return
 	# Nothing in focus (a click on empty space dropped it): the first move or accept picks the screen's first button.
@@ -587,6 +620,21 @@ func _title(text: String, variation: String = "H1") -> Label:
 	return l
 
 
+## A screen's title on its wood plank (#567, Sean: "I want the Practice header to have the wood plank background. All screen
+## headers should have this").
+func _header(text: String) -> Control:
+	return on_plank(_title(text))
+
+
+static func on_plank(c: Control) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.theme_type_variation = "Header"
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.add_child(c)
+	return p
+
+
 func _centered(c: Control) -> Control:
 	c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return c
@@ -620,6 +668,7 @@ func _panel(inner: Control) -> PanelContainer:
 const FRONT_H := 54            # a plank of the front menu
 const LOGO := "res://assets/ui/logo.png"   # #379
 const LOGO_W := 500.0          # px wide the logo is drawn (at 720 high)
+const COLUMN_LOW := 0.89       # the column is centred between the top of the canvas and here
 const COLUMN_RIGHT := 0.385    # the dark column's right edge, of the canvas's width
 
 
@@ -637,13 +686,13 @@ func _oak_column(name: String) -> VBoxContainer:
 	strip.anchor_left = 0.41 - COLUMN_RIGHT   # (the planks' middle is its middle)
 	strip.anchor_right = COLUMN_RIGHT
 	strip.anchor_top = 0.14
-	strip.anchor_bottom = 0.985
+	strip.anchor_bottom = 0.86
 	_front_frame = strip
 	c.get_parent().add_child(strip)
 	c.reparent(strip, false)
 	var tall := strip.anchor_bottom - strip.anchor_top
-	c.anchor_top = -strip.anchor_top / tall   # (still centred on the whole height: the logo hangs over the frame's top)
-	c.anchor_bottom = (1.0 - strip.anchor_top) / tall
+	c.anchor_top = -strip.anchor_top / tall   # (centred between the top and COLUMN_LOW: the logo hangs over the frame's top)
+	c.anchor_bottom = (COLUMN_LOW - strip.anchor_top) / tall
 	# #379 (the owner: "this is going to be our logo/banner"): the painted logo, tools/make_logo.py
 	var logo := TextureRect.new()
 	logo.name = "Logo"
@@ -674,31 +723,23 @@ func _column_text(col: Control, text: String) -> Label:
 func _build_front() -> void:
 	var v := _oak_column("front")
 	var col := UiTheme.vbox(5)
-	for it in [["play", "PLAY"], ["tournament", "TOURNAMENT"], ["learn", ""], ["online", ""], ["watch", "WATCH A MATCH"],
-			["compendium", "COMPENDIUM"], ["settings", ""]]:
-		if it[1] == "":
-			# Online play: Host and Join side by side, together as wide as a button. Settings and Quit too, so Watch a match
-			# (#349) has a row and the column is no longer than it was.
-			var row := UiTheme.hbox(10)
-			row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			# #398: Practice and the Tutorial side by side too (the column stays as long).
-			var pair: Array = {"online": [["host", "HOST"], ["join", "JOIN"]], "learn": [["practice", "PRACTICE"],
-					["tutorial", "TUTORIAL"]]}.get(it[0], [["settings", "SETTINGS"], ["quit", "QUIT"]])
-			for o in pair:
-				var ob := _button(o[0], o[1], 185)
-				ob.custom_minimum_size.y = FRONT_H
-				ob.focus_entered.connect(_front_focus.bind(o[0]))
-				row.add_child(ob)
-			var lb: Button = _buttons[pair[0][0]]
-			var rb: Button = _buttons[pair[1][0]]
-			side_by_side([lb, rb])
-			col.add_child(row)
-			continue
+	# #562, Sean: "I want to go with option 3 for the main menu, but I also want to add a "Practice" button to the main menu
+	# right under "Play"": every way to play is a card behind PLAY, the rest that teaches the game a window beside LEARN.
+	for it in [["play", "PLAY"], ["practice", "PRACTICE"], ["join", "JOIN A FRIEND"], ["learn", "LEARN"]]:
 		var b := _button(it[0], it[1])
-		b.custom_minimum_size.y = FRONT_H   # (60 before the compendium)
+		b.custom_minimum_size.y = FRONT_H
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.focus_entered.connect(_front_focus.bind(it[0]))
 		col.add_child(b)
+	var row := UiTheme.hbox(10)   # side by side, together as wide as a button
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for it in [["settings", "SETTINGS"], ["quit", "QUIT"]]:
+		var b := _button(it[0], it[1], 185)
+		b.custom_minimum_size.y = FRONT_H
+		b.focus_entered.connect(_front_focus.bind(it[0]))
+		row.add_child(b)
+	side_by_side(row.get_children())
+	col.add_child(row)
 	_front_text = _column_text(col, UiText.MENU_TEXT.play)
 	_front_text.custom_minimum_size.x = 440   # (clear of the frame's wood)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -715,7 +756,7 @@ func _build_front() -> void:
 	_update.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	(_screens["front"] as Control).add_child(_update)
 	_footer("front", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Full screen", "F11", ""]])
-	(_footers["front"] as Control).anchor_left = COLUMN_RIGHT   # (beside the column: seven rows come down to them, #306)
+	(_footers["front"] as Control).anchor_left = COLUMN_RIGHT   # (beside the column)
 
 
 ## The way between PLAY and the front menu's UPDATE, for the keys and a gamepad: only while it has a button (a neighbour
@@ -739,12 +780,108 @@ func _front_focus(id: String) -> void:
 		_front_text.text = UiText.TUT_HINT   # #398: till the tutorial has been opened once
 
 
-# --- PLAY: bots, ranked or unranked ---
+# --- PLAY: a card for every way to play; LEARN: a window beside it ---
 
-## #540, Sean: "I want to add an option for ranked, unranked, and bots"; #543, Sean: "Instead of going to a whole new screen
-## to select play mode, a window should pop out to the right of the play button". The front menu stays up behind it (show_screen)
-## with PLAY lit; the order is Sean's ("ranked, unranked, bots"). It opens on BOTS, the bottom one, so A twice is still the way into a match; B, left or a click beside it closes it.
+const CARD_PIC := Vector2(446, 211)
+const PLAY_COLS := 3
+## PLAY's cards, row by row: the button, its name, its picture (assets/ui/modes, cut from the game's own screenshots).
+const PLAY_CARDS := [["play_bots", "MATCH WITH BOTS", "bots"], ["host", "HOST FOR FRIENDS", "friends"], ["play_ranked", "RANKED", "ranked"],
+		["tournament", "LORDS' TOURNAMENT", "lords"], ["player_cup", "PLAYER TOURNAMENT", "players"], ["play_unranked", "UNRANKED", "unranked"]]
+
+
+## #562: every way to play on one screen, a picture and a line each. It opens on the match with bots, so A twice is still
+## the way into a match (#540).
 func _build_play() -> void:
+	var v := _screen("play", 0.72)
+	v.add_child(_header("HOW DO YOU WANT TO PLAY?"))
+	var grid := GridContainer.new()
+	grid.columns = PLAY_COLS
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 22)
+	for it in PLAY_CARDS:
+		grid.add_child(_play_card(it[0], it[1], it[2]))
+	v.add_child(grid)
+	var cards := grid.get_children()
+	for i in cards.size():   # (left and right stay on their row, up and down in their column)
+		var b: Control = cards[i]
+		var at := i % PLAY_COLS
+		b.focus_neighbor_left = b.get_path_to(cards[i - 1 if at > 0 else i])
+		b.focus_neighbor_right = b.get_path_to(cards[i + 1 if at < PLAY_COLS - 1 else i])
+		b.focus_neighbor_top = b.get_path_to(cards[i - PLAY_COLS if i >= PLAY_COLS else i])
+		b.focus_neighbor_bottom = b.get_path_to(cards[i + PLAY_COLS if i + PLAY_COLS < cards.size() else i])
+	_first["play"] = _buttons["play_bots"]
+	_footer("play", [["Move", "W A S D", "D-pad"], ["Select", "Enter", "A"], ["Back", "Esc", "B"]])
+
+
+func _play_card(id: String, name: String, pic: String) -> Button:
+	var b := _button(id, "", 160)   # (narrow: no plank and no lantern)
+	b.custom_minimum_size = CARD_PIC + Vector2(10, 121)
+	var wood := Color("2b1a10")
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, UiTheme.box(wood, Color("6b4f3a"), 5, 8, 0))
+	var lit := UiTheme.box(Color(wood, 0.0), UiTheme.GOLD, 5, 8, 0)
+	lit.draw_center = false
+	lit.shadow_color = Color(UiTheme.GOLD, 0.35)
+	lit.shadow_size = 14
+	b.add_theme_stylebox_override("focus", lit)
+	var soon: bool = id in UiText.TO_COME
+	var v := UiTheme.vbox(2)
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in [SIDE_LEFT, SIDE_TOP]:
+		v.set_offset(side, 5)
+	for side in [SIDE_RIGHT, SIDE_BOTTOM]:
+		v.set_offset(side, -5)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var p := TextureRect.new()
+	p.texture = load("res://assets/ui/modes/%s.webp" % pic)
+	p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	p.custom_minimum_size = CARD_PIC
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.modulate = Color(0.36, 0.36, 0.42) if soon else Color.WHITE
+	v.add_child(p)
+	var room := MarginContainer.new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for m in [["left", 16], ["right", 16], ["top", 6]]:
+		room.add_theme_constant_override("margin_" + String(m[0]), m[1])
+	v.add_child(room)
+	var words := UiTheme.vbox(0)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room.add_child(words)
+	var head := UiTheme.hbox(12)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.custom_minimum_size.y = 38
+	words.add_child(head)
+	var title := UiTheme.label(name, "H2")
+	title.add_theme_font_size_override("font_size", 28)
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(title)
+	if soon:   # (#540, #564: it can be looked at; its line says the rest)
+		title.add_theme_color_override("font_color", Color(UiTheme.WOOD_TEXT, 0.6))
+		var tag := UiTheme.tag("SOON", 16)
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head.add_child(tag)
+	var line := UiTheme.label(UiText.play_text(id, false), "Dim")
+	line.add_theme_font_size_override("font_size", 20)
+	line.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size = Vector2(CARD_PIC.x - 32, 58)
+	words.add_child(line)
+	_play_lines[id] = line
+	return b
+
+
+## The cards' lines as they are now (#553: UNRANKED's depends on whether it can look for other players).
+func _say_play() -> void:
+	for id in _play_lines:
+		(_play_lines[id] as Label).text = UiText.play_text(id, game != null and game.party.seek.why() == "")
+
+
+## #543, Sean: "Instead of going to a whole new screen to select play mode, a window should pop out to the right of the play
+## button": LEARN's three do so now (#562). The front menu stays up behind it (show_screen) with LEARN lit; B, left or a
+## click beside it closes it.
+func _build_learn() -> void:
 	var s := Control.new()
 	s.set_anchors_preset(Control.PRESET_FULL_RECT)
 	s.mouse_filter = Control.MOUSE_FILTER_STOP   # (the menu behind can't be hovered or clicked: that would take the focus)
@@ -753,21 +890,22 @@ func _build_play() -> void:
 			Audio.ui("back")
 			back())
 	_root.add_child(s)
-	_screens["play"] = s
+	_screens["learn"] = s
 	var col := UiTheme.vbox(14)
-	for it in [["play_ranked", "RANKED"], ["play_unranked", "UNRANKED"], ["play_bots", "BOTS"]]:
+	var all: Array[Button] = []
+	for it in [["tutorial", "TUTORIAL"], ["compendium", "COMPENDIUM"], ["watch", "WATCH A MATCH"]]:
 		var b := _button(it[0], it[1], 320)
 		b.custom_minimum_size.y = FRONT_H
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		b.focus_entered.connect(_play_focus.bind(it[0]))
+		b.focus_entered.connect(func() -> void: _learn_text.text = UiText.MENU_TEXT[it[0]])
 		col.add_child(b)
-	_play_text = _column_text(col, UiText.play_text("play_bots", false))
-	_play_text.custom_minimum_size = Vector2(340, 96)
-	var three: Array = ["play_ranked", "play_unranked", "play_bots"].map(func(id: String) -> Button: return _buttons[id])
-	for i in 3:   # (the focus stays in the window: the menu behind has buttons too)
-		var b: Button = three[i]
-		var up := b.get_path_to(three[maxi(i - 1, 0)])
-		var down := b.get_path_to(three[mini(i + 1, 2)])
+		all.append(b)
+	_learn_text = _column_text(col, UiText.MENU_TEXT.tutorial)
+	_learn_text.custom_minimum_size = Vector2(340, 96)
+	for i in all.size():   # (the focus stays in the window: the menu behind has buttons too)
+		var b := all[i]
+		var up := b.get_path_to(all[maxi(i - 1, 0)])
+		var down := b.get_path_to(all[mini(i + 1, all.size() - 1)])
 		b.focus_neighbor_top = up
 		b.focus_neighbor_bottom = down
 		b.focus_previous = up
@@ -778,30 +916,27 @@ func _build_play() -> void:
 	for it in [["left", 14], ["right", 14], ["top", 30], ["bottom", 32]]:
 		room.add_theme_constant_override("margin_" + String(it[0]), it[1])
 	room.add_child(col)
-	_play_box = _panel(room)
-	s.add_child(_play_box)
-	_first["play"] = _buttons["play_bots"]
-	_footer("play", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Close", "Esc", "B"]])
-	(_footers["play"] as Control).anchor_left = COLUMN_RIGHT
+	_learn_box = _panel(room)
+	s.add_child(_learn_box)
+	_first["learn"] = _buttons["tutorial"]
+	_footer("learn", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Close", "Esc", "B"]])
+	(_footers["learn"] as Control).anchor_left = COLUMN_RIGHT
 
 
-## The window beside PLAY, its top level with the button's; PLAY stays lit while it's open.
-func _lay_play(open: bool) -> void:
-	var play := _buttons["play"] as Button
+## The window beside LEARN, its middle level with the middle of the menu's buttons (Sean: "Make the pop out screen centered in the
+## middle of the menu stack instead of being low"); LEARN stays lit while it's open.
+func _lay_learn(open: bool) -> void:
+	var learn := _buttons["learn"] as Button
 	(_footers["front"] as Control).visible = not open
 	if not open:
-		play.remove_theme_stylebox_override("normal")
-		play.icon = UiTheme.lantern() if play.has_focus() else null
+		learn.remove_theme_stylebox_override("normal")
+		learn.icon = UiTheme.lantern() if learn.has_focus() else null
 		return
-	play.add_theme_stylebox_override("normal", _root.theme.get_stylebox("focus", "Button"))
-	play.icon = null   # (the lantern hangs on the one in focus)
-	var at := play.get_global_rect()
-	_play_box.reset_size()
-	_play_box.position = Vector2(_front_frame.get_global_rect().end.x + 4.0, clampf(at.position.y - 40.0, 8.0, _root.size.y - _play_box.size.y - 70.0)).round()
-
-
-func _play_focus(id: String) -> void:
-	_play_text.text = UiText.play_text(id, game != null and game.party.seek.why() == "")   # #553
+	learn.add_theme_stylebox_override("normal", _root.theme.get_stylebox("focus", "Button"))
+	learn.icon = null   # (the lantern hangs on the one in focus)
+	var stack := (_buttons["play"] as Control).get_global_rect().merge((_buttons["quit"] as Control).get_global_rect())
+	_learn_box.reset_size()
+	_learn_box.position = Vector2(_front_frame.get_global_rect().end.x + 4.0, clampf(stack.get_center().y - _learn_box.size.y / 2.0, 8.0, _root.size.y - _learn_box.size.y - 70.0)).round()
 
 
 ## Left and right along buttons in a row, the ends staying put (#539): on their own they can go past the next one, to
@@ -845,51 +980,48 @@ func compendium_press(what: String) -> void:
 
 # --- practice: pick a class ---
 
+const PRACTICE_ROW_H := 44
+
+
 func _build_practice() -> void:
 	var v := _screen("practice")
-	var inner := UiTheme.vbox(10)   # (14 before #378's Spot row: four rows and two of cards still fit 1600 x 900)
-	inner.add_child(_title("PRACTICE"))
-	inner.add_child(_title("Alone on the ice with the goalies. No clock. Pick a drill and your skater.", "Dim"))
-	# #454: the drill's rows on the left, the skater's on the right (four in one stack pushed BACK under the button hints).
-	var opts := UiTheme.hbox(24)
-	var drill_col := UiTheme.vbox(10)
-	var skater_col := UiTheme.vbox(10)
-	opts.add_child(drill_col)
-	opts.add_child(skater_col)
-	inner.add_child(_centered(opts))
-	_drill_row = UiOption.new("Drill", "drill", 595)
-	_drill_row.set_meta("id", "set_drill")
-	_drill_row.stepped.connect(_drill_step)
-	_drill_row.focus_entered.connect(func() -> void: _say_practice(_drill_line()))
-	drill_col.add_child(_drill_row)
+	var inner := UiTheme.vbox(10)
+	inner.add_child(_header("PRACTICE"))
+	# #565, Sean: "I want the options at the top to be stacked vertically since that is how you select them, they could also be
+	# moved to the left side and the help text that is normally at the bottom to move to the right of it."
+	var top := UiTheme.hbox(24)
+	inner.add_child(_centered(top))
+	var opts := UiTheme.vbox(6)
+	opts.custom_minimum_size.y = 5 * PRACTICE_ROW_H + 4 * 6   # (the Spot row's room is kept while it's hidden: nothing below moves)
+	top.add_child(opts)
+	_drill_row = _practice_row("Drill", "drill", _drill_step, _drill_line)
 	# #378: where the Shooting drill shoots from (ShotDrill.SPOT_NAMES); this run only, not saved.
-	_spot_row = UiOption.new("Spot", "spot", 595)
-	_spot_row.set_meta("id", "set_spot")
-	_spot_row.stepped.connect(_spot_step)
-	_spot_row.focus_entered.connect(func() -> void: _say_practice(_spot_line()))
-	drill_col.add_child(_spot_row)
+	_spot_row = _practice_row("Spot", "spot", _spot_step, _spot_line)
 	# #44: the side this person shoots from (as on the join screen; X / H switch it from anywhere here).
-	_hand_row = UiOption.new("Shoots", "hand", 270, 70)
-	_hand_row.set_meta("id", "set_hand")
-	_hand_row.stepped.connect(func(_dir: int) -> void: switch_practice_hand())
-	_hand_row.focus_entered.connect(func() -> void: _say_practice(_hand_line()))
-	# (side by side with the Side row: a third row pushed BACK off a 1600 x 900 screen)
-	var pair := UiTheme.hbox(10)
-	skater_col.add_child(pair)
-	pair.add_child(_hand_row)
+	_hand_row = _practice_row("Shoots", "hand", func(_dir: int) -> void: switch_practice_hand(), _hand_line)
 	# #514, Sean: "I can't select the Greenskin version of a character in the practice mode": the side's faction, as the join
 	# screen's picker has it (it is the same pick).
-	_side_row = UiOption.new("Side", "side", 315)
-	_side_row.set_meta("id", "set_side")
-	_side_row.stepped.connect(func(dir: int) -> void: step_practice_side(dir))
-	_side_row.focus_entered.connect(func() -> void: _say_practice(_side_line()))
-	pair.add_child(_side_row)
+	_side_row = _practice_row("Side", "side", func(dir: int) -> void: step_practice_side(dir), _side_line)
 	# #361: the skin of the class card in focus, in the practice side's faction (L / Y step it from anywhere here).
-	_skin_row = UiOption.new("Look", "skin", 595)
-	_skin_row.set_meta("id", "set_skin")
-	_skin_row.stepped.connect(func(dir: int) -> void: step_practice_skin("", dir))
-	_skin_row.focus_entered.connect(func() -> void: _say_practice(_skin_line()))
-	skater_col.add_child(_skin_row)
+	_skin_row = _practice_row("Look", "skin", func(dir: int) -> void: step_practice_skin("", dir), _skin_line)
+	for r in [_drill_row, _spot_row, _hand_row, _side_row, _skin_row]:
+		opts.add_child(r)
+	var help := PanelContainer.new()
+	help.add_theme_stylebox_override("panel", UiTheme.box(Color(0, 0, 0, 0.28), Color(UiTheme.GOLD, 0.3), 2, 8, 18))
+	top.add_child(help)
+	var said := UiTheme.vbox(6)
+	help.add_child(said)
+	# #454, the owner: "why does the UI get bigger when i select certain classes": a room of one size, always; long lines wrap.
+	_practice_text = _title("", "Dim")
+	_practice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_practice_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_practice_text.add_theme_font_size_override("font_size", 25)
+	_practice_text.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
+	_practice_text.custom_minimum_size = Vector2(580, 150)
+	_practice_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	said.add_child(_practice_text)
+	_practice_dev = _title("", "Small")
+	said.add_child(_practice_dev)
 	# The class cards in rows of CARD_COLS (#151, Sean: "The options for classes are running off the edge of the visible
 	# screen": seven cards in one row were 2140 px on the 1600 px canvas).
 	var row := GridContainer.new()
@@ -898,6 +1030,9 @@ func _build_practice() -> void:
 	row.add_theme_constant_override("v_separation", 14)
 	for role in UiText.ROLE_ORDER:
 		row.add_child(_class_card(role))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 2
+	inner.add_child(gap)
 	inner.add_child(_centered(row))
 	# Left / right walk the cards (on to the next row at a row's end) and stop at the ends; up / down move a row; left
 	# alone, Godot picked the wide rows above (#45, the owner: "I cannot press left or right on the D pad to select
@@ -910,15 +1045,6 @@ func _build_practice() -> void:
 			card.focus_neighbor_bottom = card.get_path_to(cards[i + CARD_COLS])
 		card.focus_neighbor_left = card.get_path_to(cards[maxi(i - 1, 0)])
 		card.focus_neighbor_right = card.get_path_to(cards[mini(i + 1, cards.size() - 1)])
-	_practice_text = _title("", "Dim")
-	# #454, the owner: "why does the UI get bigger when i select certain classes": the longest class lines were wider than
-	# the cards and stretched the frame. Two lines' room, always, and long ones wrap.
-	_practice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_practice_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_practice_text.custom_minimum_size = Vector2(1180, 68)
-	inner.add_child(_practice_text)
-	_practice_dev = _title("", "Small")
-	inner.add_child(_practice_dev)
 	inner.add_child(_centered(_button("back", "BACK", 260)))
 	v.add_child(_panel(inner))
 	_first["practice"] = _buttons["practice_ranger"]
@@ -928,10 +1054,18 @@ func _build_practice() -> void:
 	_side_row.focus_neighbor_bottom = _side_row.get_path_to(_skin_row)
 	_skin_row.focus_neighbor_top = _skin_row.get_path_to(_side_row)
 	_skin_row.focus_neighbor_bottom = _skin_row.get_path_to(_buttons["practice_ranger"])
-	for r in [_drill_row, _spot_row, _hand_row, _side_row, _skin_row]:
-		(r as UiOption).custom_minimum_size.y = 46   # (54 elsewhere; #378: room for the Spot row)
 	_footer("practice", [["Move", "A D", "D-pad"], ["Skate out", "Enter", "A"], ["Left / right hand", "H", "X"],
 			["Look", "L", "Y"], ["Back", "Esc", "B"]])
+
+
+## One of the options down practice's left: what it says shows beside them while it is in focus.
+func _practice_row(title: String, id: String, step: Callable, line: Callable) -> UiOption:
+	var row := UiOption.new(title, id, 560)
+	row.custom_minimum_size.y = PRACTICE_ROW_H
+	row.set_meta("id", "set_" + id)
+	row.stepped.connect(step)
+	row.focus_entered.connect(func() -> void: _say_practice(line.call()))
+	return row
 
 
 # --- the tutorial (#398) ---
@@ -939,7 +1073,7 @@ func _build_practice() -> void:
 func _build_tutorial() -> void:
 	var v := _screen("tutorial")
 	var inner := UiTheme.vbox(12)
-	inner.add_child(_title("TUTORIAL"))
+	inner.add_child(_header("TUTORIAL"))
 	inner.add_child(_title("Six short lessons, about a minute each. Do them all, or pick one.", "Dim"))
 	var all := _button("tut_all", "ALL IN ORDER", 460)
 	all.focus_entered.connect(func() -> void: _say_tutorial("Skating, shooting, passing, checking, defense, faceoffs."))
@@ -1108,7 +1242,7 @@ func _spot_step(dir: int) -> void:
 ## A class as a big button: its name, its weight, what it's good at.
 func _class_card(role: String) -> Button:
 	var b := _button("practice_" + role, "", 290)
-	b.custom_minimum_size.y = 100   # 128 in one row; two rows since #151, three since the December classes (#454)
+	b.custom_minimum_size.y = 96   # 128 in one row; two rows since #151, three since the December classes (#454)
 	var info := UiText.class_info(role)
 	var v := UiTheme.vbox(4)
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1182,21 +1316,33 @@ func _build_lobby() -> void:
 	var chains := UiTheme.hbox(190)
 	chains.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in 2:
-		chains.add_child(UiGlyph.make("chain", Vector2(6, 12), UiTheme.IRON))
+		chains.add_child(UiGlyph.make("chain", Vector2(6, 4), UiTheme.IRON))
 	top.add_child(chains)
-	# The arena's plank and, beside it, the bots' level (#271), hanging under the devices'.
-	var hang := UiTheme.hbox(12)
-	hang.alignment = BoxContainer.ALIGNMENT_CENTER
-	for it in [["lobby_arena", "ARENA: CASTLE"], ["lobby_bots", "BOTS: EXPERT"]]:
-		var pl := _button(it[0], it[1], 276, false)
-		pl.custom_minimum_size.y = 52
-		pl.add_theme_font_size_override("font_size", UiTheme.F_BODY)
-		hang.add_child(pl)
-		_lobby_marks[it[0]] = _mark_row(pl)
-	top.add_child(_centered(hang))
+	# The arena and, under it, the bots' level (#271), one row each (#568, Sean: "I want a similar change to the stacked options ...
+	# since that is how you select the arena and bot difficulty anyway"); a person's cursor walks them (Game._lobby_input).
+	var rows := UiTheme.vbox(2)
+	for it in [["lobby_arena", "Arena", "step_arena"], ["lobby_bots", "Bot difficulty", "step_difficulty"]]:
+		var o := UiOption.new(it[1], it[0], 560, 160)
+		o.custom_minimum_size.y = 36   # (low: with four people and an address over Steam, their signs begin right under it)
+		o.mouse_entered.disconnect(o.grab_focus)
+		o.focus_mode = Control.FOCUS_NONE
+		o.set_meta("id", it[0])
+		o.stepped.connect(func(dir: int) -> void:
+			Audio.ui("move")
+			game.call(it[2], dir))
+		o.mouse_entered.connect(func() -> void: _say_lobby(it[0]))
+		o.mouse_exited.connect(func() -> void: _say_lobby(""))
+		_buttons[it[0]] = o
+		rows.add_child(o)
+		_lobby_marks[it[0]] = _mark_row(o)
+	top.add_child(_centered(rows))
 	# Online play: where to reach the host (hosting) or who this PC joined, and a line under it.
 	_lobby_net = PanelContainer.new()
 	_lobby_net.theme_type_variation = "HudPanel"
+	var slim := _root.theme.get_stylebox("panel", "HudPanel").duplicate() as StyleBox
+	slim.content_margin_top = 4
+	slim.content_margin_bottom = 4
+	_lobby_net.add_theme_stylebox_override("panel", slim)
 	_lobby_net.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lobby_net.visible = false
 	var net_v := UiTheme.vbox(0)
@@ -1208,10 +1354,20 @@ func _build_lobby() -> void:
 	net_v.add_child(_lobby_online_sub)
 	_lobby_net.add_child(net_v)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 6
+	gap.custom_minimum_size.y = 4
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(gap)
-	top.add_child(_centered(_lobby_net))
+	_lobby_net_box = UiTheme.vbox(0)
+	_lobby_net_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lobby_net_box.add_child(_centered(_lobby_net))
+	top.add_child(_lobby_net_box)
+	_lobby_help = PanelContainer.new()
+	_lobby_help.theme_type_variation = "HudPanel"
+	_lobby_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lobby_help.visible = false
+	_lobby_help.add_child(_title("", "Small"))
+	(_lobby_help.get_child(0) as Label).add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
+	top.add_child(_centered(_lobby_help))
 	# #114: each side's faction is a picker, "<  REALM  >": the arrows step it with the mouse (Game.step_faction); a
 	# person's cursor goes up from their skater onto it and steps it with left / right.
 	for team in 2:
@@ -1298,7 +1454,7 @@ func _build_lobby() -> void:
 	strip.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	strip.offset_top = -38
 	s.add_child(strip)
-	_footer("lobby", [["Change bots", "Q|E", "LB|RB"], ["Faction, arena", "W", "D-pad up"], ["Shooting hand", "H", "X"], ["Look", "L", "Y"],
+	_footer("lobby", [["Change bots", "Q|E", "LB|RB"], ["Faction, bots, arena", "W", "D-pad up"], ["Shooting hand", "H", "X"], ["Look", "L", "Y"],
 			["Start now", "Enter", "Start"], ["Back", "Esc", "B"]])
 	var foot: Control = _footers["lobby"]
 	foot.offset_top = -36
@@ -1381,18 +1537,18 @@ func _wood(piece: String, margins: Array, content: Array, mod: Color = Color.WHI
 	return f
 
 
-## The tags of the people whose cursor is on a button, along its top; on the arena's low plank at its left.
+## The tags of the people whose cursor is on a button, along its top; on an option's row after its name.
 func _mark_row(b: Button) -> HBoxContainer:
 	var row := UiTheme.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	row.offset_top = 3
 	row.offset_bottom = 28
-	if b == _buttons["lobby_arena"] or b == _buttons.get("lobby_bots"):
+	if b is UiOption:   # (after its name)
 		row.alignment = BoxContainer.ALIGNMENT_BEGIN
-		row.offset_left = 22
-		row.offset_top = 12
-		row.offset_bottom = 40
+		row.offset_left = 200
+		row.offset_top = 4
+		row.offset_bottom = 32
 	b.add_child(row)
 	return row
 
@@ -1443,6 +1599,8 @@ func update_lobby(d: Dictionary) -> void:
 		_show_spot(i, d.rows[i])
 	for id in LOBBY_BUTTONS + ["lobby_arena", "lobby_bots"]:
 		_mark_button(id, d.marks[id])
+	_lobby_on = "lobby_arena" if not d.marks["lobby_arena"].is_empty() else ("lobby_bots" if not d.marks["lobby_bots"].is_empty() else "")
+	_say_lobby(_lobby_over)
 	for old in _lobby_devices.get_children():
 		_lobby_devices.remove_child(old)
 		old.queue_free()
@@ -1675,11 +1833,11 @@ func _keys_for(q: Dictionary) -> Array:
 	if btn >= 0:
 		return [["Choose", lr[0], lr[1]], ["Press", "Space", "A"], ["Change bots", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	if btn == -2:
-		return [["Faction", lr[0], lr[1]], ["Back", "S", "B"], ["Arena", "W", "Up"]]
+		return [["Faction", lr[0], lr[1]], ["Back", "S", "B"], ["Bots, arena", "W", "Up"]]
 	if btn == -3:
-		return [["Arena", lr[0], lr[1]], ["Bots' level", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
+		return [["Arena", lr[0], lr[1]], ["Bot difficulty", "S", "Down"], ["Back", "Esc", "B"]]
 	if btn == -4:
-		return [["Bots' level", lr[0], lr[1]], ["Arena", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
+		return [["Bot difficulty", lr[0], lr[1]], ["Arena", "W", "Up"], ["Back", "Esc", "B"]]
 	if btn <= -10:
 		return [["Bot's class", lr[0], lr[1]], ["Next bot", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	match String(q.step):
@@ -1694,20 +1852,31 @@ func _keys_for(q: Dictionary) -> Array:
 	return [["Ready: to START", "Space", "A"], ["Change bots", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 
 
-## The join screen's arena plank (#51): arena `a` (Settings "arena": 1 Castle, 2 Tavern, 3 Elven). A client's shows the host's
+## The join screen's arena row (#51): arena `a` (Settings "arena": 1 Castle, 2 Tavern, 3 Elven). A client's shows the host's
 ## and can't be pressed (like its START: the host decides).
 func update_arena(a: int, client: bool) -> void:
-	var b := _buttons["lobby_arena"] as Button
-	b.text = "ARENA: %s" % String(Settings.ARENA_NAMES[clampi(a - 1, 0, Settings.ARENA_NAMES.size() - 1)]).to_upper()
-	b.disabled = client
+	_show_lobby_row("lobby_arena", String(Settings.ARENA_NAMES[clampi(a - 1, 0, Settings.ARENA_NAMES.size() - 1)]), client)
 
 
-## The join screen's BOTS plank (#271): the bots' level `d` (Settings "difficulty": 1 Expert, 2 Hard, 3 Normal, 4 Easy).
-## A client's shows the host's and can't be pressed, as the arena's.
+## Its bots' level `d` (#271, Settings "difficulty": 1 Expert, 2 Hard, 3 Normal, 4 Easy). A client's shows the host's and can't
+## be pressed, as the arena's.
 func update_difficulty(d: int, client: bool) -> void:
-	var b := _buttons["lobby_bots"] as Button
-	b.text = "BOTS: %s" % String(Bot.LEVEL_NAMES[clampi(d - 1, 0, Bot.LEVEL_NAMES.size() - 1)]).to_upper()
-	b.disabled = client
+	_show_lobby_row("lobby_bots", String(Bot.LEVEL_NAMES[clampi(d - 1, 0, Bot.LEVEL_NAMES.size() - 1)]), client)
+
+
+func _show_lobby_row(id: String, value: String, client: bool) -> void:
+	var o := _buttons[id] as UiOption
+	o.show_value(value)
+	o.set_fixed(client)
+
+
+## What the row under the mouse, else under somebody's cursor, does.
+func _say_lobby(over: String) -> void:
+	_lobby_over = over
+	var id := over if over != "" else _lobby_on
+	_lobby_help.visible = id != ""
+	_lobby_net_box.visible = id == ""
+	(_lobby_help.get_child(0) as Label).text = UiText.LOBBY_TEXT.get(id, "")
 
 
 ## These people's tags in a row, each in their team's colour (what was there goes, but for the first `keep`).
@@ -1748,6 +1917,13 @@ func lobby_row(remote: bool) -> Array:
 func _mark_button(id: String, on_it: Array) -> void:
 	_set_tags(_lobby_marks[id], on_it)
 	var b := _buttons[id] as Button
+	if b is UiOption:
+		b.remove_theme_stylebox_override("normal")
+		b.remove_theme_stylebox_override("disabled")
+		if not on_it.is_empty():
+			for st in ["normal", "disabled"]:
+				b.add_theme_stylebox_override(st, _root.theme.get_stylebox("focus", "Row"))
+		return
 	var lit := not on_it.is_empty() or (id in ["lobby_start", "party_start"] and not b.disabled)
 	if id in ["lobby_start", "party_start"]:
 		b.icon = UiTheme.lantern() if lit else null
@@ -1787,7 +1963,7 @@ func _build_settings() -> void:
 	var v := _screen("settings", 0.7)
 	var inner := UiTheme.vbox(10)
 	inner.custom_minimum_size.x = SETTINGS_W
-	inner.add_child(_title("SETTINGS"))
+	inner.add_child(_header("SETTINGS"))
 	var tabs := UiTheme.hbox(10)
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	inner.add_child(tabs)
@@ -1879,7 +2055,7 @@ func _build_developer() -> void:
 	var v := _screen("developer", 0.7)
 	var inner := UiTheme.vbox(5)   # (close, so the seven rows and their words fit 720 px: #501)
 	inner.custom_minimum_size.x = SETTING_ROW.x + 28.0   # (the rows clear of the painted frame)
-	inner.add_child(_title("DEVELOPER"))
+	inner.add_child(_header("DEVELOPER"))
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 460))
 	inner.add_child(_title("Ways of playing being tried out. Saved as you change them.", "Small"))
 	var order: Array[Control] = []
@@ -1937,7 +2113,7 @@ func _build_pause() -> void:
 	var v := _screen("pause", 0.55)
 	var cols := UiTheme.hbox(28)
 	var inner := UiTheme.vbox(12)
-	inner.add_child(_title("PAUSED"))
+	inner.add_child(_header("PAUSED"))
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 300))
 	for it in [["resume", "RESUME"], ["skip_lesson", "SKIP LESSON"], ["settings_p", "SETTINGS"], ["pause_people", "PLAYERS"], ["leave", "QUIT TO MENU"]]:
 		inner.add_child(_button(it[0], it[1], 340))
@@ -2072,7 +2248,7 @@ func _build_over() -> void:
 	_over_score = _title("", "Title")
 	_over_score.add_theme_font_size_override("font_size", 64)
 	top.add_child(_over_score)
-	inner.add_child(top)
+	inner.add_child(on_plank(top))
 	_over_sub = _title("", "Dim")
 	inner.add_child(_over_sub)
 	over_board = ScoreBoard.new()
@@ -2125,6 +2301,21 @@ func tour_labels(on: bool, guest: bool = false) -> void:
 		return
 	_pause_note.visible = true
 	_pause_note.text = "Tournament: leave, and this match starts over when you come back."
+
+
+## ... of a match in a tournament between people (#563), after tour_labels, which it goes by for everything else.
+func cup_labels(on: bool, guest: bool) -> void:
+	if not on:
+		return
+	tour_labels(true, guest)
+	if guest:
+		(_buttons["leave"] as Button).text = "LEAVE THE TOURNAMENT"
+		_pause_note.text = "The match goes on while you're in here." + (" Your skater stands still until you resume." if not game.humans.is_empty() else "")
+		return
+	_over_note.text = "CONTINUE takes everyone back to the bracket."
+	_over_note.visible = true
+	(_buttons["leave"] as Button).text = "END THE TOURNAMENT"
+	_pause_note.text = "This PC runs the tournament: leaving ends it for everyone."
 
 
 ## The final score and the pause menu of a party's match (#553), after update_online and tour_labels: the way back is to the party's
@@ -2206,7 +2397,7 @@ func update_online(info: Dictionary) -> void:
 func _build_join() -> void:
 	var v := _screen("join", 0.7)
 	var inner := UiTheme.vbox(12)
-	inner.add_child(_title("JOIN AN ONLINE GAME"))
+	inner.add_child(_header("JOIN AN ONLINE GAME"))
 	_friends_row = UiTheme.hbox(12)   # #532
 	_friends_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	inner.add_child(_friends_row)
@@ -2408,8 +2599,8 @@ func _process(_dt: float) -> void:
 		_offer_update()
 	elif screen == "front":
 		_link_update()
-	elif screen == "play":
-		_lay_play(true)   # (the column settles a frame after the menu opens; the window can change size)
+	elif screen == "learn":
+		_lay_learn(true)   # (the column settles a frame after the menu opens; the window can change size)
 	elif screen == "party" and game != null and game.net != null and game.net.is_host():
 		party_view._say_away()
 	elif screen == "lobby" and game != null and game.net != null and game.net.is_host() and not game.net.turned_away.is_empty():
@@ -2441,7 +2632,7 @@ func _show_games() -> void:
 	if not up:
 		return
 	if list.is_empty():
-		_friends_row.add_child(UiTheme.label("On Steam: a friend's game shows here as soon as they press HOST.", "Small"))
+		_friends_row.add_child(UiTheme.label("On Steam: a friend's game shows here as soon as they host one.", "Small"))
 	for x in list.slice(0, 3):
 		var b := _button("steamgame_%d" % x[0], x[1], 300)
 		b.add_theme_font_size_override("font_size", UiTheme.F_BODY)
@@ -2456,7 +2647,7 @@ func _show_games() -> void:
 func _build_invite() -> void:
 	var v := _screen("invite", 0.7)
 	var inner := UiTheme.vbox(12)
-	inner.add_child(_title("INVITE FRIENDS"))
+	inner.add_child(_header("INVITE FRIENDS"))
 	_invite_text = _title("", "Dim")
 	_invite_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_invite_text.custom_minimum_size.x = 860
@@ -2493,8 +2684,8 @@ func _show_invite() -> void:
 				else "None of your Steam friends are online right now."
 	elif link == null or not link.on:
 		said = "Steam isn't running."
-		if screen == "invite" and _invite_from == "party":   # #542: by address instead
-			said = "Your party is open. Friends press JOIN on the front menu and type:\n\n%s\n\nFor invitations through Steam, turn on \"Steam invites\" in Settings, Online." % Net.address_line(game.net.port)
+		if screen == "invite" and _invite_from in ["party", "cup_hall"]:   # #542: by address instead
+			said = "Your %s is open. Friends press JOIN A FRIEND on the front menu and type:\n\n%s\n\nFor invitations through Steam, turn on \"Steam invites\" in Settings, Online." % ["party" if _invite_from == "party" else "tournament", Net.address_line(game.net.port)]
 	_invite_text.text = said
 	(_buttons["invite_more"] as Button).visible = pages > 1
 	var now := str([open, rows])
@@ -2548,7 +2739,7 @@ func _build_notice() -> void:
 	var v := _screen("notice", 0.7)
 	var inner := UiTheme.vbox(14)
 	_notice_title = _title("", "H1")
-	inner.add_child(_notice_title)
+	inner.add_child(on_plank(_notice_title))
 	_notice_text = _title("", "Dim")
 	_notice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice_text.custom_minimum_size.x = 760
@@ -2572,7 +2763,7 @@ func notice(title: String, text: String) -> void:
 func _build_share() -> void:
 	var v := _screen("share", 0.7)
 	var inner := UiTheme.vbox(14)
-	inner.add_child(_title(LogShare.ASK_TITLE, "H1"))
+	inner.add_child(_header(LogShare.ASK_TITLE))
 	var t := _title(LogShare.ASK_TEXT, "Dim")
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.custom_minimum_size.x = 760

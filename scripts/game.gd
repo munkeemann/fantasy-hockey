@@ -184,6 +184,7 @@ var _sure_at := -1.0             # when the first was (s, _run_t; -1: none)
 var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
                                # on (Net's START)
 var flag_port := -1            # --port=N
+var cup := CupRun.new(self)   # #563: a tournament between people
 var party := Party.new(self)   # RANKED / UNRANKED (#542): the join screen's other kind
 var fake_humans := 0           # --humans=N: stand-in people on this PC (tools)
 var _start_when := -1          # --start-when=N (a host, tools)
@@ -331,6 +332,8 @@ func _ready() -> void:
 	net.verbose = "--host" in args or join_to != "" or net.steam.fake != "" or net.test
 	if "--host" in args and "--tour" in args:
 		_tour_test_begin(port)
+	elif "--host" in args and Array(args).any(func(a: String) -> bool: return a.begins_with("--cup=")):   # #563
+		cup.test_begin(port, String(Array(args).filter(func(a: String) -> bool: return a.begins_with("--cup="))[0]).substr(6))
 	elif Array(args).any(func(a: String) -> bool: return a.begins_with("--party=")):   # #542: --party=ranked [--host]
 		var which := Array(args).filter(func(a: String) -> bool: return a.begins_with("--party="))
 		open_party(String(which[0]).substr(8), "fake0" if fake_humans > 0 else "kb1")
@@ -552,12 +555,12 @@ func enter_menu(screen: String = "front") -> void:
 	if mode == Mode.OVER and party.seek.visiting():   # (#553: out of another party's match, to our own)
 		party.seek.go_home("", false)
 		return
-	if _tour_leave(screen):
+	if _tour_leave(screen) or cup.leaving(screen):
 		return
 	if tut_lesson >= 0 and screen == "front":
 		screen = "tutorial"   # #398: out of a lesson, back to the lessons
 	tut_lesson = -1
-	var with_friends := screen.begins_with("tour_") and net.online()   # #318: the same run goes on, its friends still in it
+	var with_friends := (screen.begins_with("tour_") or screen.begins_with("cup_")) and net.online()   # #318: the same run goes on, its friends still in it
 	if not with_friends:
 		_tour_guest_end()
 	if (net.online() or party.on()) and not with_friends:
@@ -567,9 +570,11 @@ func enter_menu(screen: String = "front") -> void:
 	if not with_friends:
 		net.stop()
 	party.close()
+	if not screen.begins_with("cup_"):
+		cup.close()
 	_close_stage()
 	_leave_match()
-	if not screen.begins_with("tour_"):   # (#306: between two rounds the last arena stays up, the next match builds its own)
+	if not screen.begins_with("tour_") and not screen.begins_with("cup_"):   # (#306: between two rounds the last arena stays up, the next match builds its own)
 		build_arena(_arena_wanted())   # (back from a client's: this PC's own again)
 	mode = Mode.MENU
 	hud.show_mode("menu")
@@ -577,15 +582,18 @@ func enter_menu(screen: String = "front") -> void:
 	_update_mouse()
 
 
-## Out of the join screen: to PLAY's choices, where it was opened from (#540); hosting or joined, online play ends and
-## it's the front menu.
+## Out of the join screen: to PLAY's cards, where it was opened from (#540, #562); somebody else's game: the front menu.
+## Online play ends.
 func leave_lobby() -> void:
 	if party.on():   # (#542: ends it for everyone in it)
 		var was := party.kind
 		enter_menu("play")
 		menus.focus_on("play_" + was)
 		return
-	enter_menu("front" if net.online() else "play")
+	var hosts := net.is_host()
+	var guest := net.online() and not hosts
+	enter_menu("front" if guest else "play")
+	menus.focus_on("join" if guest else ("host" if hosts else "play_bots"))   # (#562: the button each was opened from)
 
 
 ## RANKED or UNRANKED (#542): a party of three, this device's person in it.
@@ -684,7 +692,7 @@ func steam_changed() -> void:
 ## Steam: a friend asks us in. On the front menu or the JOIN screen it's one press away; in the middle of something else a
 ## word, and it waits on the JOIN screen.
 func steam_invited(who: String) -> void:
-	if mode == Mode.MENU and menus.screen in ["front", "play", "join"]:
+	if mode == Mode.MENU and menus.screen in ["front", "play", "learn", "join"]:
 		menus.show_screen("join")
 	elif mode == Mode.LOBBY:
 		menus.join_hint("%s INVITES YOU  -  SEE JOIN ON THE MENU" % who)
@@ -725,7 +733,7 @@ func person_back(j: Dictionary, dev: String, mate: int) -> void:
 		tour_mates[mate] = dev
 		_tour_guests[dev] = true
 		_tour_tell()
-	if j.is_empty() or not _person(dev).is_empty():
+	if j.is_empty() or not _person(dev).is_empty() or cup.on:   # (#563: CupRun.back)
 		return
 	if party.on():
 		party.back_in(j, dev)
@@ -802,6 +810,7 @@ func net_start(d: Dictionary, state: Array) -> void:
 		if not tour_on:
 			_tour_was = factions.duplicate()
 	tour_on = run != null
+	cup.started(d.get("cup"))   # #563
 	if f.size() == 2:
 		factions = f.duplicate()
 	bot_picks = parse_bot_picks(d.get("bots", []))   # #200 (the line-ups come in "lines": the match is the host's)
@@ -928,6 +937,7 @@ func pause() -> void:
 	hud.show_mode("pause")
 	menus.update_online(online_info())
 	menus.tour_labels(tour_on, tour_guest)
+	menus.cup_labels(cup.on, cup.guest)   # #563
 	menus.party_labels(party)   # #553
 	menus.pause_spot_row(drill != null and drill.resets)   # (dev note 12-18: the Shooting drill's spot)
 	menus.pause_tutorial(tut != null)   # #398: SKIP LESSON
@@ -959,6 +969,9 @@ func rematch() -> void:
 		return
 	if tour_on:
 		tour_next()
+		return
+	if cup.on:
+		cup.next()
 		return
 	_start_match(practice)
 
@@ -999,7 +1012,7 @@ func _watch_press(what: String, click: bool = false) -> bool:
 		"slower":
 			watch.step_speed(-1)
 		"leave":
-			enter_menu()
+			enter_menu("learn")
 			menus.focus_on("watch")
 			return true
 	return mode != Mode.MATCH
@@ -1599,7 +1612,7 @@ func step_arena(dir: int = 1) -> void:
 		setting_changed("arena")
 
 
-## The join screen's BOTS plank (#271): the next bot level (dir -1: the one before; Expert, Hard, Normal, Easy), saved as
+## The join screen's Bots row (#271): the next bot level (dir -1: the one before; Expert, Hard, Normal, Easy), saved as
 ## the settings screen's change is. A client's does nothing: the host picks, as with the arena.
 func step_difficulty(dir: int = 1) -> void:
 	if net.is_client():
@@ -2100,13 +2113,13 @@ func _lobby_input(presses: Dictionary) -> void:
 			elif "right" in p:
 				step_faction(int(me.team), 1, dev)
 			if "up" in p and not String(dev).begins_with("net"):
-				me["btn"] = -3
+				me["btn"] = -4
 			elif "down" in p or "join" in p or back or "up" in p:
 				me["btn"] = -1
 			continue
 		if btn == -3 or btn == -4:
-			# On the arena (-3) or the bots' level beside it (-4, #271): left / right (or A) step it; LB / RB (Q / E)
-			# or up go to the other plank; down to the faction, B to the skater. Never another PC's person.
+			# On the arena (-3) or the bots' level under it (-4, #271): left / right (or A) step it, up and down walk the
+			# two rows (#568) and on down to the faction, B to the skater. Never another PC's person.
 			if String(dev).begins_with("net"):
 				me["btn"] = -1
 				continue
@@ -2116,9 +2129,9 @@ func _lobby_input(presses: Dictionary) -> void:
 			elif "right" in p or "join" in p:
 				step_it.call(1)
 			if "down" in p:
-				me["btn"] = -2
-			elif "up" in p or "team_prev" in p or "team_next" in p:
-				me["btn"] = -7 - btn   # (-3 <-> -4)
+				me["btn"] = -4 if btn == -3 else -2
+			elif "up" in p:
+				me["btn"] = -3
 			elif back:
 				me["btn"] = -1
 			continue
@@ -2564,6 +2577,8 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		watch.jump(m, 0)
 	if tour_on:
 		_tour_prepare()   # #306
+	if cup.on:
+		cup.prepare(m)   # #563
 	net.before_match()
 	for id in match_people:
 		var e: Dictionary = match_people[id]
@@ -2694,6 +2709,8 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	if tour_on:
 		hud.banner(String(Tournament.ROUNDS[tour.round_now()]).to_upper(), UiTheme.GOLD, "%s  v  %s" % [Tournament.team_name(tour.my_lord),
 				Tournament.team_name(tour.lord_of(tour.rival()))], UiTheme.TEXT, 3.0)   # #306
+	if cup.on:
+		hud.banner(cup.opening()[0], UiTheme.GOLD, cup.opening()[1], UiTheme.TEXT, 3.0)   # #563
 	if watch != null:
 		watch_bar = WatchBar.new()
 		watch_bar.game = self
@@ -2750,6 +2767,7 @@ func step_tick(dt: float) -> void:
 		party.test_any(dt)
 	if net.test and tour != null and (_tour_test >= 0.0 or tour_guest):
 		_tour_test_tick(dt)
+	cup.test_tick(dt, _start_when)
 	# #85: in practice the pad's Back (Select) is the puck back, in a match the scoreboard (#295), not pause (Start and Esc
 	# pause); elsewhere both.
 	var back_pauses := not (m != null and (mode == Mode.MATCH or mode == Mode.PAUSE))
@@ -2844,7 +2862,7 @@ func step_tick(dt: float) -> void:
 					rematch()
 					return
 				if "back" in presses[dev] or "cancel" in presses[dev]:
-					if (net.is_host() and not tour_on) or party.playing:
+					if (net.is_host() and not tour_on and not cup.on) or party.playing:
 						enter_lobby()   # hosting, or a party's (#553): everyone back to the join screen, still connected
 					else:
 						enter_menu()
@@ -2886,6 +2904,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 	if net.is_client():
 		_client_tick(dt, presses, false)
 		return
+	if cup.on and not cup.before_step(m, dt):   # #563: whose PC is gone sits out
+		return
 	var intents: Array = []
 	for s in m.skaters:
 		var it: Intent
@@ -2896,7 +2916,7 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		else:
 			it = net.host_intent(s.id)   # hosting: the skaters (and goalies, #103) other PCs play (null: a bot plays it
 			if it == null:               # for now; a goalie the AI, Goalie.step, from an intent without aim)
-				it = Intent.new() if s.is_goalie() else Bot.think(m, s.id)
+				it = Intent.new() if s.is_goalie() or (cup.on and not cup.bot_on(s.id)) else Bot.think(m, s.id)   # (#566: a cup's bots are its host's pick)
 		intents.append(it)
 	_mark_prev()
 	_hold_practice()
@@ -3124,6 +3144,7 @@ func _begin_ending() -> void:
 	_close_log()
 	if not tour_guest:
 		_tour_settle()
+	cup.settle(m)   # #563
 	var hands := {}
 	for s in m.skaters:
 		hands[s.id] = s.stick_side
@@ -3171,6 +3192,8 @@ func _ending_tick(dt: float, presses: Dictionary) -> void:
 func _end_title() -> Array:
 	if not _tour_end.is_empty():
 		return [_tour_end[0], _tour_end[1]]
+	if not cup.end.is_empty():
+		return [cup.end[0], cup.end[1]]
 	if m.score[0] == m.score[1]:
 		return ["DRAW", UiTheme.TEXT]
 	var w := 0 if m.score[0] > m.score[1] else 1
@@ -3547,12 +3570,14 @@ func _show_over() -> void:
 	_close_log()
 	hud.show_mode("over")
 	_tour_settle()
+	cup.settle(m)   # #563
 	var says := _end_title()
 	var sub := "Final score, after overtime" if m.overtime else "Final score"
 	menus.show_end(says[0], says[1], "%d  -  %d" % [m.score[0], m.score[1]], sub)
 	_over_box()
 	menus.update_online(online_info())
 	menus.tour_labels(tour_on, tour_guest)
+	menus.cup_labels(cup.on, cup.guest)   # #563
 	menus.party_labels(party)   # #553
 	if watch != null:
 		watch_bar.visible = false
@@ -3561,6 +3586,8 @@ func _show_over() -> void:
 			menus.show_end("THE RECORDING ENDS HERE", UiTheme.TEXT, "%d  -  %d" % [m.score[0], m.score[1]], "The match wasn't played to its end")
 	if not _tour_end.is_empty():
 		menus.show_end.callv(_tour_end)
+	if not cup.end.is_empty():
+		menus.show_end.callv(cup.end)
 	menus.show_screen("over")
 	if net.test:
 		net.say("test: final box score %s" % str(m.box.pack()).replace(" ", ""))

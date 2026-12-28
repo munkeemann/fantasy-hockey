@@ -262,9 +262,9 @@ and X became the stick check, which freed RB.
   when you leave it. A team can hold any mix of classes, two of the same too. Your panel along the bottom shows your
   class's speed, shot and hit, set against the other classes. Each side's faction is a picker (ticket 114, the owner:
   "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later we'll want
-  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them. The arena's plank at
-  the top changes the arena round them, and the BOTS plank beside it the bots' level (ticket 271: Expert, Hard, Normal,
-  Easy; up from the faction to the arena, then LB / RB or Q / E across). X / H switches your shooting hand at any step. Start / Enter starts at once.
+  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them. Two rows at
+  the top change the arena round them and, under it, how good the bots are (ticket 271: Expert, Hard, Normal,
+  Easy; up from the faction, one after the other). X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Buttons** (Settings, BUTTONS; ticket 550): any action of a match on any key or button, for each device on its own; two actions
   trade places, never share. The menus' own buttons stay.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
@@ -745,8 +745,8 @@ them. Anyone can have one, bots and goalies too; own goals don't count, and ther
 
 ### Tournament
 
-**In the game, barebones** (ticket 306, the owner: "Go ahead and make a barebones version of the tournament"). TOURNAMENT
-on the front menu: pick your class, two teammates, a faction and one of eight lords, then play five rounds through a
+**In the game, barebones** (ticket 306, the owner: "Go ahead and make a barebones version of the tournament"). LORDS' TOURNAMENT
+behind PLAY on the front menu: pick your class, two teammates, a faction and one of eight lords, then play five rounds through a
 bracket of 32 lords' teams. One loss ends the run; win the final and your lord wears the crown. The bracket shows the next
 rival's classes and its stars, one to five, for strength, skill and teamwork; the other matches are simulated. The run is
 kept between matches, and a match left midway starts over. People on other pads, or friends online (ticket 318), can play

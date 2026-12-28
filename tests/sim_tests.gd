@@ -155,7 +155,9 @@ func _init() -> void:
 	preload("res://tests/net_guard_tests.gd").new(self).run()   # #547, #548: what other PCs send
 	preload("res://tests/people_tests.gd").new(self).run()   # #551: blocked people, removed PCs, reports
 	preload("res://tests/host_watch_tests.gd").new(self).run()   # #548: ... and what the host does
+	preload("res://tests/cup_tests.gd").new(self).run()   # #563: a tournament between people
 	preload("res://tests/match_maker_tests.gd").new(self).run()   # #553: who plays whom in UNRANKED
+	preload("res://tests/sit_out_tests.gd").new(self).run()   # #563: fewer than three a side
 	preload("res://tests/class_kit_tests.gd").new(self).run()   # the December classes (#386 on)
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)

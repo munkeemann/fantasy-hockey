@@ -386,6 +386,8 @@ const BLOCK_MIN := 0.4         # ... and at least (no bobbing down and up as the
 
 
 static func think(m: Match, i: int) -> Intent:
+	if m.sits_out(i):
+		return Intent.new()
 	# #174: a puck hidden in a Rogue's smoke is where it was last seen, for every bot but the one carrying it (the
 	# match is put back as it was before anything else reads it)
 	var pk := m.puck

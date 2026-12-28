@@ -154,7 +154,7 @@ func sync(skaters: Array, dt: float, lay := true) -> void:
 		_flew.append(false)
 	for i in skaters.size():
 		var s: Skater = skaters[i]
-		if not lay or s == null:
+		if not lay or s == null or s.sitting:
 			_has[i] = false
 			continue
 		_skater(i, s)

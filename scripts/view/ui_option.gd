@@ -12,6 +12,7 @@ var _name: Label
 var _value: Label
 var _mid: Control
 var _left: Label
+var _right: Label
 var _bar: ProgressBar
 var _zone: Control
 
@@ -52,9 +53,9 @@ func _init(title: String, p_key: String = "", width: int = 640, mid_w: int = 170
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.visible = false
 	mid.add_child(_bar)
-	var right := UiTheme.label(">", "", UiTheme.GOLD)
-	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_zone.add_child(right)
+	_right = UiTheme.label(">", "", UiTheme.GOLD)
+	_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_zone.add_child(_right)
 	mouse_entered.connect(grab_focus)
 
 
@@ -63,6 +64,13 @@ func show_value(text: String, frac: float = -1.0) -> void:
 	_value.text = text
 	_bar.visible = frac >= 0.0
 	_bar.value = clampf(frac, 0.0, 1.0)
+
+
+## Somebody else's to change (the host's, on a friend's PC): the value without its arrows.
+func set_fixed(on: bool) -> void:
+	disabled = on
+	for l: Label in [_left, _right]:
+		l.modulate.a = 0.0 if on else 1.0
 
 
 func set_title(text: String) -> void:

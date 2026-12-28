@@ -252,7 +252,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   a rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."): a
   timber hall with a gallery on three sides, tables, bars, barrels, lanterns, 50 animated patrons and a painted crowd
   (`docs/rink/README.md`). The arena is a setting, not part of the sim: Settings' Arena row (Castle, Tavern) or the
-  join screen's ARENA plank picks it, `Game.build_arena` swaps the view behind the menus (a match on keeps its own
+  join screen's Arena row picks it, `Game.build_arena` swaps the view behind the menus (a match on keeps its own
   until the next), and online the host's arena reaches the clients with LOBBY and START (an optional key: the online
   version didn't change for it). Both arenas keep a clear aisle 3.2 m wide round the boards, where the player camera
   may swing out. The settings rows sit 4 px apart (8 before) so the Arena row fits the smallest window.
@@ -598,10 +598,10 @@ steps expert (current accuracy), hard, normal, and easy."
   check or Y comes (`BotMind.LEVELS`). On target now 85 / 84 / 77 / 78%, passes given away 12 / 18 / 24 / 27%.
 - Untouched: goalies, people's shots (exactly at the crosshair, always),
   practice (its drills and dummies play as before whatever the setting: `Match.difficulty` stays 1 there).
-- Where: Settings' Bot difficulty row (after Ice) and the join screen's BOTS plank beside ARENA (up from a skater to the
-  faction, up to the arena, then LB / RB, Q / E or up across to it; left / right or A step it; a click steps it).
+- Where: Settings' Bot difficulty row (after Ice) and the join screen's Bot difficulty row under Arena (#568, Sean: "I want a similar change to
+  the stacked options": up from a skater to the faction, up to it, up to the arena; left / right or A step it; a click too, on its left arrow back).
   Saved like the arena; `--difficulty=expert|hard|normal|easy` for a run (the game and selfplay), not saved. Online the
-  host's: LOBBY and START carry "difficulty" (online version 43); a client's plank shows the host's and does nothing,
+  host's: LOBBY and START carry "difficulty" (online version 43); a client's row shows the host's and does nothing,
   as its ARENA. selfplay prints a `DIFFICULTY` line (level, spread, on-target share, save %, goals a game).
 - Checks: sim_tests' `_difficulty` (the setting, each level missing more from 14 m,
   the same seed the same misses, practice / goalies / passes alone), flow_check's Bot difficulty row and BOTS plank
@@ -2834,7 +2834,7 @@ weaknesses, ability names and descriptions, etc."
 ![The compendium: a class](ui/compendium_paladin_1280x800.jpg)
 ![The compendium: how to play](ui/compendium_play_shooting_1280x800.jpg)
 
-COMPENDIUM on the front menu, between HOST / JOIN and SETTINGS (its planks are 54 high instead of 60, so six rows clear
+COMPENDIUM, under LEARN on the front menu since #562 (at first between HOST / JOIN and SETTINGS: its planks are 54 high instead of 60, so six rows clear
 the prompts). Two sections, `Compendium` (`scripts/view/compendium.gd`):
 
 - **Classes.** A row of the classes a person can pick (`UiText.classes()`; hidden ones stay hidden). On the left the class
@@ -3098,7 +3098,7 @@ complement each other well. Games between NPCs are simulated quickly. We expect 
 but sometimes the first game may be against the hardest team." It is there to find out whether playing through the bracket
 is fun. Not in it: gold, cards, levels, gear, lords' gifts or portraits, online (`docs/GAME_DESIGN.md`, section 12).
 
-**A run.** TOURNAMENT, under PLAY on the front menu. The start screen: your class, two teammates, your faction, one of eight
+**A run.** LORDS' TOURNAMENT, one of PLAY's cards (#562). The start screen: your class, two teammates, your faction, one of eight
 lords by crest. The bracket: 32 crests, everyone's scores so far, your path in gold, the next opponent's three classes and
 stars, PLAY. The match is the normal one (3 minutes, sudden death, the box score after it) with CONTINUE in REMATCH's place.
 Then the bracket again, with the round's other results. One loss ends the run: who beat you, in which round, and who took
@@ -3160,7 +3160,7 @@ Pictures: ui_shot's `tour_home`, `tour_start`, `tour_bracket`, `tour_later`, `to
 
 ## Watching a match (#349)
 
-The owner: "Give me a way to view a bot match between two perfect teams". WATCH A MATCH on the front menu (SETTINGS and QUIT share a
+The owner: "Give me a way to view a bot match between two perfect teams". WATCH A MATCH, under LEARN since #562 (SETTINGS and QUIT share a
 row now, so the column is no longer), or `play.bat --watch`.
 
 - **Played ahead of time.** The perfect team (docs/ceiling/play.md) tries some 50 plans before a move: a second of two such teams takes
@@ -3718,6 +3718,23 @@ The ticket: "Button remapping for keyboard and controller". Settings, BUTTONS. T
 
 ![The buttons of a gamepad after a swap](ui/buttons_swap_1280x800.png)
 
+## Fewer than three a side (#563)
+
+A tournament of players can go without bots, so a side can be one, two or three skaters, and a player who drops out isn't replaced.
+`Match.sit_out(id, out)` takes a skater off the ice or lets it back on, before the first faceoff or at any tick;
+`Match.sits_out(id)` says which. The state is `Skater.sitting`, so snapshots, keyframes and replays carry it like any other field.
+
+- Off the ice it stands on the bench behind its own end boards (`bench_spot`). A puck it carried is left loose with half
+  its speed; what it was holding up ends (#301), and its smoke and arrow with it. It counts as `out_of_play`, and
+  `team_skaters` leaves it out, so nobody passes to it, aims at it, hits it or marks it. Its waits stand still.
+- The usual centre takes the faceoff, else the next in line; a lone skater is always on the dot. With two, the other stands
+  in the back place, behind the draw, not out wide (Claude's pick). A centre who leaves during a faceoff is replaced on the dot.
+- Back on (Claude's pick): during a faceoff's countdown, in its place at once; else at once by the boards at its own blue line,
+  on the side away from the puck. Never offside there, and nobody waits minutes for a whistle.
+- The others see no model, name tag, skate marks or (unless it had points) scoreboard row. On its own screen it gets the
+  broadcast camera and no crosshair.
+- Practice's bench (`Match.benched`, #268) is a separate thing and unchanged. The goalies never sit out.
+
 ## Finding a match (#553)
 
 Sean, when the party's lobby was made: "When everyone ready up the start button will put your party into a queue where they find a match".
@@ -3747,3 +3764,32 @@ Sean, when the party's lobby was made: "When everyone ready up the start button 
   party round on the way; for anybody else they blocked there is PLAYERS' "YOU BLOCKED THEM" once they are in.
 - **When we have our own number** (docs/launch/steam-id.md): changing `SteamLink.APP_ID` opens it. Before a release with it: two PCs with two
   Steam accounts, then four, as in docs/launch/test-round.md. Nothing of it has run on the real Steam yet, only on a stand-in.
+
+## A tournament between people (#563)
+
+Sean: "I want to add a new play mode where players can set up their own tournaments with no bots. They should be able to select number of
+teams and invite teams of players to set it up." Everything below that he didn't say is Claude's pick, to be overruled.
+
+- **The hall.** Whoever opens it picks 2 to 8 teams and 1, 2 or 3 players a team. Each team has a lord's name and crest. INVITE opens it to
+  friends, through Steam or with an address, as everywhere else. Whoever comes in gets a seat in the team with the fewest people and can take any
+  other free one; several people on one PC each take one with their own device. START needs somebody on every team. A team with free seats
+  may start: it plays with fewer, and the screen says so.
+- **The bracket** is drawn by lot: 2, 4 or 8 places. With 3, 5, 6 or 7 teams some go through the first round without a match, never two of them
+  against each other. One loss and out.
+- **The matches** are played one after the other on the PC that set it up, as any match it hosts (its arena, ice and rules). Whoever isn't in
+  it watches it live. Between matches everybody can change class. The host starts each.
+- **Bots (#566, Sean: "I want to be able to set bots for the tournament mode")** are the host's pick, none at first. "Bots on free seats"
+  steps None, Easy, Normal, Hard, Expert: with a level every free seat has a bot, all of that level, no class twice on a team. Q / E
+  (LB / RB) on a free seat, or its arrows, set that one's: each class, or nobody; the first one set so comes alone, at the Settings
+  level. Whoever takes a seat has it instead of its bot, and the bot is back when they leave. With bots on, one stands in for a person whose PC is
+  gone, as their class. A match between bots alone is there to watch, or SKIP gives it a score by lot (a win by 1 to 3, both teams alike).
+  `Cup.bots` (the level, 0 none), `Cup.fill` (the classes), `Cup.bot_at`, `CupRun.bot_on`; both go to the other PCs with the Cup.
+- **Without bots** a free seat is a skater less, in the faceoffs too. The goalies are the AI's, as in every match where nobody
+  takes the goal.
+- **Somebody drops out**: their skater leaves the ice, and is back as soon as their PC is (it tries by itself for a while, as after any
+  drop). A team with nobody left gives the match up after 30 seconds; one with nobody there when its match is due gives that up too. While
+  somebody is in their pause menu their skater stands still. If the host leaves, it is over for everybody.
+- **The size of it**: up to 23 other PCs (8 teams of 3; 5 in any other game). Tried with three at once on one PC; how the host's line does with
+  many more nobody has tried.
+- **Not there**: matches side by side, a lost tournament picked up again after the host's game closed, seeding, names and crests of one's own,
+  people in goal.

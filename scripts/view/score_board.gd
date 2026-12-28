@@ -119,7 +119,8 @@ func _row() -> Dictionary:
 
 ## Match `m` now; tags: skater id -> "P1" for people (on any PC); mvp: the skater marked MVP (-1: nobody).
 func show_match(m: Match, tags: Dictionary, mvp: int = -1) -> void:
-	var now := [m.box.pack(), m.score.duplicate(), m.factions.duplicate(), tags.duplicate(), mvp, m.get_instance_id()]
+	var now := [m.box.pack(), m.score.duplicate(), m.factions.duplicate(), tags.duplicate(), mvp, m.get_instance_id(),
+			m.skaters.map(func(s: Skater) -> bool: return s.sitting)]
 	if now == _shown:
 		return
 	_shown = now
@@ -129,6 +130,8 @@ func show_match(m: Match, tags: Dictionary, mvp: int = -1) -> void:
 		var ids := m.box.order(t)
 		for i in ids.size():
 			_fill(_rows[t][i], m, ids[i], String(tags.get(ids[i], "")), ids[i] == mvp)
+			# #563: a place nobody plays has no row; one who left keeps his with what he did
+			_rows[t][i].panel.visible = not m.sits_out(ids[i]) or m.box.points(ids[i]) > 0
 
 
 func _fill(r: Dictionary, m: Match, id: int, tag: String, best: bool) -> void:

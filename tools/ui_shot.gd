@@ -34,7 +34,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "play", "play_ranked", "party", "party3", "party_queue", "party_client", "party_invite", "party_unranked", "party_found", "party_over", "party_players", "people", "people_one", "people_remove", "people_report", "people_saved", "people_blocked", "people_warn", "lobby_people", "lobby_people_steam", "pause_people", "join_people", "lobby_foe", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_video", "settings_video_low", "settings_sound", "settings_online", "settings_ice", "buttons", "buttons_pad", "buttons_ask", "buttons_swap", "pause_moved", "practice_moved", "credits", "credits_fonts", "credits_steam", "credits_godot", "credits_parts", "credits_licenses", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
+const SCENES := ["front", "learn", "play", "play_ranked", "party", "party3", "party_queue", "party_client", "party_invite", "party_unranked", "party_found", "party_over", "party_players", "people", "people_one", "people_remove", "people_report", "people_saved", "people_blocked", "people_warn", "lobby_people", "lobby_people_steam", "pause_people", "join_people", "lobby_foe", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_steam", "lobby_steam1", "lobby_steam3", "lobby_steam4", "invite", "join_steam", "lobby_difficulty", "settings", "settings_controls", "settings_controls_pad", "settings_video", "settings_video_low", "settings_sound", "settings_online", "settings_ice", "buttons", "buttons_pad", "buttons_ask", "buttons_swap", "pause_moved", "practice_moved", "credits", "credits_fonts", "credits_steam", "credits_godot", "credits_parts", "credits_licenses", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck", "cd_none", "cd_far",   # (#464)
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
@@ -42,6 +42,7 @@ const SCENES := ["front", "play", "play_ranked", "party", "party3", "party_queue
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown",   # (#306)
 		"tour_camp", "tour_camp_bought",   # (#312)
 		"tour_host", "tour_guest", "tour_guest_camp",   # (#318)
+		"cup_hall", "cup_hall8", "cup_bots", "cup_skip", "cup_guest", "cup_two", "cup_later", "cup_eight", "cup_won",   # (#563)
 		"front_watch", "watch", "watch_goal", "watch_over",   # (#349)
 		"front_new", "tutorial", "tut_skating", "tut_shooting_pad", "tut_defense", "tut_faceoffs_pad", "tut_done", "pause_tut"]   # (#398)
 
@@ -76,7 +77,7 @@ func _people(game: Node, scene: String) -> void:
 	if scene == "party_players":
 		game.enter_menu()
 		game.stage_now = true
-		menus.press("play_ranked")
+		game.open_party("ranked", menus.last_dev)
 		game.net.host(20000 + OS.get_process_id() % 9000)
 	_other(game, 7, "Max", 22)
 	if scene != "lobby_people_steam":
@@ -237,6 +238,11 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	match scene:
 		"front":
 			game.step_frame(DT)
+		"learn":
+			# #562: LEARN's window
+			menus.press("learn")
+			menus._process(0.0)
+			game.step_frame(DT)
 		"play", "play_ranked":
 			# #540: PLAY's choice, as it opens and on RANKED
 			menus.press("play")
@@ -249,7 +255,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.stage_now = true
 			game.controls["pad0"] = Controls.new("pad0")
 			menus.last_dev = "kb1" if scene == "party" else "pad0"
-			menus.press("play_unranked" if scene in ["party_queue", "party_unranked", "party_found", "party_over"] else "play_ranked")
+			game.open_party("unranked" if scene in ["party_queue", "party_unranked", "party_found", "party_over"] else "ranked", menus.last_dev)
 			if not scene in ["party", "party_over"]:
 				game.net.bind_ip = "127.0.0.1"
 				Settings.put("net_port", 20000 + OS.get_process_id() % 9000)
@@ -314,7 +320,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 		"front_new":
 			# #398: a first launch: PLAY's line points at the tutorial
 			Settings.put("tut_hint", true)
-			menus.focus_on("tutorial")
+			menus.focus_on("learn")
 			menus.focus_on("play")
 			game.step_frame(DT)
 		"tutorial":
@@ -349,6 +355,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			menus.press("practice")
 			(menus._spot_row as UiOption).grab_focus()
 			menus._practice_text.text = menus._spot_line()
+		"cup_hall", "cup_hall8", "cup_bots", "cup_skip", "cup_guest", "cup_two", "cup_later", "cup_eight", "cup_won":
+			_cup(game, scene)
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown", "tour_camp", "tour_camp_bought", "tour_host", "tour_guest", "tour_guest_camp":
 			_tour(game, scene)
 		"lobby":
@@ -767,6 +775,50 @@ func _tour(game, scene: String) -> void:
 		return
 	game.menus.show_screen({"tour_home": "tour_home", "tour_out": "tour_end", "tour_crown": "tour_end", "tour_camp": "tour_camp",
 			"tour_camp_bought": "tour_camp"}.get(scene, "tour_bracket"))
+
+
+## A tournament between people (#563): the hall as its host with friends in, at its largest, and as a friend sees it; the brackets of two,
+## of four teams with a match played and somebody away, of eight's last matches, and won.
+func _cup(game, scene: String) -> void:
+	Net.fake_ips = [{"ip": "100.101.102.103", "kind": "tailscale"}, {"ip": "192.168.1.20", "kind": "home"}]
+	game.cup.open("kb1")
+	game.net.role = Net.Role.HOST
+	game.net.port = 7777
+	var size: Vector2i = {"cup_hall8": Vector2i(8, 3), "cup_bots": Vector2i(8, 3), "cup_skip": Vector2i(4, 3), "cup_eight": Vector2i(7, 3), "cup_won": Vector2i(8, 3), "cup_two": Vector2i(2, 1)}.get(scene, Vector2i(4, 2))
+	game.cup.resize(size.x, size.y)
+	var c: Cup = game.cup.cup
+	var names := ["Max", "Aelfgifu the Bold", "Wilhelmina Longnam…", "Bo", "Ann", "Theo", "Rike"]
+	for n in range(1, 5 if scene in ["cup_hall", "cup_guest"] else (3 if scene == "cup_bots" else (1 if scene == "cup_skip" else 40))):
+		var at := c.free_seat()
+		if at.x < 0:
+			break
+		_other(game, 5 + n, names[n % names.size()] + ("" if n < 7 else " %d" % n))
+		game.cup._do("net%d:pad0" % (5 + n), {"seat": at.x * 3 + at.y})
+		c.person("net%d:pad0" % (5 + n))["role"] = UiText.classes()[n % UiText.classes().size()]
+	if scene == "cup_guest":
+		game.net.role = Net.Role.CLIENT
+		game.net.my_id = 6
+		var d: Dictionary = game.cup.message()
+		game.enter_menu()
+		game.net.role = Net.Role.CLIENT
+		game.net.my_id = 6
+		game.cup.told(d)
+	if scene in ["cup_bots", "cup_skip"]:
+		c.set_bots(3)
+	if scene in ["cup_two", "cup_later", "cup_eight", "cup_won", "cup_skip"]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		c.begin(rng)
+		for k in {"cup_later": 1, "cup_eight": 5, "cup_won": 20}.get(scene, 0):
+			if not c.over():
+				c.settle(3 + k % 2, 1 + (k * 3) % 5 + int(k == 2), k == 2)
+		if scene == "cup_skip" and not c.bots_only():
+			c.settle(2, 1, false)
+		if scene == "cup_later":
+			c.seats[c.pair()[0]][1].here = false
+		game.menus.show_screen("cup_bracket")
+	else:
+		game.menus.show_screen("cup_hall")
 
 
 ## The join screen with keyboard + mouse and this many gamepads plugged in, its models loaded at once.

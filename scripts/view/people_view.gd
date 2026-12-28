@@ -36,7 +36,7 @@ func build() -> void:
 	var v := mn._screen("people", 0.7)
 	var inner := UiTheme.vbox(14)
 	_title = mn._title("PLAYERS")
-	inner.add_child(_title)
+	inner.add_child(Menus.on_plank(_title))
 	_text = mn._title("", "Dim")
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.custom_minimum_size.x = WIDE
@@ -151,6 +151,8 @@ func _during() -> String:
 		return "a match, %d-%d, %s left" % [g.m.score[0], g.m.score[1], "%d:%02d" % [int(g.m.clock) / 60, int(g.m.clock) % 60]]
 	if g.party.on():
 		return "a party (%s)" % g.party.kind
+	if g.cup.cup != null:
+		return "a tournament between people"
 	return "the join screen" if g.in_lobby() else "the menus, after playing"
 
 

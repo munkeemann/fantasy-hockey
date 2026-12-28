@@ -224,7 +224,7 @@ func _lobby() -> void:
 
 func _party() -> void:
 	menus.last_dev = "pad0"
-	menus.press("play_ranked")
+	game.open_party("ranked", menus.last_dev)
 	net.host(21000 + OS.get_process_id() % 9000)
 	net._lag[0] = 100000000.0
 	_tick()

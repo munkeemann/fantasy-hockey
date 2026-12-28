@@ -16,7 +16,7 @@ const DT := 1.0 / 60.0
 const DIRS := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 const MOST := 9                # presses to the furthest thing on a screen
 const MOST_LONG := {"join": 16, "compendium": 24, "practice": 11, "tour_start": 13}   # (a keypad; a book whose halves LB / RB turn; a row of lords)
-const OWN := ["settings_page", "buttons_dev", "credits_page"]   # LB / RB turn the pages
+const OWN := ["cup_bot", "settings_page", "buttons_dev", "credits_page"]   # LB / RB turn the pages
 const MOST_LOBBY := 3          # presses from a person's own skater to anything on the join screen
 
 var game
@@ -96,8 +96,8 @@ func _walk(what: String, back := "") -> void:
 				continue   # (they change the row)
 			at.grab_focus()
 			_tap(d)
-			if name == "play" and menus.screen == "front" and d == JOY_BUTTON_DPAD_LEFT:
-				menus.show_screen(name)   # (#543: left closes the window beside PLAY)
+			if name == "learn" and menus.screen == "front" and d == JOY_BUTTON_DPAD_LEFT:
+				menus.show_screen(name)   # (#543: left closes the window beside LEARN)
 				continue
 			var to := root.gui_get_focus_owner()
 			if to != null and not far.has(to):
@@ -211,6 +211,46 @@ func _party() -> void:
 	game.enter_menu()
 
 
+## #563: a tournament between people, as its host with friends in, at its smallest and its largest.
+func _cup() -> void:
+	game.menus.last_dev = "pad0"
+	game.cup.open("pad0")
+	await _walk("player tournament, alone")
+	for size: Vector2i in [Vector2i(2, 1), Vector2i(8, 3)]:
+		_others()
+		game.cup.resize(size.x, size.y)
+		while game.cup.cup.free_seat().x >= 0:
+			var at: Vector2i = game.cup.cup.free_seat()
+			game.cup._do("net%d:pad0" % (100 + at.x * 3 + at.y), {"seat": at.x * 3 + at.y})
+		game.menus.show_screen("cup_hall")
+		await _walk("player tournament, %d teams of %d" % [size.x, size.y])
+		if size.x == 8:
+			var had: Dictionary = game.cup.cup.seats[7][2]
+			game.cup.cup.seats[7][2] = {}
+			game.menus.focus_on("cup_seat23")
+			game.cup.cup.set_bots(3)
+			game.cup.tell()
+			await _walk("player tournament, with a bot")   # (#566)
+			game.menus.focus_on("cup_seat23")
+			var bot: String = game.cup.cup.fill[7][2]
+			_tap(JOY_BUTTON_LEFT_SHOULDER)
+			var next: String = game.cup.cup.fill[7][2]
+			_tap(JOY_BUTTON_RIGHT_SHOULDER)
+			_ok("player tournament: LB and RB step the bot of the seat in focus", next != bot and game.cup.cup.fill[7][2] == bot and game.menus._focus_id() == "cup_seat23", next)
+			game.cup.cup.seats[7][2] = had
+		game.cup.begin()
+		await _walk("player tournament, bracket of %d" % size.x)
+		while not game.cup.cup.over():
+			game.cup.cup.settle(2, 1, false)
+		game.menus.show_screen("cup_bracket")
+		await _walk("player tournament, won, %d teams" % size.x)
+		if size.x == 2:
+			game.cup.again()
+	game.net.role = Net.Role.OFF
+	game.net.people.list.clear()
+	game.enter_menu()
+
+
 ## #551: hosting (no socket), with this many other PCs, every second one through Steam.
 func _others(n := 1) -> void:
 	game.net.role = Net.Role.HOST
@@ -307,6 +347,8 @@ func _main() -> void:
 	menus._link_update()
 	menus.press("play")
 	await _walk("play", "front")
+	menus.press("learn")
+	await _walk("learn", "front")
 	for drill in ["free", "shooting"]:
 		menus.show_screen("practice")
 		if drill == "shooting":
@@ -315,12 +357,13 @@ func _main() -> void:
 			menus.show_screen("practice")
 		await _walk("practice, %s" % drill, "front")
 	menus.show_screen("tutorial")
-	await _walk("tutorial", "front")
+	await _walk("tutorial", "learn")
 	menus.show_screen("compendium")
-	await _walk("compendium", "front")
+	await _walk("compendium", "learn")
 	menus.show_screen("compendium")
 	menus.compendium_press("team_next")
-	await _walk("compendium, after RB", "front")
+	await _walk("compendium, after RB", "learn")
+	menus.show_screen("front")
 	for i in Settings.PAGES.size():
 		menus.show_screen("settings")
 		for k in i:
@@ -346,7 +389,7 @@ func _main() -> void:
 	await _walk("share", "front")
 	Settings.saves = false
 	game.tour_open()
-	await _walk("tournament, start", "front")
+	await _walk("tournament, start", "play")
 	menus.show_screen("tour_start")
 	menus.tour_view.press("tour_begin")
 	await _walk("tournament, bracket")
@@ -377,6 +420,7 @@ func _main() -> void:
 	await _walk("tournament, end")
 	game.enter_menu()
 	game.tour = null
+	await _cup()
 	_party()
 	await _people()
 	_lobby()

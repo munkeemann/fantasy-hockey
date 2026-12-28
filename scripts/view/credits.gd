@@ -75,7 +75,7 @@ func _init(m: Menus) -> void:
 func build() -> void:
 	var v := menus._screen("credits", 0.7)
 	var inner := UiTheme.vbox(12)
-	inner.add_child(menus._title("CREDITS"))
+	inner.add_child(menus._header("CREDITS"))
 	var across := UiTheme.hbox(28)
 	inner.add_child(across)
 	var list := UiTheme.vbox(8)
