@@ -900,7 +900,8 @@ func _build_learn() -> void:
 	(_footers["learn"] as Control).anchor_left = COLUMN_RIGHT
 
 
-## The window beside LEARN, its top a little above the button's; LEARN stays lit while it's open.
+## The window beside LEARN, its middle level with the middle of the menu's buttons (Sean: "Make the pop out screen centered in the
+## middle of the menu stack instead of being low"); LEARN stays lit while it's open.
 func _lay_learn(open: bool) -> void:
 	var learn := _buttons["learn"] as Button
 	(_footers["front"] as Control).visible = not open
@@ -910,9 +911,9 @@ func _lay_learn(open: bool) -> void:
 		return
 	learn.add_theme_stylebox_override("normal", _root.theme.get_stylebox("focus", "Button"))
 	learn.icon = null   # (the lantern hangs on the one in focus)
-	var at := learn.get_global_rect()
+	var stack := (_buttons["play"] as Control).get_global_rect().merge((_buttons["quit"] as Control).get_global_rect())
 	_learn_box.reset_size()
-	_learn_box.position = Vector2(_front_frame.get_global_rect().end.x + 4.0, clampf(at.position.y - 40.0, 8.0, _root.size.y - _learn_box.size.y - 70.0)).round()
+	_learn_box.position = Vector2(_front_frame.get_global_rect().end.x + 4.0, clampf(stack.get_center().y - _learn_box.size.y / 2.0, 8.0, _root.size.y - _learn_box.size.y - 70.0)).round()
 
 
 ## Left and right along buttons in a row, the ends staying put (#539): on their own they can go past the next one, to

@@ -4104,8 +4104,10 @@ func _play_checks(menus: Menus) -> void:
 	var learn: Rect2 = menus._buttons["learn"].get_global_rect()
 	var beside: bool = menus._screens["front"].visible and box.position.x > learn.end.x and box.position.y < learn.end.y and box.end.y > learn.position.y \
 			and menus._root.get_global_rect().encloses(box) and menus.state().focus == "tutorial"
+	var stack: Rect2 = menus._buttons["play"].get_global_rect().merge(menus._buttons["quit"].get_global_rect())
+	beside = beside and absf(box.get_center().y - stack.get_center().y) < 2.0
 	await _tap_ui(JOY_BUTTON_DPAD_LEFT)
-	_ok("LEARN is a window to the right of its button with the front menu still up, and left closes it onto LEARN (#543)", beside
+	_ok("LEARN is a window to the right of the menu, level with the middle of its buttons, with the front menu still up, and left closes it onto LEARN (#543)", beside
 			and menus.screen == "front" and menus.state().focus == "learn" and not menus._screens["learn"].visible, "%s beside %s; %s" % [box, learn, menus.state().focus])
 	menus.focus_on("play")
 	await _tap_ui(JOY_BUTTON_A)
