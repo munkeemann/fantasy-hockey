@@ -449,8 +449,10 @@ Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a n
 PLAY opens a choice (#540, Sean: "I want to add an option for ranked, unranked, and bots. Bots is what happens now when
 the player selects play."; Menus screen "play"), in a window to the right of the button (#543, Sean: "Instead of going to a
 whole new screen to select play mode, a window should pop out to the right of the play button"): the front menu stays up
-behind it with PLAY lit (`Menus._lay_play`). From the top (Sean: "ranked, unranked, bots"), RANKED and UNRANKED open a
-party and BOTS, in focus as it opens (A twice is still the way into a match), the join screen. BACK on any comes back to it (`Game.leave_lobby`); B, left or a click beside the window closes it.
+behind it with PLAY lit (`Menus._lay_play`). From the top (Sean: "ranked, unranked, bots"), RANKED and UNRANKED are
+coming soon (`UiText.TO_COME`: dim, a SOON tag, they open nothing; #564, Sean: "Set the "unranked" and "ranked" options back to "coming soon"
+as they were before"; the party below is opened by the checks, `Game.open_party`, and by `--party=`, till one is taken out of that list)
+and BOTS, in focus as it opens (A twice is still the way into a match), the join screen. BACK on any comes back to it (`Game.leave_lobby`); B, left or a click beside the window closes it.
 The front menu has the windows' wooden frame round it too (Sean: "Add the wooden boarder to the full main menu screen
 also"; `Menus._oak_column`), the logo hung over its top edge.
 The party (#542, Sean: "add a "lobby" screen with your character and two empty slots and an invite button. When people

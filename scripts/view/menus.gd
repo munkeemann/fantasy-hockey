@@ -302,7 +302,10 @@ func press(id: String) -> void:
 		"play_bots":
 			game.enter_lobby()
 		"play_ranked", "play_unranked":
-			game.open_party(id.substr(5), last_dev)   # #542
+			if id in UiText.TO_COME:
+				_play_focus(id)   # (#564: the line under the buttons says so)
+			else:
+				game.open_party(id.substr(5), last_dev)   # #542
 		"party_ready", "party_start":
 			game.mouse_press(id)
 		"party_invite":
@@ -761,6 +764,8 @@ func _build_play() -> void:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.focus_entered.connect(_play_focus.bind(it[0]))
 		col.add_child(b)
+		if it[0] in UiText.TO_COME:
+			_to_come(b)
 	_play_text = _column_text(col, UiText.play_text("play_bots", false))
 	_play_text.custom_minimum_size = Vector2(340, 96)
 	var three: Array = ["play_ranked", "play_unranked", "play_bots"].map(func(id: String) -> Button: return _buttons[id])
@@ -800,8 +805,23 @@ func _lay_play(open: bool) -> void:
 	_play_box.position = Vector2(_front_frame.get_global_rect().end.x + 4.0, clampf(at.position.y - 40.0, 8.0, _root.size.y - _play_box.size.y - 70.0)).round()
 
 
+## A button for something that isn't open yet (#540, #564): it can be looked at, dim, with a SOON tag; its line says the rest.
+func _to_come(b: Button) -> void:
+	b.self_modulate = Color(0.62, 0.62, 0.66)
+	for st in ["font_color", "font_focus_color", "font_hover_color"]:
+		b.add_theme_color_override(st, Color(UiTheme.WOOD_TEXT, 0.6))
+	var soon := UiTheme.tag("SOON", 16)
+	soon.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	soon.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	soon.grow_vertical = Control.GROW_DIRECTION_BOTH
+	soon.offset_left = -20
+	soon.offset_right = -20
+	b.add_child(soon)
+
+
 func _play_focus(id: String) -> void:
 	_play_text.text = UiText.play_text(id, game != null and game.party.seek.why() == "")   # #553
+	_play_text.add_theme_color_override("font_color", UiTheme.GOLD if id in UiText.TO_COME else UiTheme.WOOD_TEXT)
 
 
 ## Left and right along buttons in a row, the ends staying put (#539): on their own they can go past the next one, to

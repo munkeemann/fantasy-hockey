@@ -88,6 +88,12 @@ const PLAY_TEXT := {
 	"play_bots": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
 }
 
+## The ones that aren't open yet (#540, #564, Sean: "Set the "unranked" and "ranked" options back to "coming soon" as they were
+## before. I think the party system looks good with what we have for now and I can test more when we get closer to release."). Take one
+## out of here and its button opens the party again; the checks open it with Game.open_party.
+const TO_COME := ["play_ranked", "play_unranked"]
+const SOON := "Coming in a later version."
+
 ## #553: the party's screen. Why UNRANKED can't look for other players (MatchSearch.WHY), said before START; and what RANKED says.
 const PARTY_WHY := {
 	"closed": "Finding other players isn't open yet. START plays right away, against bots.",
@@ -108,6 +114,8 @@ const PARTY_FULL := "That party is full."
 
 ## PLAY's line for one of its buttons; open: UNRANKED can look for other players.
 static func play_text(id: String, open: bool) -> String:
+	if id in TO_COME:
+		return SOON
 	return PLAY_TEXT.get(id + "_open" if open else id, PLAY_TEXT.get(id, ""))
 
 

@@ -3891,7 +3891,7 @@ func _bot_class_checks(menus: Menus) -> void:
 func _party_checks(menus: Menus) -> void:
 	game.enter_menu("play")
 	menus.last_dev = "pad0"
-	menus.press("play_ranked")
+	game.open_party("ranked", menus.last_dev)
 	game._refresh_lobby()
 	var st: Dictionary = menus.state().party
 	var names: Array = st.slots.map(func(s: Dictionary) -> String: return s.name)
@@ -3929,7 +3929,7 @@ func _party_checks(menus: Menus) -> void:
 	link.begin()
 	link.my_name = ""
 	game.enter_menu("play")
-	menus.press("play_unranked")
+	game.open_party("unranked", menus.last_dev)
 	me = game._person("pad0")
 	_press("pad0", ["join"])
 	var before: String = menus.state().party.note
@@ -4020,7 +4020,7 @@ func _party_checks(menus: Menus) -> void:
 func _party_match(menus: Menus) -> void:
 	game.enter_menu("play")
 	game.bot_picks = [["monk", "", ""], ["", "", ""]]
-	menus.press("play_unranked")
+	game.open_party("unranked", menus.last_dev)
 	_press("kb1", ["join"])
 	_press("pad0", ["right"])
 	for dev in ["pad0", "kb1"]:
@@ -4057,8 +4057,7 @@ func _party_match(menus: Menus) -> void:
 	game.bot_picks = [["", "", ""], ["", "", ""]]
 
 
-## #540: PLAY's choice with a real gamepad: it opens on BOTS; RANKED and UNRANKED open a party (#542), whose B comes back onto
-## them; B is the front menu, on PLAY; BOTS the join screen, whose B comes back here. #539: LB / RB from a person's own skater through
+## #540: PLAY's choice with a real gamepad: it opens on BOTS; RANKED and UNRANKED only say they are coming (#564); B is the front menu, on PLAY; BOTS the join screen, whose B comes back here. #539: LB / RB from a person's own skater through
 ## every bot, left to right and round, while they choose their class and once they're ready.
 func _play_checks(menus: Menus) -> void:
 	game.enter_menu()
@@ -4071,14 +4070,14 @@ func _play_checks(menus: Menus) -> void:
 		await _tap_ui(JOY_BUTTON_DPAD_UP)   # (BOTS is the bottom one, #543)
 		var line: String = menus._play_text.text
 		await _tap_ui(JOY_BUTTON_A)
-		var there := [menus.screen, menus.state().party.title, line == UiText.PLAY_TEXT[["play_unranked", "play_ranked"][k]]]
-		await _tap_ui(JOY_BUTTON_B)
-		said.append(there + [menus.screen, menus.state().focus, game.joined.size()])
+		var b: Button = menus._buttons[["play_unranked", "play_ranked"][k]]
+		said.append([line == UiText.SOON, menus.screen, menus.state().focus, game.in_lobby(), game.party.on(),
+				b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "SOON")])
 	await _tap_ui(JOY_BUTTON_B)
 	var back := "%s %s" % [menus.screen, menus.state().focus]
-	_ok("PLAY opens on BOTS; RANKED and UNRANKED open their party and B there comes back onto them; B is the front menu, on PLAY (#540)",
-			opens == "play play_bots" and back == "front play" and said == [["party", "UNRANKED PARTY", true, "play", "play_unranked", 0],
-			["party", "RANKED PARTY", true, "play", "play_ranked", 0]], "%s; %s; %s" % [opens, said, back])
+	_ok("PLAY opens on BOTS; RANKED and UNRANKED wear SOON, say so and open nothing; B is the front menu, on PLAY (#540, #564)",
+			opens == "play play_bots" and back == "front play" and said == [[true, "play", "play_unranked", false, false, true],
+			[true, "play", "play_ranked", false, false, true]], "%s; %s; %s" % [opens, said, back])
 	await _tap_ui(JOY_BUTTON_A)
 	menus._process(0.0)
 	var box: Rect2 = menus._play_box.get_global_rect()

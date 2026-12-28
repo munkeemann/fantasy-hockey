@@ -76,7 +76,7 @@ func _people(game: Node, scene: String) -> void:
 	if scene == "party_players":
 		game.enter_menu()
 		game.stage_now = true
-		menus.press("play_ranked")
+		game.open_party("ranked", menus.last_dev)
 		game.net.host(20000 + OS.get_process_id() % 9000)
 	_other(game, 7, "Max", 22)
 	if scene != "lobby_people_steam":
@@ -249,7 +249,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.stage_now = true
 			game.controls["pad0"] = Controls.new("pad0")
 			menus.last_dev = "kb1" if scene == "party" else "pad0"
-			menus.press("play_unranked" if scene in ["party_queue", "party_unranked", "party_found", "party_over"] else "play_ranked")
+			game.open_party("unranked" if scene in ["party_queue", "party_unranked", "party_found", "party_over"] else "ranked", menus.last_dev)
 			if not scene in ["party", "party_over"]:
 				game.net.bind_ip = "127.0.0.1"
 				Settings.put("net_port", 20000 + OS.get_process_id() % 9000)
