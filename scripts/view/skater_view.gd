@@ -37,6 +37,7 @@ extends Node3D
 ## shows each way (ShiftPuffFx, from shift_t). `base_look` stays his own.
 
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
+const MOVE_IN := 7.0                   # a second: from standing into skating as he pushes off (#570; the real skating 3, as out of it)
 const CROSS_OUT := 6.0                 # ... a turn's crossover out of the way of the other one's (#513; the real skating's 10: his lean less) ...
 const CROSS_IN := 4.0                  # ... and in (and out into straight skating)
 const FADE := 9.0                      # blend weights move this fast (per second)
@@ -599,7 +600,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	shot_back = shot_back.move_toward(drawn * _w.act, dt * DRAW_BACK) if s.has_puck else Vector2.ZERO
 	# skating underneath: idle when still, glide, the stride by push, crossovers in hard carves
 	var moving := speed > 0.4 or s.push > 0.05
-	_w.move = move_toward(_w.move, 1.0 if moving else 0.0, dt * 3.0)
+	_w.move = move_toward(_w.move, 1.0 if moving else 0.0, dt * (MOVE_IN if moving and not _real else 3.0))
 	# (real skating: a full stride at any speed while he pushes at all, not a half one as the push falls off near the top)
 	var stride_to := smoothstep(0.02, 0.22, s.push) if _real else clampf(s.push * 1.6, 0.0, 1.0)
 	_w.stride = move_toward(_w.stride, stride_to, dt * FADE * 0.6)
