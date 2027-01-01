@@ -1307,7 +1307,7 @@ func _build_lobby() -> void:
 	var plank := PanelContainer.new()
 	plank.name = "Devices"
 	plank.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plank.add_theme_stylebox_override("panel", _wood("plank", [80, 30, 80, 24], [48, 16, 48, 12]))
+	plank.add_theme_stylebox_override("panel", _wood("plank", [80, 30, 80, 24], [72, 16, 72, 12]))      # (clear of the iron corners)
 	plank.custom_minimum_size = Vector2(420, 64)
 	_lobby_devices = UiTheme.hbox(24)
 	_lobby_devices.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1727,6 +1727,14 @@ func _words(text: String, px: int, color: Color = UiTheme.WOOD_TEXT) -> Label:
 	return l
 
 
+## Small words at a panel's end, over its icicles and iron corner: outlined as its first ones are (#570).
+func _aside(text: String) -> Label:
+	var l := UiTheme.label(text, "Small", UiTheme.WOOD_TEXT)
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.02, 0.95))
+	return l
+
+
 ## One person's panel: who and which class, its bars (UiText.bars, the sim's numbers), and the buttons for what they're
 ## choosing now. Roomier with one or two people; past four, no bars.
 func _cell(q: Dictionary, n: int) -> PanelContainer:
@@ -1764,14 +1772,14 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 		hand = "LEFT" if float(q.hand) < 0.0 else "RIGHT"
 		if String(q.key) != "":
 			head.add_child(UiTheme.keycap(String(q.key), pad))
-		head.add_child(UiTheme.label(("Shoots: " if n <= 2 else "") + hand, "Small", UiTheme.WOOD_TEXT))
+		head.add_child(_aside(("Shoots: " if n <= 2 else "") + hand))
 	# #361: a class with more than one skin: the button that steps it, and (roomy) the word.
 	var skin := ""
 	if int(q.get("skins", 1)) > 1:
 		skin = "Look %d/%d" % [Skins.of(_look_of(q)).find(String(q.skin)) + 1, int(q.skins)]
 		if String(q.get("skin_key", "")) != "":
 			head.add_child(UiTheme.keycap(String(q.skin_key), pad))
-		head.add_child(UiTheme.label(skin if n <= 2 else "Look", "Small", UiTheme.WOOD_TEXT))
+		head.add_child(_aside(skin if n <= 2 else "Look"))
 	v.add_child(head)
 	var bars := UiText.bars(role)
 	if n <= 4:
@@ -2165,10 +2173,17 @@ func _pause_spot_step(dir: int) -> void:
 func _controls_card() -> Control:
 	var p := PanelContainer.new()
 	p.theme_type_variation = "Card"
+	var room := UiTheme.card_box()
+	if room != null:      # (the words clear of the frame's beams, #570)
+		room.content_margin_left = 34
+		room.content_margin_right = 30
+		room.content_margin_top = 24
+		room.content_margin_bottom = 22
+		p.add_theme_stylebox_override("panel", room)
 	var g := GridContainer.new()
 	g.columns = 3
 	g.add_theme_constant_override("h_separation", 18)
-	g.add_theme_constant_override("v_separation", 8)
+	g.add_theme_constant_override("v_separation", 7)
 	p.add_child(g)
 	_controls_grid = g
 	_fill_controls(false, false)
