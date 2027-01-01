@@ -288,6 +288,7 @@ func _environment() -> void:
 	env.glow_intensity = 0.6
 	env.glow_bloom = 0.05
 	env.glow_hdr_threshold = 1.4      # over the lit ice (RinkView)
+	_grade(env)
 	env_node = WorldEnvironment.new()
 	env_node.name = "Environment"
 	env_node.environment = env

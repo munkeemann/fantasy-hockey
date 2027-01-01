@@ -5,6 +5,12 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
 
 ## Pipelines
 
+**True pictures and frame times** (#570; Windows, a real graphics card): `python tools/real_shot.py <out> hud1,ice_low,live
+[--arena=tavern] [--quality=2]` runs the game on a hidden desktop, so nobody sees a window, and writes a PNG a scene and
+`timings.csv` (the median, the slowest hundredth, triangles, draw calls, the card's own ms). Every scene of `ui_shot.gd`, and
+`ice_<view>` and `live` (`tools/real_shot.gd`). `--try=shine:0.2,rough:0.22` tries a light setting before it is written down.
+One run at a time; it refuses while a full-screen game is open.
+
 - **Where a built skater goes** (#546, `skater_files.py`): a `<look>_lowpoly` into `assets/skaters/`, which is what the game and
   its releases draw; a `<look>` into `assets/skaters_original/`, which only the project has (and the design page). So a new class
   needs its low-poly model before it can go out: flow_check says so when it is missing.

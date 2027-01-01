@@ -37,6 +37,9 @@ func _seen(game: Node, scene: String, tag: String) -> void:
 	if scene.begins_with("ice_"):
 		var v: Array = VIEWS[scene.substr(4)]
 		game.hud.visible = false
+		for n in game.find_children("*", "Control", true, false):
+			if n is NameTags:
+				(n as Control).visible = false      # (they hang where the player's own camera sees the heads)
 		var cam := Camera3D.new()
 		game.add_child(cam)
 		cam.fov = v[2]
@@ -91,7 +94,7 @@ func _seen(game: Node, scene: String, tag: String) -> void:
 	f.store_string("\n".join(_rows) + "\n")
 
 
-## --try=what:number,...: one change at a time, to see it before it is written down. shine (the high lamps in the ice), rough
+## --try=what:number,...: one change at a time, to see it before it is written down. shine (the high lamps in the ice), size (the lamps'), rough
 ## (the ice's), ssr (things mirrored in it: how far a step reaches), con, sat, exp (the picture's contrast, colour, light), sun, dusk.
 func _try(game: Node) -> void:
 	for a in OS.get_cmdline_user_args():
@@ -104,6 +107,9 @@ func _try(game: Node) -> void:
 				"shine":
 					for l: Light3D in get_nodes_in_group(RinkView.HIGH_GROUP):
 						l.light_specular = x
+				"size":
+					for l: Light3D in get_nodes_in_group(RinkView.HIGH_GROUP):
+						l.light_size = x
 				"rough":
 					(game.rink_view._mat("ice") as StandardMaterial3D).roughness = x
 				"spec":
@@ -135,6 +141,7 @@ func _try(game: Node) -> void:
 
 
 func _own_scene(game: Node, scene: String) -> void:
+	root.disable_3d = false      # (a scene before this one, freed with the compendium open, leaves it off)
 	if not scene.begins_with("ice_") and scene != "live":
 		return
 	if scene == "live":
