@@ -3318,6 +3318,7 @@ func _on_event(e: Dictionary) -> void:
 		hit_stop.hit(e, _draw, _skater_props, humans.keys())   # #485
 	event_counts[kind] = int(event_counts.get(kind, 0)) + 1
 	rink_view.life.event(e, m, practice)   # #483
+	PlayerCam.answer(e, split.cams, m)   # #570 (before the kicks below: the way they tip)
 	match kind:
 		"goal":
 			var team := int(e.get("team", 0))

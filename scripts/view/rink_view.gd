@@ -97,7 +97,10 @@ const HIGH_GROUP := &"high_lamp"
 const HIGH_AT := Vector3(6.5, 11.4, 29.0)
 const HIGH_ENERGY := 2.8
 const HIGH_RANGE := 42.0
-const HIGH_SHINE := 0.4        # (0.8 burnt white holes in the ice beside the puck)
+const HIGH_SHINE := 0.2        # (0.8 burnt white holes in the ice beside the puck, and so did 0.4 on the real card, #570)
+const CONTRAST := 1.06         # every arena's picture, after the film curve (it washed the ice and the team colours out, #570)
+const COLOUR := 1.08
+const LAMP_BRIGHT := 2.4       # the lamps' own brightness: over the glow's threshold, or they are white discs
 const FILL_SPECULAR := 0.2
 
 const FADE_KEEP := 0.3         # how much of the wall stays in front of a camera outside the rink
@@ -384,7 +387,7 @@ func _mat(key: String) -> StandardMaterial3D:
 		"ice":
 			m.albedo_texture = _tex("ice.jpg")
 			m.vertex_color_use_as_albedo = true      # the light pool (_pool)
-			m.roughness = 0.15              # glossy: the high lamps show in it (#517; 0.24 before), the far lines still do too
+			m.roughness = 0.22              # glossy: the high lamps show in it (#517) as long soft streaks (0.15: small burnt spots, #570)
 			m.metallic_specular = 0.7
 			m.detail_enabled = true
 			m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
@@ -738,6 +741,13 @@ func _ripple(team: int, level: float, t: float) -> void:
 	ArenaMoments.relay(mi.mesh as ArrayMesh, _cloth, v, lit)
 
 
+## The last touch on an arena's picture. It costs nothing: the film curve's own pass does it.
+static func _grade(env: Environment) -> void:
+	env.adjustment_enabled = true
+	env.adjustment_contrast = CONTRAST
+	env.adjustment_saturation = COLOUR
+
+
 func _environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -767,6 +777,7 @@ func _environment() -> void:
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.03
 	env.glow_hdr_threshold = 1.4      # over the lit ice and a white fur in the sun: the fires glow, not them
+	_grade(env)
 	env_node = WorldEnvironment.new()
 	env_node.name = "Environment"
 	env_node.environment = env
@@ -829,7 +840,7 @@ func _high_lamps(col: Color, chain_y: float, end_z: float, high := HIGH_AT.y) ->
 			l.omni_range = HIGH_RANGE
 			l.omni_attenuation = 0.8
 			l.light_energy = HIGH_ENERGY
-			l.light_specular = HIGH_SHINE
+			l.light_specular = HIGH_SHINE * pow(high / HIGH_AT.y, 2.0)      # (nearer the ice, as in the tavern, it burns sooner)
 			l.light_color = col
 			l.light_cull_mask = 0xFFFFFFFF & ~SHADE_LAYER      # the stands stay dim round the bright ice
 			l.shadow_enabled = false
@@ -848,13 +859,34 @@ func _high_lamps(col: Color, chain_y: float, end_z: float, high := HIGH_AT.y) ->
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var flame := col if chain_y == 0.0 else Color(1.0, 0.78, 0.42)
-	m.albedo_color = flame
-	m.emission_enabled = true
-	m.emission = flame
-	m.emission_energy_multiplier = 2.0
+	m.albedo_color = Color(flame.r * LAMP_BRIGHT, flame.g * LAMP_BRIGHT, flame.b * LAMP_BRIGHT)    # (an unshaded material leaves its emission out: #570)
 	mi.mesh = glass.commit(m)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	_lamp_halos(flame, high, 5.0, 0.5 if chain_y == 0.0 else 0.22)
+
+
+## A soft round of light about each great lamp, always facing the camera: `size` m across, `k` how strong.
+func _lamp_halos(col: Color, high: float, size: float, k: float) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/rink/elven/glow.png") as Texture2D
+	var c := col.srgb_to_linear() * k
+	m.albedo_color = Color(c.r, c.g / 0.515, c.b / 0.156).linear_to_srgb()      # (the picture is amber: that taken out again)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.disable_fog = true
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * size
+	q.material = m
+	for i in 4:
+		var mi := MeshInstance3D.new()
+		mi.name = "HighLampHalo%d" % i
+		mi.mesh = q
+		mi.position = Vector3(HIGH_AT.x * (1.0 if i < 2 else -1.0), high + 0.2, HIGH_AT.z * (1.0 if i % 2 == 0 else -1.0))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 
 
 ## An iron wheel of twelve candles and a smaller one of six over it, on four stays from the chain's end.
@@ -1512,6 +1544,9 @@ static func shot_info(world: Node) -> Dictionary:
 	var shade := []
 	for n in world.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
+		if String(g.name).begins_with("HighLampHalo"):
+			g.visible = false      # (glTF has neither its added light nor its turning to the camera: a brown disc)
+			continue
 		if g.layers == SHADE_LAYER:
 			shade.append(String(g.name))
 		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
@@ -1533,7 +1568,8 @@ static func shot_info(world: Node) -> Dictionary:
 		look = {"tone": "agx" if e.tonemap_mode == Environment.TONE_MAPPER_AGX else "filmic", "white": e.tonemap_white,
 			"exposure": e.tonemap_exposure, "glow": e.glow_intensity, "glow_bloom": e.glow_bloom,
 			"glow_threshold": e.glow_hdr_threshold, "edge": SkaterLight.info(), "shaded": 0.0,
-			"sky": e.background_energy_multiplier, "back": [e.background_color.r, e.background_color.g, e.background_color.b]}
+			"sky": e.background_energy_multiplier, "contrast": e.adjustment_contrast if e.adjustment_enabled else 1.0,
+					"saturation": e.adjustment_saturation if e.adjustment_enabled else 1.0, "back": [e.background_color.r, e.background_color.g, e.background_color.b]}
 	return {"shade": shade, "look": look, "sky": ProjectSettings.globalize_path(sky) if sky != "" and FileAccess.file_exists(sky) else "",
 		"far": 500.0, "no_shadow": no_shadow,
 		"fog": {"color": [c.r, c.g, c.b], "density": density, "height": -1000.0, "height_density": 0.0},

@@ -37,11 +37,13 @@ extends Node3D
 ## shows each way (ShiftPuffFx, from shift_t). `base_look` stays his own.
 
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
+const MOVE_IN := 7.0                   # a second: from standing into skating as he pushes off (#570; the real skating 3, as out of it)
 const CROSS_OUT := 6.0                 # ... a turn's crossover out of the way of the other one's (#513; the real skating's 10: his lean less) ...
 const CROSS_IN := 4.0                  # ... and in (and out into straight skating)
 const FADE := 9.0                      # blend weights move this fast (per second)
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
 const ACT_OUT := 0.30                  # ... and out of the last one into skating (#509: 0.15; the top hand has further to go, back beside the hip)
+const AGAIN := 0.05                    # s apart in an action's clip: more, and it fades over to itself instead of jumping there
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
 const MOUTH_AHEAD := 0.26              # m: a Dragon-Knight's mouth, ahead of his head bone (mouth_at, #439) ...
 const MOUTH_UP := 0.06                 # ... and above it
@@ -579,7 +581,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		if _flipped and TWIN.get(_slot_clip[_slot], "") == action:
 			_slot_clip[_slot] = action          # the same move seen in the mirror: swapped in place, no fade
 			_set_slot_anim(_slot, action)
-		elif action != _slot_clip[_slot]:
+		elif action != _slot_clip[_slot] or (_last_action == "" and _w.act > 0.02 and absf(at - float(_slot_t[_slot])) > AGAIN):
+			# (#570: the same action again while the last one is still fading out comes in beside it: it was wound back to
+			# its start in one frame, a second tap of the brakes throwing his head 30 cm)
 			_slot = 1 - _slot
 			_slot_clip[_slot] = action
 			_set_slot_anim(_slot, action)
@@ -596,7 +600,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	shot_back = shot_back.move_toward(drawn * _w.act, dt * DRAW_BACK) if s.has_puck else Vector2.ZERO
 	# skating underneath: idle when still, glide, the stride by push, crossovers in hard carves
 	var moving := speed > 0.4 or s.push > 0.05
-	_w.move = move_toward(_w.move, 1.0 if moving else 0.0, dt * 3.0)
+	_w.move = move_toward(_w.move, 1.0 if moving else 0.0, dt * (MOVE_IN if moving and not _real else 3.0))
 	# (real skating: a full stride at any speed while he pushes at all, not a half one as the push falls off near the top)
 	var stride_to := smoothstep(0.02, 0.22, s.push) if _real else clampf(s.push * 1.6, 0.0, 1.0)
 	_w.stride = move_toward(_w.stride, stride_to, dt * FADE * 0.6)

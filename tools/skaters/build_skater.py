@@ -1449,7 +1449,10 @@ if BOW and not GOALIE:
 goalie_gear = None
 banded = []         # faces of the team's bands on it: smooth, where the rest of the gear is flat
 if GOALIE:
-    import goalie_gear as GG
+    if opt("--like"):           # a low-poly goalie's is in facets, as his body is (#570)
+        import lowpoly_gear as GG
+    else:
+        import goalie_gear as GG
     goalie_gear, bands = GG.make(GOALIE_STYLE, GEAR_D, GEAR_AT)
     for pts, faces, bone in bands:
         vs = [bm.verts.new(p) for p in pts]
@@ -1458,7 +1461,8 @@ if GOALIE:
         for f in faces:
             face = bm.faces.new([vs[i] for i in f])
             face.material_index = MI["fb_team"]
-            banded.append(face)
+            if not getattr(GG, "FLAT", False):
+                banded.append(face)
 gear_me = bpy.data.meshes.new("Gear")
 body0 = skins[0]
 inv = body0.matrix_world.inverted()

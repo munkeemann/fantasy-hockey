@@ -601,32 +601,60 @@ def sky():
 
     def ridge(base_v, amp_v, col_rock, col_snow, seed, haze, peaks):
         """A ring of peaks round the horizon: each peak a steep triangle (the skyline is the highest of them), a little
-        jagged; snow on the top part, lit pink on the slopes facing the sunset glow, blue-grey on the far slopes."""
+        jagged. Cut in flat facets, as the skaters are (#570): a crooked crest runs down from each summit, the side toward
+        the sunset glow lit, the other in shade, a spur on each; the snow ends in teeth. Drawn at N times the size and
+        shrunk, or the steep edges come out as stairs."""
+        import numpy as np
+        N = 3
         r2 = random.Random(seed)
         tops = [(r2.uniform(0, W), r2.uniform(0.35, 1.0), r2.uniform(1.1, 2.4), r2.uniform(1.1, 2.4)) for _ in range(peaks)]
         ph1, ph2 = r2.uniform(0, 6.3), r2.uniform(0, 6.3)
-        jag = [r2.uniform(-1, 1) for _ in range(W // 8 + 1)]
-        hts = []
-        for x in range(W):
-            h = 0.2 + 0.07 * math.sin(x / W * math.tau * 5 + ph1) + 0.05 * math.sin(x / W * math.tau * 13 + ph2)   # foothills
-            for px_, ph, sl, sr in tops:
-                dx = (x - px_ + W / 2) % W - W / 2            # wraps round the panorama
-                dxn = dx / W * 24.0
-                h = max(h, ph - (sl if dx < 0 else sr) * abs(dxn))
-            j = jag[x // 8] * (1 - (x % 8) / 8) + jag[min(len(jag) - 1, x // 8 + 1)] * ((x % 8) / 8)
-            hts.append(max(0.04, h + 0.025 * j))
-        rock = lerp(col_rock, (168, 86, 120), haze)
-        snow_lit = lerp(col_snow, (236, 160, 150), haze)
-        snow_dark = lerp(mul(col_snow, 0.72), (150, 110, 150), haze)
-        d2 = ImageDraw.Draw(img)
-        for x in range(W):
-            h = hts[x]
-            y_top = H * (base_v - amp_v * h)
-            d2.line(((x, y_top), (x, H * 0.5 + 4)), fill=rock)
-            if h > 0.42:
-                depth = H * amp_v * (h - 0.42) * 0.75
-                lit = hts[(x + 1) % W] >= hts[x - 1]
-                d2.line(((x, y_top), (x, y_top + depth)), fill=snow_lit if lit else snow_dark)
+        jag = np.array([r2.uniform(-1, 1) for _ in range(W // 8 + 1)])
+        x = (np.arange(W * N) + 0.5) / N
+        h = 0.2 + 0.07 * np.sin(x / W * math.tau * 5 + ph1) + 0.05 * np.sin(x / W * math.tau * 13 + ph2)      # foothills
+        near = np.zeros(len(x), int)
+        best = np.full(len(x), -9.0)
+        for k, (px_, ph, sl, sr) in enumerate(tops):
+            dx = ((x - px_ + W / 2) % W - W / 2) / W * 24.0                      # wraps round the panorama
+            hk = ph - np.where(dx < 0, sl, sr) * np.abs(dx)
+            near = np.where(hk > best, k, near)
+            best = np.maximum(best, hk)
+        peak = np.clip((best - h) / 0.22, 0.0, 1.0)                              # 0 in the foothills: no facets there
+        h = np.maximum(h, best)
+        h = np.maximum(0.04, h + 0.025 * np.interp(x / 8, np.arange(len(jag)), jag))
+        y0 = int(H * (base_v - amp_v * 1.1))
+        rows = int(H * 0.5) + 4 - y0
+        y = y0 + (np.arange(rows * N) + 0.5)[:, None] / N
+        up = (base_v - y / H) / amp_v                                            # how high a pixel is, as h counts it
+        t = np.array(tops)[near]
+        side = ((x - t[:, 0] + W / 2) % W - W / 2) / W * 24.0                    # from the summit, as the slopes count it
+        down = np.maximum(t[:, 1] - up, 0.0)                                     # under the summit
+
+        def zig(v, step, k0):
+            """A crooked line: -1..1 at every `step` of v, straight between; each peak its own."""
+            q = v / step
+            c = np.floor(q)
+            val = lambda c_: np.sin((c_ + 1) * 12.9898 + (near + k0) * 78.233) * 43758.5453 % 1.0 * 2 - 1
+            return val(c) + (val(c + 1) - val(c)) * (q - c)
+
+        crest = 0.10 * zig(down, 0.16, 0) * np.minimum(down / 0.1, 1.0)
+        lit = side < crest
+        spur_l = side < crest - down / t[:, 2] * (0.52 + 0.1 * zig(down, 0.2, 7))
+        spur_r = side > crest + down / t[:, 3] * (0.48 + 0.1 * zig(down, 0.2, 11))
+        light = np.where(lit, np.where(spur_l, 0.86, 1.0), np.where(spur_r, 0.52, 0.64))
+        teeth = 0.07 * zig(side + 9.0, 0.045, 3)
+        snow = up > 0.40 + teeth + np.where(lit, 0.0, 0.05)
+        rock = np.array(lerp(col_rock, (168, 86, 120), haze), float)
+        white = np.array(lerp(col_snow, (236, 160, 150), haze), float)
+        shade = np.array(lerp(mul(col_snow, 0.5), (110, 84, 140), haze), float)      # (snow in shade goes blue, not grey)
+        k = ((light - 0.52) / 0.48 * peak + 0.4 * (1.0 - peak))[..., None]
+        col = np.where(snow[..., None], shade + (white - shade) * k, rock * (0.8 + 0.45 * k))
+        a = (up < h)[..., None].astype(float)
+        flat = lambda m: m.reshape(rows, N, W, N, -1).mean((1, 3))
+        under = np.asarray(img.crop((0, y0, W, y0 + rows)), float)
+        cover = flat(a)
+        out = under * (1 - cover) + flat(col * a)
+        img.paste(Image.fromarray(np.clip(out, 0, 255).astype("uint8")), (0, y0))
 
     ridge(0.475, 0.075, (64, 50, 92), (232, 206, 222), SEED + 8, 0.5, 46)
     ridge(0.5, 0.045, (36, 30, 54), (200, 186, 208), SEED + 9, 0.15, 44)

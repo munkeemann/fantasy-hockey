@@ -212,6 +212,11 @@ static func _entry(b: Button, on: bool = false) -> void:
 			sb.content_margin_top = 0.0
 			sb.content_margin_bottom = 0.0
 			b.add_theme_stylebox_override(st, sb)
+		# (the gold leaf is taller than a slim row: its edges ran through the name, #570)
+		var gilt := UiTheme.box(Color(CompendiumArt.GILT, 0.5), CompendiumArt.OCHRE, 2, 3, 0)
+		gilt.content_margin_left = 14
+		gilt.content_margin_right = 14
+		b.add_theme_stylebox_override("focus", gilt)
 
 
 ## A silk bookmark hanging over the top of the page: blue, red for the section open now, gold for the focus.

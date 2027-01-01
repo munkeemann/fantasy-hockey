@@ -20,6 +20,10 @@ extends Camera3D
 ##               leaves the view alone while you carry the puck yourself or the puck is right by you. Only its own
 ##               button switches it off (the owner: "puck cam should turn off when you press the button to activate
 ##               puck cam again"); a quick turn pauses it like the stick does, then it glides back.
+##
+## A hit is felt as a kick (#570: kick, answer): the picture tips about its own middle and the camera is pushed back along
+## the way it looks, then both spring home within about a quarter of a second. Nothing else moves, so whatever the crosshair
+## is on stays exactly under it all the while, and the aim ray (aim_from) is as if there were no kick.
 
 const DIST := 5.4              # boom length, metres
 const SHOULDER := 1.0          # boom starts this far to the side of the head (right, or left for a left shot: side)...
@@ -64,6 +68,13 @@ const G_UP := 5.2              # ... this high: the goalie's body clears the net
 const G_PITCH := -0.52         # rad (about 30 degrees) down: the crease low in the picture, the points near the top
 const G_SIDE := 0.45           # of the goalie's distance from the middle of its net the camera follows ...
 const G_EASE := 4.0            # ... easing at this rate (1/s)
+# The kick (#570), for an amount of 1 (the hardest in the game is 0.7): a spring, worked out exactly for any frame rate.
+const KICK_TIP := 0.035        # rad the picture tips (2 degrees), the way the hit drives ...
+const KICK_PUSH := 0.14        # m the camera is pushed back along the way it looks (below 0: in)
+const KICK_HZ := 5.5           # swings a second ...
+const KICK_DAMP := 0.42        # ... of critical damping: one small swing past, then still
+const KICK_PEAK := 0.591       # how far that spring gets for its speed (times its rad/s)
+const SHOT_KICK := {"slap": 0.45, "one_timer": 0.5, "wrist": 0.22, "snap": 0.2, "wrap": 0.2}      # a person's own shot, at full power: pushed in, no tip
 
 var skater_id := -1
 var side := 1.0                # +1 over the right shoulder, -1 over the left: the skater's stick_side (#88)
@@ -72,8 +83,10 @@ var pitch := PITCH_START       # up is positive
 var pivot := Vector3.ZERO      # the smoothed orbit point
 var lead := Vector3.ZERO       # the smoothed look-ahead
 var reach := 99.0              # how far out along the boom the camera is (pulled in when blocked)
-var _shake := 0.0
-var _rng := RandomNumberGenerator.new()
+var struck := 0.0              # the next kick's side: +1 the hit drives to the right of the picture, -1 to the left, 0 not said
+var _tip := Vector2.ZERO       # the kick's tip (rad) and how fast it goes ...
+var _push := Vector2.ZERO      # ... and its push (m)
+var _off := Vector3.ZERO       # where the push has the camera now, from where it aims
 var _first := true
 var puck_cam := false          # the toggle (Game flips it on L3 / F)
 var _qt_t := -1.0              # time into a quick turn (< 0: none)
@@ -84,7 +97,6 @@ var goalie_team := -1          # #103: the team whose goalie this camera's perso
 
 
 func _ready() -> void:
-	_rng.seed = 7919 + skater_id
 	near = 0.08
 	far = 400.0
 	fit_aspect(16.0 / 9.0)
@@ -117,7 +129,7 @@ func aim_dir() -> Vector3:
 
 
 func aim_from() -> Vector3:
-	return global_position
+	return global_position - _off
 
 
 ## Turn by d radians: x to the right, y up.
@@ -188,7 +200,7 @@ func steer(d: Vector2, dt: float, target: Variant = null) -> void:
 	var w := smoothstep(TRACK_NEAR, TRACK_FULL, flat) * _track_w
 	if w <= 0.0:
 		return
-	var from := global_position if is_inside_tree() else pivot
+	var from := aim_from() if is_inside_tree() else pivot
 	var to := tp - from
 	var h := Vector2(to.x, to.z).length()
 	if h < 0.01:
@@ -219,12 +231,83 @@ func reset_behind(s: Skater, facing := false) -> void:
 	_qt_t = -1.0
 	_manual = 0.0
 	_first = true
+	_tip = Vector2.ZERO
+	_push = Vector2.ZERO
 	lead = Vector3.ZERO
 	reach = 99.0
 
 
+## A jolt: `amount` 0..1 tips the picture and pushes the camera back (never more than the hardest one on now).
 func kick(amount: float) -> void:
-	_shake = maxf(_shake, amount)
+	var to := struck if struck != 0.0 else side
+	struck = 0.0
+	_tip.y = _harder(_tip.y, -to * amount * KICK_TIP)
+	_push.y = _harder(_push.y, amount * KICK_PUSH)
+
+
+## Only the push, in along the way it looks and back: the person's own shot.
+func punch(amount: float) -> void:
+	_push.y = _harder(_push.y, -amount * KICK_PUSH)
+
+
+static func _harder(speed: float, peak: float) -> float:
+	var v := peak * TAU * KICK_HZ / KICK_PEAK
+	return v if absf(v) > absf(speed) else speed
+
+
+## What the people's cameras (skater id -> PlayerCam) do about a match event, beside SplitScreen.kick_near's for the big ones: a
+## check that leaves him up is felt by the two in it, by how hard it was; a shot by the one who shot.
+static func answer(e: Dictionary, cams: Dictionary, m: Match) -> void:
+	var who := int(e.get("who", -1))
+	match String(e.get("kind", "")):
+		"shot":
+			if cams.has(who):
+				var how := "one_timer" if bool(e.get("one_timer", false)) else String(e.get("type", ""))
+				(cams[who] as PlayerCam).punch(float(SHOT_KICK.get(how, 0.0)) * clampf(float(e.get("power", 0.0)), 0.0, 1.0))
+		"check", "rebuff", "burst", "head_off", "pin":
+			var target := int(e.get("target", -1))
+			if who < 0 or target < 0 or who >= m.skaters.size() or target >= m.skaters.size():
+				return
+			var way := m.skaters[target].pos - m.skaters[who].pos
+			var big := String(e.kind) != "check" or bool(e.get("down", false)) or String(e.get("tier", "")) in ["explode", "pin"]
+			var force := clampf(float(e.get("force", Match.STUMBLE_AT)) / Match.KNOCKDOWN, 0.0, 1.0)
+			for id in [who, target]:
+				if cams.has(id):
+					var pc := cams[id] as PlayerCam
+					pc.struck = 1.0 if way.dot(pc.ground_axes()[0]) >= 0.0 else -1.0
+					if not big or String(e.kind) == "rebuff":
+						pc.kick(lerpf(0.12, 0.4, force) * (1.0 if id == target else 0.6))
+
+
+## The kick's spring dt s on, then the camera put at `eye`, looking along yaw / pitch, as the kick has it.
+func _stand(eye: Vector3, dt: float) -> void:
+	_tip = spring(_tip, dt, KICK_HZ, KICK_DAMP)
+	_push = spring(_push, dt, KICK_HZ, KICK_DAMP)
+	_off = -forward() * _push.x
+	if _push.x != 0.0 and goalie_team < 0 and not is_clear(eye + _off):
+		var far := _off          # (by the stands or the ice: only as far as there is room)
+		_off = Vector3.ZERO
+		for i in 6:
+			far *= 0.5
+			if is_clear(eye + _off + far):
+				_off += far
+	global_transform = Transform3D(Basis.looking_at(forward(), Vector3.UP) * Basis(Vector3.BACK, _tip.x), eye + _off)
+
+
+## A spring let go at x (x.x from home, x.y its speed), `dt` s later: exact, so the same at any frame rate. `hz`: its swings a
+## second, `damp` (under 1): 1 never goes past home.
+static func spring(x: Vector2, dt: float, hz: float, damp: float) -> Vector2:
+	if dt <= 0.0 or x == Vector2.ZERO:
+		return x
+	var w := TAU * hz
+	var d := damp * w
+	var wd := w * sqrt(1.0 - damp * damp)
+	var b := (x.y + d * x.x) / wd
+	var e := exp(-d * dt)
+	var c := cos(wd * dt)
+	var s := sin(wd * dt)
+	var out := Vector2(e * (x.x * c + b * s), e * ((b * wd - d * x.x) * c - (x.x * wd + d * b) * s))
+	return out if absf(out.x) > 0.00002 or absf(out.y) > 0.002 else Vector2.ZERO
 
 
 ## Move the camera with its skater (every rendered frame, after turning it). pos / vel: the skater's drawn position
@@ -252,7 +335,6 @@ func follow(pos: Vector3, vel: Vector3, dt: float) -> void:
 ## anchor, then DIST back from there. It goes straight through the boards and glass; it comes in along it only to stay
 ## above the ice and out of the stands.
 func place(dt: float) -> void:
-	var f := forward()
 	var bp := pitch if pitch <= BOOM_UP else BOOM_UP + (pitch - BOOM_UP) * BOOM_FOLLOW
 	var back := Vector3(sin(yaw) * cos(bp), sin(bp), cos(yaw) * cos(bp))
 	var head := pivot + lead
@@ -278,11 +360,7 @@ func place(dt: float) -> void:
 		reach = free
 	else:
 		reach = minf(lerpf(reach, free, 1.0 - exp(-BOOM_OUT * dt)), free)
-	var p := _boom(head, anchor, back, reach)
-	if _shake > 0.0:
-		p += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _shake * 0.15
-		_shake = maxf(_shake - dt * 3.0, 0.0)
-	global_transform = Transform3D(Basis.looking_at(f, Vector3.UP), safe(p))
+	_stand(safe(_boom(head, anchor, back, reach)), dt)
 
 
 func _boom_ok(head: Vector3, anchor: Vector3, back: Vector3, t: float, s0: float, bp: float) -> bool:
@@ -335,8 +413,4 @@ func _goalie_place(pos: Vector3, dt: float) -> void:
 		pivot.x = lerpf(pivot.x, want_x, 1.0 - exp(-G_EASE * dt))
 	yaw = yaw_for_team(goalie_team)
 	pitch = G_PITCH
-	var p := Vector3(pivot.x, G_UP, goal.z - out * G_BACK)
-	if _shake > 0.0:
-		p += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _shake * 0.1
-		_shake = maxf(_shake - dt * 3.0, 0.0)
-	global_transform = Transform3D(Basis.looking_at(forward(), Vector3.UP), p)
+	_stand(Vector3(pivot.x, G_UP, goal.z - out * G_BACK), dt)

@@ -235,6 +235,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	await process_frame
 	var hud: Hud = game.hud
 	var menus: Menus = game.menus
+	_own_scene(game, scene)
 	match scene:
 		"front":
 			game.step_frame(DT)
@@ -732,9 +733,20 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			int(view.y), nodes.size(), found.size()])
 	if stage and (game.stage != null or game.class_stage != null):
 		await _export_stage(game, scene, _out.path_join(tag + "_stage"), size)
+	await _seen(game, scene, tag)
 	game.queue_free()
 	await process_frame
 	await process_frame
+
+
+## For tools/real_shot.gd (#570), which photographs what was staged here.
+func _seen(_game: Node, _scene: String, _tag: String) -> void:
+	pass
+
+
+## ... and its own scenes.
+func _own_scene(_game: Node, _scene: String) -> void:
+	pass
 
 
 ## The tournament's screens (#306): tour_bracket before the first match (a second gamepad plugged in), tour_later three

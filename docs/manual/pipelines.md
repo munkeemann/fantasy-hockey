@@ -5,6 +5,12 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
 
 ## Pipelines
 
+**True pictures and frame times** (#570; Windows, a real graphics card): `python tools/real_shot.py <out> hud1,ice_low,live
+[--arena=tavern] [--quality=2]` runs the game on a hidden desktop, so nobody sees a window, and writes a PNG a scene and
+`timings.csv` (the median, the slowest hundredth, triangles, draw calls, the card's own ms). Every scene of `ui_shot.gd`, and
+`ice_<view>` and `live` (`tools/real_shot.gd`). `--try=shine:0.2,rough:0.22` tries a light setting before it is written down.
+One run at a time; it refuses while a full-screen game is open.
+
 - **Where a built skater goes** (#546, `skater_files.py`): a `<look>_lowpoly` into `assets/skaters/`, which is what the game and
   its releases draw; a `<look>` into `assets/skaters_original/`, which only the project has (and the design page). So a new class
   needs its low-poly model before it can go out: flow_check says so when it is missing.
@@ -373,6 +379,10 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   nothing else is (`team_shade.py` LOW); a stick's team colour is `TEAM`. A new class: its low-poly model too, or `flow_check`
   says it is missing. In a `scene_shot` picture give falls a sheet of their own: a cell far from the middle is outside the
   boards, and the ragdoll leaves it.
+  The low-poly goalies' gear is `tools/skaters/lowpoly_gear.py` (#570): `goalie_gear.py`'s pieces at the same sizes and places,
+  in flat facets and the bodies' colours (`fb_gear`), the bands the team's (`fb_team`); `build_skater.py` takes it for every
+  `_lowpoly` goalie. `Person.legs(under=)` colours and narrows the part of a bare thigh a kilt covers (the Realm Barbarian): a
+  bent leg that still comes through the cloth then shows no skin.
 - **The Dragon-Knights' tails** (#457): `TAIL` in `build_all.py`, `tools/skaters/dragon_tail.py`. The build gives the tail
   three bones (`fb_tail1` to `fb_tail3`, under the hips), models the Realm's new one and bakes the swing into every clip;
   read its `TAILFIT` line (how deep, cm, the tail still is in the ice, the legs or the cape, clip by clip); the
@@ -435,7 +445,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `fan_pose.py`. Then `--import` and the rink check (its castle crowd, moods and glass lines). A picture tool shows the
   crowd's mood of the moment by `RinkView.bake_crowd()` before it exports.
 - **The goalies' waterskin** (#533): `$BLENDER -b --factory-startup --python tools/rink/waterskin.py -- assets/rink/waterskin.glb`
-  (`--look <png>` for a picture of it), then `--import`. Vertex colours only, no texture.
+  (`--look <png>` for a picture of it), then `--import`. Flat facets, a vertex colour each (#570), no texture.
 - **The arenas' own characters** (#487): `python tools/rink/cast_assets.py [--props] [--drummer] [--maid] [--bearer]` (background
   Blender, nothing from outside the repo) into `assets/rink/cast/`: the drum, mallet, lantern staff and dragon are modelled
   by `cast_props.py`, the bodies come from `assets/characters` through `build_patron.py --cast=`, their clips from
@@ -497,6 +507,13 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `python tools/make_sfx.py --set=shot:3,1,2,4` (which take plays as which set), `--prep` (re-level). Paid:
   `--retake=shot:2` (a new take in set 2's place), `--more=...`. Raw takes and raw music stay in `src/` folders so
   re-cutting is free. Check with `tools/sound_check.gd` and `python tools/sfx_check.py`.
+  Then always `python tools/fit_sfx.py` (#570; also after `synth_takes.py`), and `--import`: it cuts a quiet lead-in so the
+  blow comes at the file's start, lifts the middle of a catch and a save that the Deck's small speakers would lose, and
+  levels further takes to their set's own. Only the files the game plays change, never `src/`; `src/fitted.json` notes what is done.
+  The mix as it plays (#570): `tools/mix_check.gd -- --check --out=PATH` records every bus while bots play (silent, real
+  time), and `python tools/mix_check.py PATH` says how loud it is, what the limiter does and how far speech stands over the rest. Aims:
+  about -16 LUFS at the default volumes, true peak under -1 dBTP (`Audio.CEILING_DB`), speech over the music and the effects
+  (`Audio.TALK_DB` dips the crowd, its cheers and the music). A voice line more than 3 dB off the others goes in `Audio.VOICE_TRIM`.
   Cues for clarity (#394, `Audio.CUES`): short layers of sounds the game has, heard only for this PC's own people's
   moments (puck lost, pass picked off, Y ready, Y denied, an armed shot fizzled, beaten by a deke); `Audio.cue(name, id)`.
 - **The skaters' voices** (#246, the owner: "make voices for each class. things like scoring a goal, taking a hit,

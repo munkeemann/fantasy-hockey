@@ -632,7 +632,8 @@ func _tavern(tav: TavernView) -> void:
 			continue
 		var mi := c as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
-			for p: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+			for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				var p := mi.transform * v
 				if p.y < cam_top and Rink.board_sd(p) < worst:
 					worst = Rink.board_sd(p)
 					worst_at = "%s at (%.1f, %.1f, %.1f)" % [c.name, p.x, p.y, p.z]
@@ -693,7 +694,8 @@ func _elven(elv: ElvenView) -> void:
 			continue
 		var mi := c as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
-			for p: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+			for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				var p := mi.transform * v
 				if p.y > 0.05 and p.y < cam_top and Rink.board_sd(p) < worst:
 					worst = Rink.board_sd(p)
 					worst_at = "%s at (%.1f, %.1f, %.1f)" % [c.name, p.x, p.y, p.z]

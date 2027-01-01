@@ -654,6 +654,14 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   within 10 m of a person on this PC, hangs its two bodies for 65 ms, then they catch up in 110 ms. Only what those two
   views are given lags: the match, the puck, the cameras and the aim never do. Settings, Controls, Freeze on big hits
   (on by default). Checks: flow_check's `hit-stop:` steps.
+- Game feel, the view's answers (#570), all drawn only. The kick (`PlayerCam.kick`, `punch`, `answer`): a hit tips the picture
+  about its own middle (2 degrees at most, the way it drives him) and pushes the camera back along the way it looks, a person's
+  own shot pushes it in a little; an exact spring, still in a quarter of a second. The crosshair stays on what it was on
+  and `aim_from()` leaves the push out: never move this camera any other way. A puck taken comes onto the blade over 0.1 s (`PuckView.GATHER`;
+  the sim has it there at once, from up to a metre off). In `SkaterView`: an action
+  started again while it still fades out fades over to itself (`AGAIN`), and he leaves standing for skating in 0.14 s
+  (`MOVE_IN`; the Monk's own 0.33). Checks: flow_check's `feel:` steps. Tried and dropped: snow where a check, a post or a
+  save lands (white on white: nobody would see it), the lean on a spring (it answered 50 ms later, and elbows jumped).
 - The arenas' lighting (#472): the ice is the brightest thing, in a pool that falls off to the boards; stands, walls and
   sky lie in shade with the fires' glow baked in; a thin edge light and a soft foot shadow on every skater.
   `docs/rink/README.md`, "Lighting": every knob, what it costs, and how to try a change without opening the game.

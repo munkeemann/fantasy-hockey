@@ -144,6 +144,20 @@ Lightness of the player's own skater (player's view, one bot-match moment), dark
 skater stands out from the ice by about 26 instead of 36 (it was 8 to 12 at worst before #472). Lights: castle 12,
 tavern and elven 14 with the skaters' three (they were 7 and 9). Not measured: the frame rate on a Steam Deck.
 
+### Looked at on a real card (#570)
+
+The first pictures by the graphics card itself (`tools/real_shot.py`) showed what the renders can't:
+
+- **The great lamps burnt white holes in the ice** right beside the player in all three arenas. Roughness 0.22 (was 0.15)
+  and `HIGH_SHINE` 0.2 (was 0.4) leave long soft streaks. Dropped: roughness 0.3 (no shine left), larger lamps
+  (`light_size`: far bigger holes), the "polished" look (grey), SSR (three to four ms of the card's time for hardly a
+  difference).
+- **The lamps themselves did not shine**: an unshaded material leaves its emission out, so the elves' globes were grey discs.
+  Their colour is now over the glow's threshold (`LAMP_BRIGHT`), with a halo each (`_lamp_halos`).
+- **A little contrast and colour** after the film curve (`_grade`), every arena: free, the same pass does it.
+- **The castle's mountains** had stairs for edges: `make_rink_textures.py --only=sky` draws them in facets at three times the
+  size and shrinks them.
+
 ## A goal's moment (#485)
 
 `ArenaMoments` (`scripts/view/arena_moments.gd`) says how much of it shows (`level`: 0 as ever, 1 a goal, 1.5 an overtime
