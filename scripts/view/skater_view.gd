@@ -42,6 +42,7 @@ const CROSS_IN := 4.0                  # ... and in (and out into straight skati
 const FADE := 9.0                      # blend weights move this fast (per second)
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
 const ACT_OUT := 0.30                  # ... and out of the last one into skating (#509: 0.15; the top hand has further to go, back beside the hip)
+const AGAIN := 0.05                    # s apart in an action's clip: more, and it fades over to itself instead of jumping there
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
 const MOUTH_AHEAD := 0.26              # m: a Dragon-Knight's mouth, ahead of his head bone (mouth_at, #439) ...
 const MOUTH_UP := 0.06                 # ... and above it
@@ -579,7 +580,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		if _flipped and TWIN.get(_slot_clip[_slot], "") == action:
 			_slot_clip[_slot] = action          # the same move seen in the mirror: swapped in place, no fade
 			_set_slot_anim(_slot, action)
-		elif action != _slot_clip[_slot]:
+		elif action != _slot_clip[_slot] or (_last_action == "" and _w.act > 0.02 and absf(at - float(_slot_t[_slot])) > AGAIN):
+			# (#570: the same action again while the last one is still fading out comes in beside it: it was wound back to
+			# its start in one frame, a second tap of the brakes throwing his head 30 cm)
 			_slot = 1 - _slot
 			_slot_clip[_slot] = action
 			_set_slot_anim(_slot, action)
