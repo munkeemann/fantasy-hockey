@@ -373,6 +373,10 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   nothing else is (`team_shade.py` LOW); a stick's team colour is `TEAM`. A new class: its low-poly model too, or `flow_check`
   says it is missing. In a `scene_shot` picture give falls a sheet of their own: a cell far from the middle is outside the
   boards, and the ragdoll leaves it.
+  The low-poly goalies' gear is `tools/skaters/lowpoly_gear.py` (#570): `goalie_gear.py`'s pieces at the same sizes and places,
+  in flat facets and the bodies' colours (`fb_gear`), the bands the team's (`fb_team`); `build_skater.py` takes it for every
+  `_lowpoly` goalie. `Person.legs(under=)` colours and narrows the part of a bare thigh a kilt covers (the Realm Barbarian): a
+  bent leg that still comes through the cloth then shows no skin.
 - **The Dragon-Knights' tails** (#457): `TAIL` in `build_all.py`, `tools/skaters/dragon_tail.py`. The build gives the tail
   three bones (`fb_tail1` to `fb_tail3`, under the hips), models the Realm's new one and bakes the swing into every clip;
   read its `TAILFIT` line (how deep, cm, the tail still is in the ice, the legs or the cape, clip by clip); the
@@ -435,7 +439,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `fan_pose.py`. Then `--import` and the rink check (its castle crowd, moods and glass lines). A picture tool shows the
   crowd's mood of the moment by `RinkView.bake_crowd()` before it exports.
 - **The goalies' waterskin** (#533): `$BLENDER -b --factory-startup --python tools/rink/waterskin.py -- assets/rink/waterskin.glb`
-  (`--look <png>` for a picture of it), then `--import`. Vertex colours only, no texture.
+  (`--look <png>` for a picture of it), then `--import`. Flat facets, a vertex colour each (#570), no texture.
 - **The arenas' own characters** (#487): `python tools/rink/cast_assets.py [--props] [--drummer] [--maid] [--bearer]` (background
   Blender, nothing from outside the repo) into `assets/rink/cast/`: the drum, mallet, lantern staff and dragon are modelled
   by `cast_props.py`, the bodies come from `assets/characters` through `build_patron.py --cast=`, their clips from

@@ -3,10 +3,11 @@
     blender -b --factory-startup --python tools/rink/waterskin.py -- assets/rink/waterskin.glb
 
 A plump leather skin slumped on its side, laced down its seam, a cord round its neck and a horn spout; its wooden stopper is
-an object of its own (it pops out as the skin flies). Vertex colours only, no texture. It lies along x with the spout at +x
+an object of its own (it pops out as the skin flies). Low poly since #570, as the skaters: flat facets, one vertex colour a
+facet, no texture. It lies along x with the spout at +x
 and its lowest point at z 0 (Godot: y 0); about 0.62 m long (drawn bigger still: WaterSkin.SIZE).
 """
-import bpy, math, os, sys
+import bpy, math, os, random, sys
 from mathutils import Vector
 
 OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1:][0])
@@ -20,22 +21,28 @@ def mix(a, b, k):
 
 
 class Mesh:
+    """Points and faces, a colour a face."""
     def __init__(self):
         self.v, self.f, self.c = [], [], []
+        self.rng = random.Random(5)
+
+    def face(self, f, c):
+        k = 1 + .09 * self.rng.uniform(-1, 1)       # no two facets quite alike
+        self.f.append(f)
+        self.c.append(tuple(min(x * k, 1.0) for x in c))
 
     def grid(self, P, nu, nv, colour):
-        """P(i, j): nu points round (closed), nv + 1 along; colour(i, j)."""
+        """P(i, j): nu points round (closed), nv + 1 along, its ends shut; colour(i, j) of the facet after them."""
         b = len(self.v)
-        for j in range(nv + 1):
-            for i in range(nu):
-                self.v.append(Vector(P(i, j)))
-                self.c.append(colour(i, j))
+        self.v += [Vector(P(i, j)) for j in range(nv + 1) for i in range(nu)]
         for j in range(nv):
             for i in range(nu):
                 a, d = b + j * nu, b + (j + 1) * nu
-                self.f.append((a + i, a + (i + 1) % nu, d + (i + 1) % nu, d + i))
+                self.face((a + i, a + (i + 1) % nu, d + (i + 1) % nu, d + i), colour(i, j))
+        self.face(tuple(b + i for i in range(nu)), colour(0, 0))
+        self.face(tuple(b + nv * nu + i for i in range(nu)), colour(0, nv - 1))
 
-    def tube(self, path, r, col, n=6):
+    def tube(self, path, r, col, n=4):
         path = [Vector(p) for p in path]
         rows = []
         for k, p in enumerate(path):
@@ -45,7 +52,7 @@ class Mesh:
         self.grid(lambda i, j: path[j] + (rows[j][0] * math.cos(math.tau * i / n) + rows[j][1] * math.sin(math.tau * i / n)) * r,
                   n, len(path) - 1, lambda i, j: col)
 
-    def lathe(self, prof, at, col, n=14):
+    def lathe(self, prof, at, col, n=7):
         """prof: [(along x, radius)] round the line through `at` along x; col: one or one a row."""
         self.grid(lambda i, j: (at[0] + prof[j][0], at[1] + math.cos(math.tau * i / n) * prof[j][1],
                                 at[2] + math.sin(math.tau * i / n) * prof[j][1]), n, len(prof) - 1,
@@ -54,13 +61,14 @@ class Mesh:
     def save(self, name, mat):
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.v, [], self.f)
-        ca = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
-        for i, c in enumerate(self.c):
-            ca.data[i].color = (*c, 1.0)
+        ca = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
+        for p, c in zip(me.polygons, self.c):
+            for i in p.loop_indices:
+                ca.data[i].color = (*c, 1.0)
         me.color_attributes.active_color = ca
         me.materials.append(mat)
         for p in me.polygons:
-            p.use_smooth = True
+            p.use_smooth = False
         ob = bpy.data.objects.new(name, me)
         bpy.context.scene.collection.objects.link(ob)
         bpy.context.view_layer.objects.active = ob
@@ -76,13 +84,14 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 mat = bpy.data.materials.new("Waterskin")
 mat.use_nodes = True
 bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-bsdf.inputs["Roughness"].default_value = .62
+bsdf.inputs["Roughness"].default_value = .85
 vc = mat.node_tree.nodes.new("ShaderNodeVertexColor")
 vc.layer_name = "Color"
 mat.node_tree.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
 
 # The skin: rings along x. t 0 the fat foot, 1 the neck; half width (y) and half height (z) by t.
-N, R = 30, 26
+N = 10
+AT_T = (0.0, .05, .15, .30, .47, .62, .72, .81, .89, .95, 1.0)      # where along it its rings are
 RING = [(0.0, .02, .02), (.02, .10, .07), (.06, .16, .105), (.14, .205, .135), (.28, .225, .152), (.45, .222, .148), (.60, .205, .135),
         (.70, .165, .112), (.77, .105, .078), (.83, .058, .050), (.89, .043, .040), (.95, .052, .047), (1.0, .046, .042)]
 LONG = .52
@@ -102,56 +111,49 @@ def middle(t):
     return .15 - .02 * math.sin(math.pi * min(t / .8, 1)) + .13 * max(t - .55, 0) ** 1.4 * 2.2
 
 
-def skin(i, j, out=0.0):
-    t = (j / R) ** 1.25 if j < R else 1.0
-    a = math.tau * i / N
+def skin(a, t, out=0.0):
+    """Its surface at the angle a round it and t along."""
     w, h = ring(t)
     c, s = math.cos(a), math.sin(a)
-    creases = 1 + .035 * math.sin(a * 7 + 1.3) * max(t - .5, 0) * 2 + .02 * math.sin(a * 3 + t * 9)
-    pinch = 1 - .06 * math.exp(-((abs(c) - 1) / .02) ** 2)      # drawn in along the seam at each side
-    y, z = c * w * creases * pinch, s * h * creases
-    p = Vector((-.27 + t * LONG, y + (out * c), middle(t) + z + out * s))
-    p.z = max(p.z, .012 * (1 - c * c) * 0 + 0.0) if p.z > 0 else p.z * .12      # flat where it lies
+    creases = 1 + .05 * math.sin(a * 5 + 1.3) * max(t - .5, 0) * 2 + .02 * math.sin(a * 3 + t * 9)
+    p = Vector((-.27 + t * LONG, c * (w * creases + out), middle(t) + s * (h * creases + out)))
+    p.z = p.z if p.z > 0 else p.z * .12      # flat where it lies
     return p
 
 
 def leather(i, j):
-    t, a = (j / R) ** 1.25, math.tau * i / N
-    c = mix(DARK, LEATHER, .55 + .5 * math.sin(a) + .12 * math.sin(a * 5 + t * 14))
-    c = mix(c, (.62, .30, .11), .55 * max(math.sin(a), 0) ** 2 * math.exp(-((t - .33) / .2) ** 2))      # worn on its back
-    c = mix(c, DARK, .75 * math.exp(-((abs(math.cos(a)) - 1) / .03) ** 2))      # the seam
+    t, a = (AT_T[j] + AT_T[j + 1]) / 2, math.tau * (i + .5) / N
+    c = mix(DARK, LEATHER, .62 + .45 * math.sin(a))
+    c = mix(c, (.62, .30, .11), .6 * max(math.sin(a), 0) * math.exp(-((t - .33) / .22) ** 2))      # worn on its back
     return mix(c, DARK, .6 * max(t - .72, 0) / .28)
 
 
 m = Mesh()
-m.grid(skin, N, R, leather)
+m.grid(lambda i, j: skin(math.tau * i / N, AT_T[j]), N, len(AT_T) - 1, leather)
 low = min(v.z for v in m.v)
-# the lacing over the seam at both sides: short stitches across it
-for side in (0, N // 2):
-    for j in range(5, 19, 3):
-        for j0, j1 in ((j, j + 2), (j + 2, j)):       # (crossed)
-            path = [skin((side + 2 - k) % N, j0 + (j1 - j0) * k / 4, .007 + .006 * math.sin(math.pi * k / 4)) for k in range(5)]
-            m.tube(path, .0075, LACE, 5)
+# the lacing over the seam at both sides: crossed stitches
+for side in (0, math.pi):
+    for t in (.15, .31, .47, .63):
+        for s in (-1, 1):
+            m.tube([skin(side + .40 * k * s, t + .048 * k, .004 + .012 * (1 - abs(k))) for k in (-1, 0, 1)], .0095, LACE, 4)
 # the strap it is carried by: a flat thong from the neck in a loose bow over its back to the foot
 bow = []
-for k in range(23):
-    u = k / 22
+for k in range(10):
+    u = k / 9
     x = .19 - .43 * u
     t = (x + .27) / LONG
-    bow.append(Vector((x, .10 * math.sin(math.pi * u) - .06 * math.sin(math.tau * u), middle(t) + ring(t)[1] * .93 + .012 + .035 * math.sin(math.pi * u) ** 3)))
-for k in range(22):
-    d, e = ((bow[min(q + 1, 22)] - bow[max(q - 1, 0)]).cross(Vector((0, 0, 1))).normalized() * .017 for q in (k, k + 1))
+    bow.append(Vector((x, .10 * math.sin(math.pi * u) - .06 * math.sin(math.tau * u), middle(t) + ring(t)[1] * .93 - .004 + .046 * math.sin(math.pi * u) ** 3)))
+for k in range(9):
+    d, e = ((bow[min(q + 1, 9)] - bow[max(q - 1, 0)]).cross(Vector((0, 0, 1))).normalized() * .017 for q in (k, k + 1))
     b = len(m.v)
-    for p in (bow[k] + d, bow[k] - d, bow[k + 1] - e, bow[k + 1] + e):
-        for dz in (0, .009):
-            m.v.append(p + Vector((0, 0, dz)))
-            m.c.append((.10, .045, .025) if dz == 0 else (.17, .075, .035))
-    m.f += [(b + 1, b + 3, b + 5, b + 7), (b, b + 6, b + 4, b + 2), (b, b + 1, b + 7, b + 6), (b + 2, b + 4, b + 5, b + 3)]
+    m.v += [p + Vector((0, 0, dz)) for p in (bow[k] + d, bow[k] - d, bow[k + 1] - e, bow[k + 1] + e) for dz in (0, .012)]
+    for f in ((1, 3, 5, 7), (0, 6, 4, 2), (0, 1, 7, 6), (2, 4, 5, 3)) + (((0, 2, 3, 1),) if k == 0 else ((4, 6, 7, 5),) if k == 8 else ()):
+        m.face(tuple(b + x for x in f), (.17, .075, .035) if f[0] == 1 else (.10, .045, .025))
 # the cord round the neck, two turns, and its loose end
 neck = -.27 + .91 * LONG
 for dx in (-.008, .012):
-    m.tube([(neck + dx, math.cos(math.tau * k / 14) * .05, middle(.91) + math.sin(math.tau * k / 14) * .046) for k in range(15)], .010, LACE, 6)
-m.tube([(neck, .05, middle(.91)), (neck - .02, .085, middle(.91) - .03), (neck - .05, .115, middle(.91) - .10), (neck - .03, .14, .02 + low)], .009, LACE, 6)
+    m.tube([(neck + dx, math.cos(math.tau * k / 7) * .053, middle(.91) + math.sin(math.tau * k / 7) * .049) for k in range(8)], .011, LACE, 4)
+m.tube([(neck, .05, middle(.91)), (neck - .02, .085, middle(.91) - .03), (neck - .05, .115, middle(.91) - .10), (neck - .03, .14, .02 + low)], .010, LACE, 4)
 # the horn spout
 z = middle(1.0)
 end = -.27 + LONG
@@ -163,7 +165,7 @@ body = m.save("Skin", mat)
 # the stopper, a thing of its own: its origin at its middle
 s = Mesh()
 s.lathe([(-.045, .001), (-.045, .019), (.0, .022), (.004, .033), (.03, .035), (.042, .026), (.045, .001)], (0, 0, 0),
-        [WOOD, WOOD, mix(WOOD, DARK, .5), WOOD, WOOD, mix(WOOD, (.8, .55, .3), .4), mix(WOOD, (.8, .55, .3), .4)], 12)
+        [WOOD, WOOD, mix(WOOD, DARK, .5), WOOD, WOOD, mix(WOOD, (.8, .55, .3), .4), mix(WOOD, (.8, .55, .3), .4)], 7)
 st = s.save("Stopper", mat)
 st.location = (end + .088 + .002, 0, z - low)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_vertex_color="ACTIVE",

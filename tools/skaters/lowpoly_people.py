@@ -131,12 +131,18 @@ class Person(Low):
         """Rows (t from a to b, r[, r2]) as a tube's."""
         return [tuple(a + (b - a) * r[0]) + (r[1] * self.k, (r[2] if len(r) > 2 else r[1]) * self.k) for r in rows]
 
-    def legs(self, col, thigh=.098, knee=.064, calf=.064, low=1.0, n=7):
-        """Thigh and calf, down to `low` of the calf."""
+    def legs(self, col, thigh=.098, knee=.064, calf=.064, low=1.0, n=7, under=None):
+        """Thigh and calf, down to `low` of the calf. under: the colour of what a kilt covers of a bare thigh, drawn in there too:
+        where a bent leg still comes through the cloth, no skin shows (#570)."""
+        rows = [(.12, thigh, thigh * .90), (.55, thigh * .82, thigh * .78), (.92, knee)]
+        if under:
+            k = .90
+            rows = [(.12, thigh * k, thigh * .90 * k), (.55, thigh * .82 * k, thigh * .78 * k), (.72, thigh * .78, thigh * .745), (.92, knee)]
+            col = [under] * 4 + [col] * 3
         for side in ("Left", "Right"):
             th, kn, an = (self.J[side + x] for x in ("UpLeg", "Leg", "Foot"))
             top = th + V(0, 0, .075 * self.k)
-            self.tube(self.limb(top - V(top[0] * .30, 0, 0), th, [(0, thigh * .62, thigh * .60), (.5, thigh * .92, thigh * .84)]) + self.limb(th, kn, [(.12, thigh, thigh * .90), (.55, thigh * .82, thigh * .78), (.92, knee)]) +
+            self.tube(self.limb(top - V(top[0] * .30, 0, 0), th, [(0, thigh * .62, thigh * .60), (.5, thigh * .92, thigh * .84)]) + self.limb(th, kn, rows) +
                       self.limb(kn, an, [(.30, calf), (low, calf * .86)]), col, self.leg(side), n)
 
     def knees(self, col, r=.060):

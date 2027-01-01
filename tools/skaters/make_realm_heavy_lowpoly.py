@@ -11,7 +11,7 @@ P = Person("realm_heavy", "hero_barbarian")
 TANNED, LIT, DIM, INKED, HAIR, HAIR2 = "cf9468", "dba57a", "b87d55", "54301f", "26222a", "3a343e"
 FUR1, FUR2, HIDE = "a8763f", "7f5429", "6b4529"
 
-P.legs(TANNED, thigh=.128, knee=.098, calf=.104, low=.8)
+P.legs(TANNED, thigh=.128, knee=.098, calf=.104, low=.8, under=DEEP)
 P.boots(HIDE, top=.42, r=.100, cuff=("fur", FUR1), foot=1.25, strap=DARK, buckle=None)
 BODY = [(.1, .180, .150), (1, .215, .172), (2, .208, .168), (3, .240, .184), (3.8, .270, .192), (4.5, .262, .165), (4.9, .180, .118), (5.12, .092, .086)]
 S = surface(BODY)
