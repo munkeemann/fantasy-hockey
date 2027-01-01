@@ -3314,7 +3314,7 @@ func _mine(id: int) -> bool:
 
 func _on_event(e: Dictionary) -> void:
 	var kind := String(e.get("kind", ""))
-	if mode == Mode.MATCH and not players.is_empty() and not replay.active and HitStop.big(e) and bool(Settings.val("hit_stop")):
+	if mode == Mode.MATCH and not players.is_empty() and not replay.active and HitStop.freeze_of(e) > 0.0 and bool(Settings.val("hit_stop")):
 		hit_stop.hit(e, _draw, _skater_props, humans.keys())   # #485
 	event_counts[kind] = int(event_counts.get(kind, 0)) + 1
 	rink_view.life.event(e, m, practice)   # #483

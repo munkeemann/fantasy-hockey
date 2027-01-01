@@ -210,6 +210,10 @@ const CHECK_LUNGE := 3.0       # m/s on top of the run-up toward the stick
 const CHECK_MIN := 6.0
 const CHECK_MAX := 16.0
 const CHECK_COOLDOWN := 1.0
+# A press a moment too early counts (#572, the owner: "Add all four"): a person's body check, stick check or deke pressed up to EARLY
+# before he can do it happens when he can, and A pressed as the puck is about to reach him is the pass, not the block. Bots
+# press in time as it is. Only in play, and only for what he pressed it for (with the puck or without).
+const EARLY := 0.1             # s
 const CHECK_MISS := 0.35       # sluggish after a whiff
 const HEAVY_REACH := 0.35      # the heavy's check reaches this much further
 const DOWN_TIME := 0.9
@@ -774,6 +778,8 @@ var _firm_ls := {}             # The pass (#67, #86), by skater id: the last fir
 var _firm_age := {}            # was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _a_was := {}               # by skater id: A was held last tick (a press is its first tick)
 var _a_block := {}             # by skater id: A went down without the puck and is still held: the block (#154)
+var _early := {"body": {}, "check": {}}   # #572, by skater id: a press not done yet: [s ago, whether he had the puck]
+var _early_a := {}             # #572, by skater id: s since A went down for a pass that can't start yet
 var _rb_was := {}              # by skater id: RB / Z was held last tick (#218: a dangle starts from a fresh press)
 var _dodged := {}              # by skater id: this stick check has already missed a dangled puck (#218: counted once)
 var _its: Array = []
@@ -1156,6 +1162,7 @@ func _slap_tick(s: Skater, it: Intent, free: bool, dt: float) -> void:
 
 func _actions(s: Skater, it: Intent, dt: float) -> void:
 	var person := it.aim != Vector3.ZERO
+	var pressed := it
 	if s.reel > 0.0:               # staggered (#505): every button is up, so one still held counts from when he's over it
 		var up := Intent.new()
 		up.move = it.move
@@ -1171,6 +1178,13 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	var catching := s.catch_t >= 0.0
 	_swing_tick(s, it, person, dt)   # #348: the one-timer's swing
 	var free := s.can_act() and phase != Phase.OVER
+	var body := it.body
+	var check := it.check
+	if person:
+		var up_now := free and s.reel <= 0.0
+		body = _early_press(s, "body", pressed.body, up_now and not s.has_puck and s.cooldown <= 0.0 and s.rooted <= 0.0, dt) or body
+		check = _early_press(s, "check", pressed.check,
+				up_now and (s.cooldown <= 0.0 and s.rooted <= 0.0 if s.has_puck else s.poke_cd <= 0.0), dt) or check
 	_slap_tick(s, it, free, dt)    # #217: a slap's wind-up, and the slap once it's let go
 	# Shoot (LT): the meter, the release, the fake; without the puck, the one-timer. Not while a pass is charging (#86).
 	# How long it was held picks the shot (#217: held_shot): a tap is a snap, part way up a wrist shot, the top a slap.
@@ -1304,7 +1318,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		return
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
-	if it.body and s.cooldown <= 0.0 and not s.has_puck and s.rooted <= 0.0:   # held by roots (#156): no lunge
+	if body and s.cooldown <= 0.0 and not s.has_puck and s.rooted <= 0.0:   # held by roots (#156): no lunge
 		var dir := _move_dir(s, it)
 		var run := s.vel.dot(dir)
 		s.vel = dir * clampf(run + CHECK_LUNGE, CHECK_MIN, CHECK_MAX)
@@ -1314,19 +1328,68 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		s.cooldown = CHECK_COOLDOWN
 		return
 	# The stick check (#77): X / right mouse without the puck, where the left stick points (#294), as the body check.
-	if it.check and s.poke_cd <= 0.0 and not s.has_puck:
+	if check and s.poke_cd <= 0.0 and not s.has_puck:
 		_stick_check(s, _move_dir(s, it))
 		return
-	if it.check and person and not s.has_puck and s.fooled > 0.0 and s.poke_cd <= s.fooled + 0.01 and phase == Phase.PLAY:
+	if check and person and not s.has_puck and s.fooled > 0.0 and s.poke_cd <= s.fooled + 0.01 and s.poke_cd > EARLY and phase == Phase.PLAY:
 		events.append({"kind": "poke_none", "who": s.id, "why": "fooled"})      # (#521: not his own wait but the deke's: he's told)
 	# X / right mouse with the puck: the deke.
-	if it.check and s.cooldown <= 0.0 and s.has_puck and s.rooted <= 0.0:   # held by roots (#156): no deke
+	if check and s.cooldown <= 0.0 and s.has_puck and s.rooted <= 0.0:   # held by roots (#156): no deke
 		var side := signf(it.move.dot(s.right()))
 		if absf(it.move.dot(s.right())) < 0.25:
 			side = -s.stick_side
 		start_deke(s, side)
 		_deke_beat(s)
 		return
+
+
+## Whether a person's press of `key` ("body" or "check") happens now (#572): pressed this tick or up to EARLY ago, and `ready`. One
+## that isn't ready is kept; it is gone with the puck coming to him or leaving him, or play stopping.
+func _early_press(s: Skater, key: String, pressed: bool, ready: bool, dt: float) -> bool:
+	var kept: Dictionary = _early[key]
+	if pressed:
+		kept[s.id] = [0.0, s.has_puck]
+	elif kept.has(s.id):
+		kept[s.id][0] += dt
+	else:
+		return false
+	var good: bool = phase == Phase.PLAY and kept[s.id][0] <= EARLY + 0.0001 and kept[s.id][1] == s.has_puck
+	if ready and good and not pressed:
+		events.append({"kind": "early", "who": s.id, "key": key, "ago": kept[s.id][0]})      # (the play log: that press did it)
+	if ready or not good:
+		kept.erase(s.id)
+	return ready and good
+
+
+## Whether a loose puck is about to come onto `s`'s stick (#572): within EARLY, one he can take, and no opponent's shot (that
+## one he kneels for, #154).
+func _about_to_have(s: Skater) -> bool:
+	if puck.holder >= 0 or puck.frozen > 0.0 or puck.pos.y > PICK_HIGH or s.no_pick > EARLY or Kits.cant_take(self, s):
+		return false
+	if (puck.shot_by >= 0 and puck.last_team != s.team) or (puck.vel - s.vel).length() > RECEIVE_MAX:
+		return false
+	return float(puck_comes(s, puck)[0]) <= EARLY
+
+
+## A person's A for the pass (#572): a press as the puck is about to reach him, or with it but still busy (getting up, just out
+## of a move), is kept up to EARLY and starts the pass as soon as it can; let go by then, it is a tap's pass.
+func _early_pass(s: Skater, down: bool, free: bool, dt: float) -> void:
+	if down:
+		_early_a.erase(s.id)
+		if (s.has_puck and not free) or (not s.has_puck and _about_to_have(s)):
+			_early_a[s.id] = 0.0
+	elif _early_a.has(s.id):
+		_early_a[s.id] += dt
+	if not _early_a.has(s.id):
+		return
+	if phase != Phase.PLAY or _early_a[s.id] > EARLY + 0.0001 or (not s.has_puck and not _about_to_have(s)):      # (somebody else got it: he kneels)
+		_early_a.erase(s.id)
+	elif s.has_puck and free and not in_legs(s):
+		var ago: float = _early_a[s.id]
+		_early_a.erase(s.id)
+		if s.pass_t < 0.0 and s.charge_t < 0.0 and s.slap_t < 0.0:
+			s.pass_t = 0.0
+			events.append({"kind": "early", "who": s.id, "key": "pass", "ago": ago})
 
 
 # --- The one-timer's timing (#348) ------------------------------------------------------------------------------------
@@ -1486,7 +1549,7 @@ func _whiff(s: Skater) -> void:
 ## The pass button (#86: A / Space). A person's: pressed with the puck it starts charging
 ## (pass_t; the meter, pass_meter, fills in FILL s and stays full: no fake), and letting go passes along the ice the way
 ## the left stick points relative to the skater (pass_way), straight ahead when it's centred, at the meter's pass speed.
-## Only a press made with the puck passes: holding A from before the puck came does nothing on the let-go. Not while
+## Only a press made with the puck passes (or up to EARLY before it came, #572: _early_pass): holding A from longer before does nothing on the let-go. Not while
 ## shoot is charging (nor shoot while this is). Without the puck it's the block (#154, people and bots alike): a press
 ## made without the puck, held, drops the skater to one knee (BLOCK, a "kneel" event) as soon as it's free to (skating
 ## or stopping, in play); letting go, the puck coming to its stick or play stopping gets it up (BLOCK_UP, "kneel_up").
@@ -1495,6 +1558,8 @@ func _whiff(s: Skater) -> void:
 func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> void:
 	var down: bool = it.pass_held and not bool(_a_was.get(s.id, false))
 	_a_was[s.id] = it.pass_held
+	if person:
+		_early_pass(s, down, free, dt)
 	if down and not s.has_puck:
 		_a_block[s.id] = true
 	if not it.pass_held or s.has_puck:
@@ -1502,7 +1567,7 @@ func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> vo
 	if s.state == Skater.State.BLOCK and (not it.pass_held or s.has_puck or phase != Phase.PLAY):
 		s.set_state(Skater.State.BLOCK_UP)
 		events.append({"kind": "kneel_up", "who": s.id})
-	elif bool(_a_block.get(s.id, false)) and free and phase == Phase.PLAY and s.charge_t < 0.0 and not s.one_timer:
+	elif bool(_a_block.get(s.id, false)) and not _early_a.has(s.id) and free and phase == Phase.PLAY and s.charge_t < 0.0 and not s.one_timer:
 		s.set_state(Skater.State.BLOCK)
 		events.append({"kind": "kneel", "who": s.id})
 		stats["kneels"][s.team] += 1

@@ -245,6 +245,19 @@ func _arena_settings_checks(menus: Menus) -> void:
 	_ok("settings: a Rumble row, Full by default; it steps Off, Light, Full, a sample on the pad at each strength (#394)",
 			rum_seen == ["Full", "Off", "Light", "Full"] and int(Settings.val("rumble")) == 3 and samples == 2
 			and Settings.saves == 0, "%s, %d samples" % [str(rum_seen), samples])
+	# The camera's row (#572): Full by default, it steps Off and Light; a kick is none, half, all.
+	var ck: UiOption = menus._setting_rows["cam_kick"]
+	var ck_seen := []
+	for i in 3:
+		ck.stepped.emit(1)
+		var kc := PlayerCam.new()
+		kc.kick(0.5)
+		kc.punch(1.0)
+		ck_seen.append([ck.value_text(), absf(kc._tip.y), absf(kc._push.y)])
+		kc.free()
+	_ok("settings: Camera moves on hits: Off none of a kick or a shot's push, Light half, Full all (#572)", ck_seen[0] == ["Off", 0.0, 0.0]
+			and ck_seen[1][0] == "Light" and ck_seen[2][0] == "Full" and ck_seen[2][1] > 0.0 and ck_seen[2][2] > 0.0
+			and absf(ck_seen[1][1] * 2.0 - ck_seen[2][1]) < 0.0001 and absf(ck_seen[1][2] * 2.0 - ck_seen[2][2]) < 0.0001, str(ck_seen))
 	# The Announcer row (#428, the owner: "let's add a few announcers"): Medieval English by default, it steps Elvish,
 	# Random each match, Off and round (sound_check plays the packs).
 	var ann: UiOption = menus._setting_rows["announcer"]
@@ -3368,7 +3381,9 @@ func _moment_checks() -> void:
 	game.fixed_alpha = alpha_was
 	_ok("hit-stop: a throw near a person hangs its two bodies about 4 frames, as drawn only, then they have caught up (#485)", got[0][1] in [3, 4]
 			and got[0][2] > 0.1 and got[0][3], str(got[0]))
-	_ok("hit-stop: not for a smaller hit, one far off, or with Freeze on big hits off", got.slice(1).all(func(g): return g[1] == 0 and g[2] < 0.001), str(got.slice(1)))
+	_ok("hit-stop: not for one far off, or with Freeze on big hits off", got.slice(2).all(func(g): return g[1] == 0 and g[2] < 0.001), str(got.slice(2)))
+	_ok("hit-stop: an ordinary BIG HIT! hangs them about 2 frames, and they have caught up (#572)", got[1][1] in [1, 2, 3] and got[1][1] < got[0][1]
+			and got[1][2] > 0.1 and got[1][3], str(got[1]))
 	game.enter_menu()
 
 

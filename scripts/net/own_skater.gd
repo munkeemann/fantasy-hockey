@@ -295,6 +295,7 @@ func _replay(s: Skater, n: int) -> void:
 	_sim._a_was[s.id] = first.pass_held
 	_sim._a_block[s.id] = s.state == Skater.State.BLOCK
 	_sim._rb_was[s.id] = first.backward
+	_sim._early_a.erase(s.id)          # (#572: nothing remembered from the last time round)
 	for i in n:
 		if i == n - 1:
 			_before = Pose.of(s)

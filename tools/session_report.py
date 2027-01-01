@@ -257,6 +257,7 @@ class Match:
         self.rel = [d for d in lines if d.get("kind") == "release"]
         self.ins = [d for d in lines if d.get("kind") == "in"]
         self.ls = [d for d in lines if d.get("kind") == "ls"]
+        self.early = [d for d in lines if d.get("kind") == "early"]   # (#572: a press a moment too soon that did it after all)
         self.fake_lines = [d for d in lines if d.get("kind") == "fake"]
         self.acts = [d for d in lines if d.get("kind") == "act"]
         self.samples = [d for d in lines if d.get("kind") == "p"]
@@ -1214,6 +1215,10 @@ class Match:
                     elif on_at.get(k) is not None:
                         held_s[k] += d["t"] - on_at[k]
                         on_at[k] = None
+            soon = {}
+            for d in self.early:
+                if d.get("who") == p.id:
+                    soon[d.get("key")] = soon.get(d.get("key"), 0) + 1
             sprint = held_s["sprint"]
             held = [d["held"] for d in ups if d.get("held", -1) >= 0]
             print("    %s" % p.name())
@@ -1230,6 +1235,9 @@ class Match:
                     sum(1 for d in pa if d.get("did") == "block"),
                     (", calls for a pass %d" % sum(1 for d in pa if d.get("did") == "call"))
                     if any(d.get("did") == "call" for d in pa) else "")))
+            if soon:
+                print("      pressed a moment too soon and done after all (counted as nothing or waiting above): %s"
+                      % ", ".join("%s %d" % kv for kv in sorted(soon.items())))
             print("      sprint held %.0f s, backwards held %.0f s, hockey stop pressed %d, puck cam switched %d, quick turns "
                   "%d; left stick lines %d" % (sprint, held_s["backward"],
                                                sum(1 for d in ins if d.get("k") == "stop" and d.get("on")),

@@ -26,6 +26,7 @@ const PATTERNS := {
 	"receive": {"weak": 0.18, "strong": 0.0, "secs": 0.05, "rank": 1},         # the puck onto your blade
 	"goal": {"weak": 0.4, "strong": 0.6, "secs": 0.35, "rank": 4, "again": 0.45},   # you scored: two swells
 	"goal_team": {"weak": 0.25, "strong": 0.35, "secs": 0.25, "rank": 3},      # your team scored
+	"post": {"weak": 0.65, "strong": 0.15, "secs": 0.12, "rank": 3},           # your shot rings off the post or the bar (#572)
 	"saved": {"weak": 0.0, "strong": 0.35, "secs": 0.12, "rank": 2},           # the goalie stopped your shot: a dull thud
 	"save_made": {"weak": 0.2, "strong": 0.4, "secs": 0.1, "rank": 2},         # you in goal stopped one
 	"frozen": {"weak": 0.3, "strong": 0.5, "secs": 0.3, "rank": 3},            # rooted, or your puck frozen off you
@@ -41,7 +42,7 @@ const EVENTS := {
 	"smite_hit": ["killed", "knocked_down", "hit_taken", "hit_landed"],
 	"blast_hit": ["killed", "knocked_down", "hit_taken", "hit_landed"],
 	"shot": ["shot", "perfect", "one_timer"], "tip": ["one_timer"], "receive": ["receive"],
-	"goal": ["goal", "goal_team"], "save": ["saved", "save_made"],
+	"goal": ["goal", "goal_team"], "save": ["saved", "save_made"], "post": ["post"],
 	"roots": ["frozen"], "freeze": ["frozen"], "steal": ["puck_lost"],
 	"scorched": ["scorched"], "breath_hit": ["hit_taken"], "chilled": ["chilled"],
 }
@@ -55,6 +56,7 @@ var _clock := 0.0
 var _later: Array = []             # [time, pad, pattern]: second ticks waiting
 var _busy := {}                    # pad -> [until (_clock), rank]
 var _shooter := -1                 # the last shot's skater (a save of it rumbles them)
+var _live := -1                    # ... while nobody has had the puck since: the post it hits rumbles them (#572)
 
 
 ## Settings "rumble" as a strength: 0 (Off), 0.5 (Light), 1 (Full).
@@ -141,6 +143,9 @@ func event(e: Dictionary) -> void:
 	var m: Match = game.m
 	var who := int(e.get("who", -1))
 	var target := int(e.get("target", -1))
+	if String(e.get("kind", "")) in ["pass", "receive", "steal", "save", "goal", "freeze", "draw_go", "stick_hit", "flurry_hit", "ward_hit", "absorb"] \
+			or (String(e.get("kind", "")) == "block" and not bool(e.get("body", false))):      # (a glance off a body is still his)
+		_live = -1
 	match String(e.get("kind", "")):
 		"check":
 			# #445: by how hard it was: a graze a light tap, one just short of a kill all of it, and again as he lands
@@ -168,6 +173,7 @@ func event(e: Dictionary) -> void:
 			buzz(who, "kill_landed" if tier == "killed" else "hit_landed", 0.8)
 		"shot":
 			_shooter = who
+			_live = who
 			if bool(e.get("perfect", false)):
 				buzz(who, "perfect")
 			elif bool(e.get("one_timer", false)):
@@ -192,6 +198,8 @@ func event(e: Dictionary) -> void:
 					and m.skaters[_shooter].team != m.skaters[who].team:
 				buzz(_shooter, "saved")
 			_shooter = -1
+		"post":
+			buzz(_live, "post", lerpf(0.5, 1.0, clampf(float(e.get("speed", 0.0)) / 25.0, 0.0, 1.0)))
 		"roots":
 			for h in e.get("held", []):
 				buzz(int(h), "frozen")
