@@ -1544,6 +1544,9 @@ static func shot_info(world: Node) -> Dictionary:
 	var shade := []
 	for n in world.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
+		if String(g.name).begins_with("HighLampHalo"):
+			g.visible = false      # (glTF has neither its added light nor its turning to the camera: a brown disc)
+			continue
 		if g.layers == SHADE_LAYER:
 			shade.append(String(g.name))
 		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
@@ -1565,7 +1568,8 @@ static func shot_info(world: Node) -> Dictionary:
 		look = {"tone": "agx" if e.tonemap_mode == Environment.TONE_MAPPER_AGX else "filmic", "white": e.tonemap_white,
 			"exposure": e.tonemap_exposure, "glow": e.glow_intensity, "glow_bloom": e.glow_bloom,
 			"glow_threshold": e.glow_hdr_threshold, "edge": SkaterLight.info(), "shaded": 0.0,
-			"sky": e.background_energy_multiplier, "back": [e.background_color.r, e.background_color.g, e.background_color.b]}
+			"sky": e.background_energy_multiplier, "contrast": e.adjustment_contrast if e.adjustment_enabled else 1.0,
+					"saturation": e.adjustment_saturation if e.adjustment_enabled else 1.0, "back": [e.background_color.r, e.background_color.g, e.background_color.b]}
 	return {"shade": shade, "look": look, "sky": ProjectSettings.globalize_path(sky) if sky != "" and FileAccess.file_exists(sky) else "",
 		"far": 500.0, "no_shadow": no_shadow,
 		"fog": {"color": [c.r, c.g, c.b], "density": density, "height": -1000.0, "height_density": 0.0},

@@ -50,7 +50,11 @@ func _main() -> void:
 	while Time.get_ticks_msec() < until:
 		await process_frame
 		for b in caps:
-			files[b].store_buffer(caps[b].get_buffer(caps[b].get_frames_available()).to_byte_array())
+			var buf: PackedVector2Array = caps[b].get_buffer(caps[b].get_frames_available())
+			if b in ["Music", "SFX", "Voices"]:      # (a bus's own volume comes after its effects, so after the recording)
+				var g := db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(b)))
+				buf = Transform2D(Vector2(g, 0), Vector2(0, g), Vector2.ZERO) * buf
+			files[b].store_buffer(buf.to_byte_array())
 	var lost := 0
 	for b in caps:
 		lost += caps[b].get_discarded_frames()

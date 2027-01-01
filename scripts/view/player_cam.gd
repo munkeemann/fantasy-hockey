@@ -74,7 +74,7 @@ const KICK_PUSH := 0.14        # m the camera is pushed back along the way it lo
 const KICK_HZ := 5.5           # swings a second ...
 const KICK_DAMP := 0.42        # ... of critical damping: one small swing past, then still
 const KICK_PEAK := 0.591       # how far that spring gets for its speed (times its rad/s)
-const SHOT_KICK := {"slap": 0.45, "one_timer": 0.5, "wrist": 0.22}      # a person's own shot, at full power: pushed in, no tip
+const SHOT_KICK := {"slap": 0.45, "one_timer": 0.5, "wrist": 0.22, "snap": 0.2, "wrap": 0.2}      # a person's own shot, at full power: pushed in, no tip
 
 var skater_id := -1
 var side := 1.0                # +1 over the right shoulder, -1 over the left: the skater's stick_side (#88)

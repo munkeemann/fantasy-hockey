@@ -65,7 +65,7 @@ def run(secs, cmd, log):
                             0x08000000 | 0x4000, None, HERE, C.byref(s), C.byref(p)):
         raise C.WinError(C.get_last_error())
     if k.WaitForSingleObject(p.p, int(secs * 1000)) != 0:
-        k.TerminateProcess(p.p, 1)
+        k.TerminateProcess(p.p, 2)      # (main: not a finished run)
         print("stopped after %d s" % secs)
     code = W.DWORD()
     k.GetExitCodeProcess(p.p, C.byref(code))

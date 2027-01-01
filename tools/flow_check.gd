@@ -3426,9 +3426,13 @@ func _feel_checks() -> void:
 	pc._push = Vector2.ZERO
 	game._on_event({"kind": "shot", "who": 4, "type": Match.SLAP, "power": 1.0})
 	var others := pc._push.y
-	game._on_event({"kind": "shot", "who": me, "type": Match.SLAP, "power": 1.0})
+	var own := []
+	for how in [Match.SNAP, Match.WRIST, Match.SLAP]:
+		pc._push = Vector2.ZERO
+		game._on_event({"kind": "shot", "who": me, "type": how, "power": 1.0})
+		own.append(pc._push.y)
 	_ok("feel: a check that leaves him up tips his picture the way it drives him; his own shot pushes it in, nobody else's (#570)",
-			felt[0] < 0.0 and felt[1] > 0.0 and others == 0.0 and pc._push.y < 0.0, "%s, %s, %s" % [str(felt), others, pc._push.y])
+			felt[0] < 0.0 and felt[1] > 0.0 and others == 0.0 and own.all(func(v: float) -> bool: return v < 0.0), "%s, %s, %s" % [str(felt), others, str(own)])
 	game.enter_menu()
 
 	var pv := PuckView.new()

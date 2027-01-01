@@ -50,11 +50,11 @@ const MORE_WAYS := ["b", "c"]
 ## pv / dv: the random spread on every play (pitch, as a share either way; volume, dB either way).
 const SOUNDS := {
 	"stride": {"db": -7.0, "max": 4, "pv": 0.08, "dv": 2.0},
-	"stop": {"db": -5.0, "max": 3, "pv": 0.05, "dv": 1.0},
+	"stop": {"db": -3.0, "max": 3, "pv": 0.05, "dv": 1.0},
 	"deke": {"db": -3.0, "max": 3, "pv": 0.05, "dv": 1.0},
 	"shot": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"pass": {"db": 0.5, "max": 3, "pv": 0.05, "dv": 1.0},
-	"receive": {"db": 2.0, "max": 3, "pv": 0.06, "dv": 1.5},
+	"receive": {"db": -2.0, "max": 3, "pv": 0.06, "dv": 1.5},
 	"boards": {"db": 0.0, "max": 3, "pv": 0.05, "dv": 1.0},
 	"glass": {"db": -1.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"ward_chime": {"db": -1.0, "max": 2, "pv": 0.03, "dv": 1.0},   # #484: the magic wall over the glass (tools/synth_ward.py)
@@ -626,6 +626,8 @@ func _process(dt: float) -> void:
 
 ## Whether a skater or the announcer is speaking now.
 func speech() -> bool:
+	if float(Settings.val("voices_vol")) <= 0.001:
+		return false      # (turned off: nobody hears them, so nothing makes room)
 	return (voices != null and voices.speaking >= 0) or (announcer != null and announcer.talking())
 
 
@@ -765,7 +767,7 @@ func event(e: Dictionary) -> void:
 							_pitch(who) * (1.0 + 0.02 * float(e.get("foot", 1.0))), false)
 		"stop":
 			if who != null:
-				play_at("stop", who.pos, lerpf(-8.0, 0.0, clampf(float(e.get("power", 1.0)), 0.0, 1.0)), _pitch(who))
+				play_at("stop", who.pos, lerpf(-10.0, -2.0, clampf(float(e.get("power", 1.0)), 0.0, 1.0)), _pitch(who))
 		"shot":
 			if who != null and not bool(e.get("ward", false)):   # (#470: off the ward: its own ring, no stick)
 				# louder and a touch higher the harder it's hit; a one-timer cracks a little louder
@@ -793,7 +795,7 @@ func event(e: Dictionary) -> void:
 		"receive":
 			if who != null:
 				var cf := clampf((_loose_v - 5.0) / 20.0, 0.0, 1.0)   # #484: a hard one smacks onto the blade
-				play_at("receive", who.blade(), lerpf(-3.0, 2.0, cf), lerpf(0.92, 1.1, cf) * _pitch(who) ** 0.4)
+				play_at("receive", who.blade(), lerpf(1.0, 6.0, cf), lerpf(0.92, 1.1, cf) * _pitch(who) ** 0.4)
 				if _pass_by >= 0 and _pass_by < m.skaters.size() and m.skaters[_pass_by].team != who.team:
 					cue("picked_off", _pass_by)   # #394
 			_pass_by = -1

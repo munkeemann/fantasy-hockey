@@ -197,6 +197,7 @@ func _gather(p: Puck, dt: float) -> void:
 func sync(p: Puck, dt: float) -> void:
 	position = p.pos + (carry_shift if p.holder >= 0 else Vector3.ZERO)
 	_gather(p, dt)
+	var off := p.pos - position      # what stands still in the world (the ice flower, the trails) is not drawn off with it
 	var h := Rink.PUCK_H * VIS
 	# The sim's pos is the true puck's centre: raise the bigger one so its bottom is where the true one's is.
 	_body.position = Vector3(0, (h - Rink.PUCK_H) * 0.5, 0)
@@ -206,17 +207,20 @@ func sync(p: Puck, dt: float) -> void:
 		add_child(_frozen)
 	if _frozen != null:
 		_frozen.place(p.frozen, p.pos, dt)
+		_frozen.position += off
 		_body.position.y += FrozenPuckView.LIFT * _frozen.lift     # up in the ice flower's bud (#257), drawn only
 	if p.guide_t >= 0.0 and _trail == null:
 		_trail = GuidedTrail.new()
 		add_child(_trail)
 	if _trail != null:
+		_trail.position = off
 		_trail.sync(p, dt)
 	if p.rift_turn != 0.0 and _rift_trail == null:
 		_rift_trail = GuidedTrail.new()
 		_rift_trail.rift = true
 		add_child(_rift_trail)
 	if _rift_trail != null:
+		_rift_trail.position = off
 		_rift_trail.sync(p, dt)
 	if p.blast >= 0 and _blast_glow == null:
 		_blast_glow = MeshInstance3D.new()

@@ -644,6 +644,13 @@ func _check_moments(game, au, m: Match) -> void:
 	var risen := [au.crowd.volume_db - loud[0], au.music.volume_db - loud[1]]
 	_report("speech: the crowd, the music and a cheer dip %s dB under it and come back (%s) (#570)" % [str(dip), str(risen)],
 			dip.all(func(v: float) -> bool: return v <= AUDIO.TALK_DB + 2.1) and risen.all(func(v: float) -> bool: return absf(v) < 2.1))
+	var heard: float = Settings.val("voices_vol")
+	au.announcer._until = au.announcer._clock + 0.5
+	var loud_words: bool = au.speech()
+	Settings.put("voices_vol", 0.0)
+	_report("voices turned off: nothing dips for words nobody hears (#570)", loud_words and not au.speech())
+	Settings.put("voices_vol", heard)
+	au.announcer.hush()
 	var no_line := AUDIO.VOICE_TRIM.keys().filter(func(f: String) -> bool: return not FileAccess.file_exists(Voices.DIR + f + ".ogg"))
 	_report("the %d voice lines brought to the others' loudness are all there (#570)" % AUDIO.VOICE_TRIM.size(), no_line.is_empty(), str(no_line))
 	var ch0 := int(au.plays.get("cheer", 0))
