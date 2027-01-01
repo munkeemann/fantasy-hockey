@@ -32,6 +32,9 @@ const PERFECT_COLOR := Color(1.0, 0.78, 0.3)
 const RIFT_COLOR := Color(0.72, 0.5, 1.0)
 const PERFECT_SECONDS := 0.08
 const PERFECT_THICK := 1.9
+# Taken onto a stick (#570): the sim has it on the blade at once, from up to a metre away; drawn, it comes in over this.
+const GATHER := 0.1              # s ...
+const GATHER_MOST := 2.0         # m: further off it is a new play (a faceoff, a respawn), there at once
 const TEX := "res://assets/rink/"
 
 var _body: MeshInstance3D
@@ -48,6 +51,10 @@ static var carry_shift := Vector3.ZERO   # ticket 245: the carrier's stickhandli
                                 # (its SkaterView sets it each frame before this syncs; a few cm, a view thing only)
 var _trail: GuidedTrail         # the Cleric's guided shot's golden trail (#175), built the first time one is guided
 var _rift_trail: GuidedTrail    # ... a violet one while it swings round a Riftweaver (#460), built the first time
+var _from := Vector3.ZERO        # taken: how far off the blade it was drawn then ...
+var _taken := INF                # ... and s since
+var _holder := -1
+var _drawn := Vector3.INF        # where it was drawn last
 var _blast_glow: MeshInstance3D # the barbarian's blast shot (#160): an ember glow round it, built the first time
 
 
@@ -172,10 +179,24 @@ static func _puck_mesh(r: float, h: float) -> ArrayMesh:
 	return mesh
 
 
+## Taken onto a stick, or off another's: from where it was drawn onto the blade, quick at first and soft at the end. Let go
+## again meanwhile (a one-timer, a shot), it is at once where the sim has it: a shot is never drawn late.
+func _gather(p: Puck, dt: float) -> void:
+	if p.holder != _holder:
+		_from = _drawn - position if p.holder >= 0 and _drawn != Vector3.INF and dt > 0.0 else Vector3.ZERO
+		_taken = 0.0 if _from.length() < GATHER_MOST and p.frozen <= 0.0 else INF
+		_holder = p.holder
+	_taken += dt
+	if _taken < GATHER and p.holder >= 0:
+		position += _from * pow(1.0 - _taken / GATHER, 2.0)
+	_drawn = position
+
+
 ## Every rendered frame: put the puck where the sim has it, turn it by its spin, lay its shadow on the ice and stretch
 ## the streak behind it.
 func sync(p: Puck, dt: float) -> void:
 	position = p.pos + (carry_shift if p.holder >= 0 else Vector3.ZERO)
+	_gather(p, dt)
 	var h := Rink.PUCK_H * VIS
 	# The sim's pos is the true puck's centre: raise the bigger one so its bottom is where the true one's is.
 	_body.position = Vector3(0, (h - Rink.PUCK_H) * 0.5, 0)
@@ -219,8 +240,8 @@ func sync(p: Puck, dt: float) -> void:
 	if _frozen != null and _frozen.lift > 0.0:
 		_body.basis = Basis(Vector3(1.0, 0.0, 0.5).normalized(), -0.4 * _frozen.lift) * _body.basis   # tipped, so its face shows
 	# Shadow: on the ice (a hair above it), wider and fainter the higher the puck flies.
-	var lift := maxf(0.0, p.pos.y - Rink.PUCK_H * 0.5)
-	_shadow.position = Vector3(0, 0.004 - p.pos.y, 0)
+	var lift := maxf(0.0, position.y - Rink.PUCK_H * 0.5)
+	_shadow.position = Vector3(0, 0.004 - position.y, 0)
 	var s := Rink.PUCK_R * VIS * 2.0 * (1.5 + lift * 0.4)
 	_shadow.scale = Vector3(s, 1, s)
 	_shadow_mat.albedo_color.a = 0.8 / (1.0 + lift * 0.35)
