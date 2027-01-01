@@ -497,6 +497,13 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `python tools/make_sfx.py --set=shot:3,1,2,4` (which take plays as which set), `--prep` (re-level). Paid:
   `--retake=shot:2` (a new take in set 2's place), `--more=...`. Raw takes and raw music stay in `src/` folders so
   re-cutting is free. Check with `tools/sound_check.gd` and `python tools/sfx_check.py`.
+  Then always `python tools/fit_sfx.py` (#570; also after `synth_takes.py`), and `--import`: it cuts a quiet lead-in so the
+  blow comes at the file's start, lifts the middle of a catch and a save that the Deck's small speakers would lose, and
+  levels further takes to their set's own. Only the files the game plays change, never `src/`; `src/fitted.json` notes what is done.
+  The mix as it plays (#570): `tools/mix_check.gd -- --check --out=PATH` records every bus while bots play (silent, real
+  time), and `python tools/mix_check.py PATH` says how loud it is, what the limiter does and how far speech stands over the rest. Aims:
+  about -16 LUFS at the default volumes, true peak under -1 dBTP (`Audio.CEILING_DB`), speech over the music and the effects
+  (`Audio.TALK_DB` dips the crowd, its cheers and the music). A voice line more than 3 dB off the others goes in `Audio.VOICE_TRIM`.
   Cues for clarity (#394, `Audio.CUES`): short layers of sounds the game has, heard only for this PC's own people's
   moments (puck lost, pass picked off, Y ready, Y denied, an armed shot fizzled, beaten by a deke); `Audio.cue(name, id)`.
 - **The skaters' voices** (#246, the owner: "make voices for each class. things like scoring a goal, taking a hit,
