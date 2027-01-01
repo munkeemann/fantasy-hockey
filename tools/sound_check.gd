@@ -215,7 +215,7 @@ func _check_game() -> void:
 	_report("buses: Master limiter (ceiling %.1f dB), SFX reverb (wet %.2f), World -> %s" % [
 			lim.ceiling_db if lim != null else 0.0, rv.wet if rv != null else -1.0,
 			AudioServer.get_bus_send(wi) if wi >= 0 else &"none"],
-			lim != null and lim.ceiling_db <= 0.0 and rv != null and rv.wet > 0.0 and rv.wet <= 0.2
+			lim != null and lim.ceiling_db == AUDIO.CEILING_DB and rv != null and rv.wet > 0.0 and rv.wet <= 0.2
 			and wi >= 0 and AudioServer.get_bus_send(wi) == &"SFX")
 	# --- the defaults: music 1, set 1
 	_report("defaults: music %s (%s, playing on the Music bus), %s" % [Settings.text_of("music"), au.music.stream.resource_path
@@ -250,6 +250,17 @@ func _check_game() -> void:
 	_report("the %d sounds heard most: all three takes play, never one twice running (#484)" % AUDIO.MORE.size(), twice.is_empty(), str(twice))
 	_report("each of the 4 sound sets resolves: every sound plays its set's own file (%d sounds x 4)" % AUDIO.SOUNDS.size(),
 			set_bad.is_empty(), str(set_bad))
+	# #570: a sound with one take a set never comes at nearly the same pitch twice running
+	var alike := []
+	for n in ["stride", "stop", "deke"]:
+		var pv := float(AUDIO.SOUNDS[n].pv)
+		var last := INF
+		for i in 200:
+			var v: float = au._vary(n, pv)
+			if absf(v) > pv + 0.0001 or absf(v - last) < pv * 0.4999:
+				alike.append("%s %.3f after %.3f" % [n, v, last])
+			last = v
+	_report("a stride, a stop and a deke never sound at the same pitch twice running (#570)", alike.is_empty(), str(alike.slice(0, 5)))
 	# a missing set's file falls back to another set's
 	var keep: AudioStream = au._streams["shot"][2]
 	au._streams["shot"][2] = null
@@ -616,6 +627,25 @@ func _check_moments(game, au, m: Match) -> void:
 		au._process(DT)
 	var back := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("World"))
 	_report("the skaters come back up after the goal (%.1f dB)" % back, absf(back) < 0.01)
+	# #570: while somebody speaks the crowd, a cheer and the music dip, and come back
+	au.voices.hush()
+	au.announcer.hush()
+	for i in 120:
+		au._process(DT)
+	var loud := [au.crowd.volume_db, au.music.volume_db]
+	au.announcer._until = au.announcer._clock + 0.5
+	au.play("cheer")
+	for i in 20:
+		au._process(DT)
+	var cheer_i: int = au._voice_name.find("cheer")
+	var dip := [au.crowd.volume_db - loud[0], au.music.volume_db - loud[1], au._voices[cheer_i].volume_db - au._voice_db[cheer_i]]
+	for i in 120:
+		au._process(DT)
+	var risen := [au.crowd.volume_db - loud[0], au.music.volume_db - loud[1]]
+	_report("speech: the crowd, the music and a cheer dip %s dB under it and come back (%s) (#570)" % [str(dip), str(risen)],
+			dip.all(func(v: float) -> bool: return v <= AUDIO.TALK_DB + 2.1) and risen.all(func(v: float) -> bool: return absf(v) < 2.1))
+	var no_line := AUDIO.VOICE_TRIM.keys().filter(func(f: String) -> bool: return not FileAccess.file_exists(Voices.DIR + f + ".ogg"))
+	_report("the %d voice lines brought to the others' loudness are all there (#570)" % AUDIO.VOICE_TRIM.size(), no_line.is_empty(), str(no_line))
 	var ch0 := int(au.plays.get("cheer", 0))
 	var o := _feed(au, {"kind": "over", "winner": 0})
 	for i in 60:

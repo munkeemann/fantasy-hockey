@@ -22,6 +22,8 @@ extends Node
 ## SFX, and Voices ("voices_vol"), what the skaters say (#246: scripts/voices.gd, a child of this node that gets the
 ## same events) and the announcer (#428: scripts/announcer.gd, the same). Skater and puck sounds play on World; the game-wide ones (GLOBAL: horns, the crowd, the faceoff, menus) on SFX.
 ## A goal ducks World for a moment (DUCK_DB, DUCK_SECS) so the horn and the cheer have room, and swells the crowd.
+## While somebody speaks (a skater, the announcer) the crowd, its cheers and the music dip under the words (TALK_DB, #570),
+## and the music dips under a goal's horn. tools/mix_check.gd records the whole mix of a bot match to measure that.
 ##
 ## Distance: a sound made on the ice is quieter the further it is from the nearest skater with a camera (each
 ## person's own): full within NEAR metres, falling evenly in dB to FAR_DB down at FAR metres. With nobody playing
@@ -48,11 +50,11 @@ const MORE_WAYS := ["b", "c"]
 ## pv / dv: the random spread on every play (pitch, as a share either way; volume, dB either way).
 const SOUNDS := {
 	"stride": {"db": -7.0, "max": 4, "pv": 0.08, "dv": 2.0},
-	"stop": {"db": -3.0, "max": 3, "pv": 0.05, "dv": 1.0},
+	"stop": {"db": -5.0, "max": 3, "pv": 0.05, "dv": 1.0},
 	"deke": {"db": -3.0, "max": 3, "pv": 0.05, "dv": 1.0},
 	"shot": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"pass": {"db": 0.5, "max": 3, "pv": 0.05, "dv": 1.0},
-	"receive": {"db": -2.0, "max": 3, "pv": 0.06, "dv": 1.5},
+	"receive": {"db": 2.0, "max": 3, "pv": 0.06, "dv": 1.5},
 	"boards": {"db": 0.0, "max": 3, "pv": 0.05, "dv": 1.0},
 	"glass": {"db": -1.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"ward_chime": {"db": -1.0, "max": 2, "pv": 0.03, "dv": 1.0},   # #484: the magic wall over the glass (tools/synth_ward.py)
@@ -153,6 +155,12 @@ const DUCK_DB := -8.0          # a goal: the World bus dips this far ...
 const DUCK_SECS := 1.8         # ... for this long, then comes back up
 const DUCK_IN := 90.0          # dB a second down
 const DUCK_OUT := 14.0         # and back up
+const TALK_DB := -6.0          # somebody speaks (#570): the crowd, its cheers and the music this far down ...
+const TALK_UNDER := ["cheer", "ooh"]   # (the one-shots that dip with them)
+const TALK_IN := 50.0          # dB a second down
+const TALK_OUT := 9.0          # and back up
+const GOAL_MUSIC_DB := -4.0    # the music under a goal's horn, as long as the World bus dips
+const CEILING_DB := -1.5       # the Master limiter's: what leaves the game stays under -1 dBTP at full volume too
 const REPLAY_DB := -60.0       # a goal's replay (#89): the World bus (the ice's sounds) this far down meanwhile
 const STRIDE_NEAR := -8.0      # dB: strides from further than this (about 24 m) aren't heard
 const STRIDE_GAP := 0.08       # s between any two strides (a person's own skater always)
@@ -166,6 +174,16 @@ const CROWD_LATE := 3.0        # dB up in the last minute of a close game (one g
 const CROWD_CLOSE := 2.0       # dB up while the puck is near a net (loose, or the attackers have it)
 const CROWD_CLOSE_R := 11.0    # m
 const CROWD_EASE := 2.5        # dB a second, both ways
+## #570: the lines that came out more than 3 dB off the others' loudness (measured, median -12.2 LUFS): dB that bring them
+## to within 1.5 of it. File -> dB, on top of Voices.MOMENTS'.
+const VOICE_TRIM := {
+	"greenskins_heavy_block_2": -2.0, "greenskins_monk_goal_2": 2.5, "greenskins_monk_hit_2": 2.0,
+	"greenskins_monk_mate_2": 2.5, "greenskins_monk_oof_1": 5.0, "greenskins_ranger_oof_1": 1.5,
+	"greenskins_ranger_oof_2": -2.0, "greenskins_rogue_ability_1": 2.5, "greenskins_rogue_puck_1": 2.5,
+	"greenskins_sorcerer_win_2": 1.5, "realm_druid_oof_1": 1.5, "realm_goalie_save_1": 1.5, "realm_heavy_hit_2": -1.5,
+	"realm_heavy_oof_2": 2.0, "realm_heavy_puck_2": -2.0, "realm_monk_block_2": 2.5, "realm_monk_hit_2": 2.5,
+	"realm_monk_oof_1": 1.5, "realm_rogue_puck_1": -2.0, "realm_sorcerer_hit_2": 1.5, "realm_sorcerer_oof_1": 1.5,
+}
 const PITCH := {"heavy": 0.88, "medium": 1.0, "light": 1.12, "goalie": 0.84}   # heavier skaters sound lower
 
 static var current: Node = null    # the one playing (Menus calls Audio.ui through it)
@@ -193,6 +211,11 @@ var _voice_name: Array[String] = []
 var _voice_t: Array[float] = []    # when each voice started (to steal the oldest)
 var _silent := false               # headless: count, don't start
 var _clock := 0.0                  # real seconds
+var _voice_db: Array[float] = []   # the level each voice started at (TALK_UNDER dips from it)
+var _varied := {}                  # name -> the random pitch share it had last (_vary)
+var _talk := 0.0                   # dB: how far the speech has the rest down now (TALK_DB)
+var _music_db := 0.0               # dB: the music and the crowd without that
+var _crowd_at := -60.0
 var _later: Array = []             # [time, name, db, pitch]: game-wide sounds waiting to start
 var _duck_until := -1.0            # _clock until which the World bus stays ducked
 var _picks_at := 1.0               # _clock when the owner's picks are next looked at (SoundPicks)
@@ -240,10 +263,12 @@ func _ready() -> void:
 		_voices.append(p)
 		_voice_name.append("")
 		_voice_t.append(-1.0)
+		_voice_db.append(0.0)
 	music = AudioStreamPlayer.new()
 	music.name = "Music"
 	music.bus = &"Music"
-	music.volume_db = MUSIC_DB.MENU
+	_music_db = MUSIC_DB.MENU
+	music.volume_db = _music_db
 	add_child(music)
 	crowd = AudioStreamPlayer.new()
 	crowd.name = "Crowd"
@@ -254,6 +279,8 @@ func _ready() -> void:
 	voices.name = "Voices"
 	voices.audio = self
 	add_child(voices)
+	voices.spoke.connect(func(_who: int, _moment: String, file: String) -> void:
+		voices.player.volume_db += float(VOICE_TRIM.get(file.get_file().get_basename(), 0.0)))
 	announcer = Announcer.new()
 	announcer.name = "Announcer"
 	announcer.audio = self
@@ -374,9 +401,9 @@ static func _make_buses() -> void:
 			AudioServer.set_bus_send(i, pair[1])
 	if _effect(0, "AudioEffectHardLimiter") == null:
 		var lim := AudioEffectHardLimiter.new()
-		lim.ceiling_db = -0.5
 		lim.release = 0.12
 		AudioServer.add_bus_effect(0, lim)
+	(_effect(0, "AudioEffectHardLimiter") as AudioEffectHardLimiter).ceiling_db = CEILING_DB   # (the layout file's too)
 	for si in [AudioServer.get_bus_index("SFX"), AudioServer.get_bus_index("Voices")]:
 		if _effect(si, "AudioEffectReverb") != null:
 			continue
@@ -473,13 +500,27 @@ func play(name: String, db: float = 0.0, pitch: float = 1.0, _global: bool = tru
 	var dv := float(spec.get("dv", 0.0))
 	var pv := float(spec.get("pv", 0.0))
 	p.volume_db = float(spec.db) + db + randf_range(-dv, dv)
-	p.pitch_scale = clampf(pitch * (1.0 + randf_range(-pv, pv)), 0.4, 2.0)
+	_voice_db[slot] = p.volume_db
+	if name in TALK_UNDER:
+		p.volume_db += _talk
+	p.pitch_scale = clampf(pitch * (1.0 + _vary(name, pv)), 0.4, 2.0)
 	if not _silent:
 		p.play()
 	_voice_name[slot] = name
 	_voice_t[slot] = _clock
 	plays[name] = int(plays.get(name, 0)) + 1
 	last_stream[name] = s
+
+
+## The random pitch share of this play: never near the last one's (#570: a stride, a stop and a deke have one take a set,
+## so two alike in a row would be the same sound twice).
+func _vary(name: String, pv: float) -> float:
+	var v := randf_range(-pv, pv)
+	var was := float(_varied.get(name, INF))
+	if absf(v - was) < pv * 0.5:
+		v = was + pv * (0.5 + randf() * 0.5) * (-1.0 if was > 0.0 else 1.0)
+	_varied[name] = v
+	return v
 
 
 ## #394: a cue (CUES) for this PC's person on skater id; nothing for bots or other PCs' people.
@@ -571,14 +612,30 @@ func _process(dt: float) -> void:
 			now = DUCK_DB   # (straight back from a replay's hush, #89)
 		AudioServer.set_bus_volume_db(wi, move_toward(now, to, (DUCK_IN if to < now else DUCK_OUT) * dt))
 	var mode := _mode()
+	_talk_duck(dt)
 	if music != null:
-		music.volume_db = move_toward(music.volume_db, float(MUSIC_DB.get(mode, -6.0)), 12.0 * dt)
+		_music_db = move_toward(_music_db, float(MUSIC_DB.get(mode, -6.0)) + (GOAL_MUSIC_DB if ducking() else 0.0), 12.0 * dt)
+		music.volume_db = _music_db + _talk
 	_crowd(mode, dt)
 	_hush_storm(dt)
 	if voices != null:
 		voices.step(dt)
 	if announcer != null:
 		announcer.step(dt)
+
+
+## Whether a skater or the announcer is speaking now.
+func speech() -> bool:
+	return (voices != null and voices.speaking >= 0) or (announcer != null and announcer.talking())
+
+
+## The crowd, its cheers and the music give way to the words (#570).
+func _talk_duck(dt: float) -> void:
+	var to := TALK_DB if speech() else 0.0
+	_talk = move_toward(_talk, to, (TALK_IN if to < _talk else TALK_OUT) * dt)
+	for i in VOICES:
+		if _voice_name[i] in TALK_UNDER and _voices[i].playing:
+			_voices[i].volume_db = _voice_db[i] + _talk
 
 
 ## The blizzard's howl stops with the storm (#476): he was floored, or the whistle went.
@@ -607,7 +664,8 @@ func _crowd(mode: String, dt: float) -> void:
 		crowd.stream = stream("crowd")
 		if crowd.stream == null:
 			return
-		crowd.volume_db = -40.0
+		_crowd_at = -40.0
+		crowd.volume_db = _crowd_at
 		if not _silent:
 			crowd.play()
 		plays["crowd"] = int(plays.get("crowd", 0)) + 1
@@ -619,7 +677,8 @@ func _crowd(mode: String, dt: float) -> void:
 		want += CROWD_SWELL
 	_buzz = move_toward(_buzz, _buzz_wanted(game.m) if mode == "MATCH" and not bool(game.practice) else 0.0, CROWD_EASE * dt)
 	want += _buzz
-	crowd.volume_db = move_toward(crowd.volume_db, want, (30.0 if want > crowd.volume_db else 8.0) * dt)
+	_crowd_at = move_toward(_crowd_at, want, (30.0 if want > _crowd_at else 8.0) * dt)
+	crowd.volume_db = _crowd_at + _talk
 
 
 ## How far the game has the crowd up right now (#484), dB.
@@ -636,9 +695,9 @@ static func _buzz_wanted(m: Match) -> float:
 	return up
 
 
-## The crowd loop's level right now (dB; -80 when it isn't on).
+## The crowd loop's level right now, the dip under speech left out (dB; -80 when it isn't on).
 func crowd_db() -> float:
-	return crowd.volume_db if crowd != null and crowd.stream != null else -80.0
+	return _crowd_at if crowd != null and crowd.stream != null else -80.0
 
 
 ## Dips the World bus (skaters, the puck) for DUCK_SECS and swells the crowd: a goal's horn and cheer get the room.
