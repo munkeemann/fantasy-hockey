@@ -74,6 +74,8 @@ const KICK_PUSH := 0.14        # m the camera is pushed back along the way it lo
 const KICK_HZ := 5.5           # swings a second ...
 const KICK_DAMP := 0.42        # ... of critical damping: one small swing past, then still
 const KICK_PEAK := 0.591       # how far that spring gets for its speed (times its rad/s)
+const KICK_NAMES := ["Off", "Light", "Full"]      # Settings "cam_kick" 1-3 (#572) ...
+const KICK_LEVELS := [0.0, 0.5, 1.0]               # ... and how much of every kick and punch that is
 const SHOT_KICK := {"slap": 0.45, "one_timer": 0.5, "wrist": 0.22, "snap": 0.2, "wrap": 0.2}      # a person's own shot, at full power: pushed in, no tip
 
 var skater_id := -1
@@ -237,17 +239,23 @@ func reset_behind(s: Skater, facing := false) -> void:
 	reach = 99.0
 
 
+## Settings "cam_kick" as a strength (#572): 0 (Off), 0.5 (Light), 1 (Full).
+static func kick_level() -> float:
+	return float(KICK_LEVELS[clampi(int(Settings.val("cam_kick")) - 1, 0, KICK_LEVELS.size() - 1)])
+
+
 ## A jolt: `amount` 0..1 tips the picture and pushes the camera back (never more than the hardest one on now).
 func kick(amount: float) -> void:
 	var to := struck if struck != 0.0 else side
 	struck = 0.0
+	amount *= kick_level()
 	_tip.y = _harder(_tip.y, -to * amount * KICK_TIP)
 	_push.y = _harder(_push.y, amount * KICK_PUSH)
 
 
 ## Only the push, in along the way it looks and back: the person's own shot.
 func punch(amount: float) -> void:
-	_push.y = _harder(_push.y, -amount * KICK_PUSH)
+	_push.y = _harder(_push.y, -amount * kick_level() * KICK_PUSH)
 
 
 static func _harder(speed: float, peak: float) -> float:

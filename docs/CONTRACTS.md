@@ -62,6 +62,7 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `kneel_up` | `who` | it gets up from the block (#154; `Skater.State.BLOCK_UP`): A let go, the puck came or play stopped |
 | `block` | `who`, `pos`, `kneel` (#154: true when it was down on one knee), `body` (#338: true off its body) | a skater stopped a puck coming too hard to take, or one its stick can't reach met its body: it bounces off them |
 | `receive` | `who` | someone takes the puck on their stick |
+| `early` | `who`, `key` ("body", "check", "pass"), `ago` (s) | #572: a person's press up to 0.1 s too soon is done now; for the play log, nothing shown |
 | `fetch` | `who` | practice only: Back / G put the puck on `who`'s stick wherever it was (#85, `Match.fetch_puck`) |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |

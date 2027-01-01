@@ -370,7 +370,7 @@ Controls.
 
 Rumble (#394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity"): a person's own pad buzzes
 for their moments only (checks taken and landed, knocked down, killed, the shot by power, a PERFECT release's double tick,
-a one-timer, a pass received, goals, the goalie saving their shot, rooted or frozen, the puck lost): `scripts/view/rumble.gd`
+a one-timer, a pass received, goals, the goalie saving their shot, their shot off the post (#572), rooted or frozen, the puck lost): `scripts/view/rumble.gd`
 (`Rumble.PATTERNS`, `EVENTS`), fed every sim event by Game like Audio, only `Game.players`' "padN" devices, never online
 others or bots. Settings' Rumble row Off / Light / Full (Full by default). A new event that should be felt: a row in
 `EVENTS` and a case in sound_check. `docs/DESIGN.md`, "Rumble and cues for clarity (#394)".
@@ -651,9 +651,14 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   (`Game._tour_settle`). Online the host ends it for everyone (STATUS `done`); a client that hears nothing goes on 1.5 s
   late. Checks: flow_check's `ending:` steps; pictures `match_shot.gd --moment=ending`.
 - Hit-stop (#485): `scripts/view/hit_stop.gd` (`HitStop`). A hit that bursts someone or sends them flying (`throw` from 0.6),
-  within 10 m of a person on this PC, hangs its two bodies for 65 ms, then they catch up in 110 ms. Only what those two
+  within 10 m of a person on this PC, hangs its two bodies for 65 ms, then they catch up in 110 ms; an ordinary BIG HIT!
+  35 ms and 59 ms (#572). Only what those two
   views are given lags: the match, the puck, the cameras and the aim never do. Settings, Controls, Freeze on big hits
   (on by default). Checks: flow_check's `hit-stop:` steps.
+- Early presses (#572, `Match.EARLY`, 0.1 s; people only): a body check, stick check or deke pressed just before he can do it
+  happens when he can (`_early_press`); A pressed as the puck is about to reach him, or just before he is free with it, is the pass
+  (`_early_pass`), except for an opponent's shot: there he kneels at once. Tests: `_early_presses`.
+- Settings, Controls, Camera moves on hits (#572): Off, Light (half) or Full for every kick and punch of a person's camera.
 - Game feel, the view's answers (#570), all drawn only. The kick (`PlayerCam.kick`, `punch`, `answer`): a hit tips the picture
   about its own middle (2 degrees at most, the way it drives him) and pushes the camera back along the way it looks, a person's
   own shot pushes it in a little; an exact spring, still in a quarter of a second. The crosshair stays on what it was on

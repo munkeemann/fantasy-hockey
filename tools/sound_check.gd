@@ -946,6 +946,11 @@ func _check_rumble_and_cues(game, au, m: Match) -> void:
 		[{"kind": "goal", "team": m.skaters[0].team, "who": 0, "n": 1}, ["goal@0"]],
 		[{"kind": "goal", "team": m.skaters[0].team, "who": mate, "n": 1}, ["goal_team@0"]],
 		[{"kind": "save", "who": goalie, "pos": m.puck.pos, "speed": 20.0}, ["save_made@1", "saved@0"]],   # (after the shot above)
+		[{"kind": "post", "pos": m.puck.pos, "speed": 20.0}, []],   # (#572: not his any more)
+		[{"kind": "shot", "who": 0, "power": 1.0}, ["shot@0"]],
+		[{"kind": "post", "pos": m.puck.pos, "speed": 20.0}, ["post@0"]],
+		[{"kind": "block", "who": foe, "pos": m.puck.pos}, []],
+		[{"kind": "post", "pos": m.puck.pos, "speed": 20.0}, []],
 		[{"kind": "roots", "who": foe, "held": [0, mate]}, ["frozen@0"]],
 		[{"kind": "freeze", "who": foe, "pos": m.puck.pos, "from": 0}, ["frozen@0"]],
 		[{"kind": "steal", "who": foe, "from": 0, "by": "stick"}, ["puck_lost@0"]],

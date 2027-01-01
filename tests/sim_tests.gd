@@ -123,6 +123,7 @@ func _init() -> void:
 	_back_face()
 	_dangles()
 	_block()
+	_early_presses()
 	_block_backwards()
 	_side_on_block()
 	_bodies()
@@ -576,6 +577,106 @@ func _block_backwards() -> void:
 			turned.append(_bf_off(bs))
 	ok(absf(float(turned[0]) - (PI * 0.5 - Match.BLOCK_TURN * 0.2)) < 0.02 and absf(float(turned[1])) < 0.01,
 			"#344: kneeling turned to a side, RB held, he comes round up-ice slowly (%.2f after 0.2 s, %.2f after 1)" % turned)
+
+
+## #572, the owner: "Add all four": a press up to Match.EARLY too soon counts, one sooner than that doesn't.
+func _early_presses() -> void:
+	# The body and the stick check, pressed `n` ticks before the wait is over: [body, check] by n; a bot's never kept.
+	var got := []
+	for n in [5, 9, -5]:
+		for key in ["body", "check"]:
+			var m := _empty_match()
+			var s := m.skaters[1]
+			s.pos = Vector3(0.0, 0.0, 5.0)
+			s.cooldown = absi(n) * Match.DT - 0.001
+			s.poke_cd = s.cooldown
+			var did := 0
+			for k in 20:
+				var its := _intents(m)
+				if n > 0:
+					_person_aim(its[1], s, s.forward())
+				its[1].set(key, k == 0)
+				var was := s.state
+				m.step(its)
+				did += 1 if s.state != was and s.state in [Skater.State.CHECK, Skater.State.STICK] else 0
+			got.append(did)
+	ok(got == [1, 1, 0, 0, 0, 0], "#572: a check pressed 0.08 s early happens once when it can, 0.15 s early not, a bot's not (%s)" % str(got))
+	# Pressed for the stick check, and the puck comes before it is ready: no deke out of it.
+	var d := _empty_match()
+	var ds := d.skaters[1]
+	ds.cooldown = 0.05
+	ds.poke_cd = 0.05
+	var deked := false
+	for k in 20:
+		var its := _intents(d)
+		_person_aim(its[1], ds, ds.forward())
+		its[1].check = k == 0
+		if k == 1:
+			d.give_puck(ds)
+		d.step(its)
+		deked = deked or ds.state == Skater.State.DEKE
+	ok(not deked, "#572: a stick check pressed early is no deke when the puck comes first")
+	# The deke: pressed with the puck 0.05 s before he can.
+	var e := _empty_match()
+	var es := e.skaters[1]
+	e.give_puck(es)
+	es.cooldown = 0.05
+	var out := false
+	for k in 20:
+		var its := _intents(e)
+		_person_aim(its[1], es, es.forward())
+		its[1].check = k == 0
+		e.step(its)
+		out = out or es.state == Skater.State.DEKE
+	ok(out, "#572: a deke pressed 0.05 s early happens when it can")
+	# A as the puck comes at 12 m/s, its press `n` ticks before he has it: a tap, held, too early, an opponent's shot.
+	var seen := []
+	for how in ["tap", "hold", "early", "shot"]:
+		var p := _empty_match()
+		var ps := p.skaters[1]
+		ps.pos = Vector3(0.0, 0.0, 0.0)
+		ps.facing = 0.0
+		p.puck.pos = ps.blade() + Vector3(0.0, 0.0, 5.0)
+		p.puck.vel = Vector3(0.0, 0.0, -12.0)
+		p.puck.last_team = 1 - ps.team if how == "shot" else ps.team
+		p.puck.last_touch = 4 if how == "shot" else 2
+		p.puck.shot_by = 4 if how == "shot" else -1
+		var pressed := -1
+		var passes := 0
+		var knelt := 0
+		for k in 60:
+			var its := _intents(p)
+			_person_aim(its[1], ps, ps.forward())
+			var near := float(Match.puck_comes(ps, p.puck)[0])
+			if pressed < 0 and p.puck.holder < 0 and near <= (0.3 if how == "early" else 0.07):
+				pressed = k
+			var held := 2 if how == "tap" else 15
+			its[1].pass_held = pressed >= 0 and k < pressed + held
+			p.step(its)
+			passes += _count(p.events, "pass")
+			knelt += _count(p.events, "kneel")
+		seen.append([passes, knelt])
+	ok(seen[0] == [1, 0] and seen[1] == [1, 0], "#572: A just before the puck comes is the pass, a tap's or a held one's, no kneel (%s)" % str(seen))
+	ok(seen[2] == [0, 1] and seen[3][1] == 1 and seen[3][0] == 0, "#572: A well before it, or for an opponent's shot, is the block at once (%s)" % str(seen))
+
+	# An opponent gets to it first: he kneels on that tick, not when the 0.1 s is over.
+	var o := _empty_match()
+	var os := o.skaters[1]
+	os.pos = Vector3.ZERO
+	o.puck.pos = os.blade() + Vector3(0.0, 0.0, 1.5)
+	o.puck.vel = Vector3(0.0, 0.0, -12.0)
+	var down_at := -1
+	for k in 12:
+		var its := _intents(o)
+		_person_aim(its[1], os, os.forward())
+		its[1].pass_held = true
+		if k == 2:
+			o.skaters[4].pos = Vector3(6.0, 0.0, 6.0)
+			o.give_puck(o.skaters[4])
+		o.step(its)
+		if down_at < 0 and _count(o.events, "kneel") > 0:
+			down_at = k
+	ok(down_at == 2, "#572: A kept for the pass, an opponent takes the puck: he kneels at once (tick %d)" % down_at)
 
 
 func _block() -> void:

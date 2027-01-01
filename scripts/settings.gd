@@ -102,7 +102,8 @@ const SPEC := {
 	# #394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity". Rumble.RUMBLE_NAMES: 1 Off,
 	# 2 Light (half strength), 3 Full (the default: Claude's pick); only this PC's people's own pads (scripts/view/rumble.gd).
 	"rumble": {"section": "controls", "def": 3, "lo": 1, "hi": 3},
-	"hit_stop": {"section": "controls", "def": true},   # #485: the biggest hits' bodies hang an instant (HitStop)
+	"cam_kick": {"section": "controls", "def": 3, "lo": 1, "hi": 3},   # #572: how much a hit or your own shot moves your camera: 1 Off, 2 Light, 3 Full
+	"hit_stop": {"section": "controls", "def": true},   # #485, #572: a big hit's bodies hang an instant (HitStop)
 	"practice_keys": {"section": "controls", "def": "fade", "of": PRACTICE_KEYS},   # #465: PRACTICE_KEYS_NAMES
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 5},       # which soundtrack option (MUSIC_NAMES)
@@ -144,7 +145,7 @@ const KEEP := ["share_logs", "share_asked"]
 const ORDER := [["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["display", "Display"], ["window_size", "Window size"], ["quality", "Quality"], ["render_scale", "3D resolution"], ["fps_cap", "Frame limit"],
 		["vsync", "V-sync"],   # #549
-		["l3_puck_cam", "Puck cam on {{puck_cam}|gamepad {puck_cam}}"], ["rumble", "Rumble"], ["hit_stop", "Freeze on big hits"], ["practice_keys", "Practice controls"],
+		["l3_puck_cam", "Puck cam on {{puck_cam}|gamepad {puck_cam}}"], ["rumble", "Rumble"], ["cam_kick", "Camera moves on hits"], ["hit_stop", "Freeze on big hits"], ["practice_keys", "Practice controls"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["announcer", "Announcer"], ["net_port", "Online port (host and join)"],
 		["steam", "Steam invites"],   # #536
@@ -153,7 +154,7 @@ const ORDER := [["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficul
 ## name on its tab and ORDER's rows on it. Every ORDER row is on one page (the flow check makes sure); PAGE_ROWS is the
 ## most a page may have.
 const PAGES := [["GAME", ["arena", "ice", "difficulty"]],
-		["CONTROLS", ["cam_sens", "invert_y", "l3_puck_cam", "rumble", "hit_stop", "practice_keys"]],
+		["CONTROLS", ["cam_sens", "invert_y", "l3_puck_cam", "rumble", "cam_kick", "hit_stop", "practice_keys"]],
 		["VIDEO", ["display", "window_size", "quality", "render_scale", "fps_cap", "vsync"]],
 		["SOUND", ["master_vol", "music", "music_vol", "sound_set", "sfx_vol", "voices_vol", "announcer"]],
 		["ONLINE", ["net_port", "steam", "share_logs"]]]
@@ -490,6 +491,8 @@ static func text_of(key: String) -> String:
 			return "Set %d" % v
 		"announcer":
 			return ANNOUNCER_NAMES[clampi(int(v) - 1, 0, ANNOUNCER_NAMES.size() - 1)]
+		"cam_kick":
+			return PlayerCam.KICK_NAMES[clampi(int(v) - 1, 0, PlayerCam.KICK_NAMES.size() - 1)]
 		"rumble":
 			return String(Rumble.RUMBLE_NAMES[clampi(int(v) - 1, 0, Rumble.RUMBLE_NAMES.size() - 1)])
 		"arena":
