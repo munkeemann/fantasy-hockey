@@ -3372,6 +3372,112 @@ func _moment_checks() -> void:
 	game.enter_menu()
 
 
+## Game feel (#570): a kick never moves what the crosshair is on, and is the same at any frame rate; a light check is felt by
+## the two in it, a shot by the one who shot; a taken puck comes onto the blade instead of being there, a shot leaves at
+## once; the brakes tapped twice don't throw the head.
+func _feel_checks() -> void:
+	var ends := []
+	var moved := 0.0
+	var tip := 0.0
+	for hz in [60, 165]:
+		for way in ["kick", "punch", "goalie"]:
+			var cams := [PlayerCam.new(), PlayerCam.new()]
+			for c: PlayerCam in cams:
+				root.add_child(c)
+				c.goalie_team = 0 if way == "goalie" else -1
+				c.set_look(0.4, -0.2)
+				c.follow(Vector3(2, 0, 3), Vector3.ZERO, 0.0)
+			if way == "punch":
+				cams[1].punch(0.5)
+			else:
+				cams[1].kick(0.7)
+			for i in hz / 10:
+				for c: PlayerCam in cams:
+					c.follow(Vector3(2, 0, 3), Vector3.ZERO, 1.0 / hz)
+				var eye: Vector3 = cams[1].global_position - cams[0].global_position
+				moved = maxf(moved, cams[0].aim_from().distance_to(cams[1].aim_from()) + cams[0].aim_dir().distance_to(cams[1].aim_dir())
+						+ eye.cross(cams[0].aim_dir()).length() + (-cams[0].global_basis.z).distance_to(-cams[1].global_basis.z))
+				tip = maxf(tip, rad_to_deg(cams[0].global_basis.x.angle_to(cams[1].global_basis.x)))
+			for c: PlayerCam in cams:
+				c.follow(Vector3(2, 0, 3), Vector3.ZERO, 0.1 - float(hz / 10) / hz)
+			ends.append([cams[1]._tip.x, cams[1]._push.x])
+			for c: PlayerCam in cams:
+				c.follow(Vector3(2, 0, 3), Vector3.ZERO, 0.5)
+				c.queue_free()
+			moved = maxf(moved, absf(cams[1]._tip.x) + absf(cams[1]._push.x))
+	var same := range(3).all(func(i): return absf(ends[i][0] - ends[i + 3][0]) < 0.0001 and absf(ends[i][1] - ends[i + 3][1]) < 0.0001)
+	_ok("feel: a kick tips the picture about the crosshair; what it is on, and the aim, stay put; the same at 60 and 165 a second (#570)",
+			moved < 0.0005 and tip > 1.0 and tip < 2.0 and same, "off %.5f, tip %.2f deg, %s" % [moved, tip, str(ends)])
+
+	game.joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "btn": -1, "hand": 0.0}]
+	game._start_match()
+	_run(3.5)
+	var me: int = game.humans.keys()[0]
+	var pc: PlayerCam = game.split.cams[me]
+	var m: Match = game.m
+	var right := pc.ground_axes()[0]
+	var felt := []
+	for side in [1.0, -1.0]:
+		pc._tip = Vector2.ZERO
+		m.skaters[4].pos = m.skaters[me].pos - right * side
+		game._on_event({"kind": "check", "who": 4, "target": me, "down": false, "tier": "stumble", "force": 5.0})
+		felt.append(pc._tip.y)
+	pc._tip = Vector2.ZERO
+	pc._push = Vector2.ZERO
+	game._on_event({"kind": "shot", "who": 4, "type": Match.SLAP, "power": 1.0})
+	var others := pc._push.y
+	game._on_event({"kind": "shot", "who": me, "type": Match.SLAP, "power": 1.0})
+	_ok("feel: a check that leaves him up tips his picture the way it drives him; his own shot pushes it in, nobody else's (#570)",
+			felt[0] < 0.0 and felt[1] > 0.0 and others == 0.0 and pc._push.y < 0.0, "%s, %s, %s" % [str(felt), others, pc._push.y])
+	game.enter_menu()
+
+	var pv := PuckView.new()
+	root.add_child(pv)
+	var p := Puck.new()
+	p.holder = -1
+	p.pos = Vector3(0.8, Rink.PUCK_H * 0.5, 0.0)
+	PuckView.carry_shift = Vector3.ZERO
+	pv.sync(p, DT)
+	p.holder = 0
+	p.pos.x = 0.0
+	var at := [0.8]
+	for i in 7:
+		pv.sync(p, DT)
+		at.append(pv.position.x)
+	p.holder = -1
+	p.pos.x = 5.0
+	pv.sync(p, DT)
+	var steps := range(1, at.size()).map(func(i): return at[i - 1] - at[i])
+	_ok("feel: a taken puck comes onto the blade within 0.1 s, never back; let go, it is at once where it is (#570)",
+			steps.max() < 0.3 and steps.min() >= 0.0 and at[-1] < 0.0001 and pv.position.x == 5.0, str(at))
+	pv.queue_free()
+
+	var jump := 0.0
+	var mm := Match.new()
+	mm.phase = Match.Phase.PLAY
+	var s: Skater = mm.skaters[1]
+	var v := SkaterView.new()
+	root.add_child(v)
+	v.setup("realm_ranger", 0, Color.RED)
+	var head := v._skel.find_bone("Head")
+	var h0 := Vector3.ZERO
+	s.facing = 0.0
+	s.vel = Vector3.ZERO
+	for i in 60:
+		if i in [5, 31]:
+			s.set_state(Skater.State.STOP)
+		elif i == 26:
+			s.set_state(Skater.State.SKATE)
+		v.sync(s, DT)
+		s.state_t += DT
+		var h := (v._skel.global_transform * v._skel.get_bone_global_pose(head)).origin
+		if i > 5:
+			jump = maxf(jump, h.distance_to(h0))
+		h0 = h
+	_ok("feel: the brakes tapped again while he comes out of them: no jump of his head (30 cm before) (#570)", jump < 0.13, "%.3f m" % jump)
+	v.queue_free()
+
+
 ## The skaters' stick sides, team 0's three then team 1's (+1 right, -1 left).
 func _sides(m: Match) -> Array:
 	var out := []
@@ -5529,6 +5635,7 @@ func _main() -> void:
 	_ability_checks(menus, hud)
 	_replay_checks()
 	_moment_checks()
+	_feel_checks()
 	# Bots only.
 	game.joined.clear()
 	game._start_match()
